@@ -1,0 +1,47 @@
+# Amiga Board View
+
+An open explorer for Amiga motherboards, for people who repair them and people who make new ones. Pick a board, find a part, follow a signal from pin to pin, and see where it goes.
+
+amigapcb.org, which many of us relied on for this, was retired in December 2026. Its board data was never open. Amiga Board View is built only from openly licensed board designs, so anyone may use, copy, fix and host it.
+
+**It never guesses a connection.** People cut and bridge traces based on what it shows, so anything not known from the sources is shown as unknown.
+
+## Boards
+
+| Board | What it is | Source | Licence |
+|---|---|---|---|
+| A4000 Rev B | Replica of the original board | [Acill/A4000RevB](https://github.com/Acill/A4000RevB), pad sizes and sides from [scratje/a4000](https://github.com/scratje/a4000) | GPL-3.0 (scratje: GPL-3.0-or-later) |
+| A500+ (Rämixx500) | Open remake of Rev 8A.1; some parts and traces differ | [SukkoPera/Raemixx500](https://github.com/SukkoPera/Raemixx500) | CC BY-NC-SA 4.0 |
+| A2000 Rev 6.2 | Open remake; some parts differ | [rhaamo/kicad-amiga2000](https://github.com/rhaamo/kicad-amiga2000) | CC0 |
+
+About the A4000 pad data: scratje's board file started out on amigapcb.org, and its author later released it under GPL-3.0-or-later. That release is what makes it usable here. Nothing else on this site comes from amigapcb.org.
+
+Each board is described in `boards/<id>/board.yaml`: its sources pinned to an exact version, its licence, and how it differs from the original. The viewer shows the same details for every board. Schematic links point to [amigawiki.org](https://www.amigawiki.org/doku.php?id=en:service:schematics) (CC BY-NC-ND 3.0).
+
+## Licences
+
+- **Code** (everything in `tools/`, `viewer/` and `tests/`): GPL-3.0-or-later, see `LICENSE`.
+- **Board data** keeps the licence of the source it comes from, listed per board above and in each `board.yaml`. The site and the offline file combine boards side by side. No board's data is relicensed.
+- The site is free and non-commercial, as some of the sources require.
+
+Thanks to Acill, scratje, SukkoPera, rhaamo and amigawiki.org for opening up their work.
+
+## Use it offline
+
+The whole viewer, data included, is one HTML file. Save the page from your browser (File → Save Page As), or build it yourself (below) and use `dist/Amiga-Board-View.html`. It works from your disk with no network, handy at the bench.
+
+## Build it yourself
+
+```
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python tools/fetch_sources.py    # board sources at their pinned versions
+.venv/bin/python tools/convert.py          # -> build/boards.json, checks tracks against nets
+.venv/bin/python tools/build.py            # -> dist/index.html
+.venv/bin/pytest tests && .venv/bin/python tools/test_viewer.py   # needs Google Chrome
+```
+
+## Add a board
+
+Boards come in through pull requests. Every pull request is converted and checked automatically. Pull requests from branches of this repo also get a preview link. A step-by-step guide, written for people and for coding agents, is on the way. Until then, open an issue with a link to the board's open design files and their licence.
+
+Board data must come from openly licensed designs, schematics, scans or your own measurements. Please don't submit data taken from amigapcb.org or other PCB Explorer sites: it was never released openly.

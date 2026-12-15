@@ -1,0 +1,53 @@
+# Handoff
+
+## Background
+amigapcb.org (Amiga PCB Explorer by Chris / Scrat) was retired on 15 December 2026. Amiga Board View is an open replacement, built only from openly licensed sources, with AmigaWiki schematics alongside. The plan and its reasons are in `docs/superpowers/specs/2026-12-15-amiga-board-explorer-design.md`.
+
+Chris's farewell notice says the raw board data was never meant to be public and asks people to respect that. So nothing here was taken from his site, from beavertail.co.uk or from github.com/benur75/Amiga-PCB-explorer-Custom. One source, scratje/a4000, does originate from amigapcb.org, but its README says it was released under GPL v3 or later.
+
+## State
+Working: `dist/index.html` (also saved as `dist/Amiga-Board-View.html` for offline use), with three boards. Each board is described by `boards/<id>/board.yaml`.
+
+| id | Board | Source in `sources/` | Licence |
+|---|---|---|---|
+| a4000 | A4000 Rev B | Acill_A4000RevB (layout, parts list), scratje_a4000 (pad sizes and sides) | GPL-3.0 |
+| a500p | A500+, remake of Rev 8A.1 | SukkoPera_Raemixx500 | CC BY-NC-SA 4.0 |
+| a2000 | A2000 Rev 6.2, remake | rhaamo_a2000 | CC0 |
+
+Licences differ per board. The site and the offline file are aggregates: each board keeps its own licence and notice, and no board's data is relicensed. The code is GPL-3.0-or-later.
+
+Viewer: pan, zoom, pinch, top/bottom flip, layer toggles, search by part, value or signal, up to 8 highlighted signals with pin lists. Keys: `f` flips, `0` fits, `/` searches.
+
+## What was checked
+- `convert.py` checks that track ends lying inside a pad carry that pad's net. Matches / mismatches: a4000 8968 / 2, a500p 3747 / 4, a2000 6052 / 0. It fails if mismatches rise above these.
+- `test_viewer.py` checks that clicking the centre of each pad finds that pad's signal, on each side where it is visible: 5458, 4268 and 7674 checks, no failures.
+- A4000 pin nets were compared with scratje/a4000: 3408 the same. The other 516 are 513 `GROUND` / `GND` naming differences and 3 pins named `!ABOE1` there and `N$43099` here.
+- **Not checked:** nothing has been compared with a physical board.
+
+## Known issues
+- A4000 CN300 pin 26 is on GND, but a track of `N$652` ends in it. Unresolved; check the schematic.
+- A500+ P1 pin 87 has no net, and tracks A13 to A16 end in it. Not investigated.
+- A4000 ground and +5V planes are not drawn, because the KiCad file has the zones without fills. The pins are still listed.
+- 317 of 882 A4000 nets have generated names (`N$...`).
+- 19 A4000 parts have no value. R465 is in the parts list twice (1 Ohm and 10K), so both are shown; U154 differs by PAL/NTSC.
+- The A4000 KiCad file has 744 pads of size 0.001 mm and puts every SMD pad on the top side. `fix` in `convert.py` corrects size and side from scratje_a4000.
+- Footprints without pads are dropped (7, 3 and 0).
+
+## Data format (`build/boards.json`)
+An array of boards. Coordinates are integers in 0.01 mm with y pointing down. Layers: 0 top, 1 bottom, 2 and 3 inner.
+- `nets`: names; everything else uses the index, -1 for none
+- `tracks`: `[net, top, bottom, in1, in2]`, each layer a flat list of `x1,y1,x2,y2,width`
+- `vias`: `[x, y, diameter, net]`
+- `polys`: `[layer, net, [x,y,...]]`, filled copper
+- `parts`: `[ref, value, side, pads, outlines]`; pad = `[pin, x, y, w, h, angle, shape (0 rect, 1 round/oval), layer (0, 1, or 2 = through-hole), net]`. Note that layer 2 means through-hole for pads but inner 1 for tracks.
+- `outline`: board edge, lists of `x,y,...`
+
+`build.py` adds `sch` and `note` from each board's manifest. Board order comes from the manifest's `order` field.
+
+## Next steps
+1. **A1200**, through the ReAmiga 1200 layout (Sprint-Layout file, needs the `.lay6` reader planned in milestone 7).
+   - Schematics: https://www.amigawiki.org/doku.php?id=en:service:schematics lists searchable PDFs for A1200 Rev 1 and Rev 2, and for A500 Rev 6, A600, A2000, A3000, A3000T, A4000, A4000CR, A4000T and CD32. They are CC BY-NC-ND 3.0: shown unchanged with credit, on a non-commercial site (decided 15 December 2026).
+   - A schematic gives parts and connections, not positions. Start with a searchable part and signal list, then add positions from scans. The viewer currently needs pad positions, so a list-only board needs a small change.
+   - Extracting nets from a schematic PDF has not been tried. Check results by hand.
+2. Replace `N$...` names. `sources/Acill_A4000RevB/ASCII/A4000-Replica-Schematics-Acill.txt` (PADS Logic export) has named signals and may help. Untried.
+3. Resolve CN300 pin 26 against the A4000 Rev B schematic.

@@ -1,0 +1,15 @@
+id: a2000
+order: 3
+name: A2000 Rev 6.2
+kind: 'Open remake: some parts differ from the original'
+credit: github.com/rhaamo/kicad-amiga2000
+licence: CC0
+visibility: public
+layout: {source: rhaamo_a2000, path: amiga2000.kicad_pcb, reader: kicad}
+sources:
+  - name: rhaamo_a2000
+    url: https://github.com/rhaamo/kicad-amiga2000
+    commit: 6942ca4427a91b5769a3da3eabb28740eff7665f
+    licence: CC0
+schematic_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+known_track_mismatches: 0

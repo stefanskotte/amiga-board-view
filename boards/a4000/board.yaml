@@ -1,0 +1,22 @@
+id: a4000
+order: 1
+name: A4000 Rev B
+kind: Replica of the original board
+credit: github.com/Acill/A4000RevB, pad sizes from github.com/scratje/a4000, part values from its parts list
+licence: GPL-3.0
+visibility: public
+layout: {source: Acill_A4000RevB, path: Kicad/A4k-Replica-Acill.kicad_pcb, reader: kicad}
+sources:
+  - name: Acill_A4000RevB
+    url: https://github.com/Acill/A4000RevB
+    commit: 29e62e22161f21df3298584f144a6b01f467d6ce
+    licence: GPL-3.0
+  - name: scratje_a4000
+    url: https://github.com/scratje/a4000
+    commit: c3b403924b4e22867be46733fcbd7b0f1a194368
+    licence: GPL-3.0-or-later
+    used_for: pad sizes and sides, net cross-check
+fixes: {pads: scratje_a4000_pads, values: acill_bom_values, crosscheck: scratje_net_crosscheck}
+schematic_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+note: Ground and +5V run in inner planes, which are not drawn. Both are still in the pin lists.
+known_track_mismatches: 2   # CN300 pin 26 and one more, see HANDOFF.md

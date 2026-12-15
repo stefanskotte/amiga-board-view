@@ -1,0 +1,19 @@
+# Amiga Board View
+
+Open Amiga motherboard explorer for repairers and makers of new boards: free to use, copy and host. Read `HANDOFF.md` before changing anything: it has the history, data format, known issues and next steps.
+
+## Commands
+```
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # once
+.venv/bin/python tools/fetch_sources.py # fetch pinned board sources (skips ones present)
+.venv/bin/python tools/convert.py      # sources/ -> build/boards.json, checks tracks against nets
+.venv/bin/python tools/build.py        # -> dist/index.html and dist/Amiga-Board-View.html
+.venv/bin/python tools/test_viewer.py  # needs Google Chrome installed
+```
+Edit `viewer/shell.html`, never `dist/`. Each board is `boards/<id>/board.yaml`. Before committing: `.venv/bin/python tools/check_public.py` and `.venv/bin/pytest tests`.
+
+## Constraints
+- Board data comes from openly licensed projects, schematics, scans or measurements. It does not come from amigapcb.org, beavertail.co.uk or other PCB Explorer clones (reasons in `HANDOFF.md`).
+- The output stays one HTML file that works from `file://` with no network.
+- Every board shows its source, licence and how it differs from the original.
+- Never guess a connection. People cut and bridge traces based on this; show unknowns as unknown.

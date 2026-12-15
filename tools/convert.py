@@ -1,0 +1,150 @@
+"""Convert the open board files in sources/ to build/boards.json. See HANDOFF.md for the data format."""
+import re,json,math,collections,sys,os
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+S=os.path.join(ROOT,'sources','')
+TOK=re.compile(r'"((?:[^"\\]|\\.)*)"|([()])|([^\s()"]+)')
+def parse(t):
+    st=[[]]
+    for m in TOK.finditer(t):
+        if m.group(2)=='(': st.append([])
+        elif m.group(2)==')': x=st.pop(); st[-1].append(x)
+        else: st[-1].append(m.group(1) if m.group(1) is not None else m.group(3))
+    return st[0][0]
+def kids(n,k): return [c for c in n if isinstance(c,list) and c and c[0]==k]
+def kid(n,k):
+    r=kids(n,k); return r[0] if r else None
+q=lambda v:int(round(v*100))
+def rot(x,y,a):
+    a=math.radians(a); return x*math.cos(a)+y*math.sin(a), -x*math.sin(a)+y*math.cos(a)
+def arcpts(s,m,e):
+    (ax,ay),(bx,by),(cx,cy)=s,m,e
+    d=2*(ax*(by-cy)+bx*(cy-ay)+cx*(ay-by))
+    if abs(d)<1e-9: return [s,e]
+    ux=((ax*ax+ay*ay)*(by-cy)+(bx*bx+by*by)*(cy-ay)+(cx*cx+cy*cy)*(ay-by))/d
+    uy=((ax*ax+ay*ay)*(cx-bx)+(bx*bx+by*by)*(ax-cx)+(cx*cx+cy*cy)*(bx-ax))/d
+    r=math.hypot(ax-ux,ay-uy); a0=math.atan2(ay-uy,ax-ux); am=math.atan2(by-uy,bx-ux); a1=math.atan2(cy-uy,cx-ux)
+    p=2*math.pi; sw=(a1-a0)%p
+    if (am-a0)%p>sw: sw-=p
+    n=max(2,int(abs(sw)/0.3)+1); return [(ux+r*math.cos(a0+sw*i/n),uy+r*math.sin(a0+sw*i/n)) for i in range(n+1)]
+def shape(g):
+    k=g[0].split('_')[1]; f=lambda a:tuple(map(float,kid(g,a)[1:3]))
+    if k=='line': return [[f('start'),f('end')]]
+    if k=='rect': (a,b),(c,d)=f('start'),f('end'); return [[(a,b),(c,b),(c,d),(a,d),(a,b)]]
+    if k=='circle':
+        c=f('center'); e=f('end'); r=math.hypot(e[0]-c[0],e[1]-c[1]); return [[(c[0]+r*math.cos(i*math.pi/10),c[1]+r*math.sin(i*math.pi/10)) for i in range(21)]]
+    if k=='poly': p=[tuple(map(float,x[1:3])) for x in kid(g,'pts')[1:] if x[0]=='xy']; return [p+p[:1]]
+    if k=='arc':
+        if kid(g,'mid'): return [arcpts(f('start'),f('mid'),f('end'))]
+        c,s=f('start'),f('end'); a=float(kid(g,'angle')[1]); n=max(2,int(abs(a)/15)+1)   # old format: start=centre
+        P=[]
+        for i in range(n+1):
+            dx,dy=rot(s[0]-c[0],s[1]-c[1],-a*i/n); P.append((c[0]+dx,c[1]+dy))
+        return [P]
+    return []
+def convert(path,meta,fix=None,values=None):
+    b=parse(open(path,encoding='utf8').read()); names={}
+    for n in kids(b,'net'): names[n[1]]=n[2] if len(n)>2 else ''
+    nets=[];idx={}
+    def net(node):
+        n=kid(node,'net')
+        if not n: return -1
+        nm=n[2] if len(n)>2 else (names.get(n[1],n[1]))
+        if not nm: return -1
+        if nm not in idx: idx[nm]=len(nets); nets.append(nm)
+        return idx[nm]
+    cu={'F.Cu':0,'B.Cu':1,'In1.Cu':2,'In2.Cu':3}
+    tr=collections.defaultdict(lambda:[[],[],[],[]]); vias=[]; polys=[]; parts=[]; outline=[]; st=collections.Counter()
+    for s in kids(b,'segment'):
+        a,e=kid(s,'start'),kid(s,'end'); L=cu[kid(s,'layer')[1]]; tr[net(s)][L]+=[q(float(a[1])),q(float(a[2])),q(float(e[1])),q(float(e[2])),q(float(kid(s,'width')[1]))]
+    for v in kids(b,'via'):
+        a=kid(v,'at'); vias.append([q(float(a[1])),q(float(a[2])),q(float(kid(v,'size')[1])),net(v)])
+    for z in kids(b,'zone'):
+        nn=kid(z,'net_name'); zi=net(z)
+        for fp in kids(z,'filled_polygon'):
+            l=(kid(fp,'layer') or kid(z,'layer'))[1]
+            if l not in cu: continue
+            p=[c for x in kid(fp,'pts')[1:] for c in (q(float(x[1])),q(float(x[2])))]
+            polys.append([cu[l],zi,p])
+    for g in b:
+        if isinstance(g,list) and g and g[0] in('gr_line','gr_arc','gr_rect','gr_circle','gr_poly') and kid(g,'layer')[1]=='Edge.Cuts':
+            for P in shape(g): outline.append([q(c) for p in P for c in p])
+    for f in kids(b,'footprint')+kids(b,'module'):
+        at=kid(f,'at'); X,Y=float(at[1]),float(at[2]); A=float(at[3]) if len(at)>3 else 0
+        pr={p[1]:p[2] for p in kids(f,'property')}; tx={p[1]:p[2] for p in kids(f,'fp_text')}
+        ref=pr.get('Reference') or tx.get('reference') or ''; val=pr.get('Value') or tx.get('value') or ''
+        side=1 if kid(f,'layer')[1]=='B.Cu' else 0
+        if values is not None: val=values.get(ref,'')
+        pads=[]; sides=[]
+        for p in kids(f,'pad'):
+            a=kid(p,'at'); dx,dy=rot(float(a[1]),float(a[2]),A); pa=float(a[3]) if len(a)>3 else 0
+            w,h=map(float,kid(p,'size')[1:3]); ls=kid(p,'layers')[1:]; typ=p[2]; shp=p[3]
+            if typ=='np_thru_hole': continue
+            th=typ=='thru_hole'; L=2 if th else (1 if 'B.Cu' in ls else 0)
+            if fix and not th:
+                r=fix.get((ref,p[1]))
+                if r: 
+                    if min(w,h)<.01: w,h=r[0],r[1]; shp='rect'; st['fixed_size']+=1
+                    L=r[2]
+                elif min(w,h)<.01: w=h=.8; st['unfixed']+=1
+            sides.append(L)
+            pads.append([p[1],q(X+dx),q(Y+dy),q(w),q(h),round(pa%180,1),{'rect':0,'roundrect':0,'circle':1,'oval':1}.get(shp,0),L,net(p)])
+        sm=[s for s in sides if s<2]
+        if fix and sm: side=max(set(sm),key=sm.count)
+        silk=[]
+        for g in f:
+            if isinstance(g,list) and g and g[0] in('fp_line','fp_arc','fp_rect','fp_circle','fp_poly') and kid(g,'layer')[1] in('F.SilkS','B.SilkS'):
+                for P in shape(g): silk.append([q(c) for (x,y) in P for rx,ry in [rot(x,y,A)] for c in (X+rx,Y+ry)])
+        if not pads: st['nopads']+=1; continue
+        parts.append([ref,val,side,pads,silk])
+    d=dict(meta,nets=nets,tracks=[[k,*v] for k,v in tr.items()],vias=vias,polys=polys,parts=parts,outline=outline)
+    st.update(parts=len(parts),nets=len(nets),vias=len(vias),polys=len(polys),outline=len(outline)); print(meta['id'],dict(st)); return d
+def check(d):
+    """geometry vs. net names: a track end lying inside a pad must carry the pad's net"""
+    g=collections.defaultdict(list)
+    for p in d['parts']:
+        for a in p[3]: g[a[1]//300,a[2]//300].append((p[0],a))
+    ok=bad=0; touched=set(); ex=[]
+    for t in d['tracks']:
+        for L in range(2):
+            s=t[1+L]
+            for i in range(0,len(s),5):
+                for x,y in((s[i],s[i+1]),(s[i+2],s[i+3])):
+                    for gx in(-1,0,1):
+                        for gy in(-1,0,1):
+                            for r,a in g.get((x//300+gx,y//300+gy),()):
+                                if a[7]!=2 and a[7]!=L: continue
+                                dx,dy=rot(x/1-a[1],y/1-a[2],-a[5])
+                                if abs(dx)<a[3]/2-3 and abs(dy)<a[4]/2-3:
+                                    if a[8]==t[0]: ok+=1; touched.add((r,a[0],a[1],a[2]))
+                                    else: bad+=1; ex.append((r,a[0],d['nets'][a[8]] if a[8]>=0 else None,d['nets'][t[0]] if t[0]>=0 else None))
+    multi=collections.Counter(a[8] for p in d['parts'] for a in p[3] if a[8]>=0)
+    need=[(p[0],a[0],a[1],a[2],d['nets'][a[8]]) for p in d['parts'] for a in p[3] if a[8]>=0 and multi[a[8]]>1]
+    miss=[n for n in need if n[:4] not in touched]
+    d_bad=bad
+    print(d['id'],'track-ends in pads: match',ok,'mismatch',bad,ex[:8],'| netted pads',len(need),'no track end',len(miss),collections.Counter(m[4] for m in miss).most_common(8))
+    return d_bad
+if __name__=='__main__':
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+    from manifest import load_boards, ManifestError, layout_file
+    from fixes import FIXES
+    try: M=load_boards(ROOT); P=[layout_file(m,S) for m in M]
+    except ManifestError as e: sys.exit(str(e))
+    B=[]
+    for m,path in zip(M,P):
+        fx=m.get('fixes',{})
+        for k,v in fx.items():
+            if v not in FIXES: sys.exit(f'boards/{m["id"]}/board.yaml: fix "{v}" ({k}) does not exist in tools/fixes.py')
+        pads=FIXES[fx['pads']](S) if 'pads' in fx else None
+        vals=FIXES[fx['values']](S) if 'values' in fx else None
+        L=m['layout']
+        if L['reader']!='kicad': sys.exit(f'boards/{m["id"]}/board.yaml: reader "{L["reader"]}" is not supported yet')
+        B.append(convert(path,dict(id=m['id'],name=m['name'],kind=m['kind'],src=m['credit'],lic=m['licence']),pads,vals))
+    over=[d['id'] for m,d in zip(M,B) if check(d)>m['known_track_mismatches']]
+    for m,d in zip(M,B):
+        fx=m.get('fixes',{})
+        if 'crosscheck' in fx: FIXES[fx['crosscheck']](d,S)
+        if 'values' in fx: print(d['id'],'values',sum(bool(p[1]) for p in d['parts']),'of',len(d['parts']))
+    os.makedirs(os.path.join(ROOT,'build'),exist_ok=True); O=os.path.join(ROOT,'build','boards.json')
+    json.dump(B,open(O,'w',encoding='utf8'),separators=(',',':'),ensure_ascii=False)
+    print(round(os.path.getsize(O)/1e6,1),'MB')
+    if over: sys.exit('net/track mismatches above the known count: '+', '.join(over))

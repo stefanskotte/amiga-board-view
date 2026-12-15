@@ -1,0 +1,14 @@
+id: a500p
+order: 2
+name: A500+ (Rämixx500)
+kind: 'Open remake of Rev 8A.1: some parts and traces differ from the original'
+credit: github.com/SukkoPera/Raemixx500
+licence: CC BY-NC-SA 4.0
+visibility: public
+layout: {source: SukkoPera_Raemixx500, path: Raemixx500.kicad_pcb, reader: kicad}
+sources:
+  - name: SukkoPera_Raemixx500
+    url: https://github.com/SukkoPera/Raemixx500
+    commit: 3325e2f6120c39396f54e96e46a8faa5edbd4a73
+    licence: CC BY-NC-SA 4.0
+known_track_mismatches: 4   # includes P1 pin 87, see HANDOFF.md

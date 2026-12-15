@@ -1,0 +1,11 @@
+sources/
+build/
+.venv/
+__pycache__/
+.DS_Store
+dist/
+schematics/
+private/
+*.exe
+*.rar
+.superpowers/
