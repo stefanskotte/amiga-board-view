@@ -1,0 +1,38 @@
+import { BUCKET, key, type Model, type PadM } from './model'
+import type { Viewport } from './view'
+
+/** The pad under a screen point on the visible side, or null. `slop` is in screen pixels (4 mouse, 12 touch). */
+export function hitPad(m: Model, v: Viewport, X: number, Y: number, slop = 4): PadM | null {
+  const [x, y] = v.toBoard(X, Y), e = slop / v.k
+  const cand = new Set<PadM>()
+  for (const a of [-e, 0, e]) for (const b of [-e, 0, e])
+    for (const d of m.grid.get(key(Math.floor((x + a) / BUCKET), Math.floor((y + b) / BUCKET))) ?? []) cand.add(d)
+  let best: PadM | null = null, bd = 1e9
+  for (const d of cand) {
+    if (d.L !== 2 && d.L !== v.side) continue
+    const r = d.a * Math.PI / 180, dx = x - d.x, dy = y - d.y
+    const u = dx * Math.cos(r) - dy * Math.sin(r), w = dx * Math.sin(r) + dy * Math.cos(r)
+    const out = Math.hypot(Math.max(0, Math.abs(u) - d.w / 2), Math.max(0, Math.abs(w) - d.h / 2))
+    const score = out * 1e3 + Math.hypot(dx, dy)
+    if (out <= e && score < bd) { bd = score; best = d }
+  }
+  return best
+}
+
+/** The net of a via (any side) or a track on the visible side under a screen point, or -1. */
+export function hitTrack(m: Model, v: Viewport, X: number, Y: number): number {
+  const [x, y] = v.toBoard(X, Y), e = 4 / v.k
+  for (const [vx, vy, dia, net] of m.data.vias) if (net >= 0 && Math.hypot(vx - x, vy - y) < dia / 2 + e) return net
+  let best = -1, bd = 1e9
+  for (const t of m.data.tracks) {
+    if (t[0] < 0) continue
+    const s = t[1 + v.side] as number[]
+    for (let i = 0; i < s.length; i += 5) {
+      const ax = s[i], ay = s[i + 1], dx = s[i + 2] - ax, dy = s[i + 3] - ay, l = dx * dx + dy * dy
+      const u = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0
+      const d = Math.hypot(ax + u * dx - x, ay + u * dy - y) - s[i + 4] / 2
+      if (d < e && d < bd) { bd = d; best = t[0] }
+    }
+  }
+  return best
+}

@@ -1,0 +1,40 @@
+import type { BoardData, Via } from './types'
+
+export type Box = [number, number, number, number]
+export interface PadM { part: PartM; n: string; x: number; y: number; w: number; h: number; a: number; round: boolean; L: 0 | 1 | 2; net: number }
+export interface PartM { ref: string; val: string; side: 0 | 1; bb: Box; pads: PadM[]; th: boolean; outlines: number[][] }
+export interface NetM { pins: PadM[]; vias: Via[] }
+export interface Model { data: BoardData; parts: PartM[]; nets: NetM[]; grid: Map<string, PadM[]>; box: Box }
+
+export const BUCKET = 500
+export const key = (i: number, j: number) => i + ',' + j
+
+/** Index a board for drawing, clicking and searching. Pure: no DOM. */
+export function buildModel(data: BoardData): Model {
+  const nets: NetM[] = data.nets.map(() => ({ pins: [], vias: [] }))
+  const grid = new Map<string, PadM[]>()
+  const box: Box = [1e9, 1e9, -1e9, -1e9]
+  const grow = (b: Box, x: number, y: number) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y) }
+  for (const v of data.vias) if (v[3] >= 0) nets[v[3]].vias.push(v)
+  const parts = data.parts.map(([ref, val, side, pads, outlines]) => {
+    const o: PartM = { ref, val, side, bb: [1e9, 1e9, -1e9, -1e9], pads: [], th: false, outlines }
+    o.pads = pads.map(([n, x, y, w, h, a, c, L, net]) => {
+      const d: PadM = { part: o, n, x, y, w, h, a, round: !!c, L, net }
+      const r = -a * Math.PI / 180, C = Math.abs(Math.cos(r)), S = Math.abs(Math.sin(r))
+      const ex = C * w / 2 + S * h / 2, ey = S * w / 2 + C * h / 2
+      grow(o.bb, x - ex, y - ey); grow(o.bb, x + ex, y + ey)
+      if (net >= 0) nets[net].pins.push(d)
+      for (let i = Math.floor((x - ex) / BUCKET); i <= Math.floor((x + ex) / BUCKET); i++)
+        for (let j = Math.floor((y - ey) / BUCKET); j <= Math.floor((y + ey) / BUCKET); j++) {
+          const k = key(i, j), g = grid.get(k)
+          g ? g.push(d) : grid.set(k, [d])
+        }
+      return d
+    })
+    o.th = o.pads.some(d => d.L === 2)
+    grow(box, o.bb[0], o.bb[1]); grow(box, o.bb[2], o.bb[3])
+    return o
+  })
+  for (const a of data.outline) for (let i = 0; i < a.length; i += 2) grow(box, a[i], a[i + 1])
+  return { data, parts, nets, grid, box }
+}
