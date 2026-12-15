@@ -3,16 +3,23 @@ import type { Selected } from './render'
 import { natural, search } from './search'
 import type { BoardMeta } from './types'
 
-export interface PanelActions { go(o: PartM, d?: PadM): void; openPart(o: PartM): void; toggle(n: number): void; back(): void }
+export interface PanelActions { go(o: PartM, d?: PadM): void; openPart(o: PartM): void; toggle(n: number): void; pin(o: PartM, d: PadM): void; back(): void }
 
 export const el = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', x?: string) => {
   const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e
 }
-const row = (a: string, b: string, f: () => void) => { const r = el('button', 'r'); r.append(el('span', '', a), el('span', '', b)); r.onclick = f; return r }
-const link = (text: string, href: string) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a }
+const swatch = (c: string) => { const w = el('span', 'sw'); w.style.background = c; return w }
+const row = (a: string | (string | Node)[], b: string, f: () => void) => {
+  const r = el('button', 'r'), l = el('span')
+  typeof a === 'string' ? l.append(a) : l.append(...a)
+  r.append(l, el('span', '', b)); r.onclick = f; return r
+}
+export const link = (text: string, href: string) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a }
+export const sideOf = (d: PadM) => d.L === 2 ? 'through-hole' : d.L ? 'bottom' : 'top'
+const value = (p: PartM) => p.val || 'value unknown'
 
-/** The search results, the chosen signals, or the help text. A port of the original list(). */
-export function renderList(out: HTMLElement, m: Model, query: string, sel: Selected[], act: PanelActions, notice = '') {
+/** The search results, the chosen signals, or the help text. */
+export function renderList(out: HTMLElement, m: Model, query: string, sel: Selected[], act: PanelActions, notice = ''): string {
   out.replaceChildren()
   if (notice) out.append(el('p', 'm notice', notice))
   const names = m.data.nets
@@ -23,32 +30,44 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
     out.append(el('h2', '', 'Signals (' + r.signalCount + ')'))
     for (const [x, i] of r.signals) out.append(row(x, m.nets[i].pins.length + ' pins', () => act.toggle(i)))
     if (r.more) out.append(el('p', 'm', 'Showing the first 80 of each. Type more to narrow it down.'))
-    return
+    return `${r.partCount} parts and ${r.signalCount} signals found.`
   }
   if (!sel.length) {
     out.append(el('p', 'm', 'Click a pad, via or trace to follow its signal. Click it again to remove it. Up to 8 signals can be shown at once.'),
-      el('p', 'm', 'Solid lines are on the side you are viewing. Dashed lines are on another layer.'))
-    return
+      el('p', 'm', 'Solid lines are on the side you are viewing. Dashed lines are on another layer.'),
+      el('p', 'm', 'Search finds parts by reference (U152) or value (74F244, Gary), and signals by name (_KBRST).'))
+    return ''
   }
   for (const s of sel) {
-    const n = m.nets[s.n], h = el('h2'), w = el('span', 'sw'), x = el('button', '', 'Remove')
-    w.style.background = s.c; x.onclick = () => act.toggle(s.n)
-    h.append(w, el('span', '', names[s.n] + ' (' + n.pins.length + ' pins)'), x); out.append(h)
+    const n = m.nets[s.n], h = el('h2'), x = el('button', '', 'Remove')
+    x.onclick = () => act.toggle(s.n); x.setAttribute('aria-label', 'Remove ' + names[s.n])
+    h.append(swatch(s.c), el('span', '', names[s.n] + ' (' + n.pins.length + ' pins)'), x); out.append(h)
     for (const d of [...n.pins].sort((a, b) => natural(a.part.ref, b.part.ref) || natural(a.n, b.n)).slice(0, 400))
-      out.append(row(d.part.ref + ' pin ' + d.n, d.part.val, () => act.go(d.part, d)))
+      out.append(row([d.part.ref + ' pin ' + d.n + ' ', el('span', 'sd', sideOf(d))], value(d.part), () => act.go(d.part, d)))
   }
+  return ''
 }
 
-/** One part and its pins. A port of the original part(). */
-export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[], act: PanelActions) {
+/** One part and its pins, with the signals already shown, so following a pin keeps the part open. */
+export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[], act: PanelActions, notice = '') {
   out.replaceChildren()
-  const h = el('h2', '', p.ref), b = el('button', '', 'Back'); b.onclick = act.back; h.append(b)
+  if (notice) out.append(el('p', 'm notice', notice))
+  const h = el('h2', '', p.ref), b = el('button', '', 'Back'); b.onclick = act.back; h.append(b); h.tabIndex = -1
   out.append(h, el('p', 'm', (p.val || 'No value listed') + ', ' + (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ', ' + p.pads.length + ' pins'))
-  for (const d of [...p.pads].sort((a, b) => natural(a.n, b.n)))
-    out.append(row('Pin ' + d.n, d.net < 0 ? 'not connected' : m.data.nets[d.net], () => {
-      if (d.net >= 0 && !sel.some(s => s.n === d.net)) act.toggle(d.net)
-      act.go(p, d)
-    }))
+  if (sel.length) {
+    const c = el('div', 'chips')
+    for (const s of sel) {
+      const k = el('span', 'chip'), x = el('button', '', '×')
+      x.setAttribute('aria-label', 'Remove ' + m.data.nets[s.n]); x.onclick = () => act.toggle(s.n)
+      k.append(swatch(s.c), m.data.nets[s.n], x); c.append(k)
+    }
+    out.append(c)
+  }
+  const colour = new Map(sel.map(s => [s.n, s.c]))
+  for (const d of [...p.pads].sort((a, b) => natural(a.n, b.n))) {
+    const c = colour.get(d.net)
+    out.append(row(c ? [swatch(c), 'Pin ' + d.n] : 'Pin ' + d.n, d.net < 0 ? 'not connected' : m.data.nets[d.net], () => act.pin(p, d)))
+  }
 }
 
 /** Where the board comes from and under what licence, with links. */
@@ -58,4 +77,18 @@ export function renderInfo(info: HTMLElement, b: BoardMeta) {
   info.replaceChildren(el('div', '', b.kind + '.'), src)
   if (b.schematic_url) info.append(link('Original schematics on AmigaWiki', b.schematic_url))
   if (b.note) info.append(el('div', '', b.note))
+}
+
+/** The boards table in the About dialog. */
+export function renderAbout(box: HTMLElement, boards: BoardMeta[]) {
+  const t = el('table'), hr = el('tr')
+  for (const x of ['Board', 'What it is', 'Source and licence']) hr.append(el('th', '', x))
+  t.append(hr)
+  for (const b of boards) {
+    const r = el('tr'), src = el('td')
+    src.append(link(b.credit, b.source_url), ' (', link(b.licence, b.licence_url), ')')
+    const what = el('td', '', b.kind); if (b.note) what.append(el('div', 'm', b.note))
+    r.append(el('td', '', b.name), what, src); t.append(r)
+  }
+  box.replaceChildren(t)
 }

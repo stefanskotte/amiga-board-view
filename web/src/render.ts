@@ -1,4 +1,4 @@
-import type { Box, Model, PadM } from './model'
+import type { Box, Model, PadM, PartM } from './model'
 import type { Viewport } from './view'
 
 /** Highlight colours, in the order new signals take them. */
@@ -11,7 +11,7 @@ export interface DrawState { layers: Layers; sel: Selected[]; hover: PadM | null
 
 type ByWidth = Record<string, Path2D>
 interface NetPaths { t: ByWidth[]; poly: [number, Path2D][] }
-interface Paths { tracks: ByWidth[]; pour: Path2D[]; via: Path2D; pads: Path2D[]; silk: Path2D[]; edge: Path2D; pad: Map<PadM, Path2D>; net: NetPaths[] }
+interface Paths { bySize: PartM[]; tracks: ByWidth[]; pour: Path2D[]; via: Path2D; pads: Path2D[]; silk: Path2D[]; edge: Path2D; pad: Map<PadM, Path2D>; net: NetPaths[] }
 
 const cache = new WeakMap<Model, Paths>()
 
@@ -21,7 +21,9 @@ function ring(p: Path2D, a: number[]) { p.moveTo(a[0], a[1]); for (let i = 2; i 
 export function paths(m: Model): Paths {
   const hit = cache.get(m); if (hit) return hit
   const d = m.data
+  const area = (o: PartM) => (o.bb[2] - o.bb[0]) * (o.bb[3] - o.bb[1])
   const P: Paths = {
+    bySize: [...m.parts].sort((a, b) => area(b) - area(a)),
     tracks: [{}, {}, {}, {}], pour: [0, 1, 2, 3].map(() => new Path2D()), via: new Path2D(),
     pads: [new Path2D(), new Path2D(), new Path2D()], silk: [new Path2D(), new Path2D()], edge: new Path2D(),
     pad: new Map(), net: d.nets.map(() => ({ t: [{}, {}, {}, {}], poly: [] })),
@@ -82,12 +84,17 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   }
   if (Ly.labels) {
     cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 3; cx.strokeStyle = '#0b0d10'
-    for (const o of m.parts) {
+    const taken: Box[] = []   // label boxes already drawn, in screen pixels: a label that would overlap one is skipped
+    for (const o of P.bySize) {
       const q = o.bb, w = (q[2] - q[0]) * k, h = (q[3] - q[1]) * k
       if (Math.max(w, h) < 26) continue
       const [x, y] = v.toScreen((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)
       if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue
-      if (o.side === side || o.th) { cx.font = '600 ' + Math.max(10, Math.min(15, Math.max(w, h) / 5)) + 'px system-ui'; cx.fillStyle = '#fff'; cx.strokeText(o.ref, x, y); cx.fillText(o.ref, x, y) }
+      if (o.side === side || o.th) {
+        const fs = Math.max(10, Math.min(15, Math.max(w, h) / 5)); cx.font = '600 ' + fs + 'px system-ui'
+        const hw = cx.measureText(o.ref).width / 2 + 2, hh = fs / 2 + 1, r: Box = [x - hw, y - hh, x + hw, y + hh]
+        if (!taken.some(t => t[0] < r[2] && r[0] < t[2] && t[1] < r[3] && r[1] < t[3])) { taken.push(r); cx.fillStyle = '#fff'; cx.strokeText(o.ref, x, y); cx.fillText(o.ref, x, y) }
+      }
       for (const d of o.pads) {
         const z = Math.min(d.w, d.h) * k
         if (z < 13 || !(d.L === 2 || d.L === side)) continue

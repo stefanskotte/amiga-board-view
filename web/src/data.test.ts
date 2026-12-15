@@ -35,4 +35,17 @@ describe('latestOnly', () => {
     expect(await a).toBe(STALE)
     expect(await b).toBe('second')
   })
+  it('turns an older load that fails after a newer one into STALE, not an error', async () => {
+    const latest = latestOnly<string>()
+    let fail!: (e: Error) => void
+    const a = latest(new Promise<string>((_, r) => { fail = r }))
+    const b = latest(Promise.resolve('second'))
+    fail(new Error('network'))
+    expect(await a).toBe(STALE)
+    expect(await b).toBe('second')
+  })
+  it('still reports a failure of the newest load', async () => {
+    const latest = latestOnly<string>()
+    await expect(latest(Promise.reject(new Error('network')))).rejects.toThrow('network')
+  })
 })

@@ -21,4 +21,12 @@ describe('search', () => {
     expect(r.signals.length).toBe(80); expect(r.signalCount).toBe(100); expect(r.more).toBe(true)
     expect(r.signals[1][0]).toBe('SIG1'); expect(r.signals[2][0]).toBe('SIG2')
   })
+  it('finds a 74-series part whatever its logic family', () => {
+    const vals = ['74FCT244T', '74LS244', 'MC74HCT244N', '74F245', 'SN74ALS244', '2444']
+    const parts: Part[] = vals.map((v, i) => ['U' + i, v, 0, [['1', 0, 0, 10, 10, 0, 0, 0, -1]], []])
+    const m = buildModel({ ...fixture, parts })
+    expect(search(m, '74F244').parts.map(p => p.val)).toEqual(['74FCT244T', '74LS244', 'MC74HCT244N', 'SN74ALS244'])
+    expect(search(m, '74244').parts.length).toBe(4)
+    expect(search(m, '245').parts.map(p => p.val)).toEqual(['74F245'])
+  })
 })

@@ -1,38 +1,59 @@
 import { STALE, latestOnly, loadBoard, loadIndex } from './data'
 import { hitPad, hitTrack } from './hit'
 import { buildModel, type Model, type PadM, type PartM } from './model'
-import { el, renderInfo, renderList, renderPart, type PanelActions } from './panel'
+import { el, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { COLOURS, paint, type DrawState } from './render'
 import type { BoardData, BoardMeta } from './types'
 import { formatHash, parseHash, type LinkState } from './url'
 import { Viewport } from './view'
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
-const cv = $<HTMLCanvasElement>('c'), cx = cv.getContext('2d')!, out = $('out'), search = $<HTMLInputElement>('s'), pick = $<HTMLSelectElement>('b'), tip = $('tip')
+const cv = $<HTMLCanvasElement>('c'), cx = cv.getContext('2d')!, out = $('out'), search = $<HTMLInputElement>('s'), pick = $<HTMLSelectElement>('b')
+const tip = $('tip'), clr = $<HTMLButtonElement>('clr'), statusLine = $('status'), info = $<HTMLDetailsElement>('info')
 const checked = (i: string) => $<HTMLInputElement>(i).checked
+const offline = !!globalThis.ABV_DATA
 
 const view = new Viewport()
 const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true }, sel: [], hover: null, flash: null }
 let boards: BoardMeta[] = [], meta: BoardMeta | null = null, model: Model | null = null
 let part: PartM | null = null, notice = '', loading = true, raf = 0
-const latest = latestOnly<BoardData>()
+const latest = latestOnly<BoardData>(), models = new Map<string, Model>()
+const say = (t: string) => { statusLine.textContent = t }
 
 // ---- drawing
 function draw() { if (!raf) raf = requestAnimationFrame(frame) }
 function frame() { raf = 0; if (model && paint(cx, model, view, st, devicePixelRatio || 1)) draw() }
 function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab') }; draw() }
 
-// ---- panel
-function list() { if (!model) return; part = null; renderList(out, model, search.value, st.sel, actions, notice); syncHash() }
-function showPart(p: PartM) { if (!model) return; part = p; renderPart(out, model, p, st.sel, actions); syncHash() }
+// ---- panel: the part view when a part is open, else search results or the chosen signals
+function render() {
+  if (!model || loading) return ''
+  let found = ''
+  if (part) renderPart(out, model, part, st.sel, actions, notice)
+  else found = renderList(out, model, search.value, st.sel, actions, notice)
+  clr.disabled = !st.sel.length
+  syncHash()
+  return found
+}
+/** Add a signal without touching the panel; a ninth drops the oldest. */
+function select(n: number) {
+  if (st.sel.some(s => s.n === n)) return
+  if (st.sel.length === COLOURS.length) st.sel.pop()
+  st.sel.unshift({ n, c: COLOURS.find(c => !st.sel.some(s => s.c === c))! })
+}
 function toggle(n: number) {
-  const i = st.sel.findIndex(s => s.n === n)
-  if (i >= 0) st.sel.splice(i, 1)
-  else { if (st.sel.length === COLOURS.length) st.sel.pop(); st.sel.unshift({ n, c: COLOURS.find(c => !st.sel.some(s => s.c === c))! }) }
-  notice = ''; search.value = ''; list(); draw()
+  if (!model || loading) return
+  const i = st.sel.findIndex(s => s.n === n), name = model.data.nets[n]
+  if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${model.nets[n].pins.length} pins.`) }
+  notice = ''; search.value = ''; render(); draw()
+}
+function showPart(p: PartM, focus = false) {
+  part = p; render()
+  say(`${p.ref}, ${p.val || 'value unknown'}, ${p.pads.length} pins.`)
+  if (focus) out.querySelector<HTMLElement>('h2')?.focus()
 }
 function setSide(s: 0 | 1) {
-  view.setSide(s); $('top').setAttribute('aria-pressed', String(!s)); $('bot').setAttribute('aria-pressed', String(!!s)); draw()
+  view.setSide(s); $('top').setAttribute('aria-pressed', String(!s)); $('bot').setAttribute('aria-pressed', String(!!s)); syncHash(); draw()
 }
 function fit() { if (model) { view.fit(model.box); draw() } }
 function go(o: PartM, d?: PadM) {
@@ -42,43 +63,83 @@ function go(o: PartM, d?: PadM) {
   st.flash = { q: d ? [d.x - d.w / 2, d.y - d.h / 2, d.x + d.w / 2, d.y + d.h / 2] : q, t: performance.now() }; draw()
 }
 const actions: PanelActions = {
-  go, toggle, openPart: showPart,
-  back: () => { search.value = ''; list() },
+  go, toggle,
+  openPart: p => showPart(p, true),
+  pin: (p, d) => { if (d.net >= 0 && !st.sel.some(s => s.n === d.net)) toggle(d.net); go(p, d) },
+  back: () => { part = null; notice = ''; search.value = ''; render() },
 }
 
-// ---- links in the address (#board=a4000&part=U152&signal=_KBRST)
+// ---- links in the address (#board=a4000&part=U152&signal=_KBRST&side=bottom)
 let written = ''
 function syncHash() {
-  if (!meta || !model) return
+  if (!meta || !model || loading) return
   const names = model.data.nets
-  written = formatHash({ board: meta.id, part: part?.ref, signals: [...st.sel].reverse().map(s => names[s.n]) })
+  written = formatHash({ board: meta.id, part: part?.ref, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side })
   if (location.hash !== written) history.replaceState(null, '', written)
 }
-function applyLink(l: LinkState) {
-  if (!model) return
-  const names = model.data.nets
-  for (const name of l.signals ?? []) { const i = names.indexOf(name); if (i >= 0 && !st.sel.some(s => s.n === i)) toggle(i) }
-  const p = l.part ? model.parts.find(o => o.ref === l.part) : undefined
-  if (p) { go(p); showPart(p) } else list()
+const lower = (s: string) => s.toLowerCase()
+const findBoard = (id: string) => boards.find(b => lower(b.id) === lower(id))
+function findNet(m: Model, name: string) {
+  const i = m.data.nets.indexOf(name); if (i >= 0) return i
+  const all = m.data.nets.flatMap((n, j) => lower(n) === lower(name) ? [j] : [])
+  return all.length === 1 ? all[0] : -1      // a case-insensitive match only when it is unambiguous
+}
+/** Show what a link points at. Unknown parts and signals are named, never guessed. */
+function applyLink(l: LinkState, notes: string[] = [], replace = false) {
+  if (!model || !meta || loading) return
+  if (replace) st.sel = []
+  for (const name of l.signals ?? []) { const i = findNet(model, name); if (i < 0) notes.push(`Signal ${name} not found on ${meta.name}.`); else select(i) }
+  let p: PartM | undefined
+  if (l.part) { p = model.parts.find(o => lower(o.ref) === lower(l.part!)); if (!p) notes.push(`Part ${l.part} not found on ${meta.name}.`) }
+  notice = notes.join(' ')
+  part = p ?? null
+  if (p) go(p)
+  if (l.side != null) setSide(l.side)
+  render(); draw()
+  if (notice) say(notice)
 }
 
 // ---- loading a board
 async function open(id: string, l: LinkState = {}) {
-  let m = boards.find(b => b.id === id)
-  notice = ''
-  if (!m) { m = boards[0]; notice = `Board ${id} not found; showing ${m.name}.` }
-  meta = m; pick.value = m.id; loading = true; tip.style.display = 'none'
-  out.replaceChildren(el('p', 'm', `Loading ${m.name}…`)); renderInfo($('info'), m)
+  const notes: string[] = []
+  let m = findBoard(id)
+  if (!m) { m = boards[0]; notes.push(`Board ${id} not found; showing ${m.name}.`); l = {} }   // never apply another board's part or signals
+  pick.value = m.id; loading = true; hideTip(); clr.disabled = true
+  out.replaceChildren(el('p', 'm', `Loading ${m.name}…`)); say(`Loading ${m.name}.`)
   let data: BoardData | typeof STALE
   try { data = await latest(loadBoard(m.id)) }
-  catch (e) { out.replaceChildren(el('p', 'm', `Could not load ${m.name}. ${(e as Error).message}. Check your connection and reload the page.`)); loading = false; return }
+  catch (e) {
+    loading = false
+    const why = `Could not load ${m.name} (${(e as Error).message}). Check your connection and try again.`
+    if (meta && model) { pick.value = meta.id; notice = why; render() }   // keep the board that is on screen, under its own name
+    else out.replaceChildren(el('p', 'm notice', why))
+    say(why); return
+  }
   if (data === STALE) return
-  model = buildModel(data); st.sel = []; st.hover = st.flash = null; search.value = ''; part = null
-  setSide(0); fit(); loading = false
-  applyLink(l)
+  meta = m; renderInfo($('infob'), m); $('kind').textContent = m.kind
+  model = models.get(m.id) ?? buildModel(data); models.set(m.id, model)
+  st.sel = []; st.hover = st.flash = null; search.value = ''; part = null; loading = false
+  fit(); say(`${m.name} loaded.`)
+  applyLink(l, notes)
 }
 
-// ---- input
+// ---- the pin card (hover with a mouse; a tap on touch, with a button to follow the signal)
+function hideTip() { tip.style.display = 'none'; tip.classList.remove('card') }
+function showTip(p: [number, number], h: PadM | null, net: number, card: boolean) {
+  if (!model) return
+  const name = net < 0 ? 'not connected' : model.data.nets[net]
+  if (h) { tip.replaceChildren(el('b', '', h.part.ref + ' pin ' + h.n), el('div', '', name)); if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h))) }
+  else tip.replaceChildren(el('b', '', name))
+  if (card && net >= 0) {
+    const on = st.sel.some(s => s.n === net), b = el('button', '', on ? 'Remove signal' : 'Follow signal')
+    b.onclick = () => { toggle(net); hideTip() }; tip.append(b)
+  }
+  tip.classList.toggle('card', card); tip.style.display = 'block'
+  tip.style.left = Math.max(6, Math.min(p[0] + 14, view.W - tip.offsetWidth - 6)) + 'px'
+  tip.style.top = Math.max(6, Math.min(p[1] + 14, view.H - tip.offsetHeight - 6)) + 'px'
+}
+
+// ---- input on the board
 const pt = new Map<number, [number, number]>(); let mv = 0, pd = 0
 const pos = (e: PointerEvent | WheelEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
 const zoom = (x: number, y: number, f: number) => { view.zoomAt(x, y, f); draw() }
@@ -87,48 +148,89 @@ cv.onpointermove = e => {
   if (!model || loading) return
   const p = pos(e), o = pt.get(e.pointerId)
   if (!o) {
+    if (tip.classList.contains('card')) return
     const h = hitPad(model, view, ...p)
     if (h !== st.hover) { st.hover = h; draw() }
-    if (h) {
-      tip.replaceChildren(el('b', '', h.part.ref + ' pin ' + h.n), el('div', '', h.net < 0 ? 'not connected' : model.data.nets[h.net]))
-      if (h.part.val) tip.append(el('div', 'm', h.part.val))
-      tip.style.display = 'block'
-      tip.style.left = Math.min(p[0] + 14, view.W - tip.offsetWidth - 6) + 'px'; tip.style.top = Math.min(p[1] + 14, view.H - tip.offsetHeight - 6) + 'px'
-    } else tip.style.display = 'none'
+    h ? showTip(p, h, h.net, false) : hideTip()
     return
   }
   pt.set(e.pointerId, p)
   if (pt.size === 2) { const [a, b] = [...pt.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) zoom((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pd); pd = d; mv = 99 }
-  else { mv += Math.abs(p[0] - o[0]) + Math.abs(p[1] - o[1]); if (mv > 4) { view.ox += p[0] - o[0]; view.oy += p[1] - o[1]; tip.style.display = 'none'; draw() } }
+  else { mv += Math.abs(p[0] - o[0]) + Math.abs(p[1] - o[1]); if (mv > 4) { view.ox += p[0] - o[0]; view.oy += p[1] - o[1]; hideTip(); draw() } }
 }
 cv.onpointerup = e => {
   if (pt.delete(e.pointerId) && mv <= 4 && !pt.size && model && !loading) {
-    const p = pos(e), h = hitPad(model, view, ...p, e.pointerType === 'touch' ? 12 : 4), n = h ? h.net : hitTrack(model, view, ...p)
-    if (n >= 0) toggle(n)
+    const p = pos(e), touch = e.pointerType === 'touch'
+    const h = hitPad(model, view, ...p, touch ? 12 : 4), n = h ? h.net : hitTrack(model, view, ...p)
+    if (touch) { if (h || n >= 0) { st.hover = h; showTip(p, h, n, true); draw() } else { hideTip(); if (st.hover) { st.hover = null; draw() } } }
+    else if (n >= 0) toggle(n)
   }
   pd = 0
 }
 cv.onpointercancel = e => { pt.delete(e.pointerId) }
-cv.onpointerleave = () => { tip.style.display = 'none'; if (st.hover) { st.hover = null; draw() } }
+cv.onpointerleave = e => { if (e.pointerType !== 'touch' && !tip.classList.contains('card')) hideTip(); if (e.pointerType !== 'touch' && st.hover) { st.hover = null; draw() } }
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom(...pos(e), Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))) }, { passive: false })
+
+// ---- keys
+const PAN = 80
+cv.addEventListener('keydown', e => {
+  const d: Record<string, [number, number]> = { ArrowLeft: [PAN, 0], ArrowRight: [-PAN, 0], ArrowUp: [0, PAN], ArrowDown: [0, -PAN] }
+  if (d[e.key]) { e.preventDefault(); view.ox += d[e.key][0]; view.oy += d[e.key][1]; draw() }
+})
 addEventListener('keydown', e => {
   const t = (e.target as HTMLElement).tagName
-  if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return
+  if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open) return
   if (e.key === 'f') setSide(view.side ? 0 : 1)
-  if (e.key === '0') fit()
-  if (e.key === '/') { e.preventDefault(); search.focus() }
+  else if (e.key === '0') fit()
+  else if (e.key === '+' || e.key === '=') zoom(view.W / 2, view.H / 2, 1.4)
+  else if (e.key === '-' || e.key === '_') zoom(view.W / 2, view.H / 2, 1 / 1.4)
+  else if (e.key === '/') { e.preventDefault(); search.focus() }
+  else if (e.key === 'Escape') { if (tip.classList.contains('card')) hideTip(); else if (part) actions.back() }
+})
+search.addEventListener('keydown', e => {
+  const first = out.querySelector<HTMLButtonElement>('.r')
+  if (e.key === 'Enter') { e.preventDefault(); first?.click() }
+  else if (e.key === 'ArrowDown' && first) { e.preventDefault(); first.focus() }
+  else if (e.key === 'Escape') { e.preventDefault(); search.value = ''; notice = ''; render() }
+})
+out.addEventListener('keydown', e => {
+  const rows = [...out.querySelectorAll<HTMLButtonElement>('.r')], i = rows.indexOf(document.activeElement as HTMLButtonElement)
+  if (i < 0) return
+  if (e.key === 'ArrowDown' && rows[i + 1]) { e.preventDefault(); rows[i + 1].focus() }
+  if (e.key === 'ArrowUp') { e.preventDefault(); (rows[i - 1] ?? search).focus() }
+  if (e.key === 'Escape') { e.preventDefault(); search.focus() }
 })
 addEventListener('hashchange', () => {
   if (location.hash === written) return
   const l = parseHash(location.hash)
-  if (l.board && l.board !== meta?.id) open(l.board, l); else applyLink(l)
+  if (loading || (l.board && findBoard(l.board)?.id !== meta?.id)) open(l.board ?? pick.value, l)
+  else applyLink(l, [], true)
 })
+
+// ---- header and buttons
 pick.onchange = () => open(pick.value)
 $('top').onclick = () => setSide(0); $('bot').onclick = () => setSide(1)
-$('fit').onclick = fit
-$('clr').onclick = () => { st.sel = []; search.value = ''; list(); draw() }
-search.oninput = () => { notice = ''; list() }
+$('zin').onclick = () => zoom(view.W / 2, view.H / 2, 1.4)
+$('zout').onclick = () => zoom(view.W / 2, view.H / 2, 1 / 1.4)
+$('zfit').onclick = fit
+clr.onclick = () => { st.sel = []; search.value = ''; notice = ''; render(); draw(); say('All signals cleared.') }
+search.oninput = () => { if (loading) return; notice = ''; part = null; const found = render(); if (found) say(found) }
 for (const i of ['oth', 'inn', 'pou', 'sil', 'lab']) $(i).onchange = readLayers
+const lay = $('lay'), laybtn = $('laybtn')
+laybtn.onclick = () => { const o = lay.classList.toggle('open'); laybtn.setAttribute('aria-expanded', String(o)) }
+addEventListener('pointerdown', e => {   // a click anywhere else closes the Layers menu
+  if (lay.classList.contains('open') && !lay.contains(e.target as Node) && e.target !== laybtn) { lay.classList.remove('open'); laybtn.setAttribute('aria-expanded', 'false') }
+})
+$('copy').onclick = async () => {
+  const b = $('copy')
+  try { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; say('Link copied.') }
+  catch { b.textContent = 'Copy from the address bar'; say('Could not copy; copy the link from the address bar.') }
+  setTimeout(() => { b.textContent = 'Copy link' }, 1800)
+}
+const about = $<HTMLDialogElement>('aboutd')
+$('about').onclick = () => about.showModal()
+if (offline) $('offp').remove()   // the offline file is already the offline file
+info.open = matchMedia('(min-width: 761px)').matches
 
 function size() {
   const r = $('v').getBoundingClientRect(), d = devicePixelRatio || 1
@@ -147,7 +249,10 @@ const hook = {
 loadIndex().then(async list => {
   boards = list
   for (const b of boards) pick.add(new Option(b.name, b.id))
+  renderAbout($('abb'), boards)
   const l = parseHash(location.hash)
   await open(l.board ?? boards[0].id, l)
-}).catch(e => out.replaceChildren(el('p', 'm', `Could not load the board list. ${(e as Error).message}.`)))
-  .finally(() => { hook.ready = true })
+}).catch(e => {
+  const hint = location.protocol === 'file:' ? ' This page needs a web server. To use the viewer from disk, open Amiga-Board-View.html instead.' : ' Check your connection and reload the page.'
+  out.replaceChildren(el('p', 'm notice', `Could not load the board list (${(e as Error).message}).${hint}`))
+}).finally(() => { hook.ready = true })

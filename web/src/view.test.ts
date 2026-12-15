@@ -29,7 +29,7 @@ describe('viewport', () => {
   })
   it('zoom stays within its limits', () => {
     const x = v(); x.fit([0, 0, 5000, 4000])
-    x.zoomAt(0, 0, 1e9); expect(x.k).toBe(3)
+    x.zoomAt(0, 0, 1e9); expect(x.k).toBe(1.5)
     x.zoomAt(0, 0, 1e-12); expect(x.k).toBe(0.005)
   })
 })

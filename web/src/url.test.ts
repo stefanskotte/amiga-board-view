@@ -19,4 +19,10 @@ describe('link state in the address', () => {
   it('formats nothing as an empty string', () => {
     expect(formatHash({})).toBe('')
   })
+  it('keeps the side: bottom is written, top is the default', () => {
+    expect(parseHash(formatHash({ board: 'a4000', side: 1 }))).toEqual({ board: 'a4000', side: 1 })
+    expect(formatHash({ board: 'a4000', side: 0 })).toBe('#board=a4000')
+    expect(parseHash('#side=top')).toEqual({ side: 0 })
+    expect(parseHash('#side=sideways')).toEqual({})
+  })
 })

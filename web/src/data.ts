@@ -25,7 +25,8 @@ export function latestOnly<T>() {
   let n = 0
   return async (p: Promise<T>): Promise<T | typeof STALE> => {
     const mine = ++n
-    const v = await p
+    let v: T
+    try { v = await p } catch (e) { if (mine !== n) return STALE; throw e }   // an older failure must not overwrite a newer choice
     return mine === n ? v : STALE
   }
 }

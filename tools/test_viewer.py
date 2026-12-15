@@ -26,10 +26,10 @@ else:
 print('testing', URL)
 
 fail, err = [], []
-def open_page(browser, hash=''):
-    g = browser.new_page(viewport={'width': 1400, 'height': 860})
+def open_page(browser, hash='', size=(1400, 860), **kw):
+    g = browser.new_page(viewport={'width': size[0], 'height': size[1]}, **kw)
     g.on('pageerror', lambda e: err.append(str(e)))
-    g.on('console', lambda m: err.append(m.text) if m.type == 'error' else None)
+    g.on('console', lambda m: err.append(m.text) if m.type == 'error' and 'net::ERR_FAILED' not in m.text else None)   # ERR_FAILED: the downloads the test aborts on purpose
     g.goto(URL.split('#')[0] + hash); g.wait_for_function('window.__abv && window.__abv.ready', timeout=30000)
     return g
 
@@ -67,6 +67,118 @@ with sync_playwright() as p:
     g.click('#s'); g.keyboard.type('f')
     check('typing f in search does not flip', g.get_attribute('#bot', 'aria-pressed') == 'false')
     g.close()
+
+    g.close()
+
+    # ---- links: fallbacks, unknowns, side, case
+    g = open_page(b, '#board=a3000&part=U152&signal=_KBRST')
+    o = g.inner_text('#out')
+    h = g.evaluate('location.hash')
+    check('a missing board does not apply its part or signals to the fallback board', 'Board a3000 not found' in o and 'signal=' not in h and 'part=' not in h and not g.evaluate('window.__abv.model() && document.querySelector("#out .chips, #out h2 .sw")'))
+    g.close()
+    g = open_page(b, '#board=a4000&part=U999&signal=NOPE')
+    o = g.inner_text('#out')
+    check('an unknown part and signal are named in a notice', 'Part U999 not found' in o and 'Signal NOPE not found' in o)
+    g.close()
+    g = open_page(b, '#board=A4000&part=u152&side=bottom')
+    check('board and part names in links ignore case', g.input_value('#b') == 'a4000' and g.inner_text('#out').startswith('U152'))
+    check('side=bottom in a link opens the bottom', g.get_attribute('#bot', 'aria-pressed') == 'true')
+
+    # ---- part view stays while following its pins
+    g.click('#out .r >> nth=0'); g.wait_for_timeout(100)
+    h = g.evaluate('location.hash')
+    check('clicking a pin keeps the part open and adds its signal', g.inner_text('#out').startswith('U152') and 'part=U152' in h and 'signal=' in h)
+    g.click('#bot')
+    check('the address keeps the side', 'side=bottom' in g.evaluate('location.hash'))
+    g.click('#b'); g.select_option('#b', 'a500p'); g.wait_for_function('window.__abv.model().data.id == "a500p"')
+    check('switching boards keeps the side', g.get_attribute('#bot', 'aria-pressed') == 'true')
+    g.close()
+
+    # ---- a pasted link replaces the selection
+    g = open_page(b, '#board=a4000&signal=A1&signal=A2')
+    g.evaluate("location.hash = '#board=a4000&signal=_KBRST'"); g.wait_for_timeout(200)
+    shown = g.eval_on_selector_all('#out h2 > span:nth-child(2)', 'e => e.map(x => x.textContent.split(" (")[0])')
+    check('a pasted link replaces the shown signals', shown == ['_KBRST'])
+
+    # ---- search: families, keyboard
+    g.fill('#s', '74F244')
+    check('74F244 finds the A4000 74FCT244T parts', '74FCT244T' in g.inner_text('#out'))
+    check('search results are announced', 'part' in g.inner_text('#status'))
+    g.fill('#s', 'U152'); g.press('#s', 'Enter'); g.wait_for_timeout(100)
+    check('Enter opens the top result', g.inner_text('#out').startswith('U152'))
+    g.fill('#s', 'U15'); g.press('#s', 'ArrowDown')
+    check('ArrowDown moves into the results', g.evaluate("document.activeElement.classList.contains('r')"))
+    g.focus('#s'); g.keyboard.press('Escape')
+    check('Escape clears the search', g.input_value('#s') == '')
+    g.evaluate('window.__abv.fit()'); k0 = g.evaluate('window.__abv.view().k')
+    g.focus('#c'); g.keyboard.press('+'); k1 = g.evaluate('window.__abv.view().k')
+    ox0 = g.evaluate('window.__abv.view().ox'); g.keyboard.press('ArrowLeft'); ox1 = g.evaluate('window.__abv.view().ox')
+    g.keyboard.press('0'); k2 = g.evaluate('window.__abv.view().k')
+    check('the board takes keys: + zooms, arrows pan, 0 fits', k1 > k0 and ox1 != ox0 and abs(k2 - k0) < 1e-9)
+    g.keyboard.press('/')
+    check('/ goes to search', g.evaluate("document.activeElement.id") == 's')
+
+    # ---- controls
+    g.click('#clr')
+    check('Clear signals is disabled when nothing is shown', g.is_disabled('#clr') and 'Clear signals' in g.inner_text('#clr'))
+    k0 = g.evaluate('window.__abv.view().k'); g.click('#zin'); k1 = g.evaluate('window.__abv.view().k'); g.click('#zfit')
+    check('on-screen zoom buttons work', k1 > k0 and g.locator('#zout').count() == 1)
+    g.click('#about')
+    d = g.inner_text('#aboutd')
+    check('About names every board and how to report an error', all(n in d for n in ('A4000', 'A500+', 'A2000')) and g.locator('#aboutd a[href*="issues"]').count() >= 1)
+    offline = URL.startswith('file:')
+    check('About offers the offline file on the site only', (g.locator('#aboutd a[href="Amiga-Board-View.html"]').count() == 1) != offline)
+    g.keyboard.press('Escape')
+    check('a Copy link button is there', g.locator('#copy').count() == 1)
+    g.fill('#s', '_KBRST'); g.click('#out .r >> nth=0'); g.wait_for_timeout(100)
+    check('signal rows say which side each pin is on', any(w in g.inner_text('#out') for w in ('top', 'bottom', 'through-hole')))
+    g.close()
+
+    # ---- touch: first tap shows the pin, the button follows it
+    g = open_page(b, '#board=a4000', size=(820, 1180), has_touch=True, is_mobile=True)
+    pos = g.evaluate("""() => { const a = window.__abv, m = a.model(), v = a.view(), d = m.parts.find(p => p.ref == 'U152').pads[0];
+      v.k = .6; v.ox = v.W / 2 - d.x * v.k * v.sx; v.oy = v.H / 2 - d.y * v.k; a.redraw(); const r = document.getElementById('c').getBoundingClientRect();
+      return [r.left + v.W / 2, r.top + v.H / 2] }""")
+    g.touchscreen.tap(*pos); g.wait_for_timeout(150)
+    check('a tap shows the pin card without following the signal', g.is_visible('#tip') and 'U152' in g.inner_text('#tip') and not g.evaluate("location.hash.includes('signal=')"))
+    g.click('#tip button'); g.wait_for_timeout(100)
+    check('the card button follows the signal', g.evaluate("location.hash.includes('signal=')"))
+    g.close()
+
+    # ---- phone: the board gets the room
+    g = open_page(b, '#board=a4000', size=(390, 844), has_touch=True, is_mobile=True)
+    hh = g.evaluate("document.querySelector('header').getBoundingClientRect().height")
+    check(f'phone header is compact ({hh:.0f}px)', hh <= 100 and not g.is_visible('#lay'))
+    g.click('#laybtn')
+    check('the Layers button shows the layer switches', g.is_visible('#lay'))
+    g.close()
+
+    # ---- loading: slow and failed downloads (site only; the offline file never downloads)
+    if not offline:
+        held = []
+        g = open_page(b, '#board=a4000')
+        g.route('**/data/a2000.json', held.append)            # hold the download until released below
+        g.select_option('#b', 'a2000'); g.fill('#s', 'U1'); g.wait_for_timeout(100)
+        check('typing while a board loads does not show the old board', 'Loading' in g.inner_text('#out'))
+        held.pop().continue_()
+        g.wait_for_function('window.__abv.model().data.id == "a2000"', timeout=10000); g.wait_for_timeout(100)
+        check('the new board arrives with its own link', 'board=a2000' in g.evaluate('location.hash'))
+        g.close()
+
+        g = open_page(b, '#board=a4000')
+        g.route('**/data/a2000.json', lambda r: r.abort())
+        g.select_option('#b', 'a2000'); g.wait_for_timeout(500)
+        st = g.evaluate("[window.__abv.model().data.id, document.getElementById('b').value, location.hash]")
+        check('a failed download keeps the board you had, named as such', st[0] == 'a4000' and st[1] == 'a4000' and 'board=a4000' in st[2] and 'Could not load' in g.inner_text('#out'))
+        g.close()
+
+        g = open_page(b, '#board=a4000')
+        g.route('**/data/a2000.json', held.append)
+        g.select_option('#b', 'a2000'); g.wait_for_timeout(100); g.select_option('#b', 'a500p')
+        g.wait_for_function('window.__abv.model().data.id == "a500p"', timeout=10000)
+        held.pop().abort(); g.wait_for_timeout(300)
+        check('an older failed download does not overwrite a newer board', g.evaluate('window.__abv.model().data.id') == 'a500p' and 'Could not load' not in g.inner_text('#out'))
+        g.close()
 
     g = open_page(b, '#board=a2000')
     check('#board=a2000 opens the A2000', g.input_value('#b') == 'a2000')

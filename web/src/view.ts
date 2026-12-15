@@ -1,5 +1,8 @@
 import type { Box } from './model'
 
+/** Closest zoom: 1.5 px per 0.01 mm, so a 0.5 mm pin pitch is 75 px. Further in shows only blank copper. */
+export const MAX_ZOOM = 1.5
+
 /** Screen <-> board transform. The bottom side is drawn mirrored, as if the board were turned over. */
 export class Viewport {
   k = 1; ox = 0; oy = 0; side: 0 | 1 = 0; W = 0; H = 0
@@ -13,7 +16,7 @@ export class Viewport {
     this.oy = this.H / 2 - (q[1] + q[3]) / 2 * this.k
   }
   zoomAt(X: number, Y: number, f: number) {
-    const n = Math.max(0.005, Math.min(3, this.k * f)); f = n / this.k
+    const n = Math.max(0.005, Math.min(MAX_ZOOM, this.k * f)); f = n / this.k
     this.ox = X - (X - this.ox) * f; this.oy = Y - (Y - this.oy) * f; this.k = n
   }
   setSide(s: 0 | 1) {
