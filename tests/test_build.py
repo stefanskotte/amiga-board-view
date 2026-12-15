@@ -1,19 +1,38 @@
 import json, os, subprocess, sys, pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, 'dist')
+read = lambda f: open(os.path.join(D, f), encoding='utf8').read()
 
 @pytest.fixture(scope='module', autouse=True)
 def built():
     if not os.path.exists(os.path.join(ROOT, 'build', 'boards.json')): pytest.skip('run tools/convert.py first')
     subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'build.py')], check=True, capture_output=True)
 
-def test_site_and_download_are_the_same_file():
-    a = open(os.path.join(D, 'index.html'), 'rb').read()
-    assert a == open(os.path.join(D, 'Amiga-Board-View.html'), 'rb').read()
+def ids():
+    return [b['id'] for b in json.load(open(os.path.join(D, 'data', 'index.json')))]
+
+def test_site_has_per_board_data():
+    assert ids() == ['a4000', 'a500p', 'a2000']
+    for f in ['index.html', 'Amiga-Board-View.html', 'vercel.json'] + [f'data/{i}.json' for i in ids()]:
+        assert os.path.isfile(os.path.join(D, f)), f
+
+def test_index_html_has_no_embedded_data():
+    h = read('index.html')
+    assert 'ABV_DATA=' not in h and len(h.encode()) < 300_000
+
+def test_offline_file_embeds_every_board():
+    h = read('Amiga-Board-View.html')
+    head, _, rest = h.partition('<script>window.ABV_DATA=')
+    assert rest, 'no embedded data'
+    assert '<script' not in head, 'data must come before the app script'
+    data = json.loads(rest.partition(';</script>')[0].replace('<\\/', '</'))
+    assert [b['id'] for b in data['index']] == ids() and sorted(data['boards']) == sorted(ids())
+    assert '</script' not in rest.partition(';</script>')[0]
 
 def test_named_amiga_board_view():
-    h = open(os.path.join(D, 'index.html'), encoding='utf8').read()
-    assert '<title>Amiga Board View</title>' in h and '<h1>Amiga Board View</h1>' in h and 'Board Tracer' not in h
+    for f in ('index.html', 'Amiga-Board-View.html'):
+        h = read(f)
+        assert '<title>Amiga Board View</title>' in h and '<h1>Amiga Board View</h1>' in h and 'Board Tracer' not in h
 
 def test_vercel_config_pins_frankfurt():
     assert json.load(open(os.path.join(D, 'vercel.json'))) == {'regions': ['fra1']}

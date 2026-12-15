@@ -12,7 +12,7 @@ Chris's farewell notice says the raw board data was never meant to be public and
 - Milestone 1 (foundation) done on 15 December 2026. Next: milestone 2, the new viewer at parity (see `docs/superpowers/specs/2026-12-15-amiga-board-explorer-design.md`, section 10).
 
 ## State
-Working: `dist/index.html` (also saved as `dist/Amiga-Board-View.html` for offline use), with three boards. Each board is described by `boards/<id>/board.yaml`.
+Working: the site (`dist/index.html`, which loads `dist/data/<id>.json` per board) and the offline file `dist/Amiga-Board-View.html` (every board embedded), with three boards. The viewer is a Vite + TypeScript app in `web/src/`: pure logic (`model`, `view`, `hit`, `search`, `url`, `data`) with unit tests, plus `render`, `panel` and `main`. Each board is described by `boards/<id>/board.yaml`.
 
 | id | Board | Source in `sources/` | Licence |
 |---|---|---|---|
@@ -22,7 +22,7 @@ Working: `dist/index.html` (also saved as `dist/Amiga-Board-View.html` for offli
 
 Licences differ per board. The site and the offline file are aggregates: each board keeps its own licence and notice, and no board's data is relicensed. The code is GPL-3.0-or-later.
 
-Viewer: pan, zoom, pinch, top/bottom flip, layer toggles, search by part, value or signal, up to 8 highlighted signals with pin lists. Keys: `f` flips, `0` fits, `/` searches.
+Viewer: pan, zoom, pinch, top/bottom flip, layer toggles, search by part, value or signal, up to 8 highlighted signals with pin lists. Keys: `f` flips, `0` fits, `/` searches. Links: `#board=…&part=…&signal=…`, kept up to date in the address. Licence and source are links.
 
 ## What was checked
 - `convert.py` checks that track ends lying inside a pad carry that pad's net. Matches / mismatches: a4000 8968 / 2, a500p 3747 / 4, a2000 6052 / 0. It fails if mismatches rise above these.
@@ -39,7 +39,7 @@ Viewer: pan, zoom, pinch, top/bottom flip, layer toggles, search by part, value 
 - The A4000 KiCad file has 744 pads of size 0.001 mm and puts every SMD pad on the top side. `fix` in `convert.py` corrects size and side from scratje_a4000.
 - Footprints without pads are dropped (7, 3 and 0).
 
-## Data format (`build/boards.json`)
+## Data format (`build/boards.json`; per board in `dist/data/<id>.json`, typed in `web/src/types.ts`)
 An array of boards. Coordinates are integers in 0.01 mm with y pointing down. Layers: 0 top, 1 bottom, 2 and 3 inner.
 - `nets`: names; everything else uses the index, -1 for none
 - `tracks`: `[net, top, bottom, in1, in2]`, each layer a flat list of `x1,y1,x2,y2,width`
@@ -48,7 +48,7 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 - `parts`: `[ref, value, side, pads, outlines]`; pad = `[pin, x, y, w, h, angle, shape (0 rect, 1 round/oval), layer (0, 1, or 2 = through-hole), net]`. Note that layer 2 means through-hole for pads but inner 1 for tracks.
 - `outline`: board edge, lists of `x,y,...`
 
-`build.py` adds `sch` and `note` from each board's manifest. Board order comes from the manifest's `order` field.
+`tools/export_data.py` splits it into `data/<id>.json` (`format: 1`) and `data/index.json` (name, kind, credit, licence with link, source link, schematic link, note), in the manifest's `order`. `tools/make_offline.py` embeds both in the offline file as `window.ABV_DATA`. A new licence needs a link in `tools/licences.py`.
 
 ## Next steps
 1. **A1200**, through the ReAmiga 1200 layout (Sprint-Layout file, needs the `.lay6` reader planned in milestone 7).

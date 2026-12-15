@@ -20,7 +20,7 @@ Each board is described in `boards/<id>/board.yaml`: its sources pinned to an ex
 
 ## Licences
 
-- **Code** (everything in `tools/`, `viewer/` and `tests/`): GPL-3.0-or-later, see `LICENSE`.
+- **Code** (everything in `tools/`, `web/` and `tests/`): GPL-3.0-or-later, see `LICENSE`.
 - **Board data** keeps the licence of the source it comes from, listed per board above and in each `board.yaml`. The site and the offline file combine boards side by side. No board's data is relicensed.
 - The site is free and non-commercial, as some of the sources require.
 
@@ -28,16 +28,20 @@ Thanks to Acill, scratje, SukkoPera, rhaamo and amigawiki.org for opening up the
 
 ## Use it offline
 
-The whole viewer, data included, is one HTML file. Save the page from your browser (File → Save Page As), or build it yourself (below) and use `dist/Amiga-Board-View.html`. It works from your disk with no network, handy at the bench.
+The site loads one board at a time. For the bench there is also one HTML file with every board inside: build it yourself (below) and use `dist/Amiga-Board-View.html`. It works from your disk with no network.
+
+Links can point at a board, a part and signals, for example `#board=a4000&part=U152&signal=_KBRST`. The address updates as you click, so you can copy it to share what you see.
 
 ## Build it yourself
 
 ```
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # once
+npm --prefix web ci                        # once; needs Node 24
 .venv/bin/python tools/fetch_sources.py    # board sources at their pinned versions
 .venv/bin/python tools/convert.py          # -> build/boards.json, checks tracks against nets
-.venv/bin/python tools/build.py            # -> dist/index.html
-.venv/bin/pytest tests && .venv/bin/python tools/test_viewer.py   # needs Google Chrome
+.venv/bin/python tools/build.py            # -> dist/ (the site, data/, and the offline file)
+.venv/bin/pytest tests && npm --prefix web test
+.venv/bin/python tools/test_viewer.py      # offline file; add --serve for the site. Needs Google Chrome
 ```
 
 ## Add a board

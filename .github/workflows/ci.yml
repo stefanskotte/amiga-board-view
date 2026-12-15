@@ -18,12 +18,20 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - name: Cache board sources
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         with:
           path: sources
           key: sources-${{ hashFiles('boards/*/board.yaml') }}
       - run: pip install -r requirements.txt
+      - run: npm --prefix web ci
+      - name: Viewer unit tests (TypeScript)
+        run: npm --prefix web test
       - name: Fetch board sources at their pinned commits
         run: python tools/fetch_sources.py
       - name: No private details in tracked files
@@ -33,7 +41,7 @@ jobs:
       - run: python tools/build.py
       - run: pytest tests -v
       # Uses the Google Chrome that GitHub's Ubuntu runners already have.
-      - name: Every pad click finds its own signal (file:// and http)
+      - name: Every pad click finds its own signal (offline file from file://, and the site over http)
         run: |
           python tools/test_viewer.py
           python tools/test_viewer.py --serve

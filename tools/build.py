@@ -1,13 +1,14 @@
-"""Embed build/boards.json in viewer/shell.html and write the single-file viewer to dist/."""
-import json,os,sys
-R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,R+'/tools')
-from manifest import load_boards
-B=json.load(open(R+'/build/boards.json',encoding='utf8')); M={m['id']:m for m in load_boards(R)}
-for b in B:
-    m=M[b['id']]; b['sch']=m.get('schematic_url')
-    if 'note' in m: b['note']=m['note']
-h=open(R+'/viewer/shell.html',encoding='utf8').read().replace('/*DATA*/',json.dumps(B,separators=(',',':'),ensure_ascii=False).replace('</','<\\/'))
-os.makedirs(R+'/dist',exist_ok=True)
-for f in ('index.html','Amiga-Board-View.html'): open(R+'/dist/'+f,'w',encoding='utf8').write(h)   # the site, and the same file to download for offline use
-open(R+'/dist/vercel.json','w').write(json.dumps({'regions':['fra1']}))
-print(len(h)/1e6)
+"""Build the site and the offline file into dist/.
+Needs build/boards.json (tools/convert.py) and the web app's packages (npm --prefix web ci, once)."""
+import json, os, subprocess, sys
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, R + '/tools')
+from export_data import export
+from make_offline import make_offline
+
+data = os.path.join(R, 'web', 'public', 'data')
+export(R, data)                                                               # one file per board, plus data/index.json
+subprocess.run(['npm', '--prefix', os.path.join(R, 'web'), 'run', 'build'], check=True)   # dist/index.html, copies data/ beside it
+dist = os.path.join(R, 'dist')
+off = make_offline(dist, data)                                                # dist/Amiga-Board-View.html
+with open(os.path.join(dist, 'vercel.json'), 'w') as f: f.write(json.dumps({'regions': ['fra1']}))
+print('site', os.path.getsize(os.path.join(dist, 'index.html')) // 1000, 'kB; offline file', round(os.path.getsize(off) / 1e6, 1), 'MB')

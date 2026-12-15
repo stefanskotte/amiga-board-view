@@ -5,12 +5,14 @@ Open Amiga motherboard explorer for repairers and makers of new boards: free to 
 ## Commands
 ```
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # once
+npm --prefix web ci                    # once; Node 24
 .venv/bin/python tools/fetch_sources.py # fetch pinned board sources (skips ones present)
 .venv/bin/python tools/convert.py      # sources/ -> build/boards.json, checks tracks against nets
-.venv/bin/python tools/build.py        # -> dist/index.html and dist/Amiga-Board-View.html
-.venv/bin/python tools/test_viewer.py  # needs Google Chrome installed
+.venv/bin/python tools/build.py        # -> dist/: index.html + data/ (site), Amiga-Board-View.html (offline)
+npm --prefix web test                  # viewer unit tests
+.venv/bin/python tools/test_viewer.py  # offline file from file://; --serve for the site. Needs Google Chrome
 ```
-Edit `viewer/shell.html`, never `dist/`. Each board is `boards/<id>/board.yaml`. Before committing: `.venv/bin/python tools/check_public.py` and `.venv/bin/pytest tests`.
+The viewer is the TypeScript app in `web/`. Edit `web/`, never `dist/`. Each board is `boards/<id>/board.yaml`. Before committing: `.venv/bin/python tools/check_public.py` and `.venv/bin/pytest tests`.
 
 ## Constraints
 - Board data comes from openly licensed projects, schematics, scans or measurements. It does not come from amigapcb.org, beavertail.co.uk or other PCB Explorer clones (reasons in `HANDOFF.md`).
