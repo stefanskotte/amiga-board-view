@@ -10,3 +10,4 @@ private/
 *.rar
 .superpowers/
 web/public/data/
+web/node_modules/

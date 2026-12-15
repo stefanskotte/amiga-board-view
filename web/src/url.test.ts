@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest'
+import { formatHash, parseHash } from './url'
+
+describe('link state in the address', () => {
+  it('round-trips board, part and signals', () => {
+    const s = { board: 'a4000', part: 'U152', signals: ['_KBRST', 'A(31:0)'] }
+    expect(parseHash(formatHash(s))).toEqual(s)
+  })
+  it('reads an empty hash as nothing', () => {
+    expect(parseHash('')).toEqual({})
+    expect(parseHash('#')).toEqual({})
+  })
+  it('keeps an unknown board id for main to check', () => {
+    expect(parseHash('#board=a3000')).toEqual({ board: 'a3000' })
+  })
+  it('ignores unknown keys', () => {
+    expect(parseHash('#board=a2000&zoom=3')).toEqual({ board: 'a2000' })
+  })
+  it('formats nothing as an empty string', () => {
+    expect(formatHash({})).toBe('')
+  })
+})

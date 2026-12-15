@@ -1,0 +1,35 @@
+/** Board data as written by tools/export_data.py. Coordinates are integers in 0.01 mm, y down. */
+export type Pad = [pin: string, x: number, y: number, w: number, h: number, angle: number, shape: 0 | 1, layer: 0 | 1 | 2, net: number]
+export type Part = [ref: string, value: string, side: 0 | 1, pads: Pad[], outlines: number[][]]
+/** Per net: [net, top, bottom, inner1, inner2], each layer a flat list of x1,y1,x2,y2,width. */
+export type Track = [number, number[], number[], number[], number[]]
+export type Via = [x: number, y: number, diameter: number, net: number]
+export type Poly = [layer: number, net: number, points: number[]]
+
+export interface BoardData {
+  format: 1
+  id: string
+  nets: string[]
+  tracks: Track[]
+  vias: Via[]
+  polys: Poly[]
+  parts: Part[]
+  outline: number[][]
+}
+
+export interface BoardMeta {
+  id: string
+  name: string
+  kind: string
+  credit: string
+  licence: string
+  licence_url: string
+  source_url: string
+  schematic_url: string | null
+  note: string | null
+  bytes: number
+}
+
+/** Present only in the offline file: every board embedded, so nothing is fetched. */
+export interface Embedded { index: BoardMeta[]; boards: Record<string, BoardData> }
+declare global { var ABV_DATA: Embedded | undefined }
