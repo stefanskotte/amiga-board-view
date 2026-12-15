@@ -5,6 +5,12 @@ amigapcb.org (Amiga PCB Explorer by Chris / Scrat) was retired on 15 December 20
 
 Chris's farewell notice says the raw board data was never meant to be public and asks people to respect that. So nothing here was taken from his site, from beavertail.co.uk or from github.com/benur75/Amiga-PCB-explorer-Custom. One source, scratje/a4000, does originate from amigapcb.org, but its README says it was released under GPL v3 or later.
 
+## Live
+- Site: https://amiga-board-view.vercel.app (Vercel team "Stefan Skotte's projects", project `amiga-board-view`).
+- Repo: https://github.com/stefanskotte/amiga-board-view (public, GPL-3.0-or-later code).
+- Deploys: GitHub Actions (`.github/workflows/ci.yml`) fetches the pinned sources, converts, builds and runs every check. Pushes to `main` go to production; pull requests from this repo get a preview link as a comment. Fork pull requests are checked but not deployed. Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
+- Milestone 1 (foundation) done on 15 December 2026. Next: milestone 2, the new viewer at parity (see `docs/superpowers/specs/2026-12-15-amiga-board-explorer-design.md`, section 10).
+
 ## State
 Working: `dist/index.html` (also saved as `dist/Amiga-Board-View.html` for offline use), with three boards. Each board is described by `boards/<id>/board.yaml`.
 
