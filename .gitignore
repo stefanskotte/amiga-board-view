@@ -9,3 +9,4 @@ private/
 *.exe
 *.rar
 .superpowers/
+web/public/data/
