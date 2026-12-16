@@ -26,3 +26,25 @@ export class Viewport {
     this.ox = this.W / 2 - x * this.k * this.sx
   }
 }
+
+/** Turns wheel events into zoom. A mouse notch is eased over a few frames so it doesn't jump;
+ *  trackpad scrolling and pinch (many small events, or ctrl) are already smooth and pass straight through. */
+export class WheelZoom {
+  private q = 0; private x = 0; private y = 0
+  /** Returns a factor to apply now, or null when the step was queued for step(). */
+  add(x: number, y: number, dy: number, mode: number, ctrl: boolean, H: number): number | null {
+    const px = dy * (mode === 1 ? 33 : mode === 2 ? H : 1)   // Firefox: 3 lines a notch, about 100 px as in Chrome
+    const l = -px * (ctrl ? 0.01 : 0.0016)
+    if (ctrl || (mode === 0 && Math.abs(dy) < 40)) return Math.exp(l)
+    this.q += l; this.x = x; this.y = y
+    return null
+  }
+  /** The part of the queued zoom due after dt ms, as [x, y, factor]; null when there is none left. */
+  step(dt: number): [number, number, number] | null {
+    if (!this.q) return null
+    let a = this.q * (1 - Math.exp(-dt / 40))
+    if (Math.abs(this.q - a) < 1e-3) a = this.q
+    this.q -= a
+    return [this.x, this.y, Math.exp(a)]
+  }
+}

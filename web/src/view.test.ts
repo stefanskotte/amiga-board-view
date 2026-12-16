@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Viewport } from './view'
+import { Viewport, WheelZoom } from './view'
 
 const v = () => { const x = new Viewport(); x.W = 800; x.H = 600; return x }
 
@@ -31,5 +31,30 @@ describe('viewport', () => {
     const x = v(); x.fit([0, 0, 5000, 4000])
     x.zoomAt(0, 0, 1e9); expect(x.k).toBe(1.5)
     x.zoomAt(0, 0, 1e-12); expect(x.k).toBe(0.005)
+  })
+})
+
+describe('wheel zoom', () => {
+  const run = (w: WheelZoom) => { let f = 1, n = 0, r; while ((r = w.step(16))) { f *= r[2]; n++; expect(r.slice(0, 2)).toEqual([10, 20]) } return [f, n] }
+  it('eases one mouse notch over several frames to the full step', () => {
+    const w = new WheelZoom()
+    expect(w.add(10, 20, 100, 0, false, 600)).toBeNull()
+    const [f, n] = run(w)
+    expect(f).toBeCloseTo(Math.exp(-0.16), 6); expect(n).toBeGreaterThan(3); expect(n).toBeLessThan(40)
+    expect(w.step(16)).toBeNull()
+  })
+  it('adds notches that arrive while easing', () => {
+    const w = new WheelZoom(); w.add(10, 20, -100, 0, false, 600); const first = w.step(16)![2]; w.add(10, 20, -100, 0, false, 600)
+    expect(first * run(w)[0]).toBeCloseTo(Math.exp(0.32), 6)
+  })
+  it('passes trackpad scrolling and pinch straight through', () => {
+    const w = new WheelZoom()
+    expect(w.add(0, 0, 4, 0, false, 600)).toBeCloseTo(Math.exp(-0.0064))
+    expect(w.add(0, 0, 3, 0, true, 600)).toBeCloseTo(Math.exp(-0.03))
+    expect(w.step(16)).toBeNull()
+  })
+  it('scales line and page units to pixels', () => {
+    const a = new WheelZoom(); a.add(10, 20, 3, 1, false, 600); expect(run(a)[0]).toBeCloseTo(Math.exp(-0.0016 * 99), 6)
+    const b = new WheelZoom(); b.add(10, 20, 1, 2, false, 600); expect(run(b)[0]).toBeCloseTo(Math.exp(-0.0016 * 600), 6)
   })
 })

@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+import { fixture } from './fixture'
+import { buildModel } from './model'
+import { centre, hitLine, star, weight } from './star'
+import type { BoardData, Pad } from './types'
+import { Viewport } from './view'
+
+const pad = (n: string, x: number, y: number, net: number, L: 0 | 1 | 2 = 0): Pad => [n, x, y, 100, 100, 0, 0, L, net]
+// nets: 0 GND (power), 1 A1, 2 B2, 3 C3
+const board: BoardData = {
+  ...fixture, nets: ['GND', 'A1', 'B2', 'C3'], power: [0],
+  parts: [
+    ['U1', '74F74', 0, [pad('1', 1000, 1000, 1), pad('2', 1200, 1000, 2), pad('3', 1400, 1000, 0), pad('4', 1600, 1000, -1), pad('5', 1800, 1000, 1)], []],
+    ['U2', 'Gary', 0, [pad('1', 3000, 1000, 1), pad('2', 3200, 1000, 2)], []],
+    ['U10', '74F245', 1, [pad('1', 1000, 3000, 1, 1)], []],
+    ['R5', '10K', 0, [pad('1', 4000, 3000, 0), pad('2', 4200, 3000, 3)], []],
+    ['C1', '100nF', 0, [pad('1', 2000, 3000, 0), pad('2', 2200, 3000, 0)], []],
+  ],
+}
+const m = buildModel(board)
+const P = (r: string) => m.parts.find(p => p.ref === r)!
+const power = new Set(board.power)
+const summary = (s: ReturnType<typeof star>) => s.dests.map(d => d.part.ref + ':' + d.nets.map(n => board.nets[n]).join(','))
+
+describe('star view', () => {
+  it('links every part that shares a signal, most shared first, power left out and named', () => {
+    const s = star(m, P('U1'), { power, withPower: false })
+    expect(summary(s)).toEqual(['U2:A1,B2', 'U10:A1'])
+    expect(s.left).toEqual([0])
+    expect(s.unconnected).toBe(1)
+  })
+  it('includes power and ground when asked, ties in natural order', () => {
+    const s = star(m, P('U1'), { power, withPower: true })
+    expect(summary(s)).toEqual(['U2:A1,B2', 'C1:GND', 'R5:GND', 'U10:A1'])
+    expect(s.left).toEqual([])
+  })
+  it('a chosen pin narrows the star to its signal, even a power pin', () => {
+    expect(summary(star(m, P('U1'), { power, withPower: false, pin: P('U1').pads[1] }))).toEqual(['U2:B2'])
+    const g = star(m, P('U1'), { power, withPower: false, pin: P('U1').pads[2] })
+    expect(summary(g)).toEqual(['C1:GND', 'R5:GND']); expect(g.left).toEqual([])
+    const nc = star(m, P('U1'), { power, withPower: false, pin: P('U1').pads[3] })
+    expect(nc.dests).toEqual([]); expect(nc.unconnected).toBe(1)
+  })
+  it('a part with only power pins has no lines and says what was left out', () => {
+    const s = star(m, P('C1'), { power, withPower: false })
+    expect(s.dests).toEqual([]); expect(s.left).toEqual([0]); expect(s.unconnected).toBe(0)
+  })
+  it('a pin of another part is ignored', () => {
+    expect(summary(star(m, P('U1'), { power, withPower: false, pin: P('U2').pads[0] }))).toEqual(['U2:A1,B2', 'U10:A1'])
+  })
+  it('works without a power list', () => {
+    const m2 = buildModel({ ...board, power: undefined })
+    expect(summary(star(m2, m2.parts[0], { power: new Set(), withPower: false }))).toEqual(['U2:A1,B2', 'C1:GND', 'R5:GND', 'U10:A1'])
+  })
+  it('line weight grows with shared signals and is capped', () => {
+    expect(weight(1)).toBe(1.5)
+    expect(weight(4)).toBeGreaterThan(weight(2))
+    expect(weight(1000)).toBe(8)
+  })
+  it('finds the line under the cursor', () => {
+    const v = new Viewport(); v.W = 800; v.H = 600; v.fit(m.box)
+    const s = star(m, P('U1'), { power, withPower: false })
+    const a = v.toScreen(...centre(P('U1'))), b = v.toScreen(...centre(P('U2')))
+    expect(hitLine(s, P('U1'), v, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 3)?.part.ref).toBe('U2')
+    expect(hitLine(s, P('U1'), v, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 40)).toBeNull()
+  })
+})

@@ -25,4 +25,9 @@ describe('link state in the address', () => {
     expect(parseHash('#side=top')).toEqual({ side: 0 })
     expect(parseHash('#side=sideways')).toEqual({})
   })
+  it('keeps a chosen pin, only together with its part', () => {
+    expect(parseHash(formatHash({ board: 'a4000', part: 'U152', pin: '12' }))).toEqual({ board: 'a4000', part: 'U152', pin: '12' })
+    expect(formatHash({ board: 'a4000', pin: '12' })).toBe('#board=a4000')
+    expect(parseHash('#board=a4000&pin=12')).toEqual({ board: 'a4000' })
+  })
 })
