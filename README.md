@@ -2,6 +2,8 @@
 
 An open explorer for Amiga motherboards, for people who repair them and people who make new ones. Pick a board, find a part, follow a signal from pin to pin, and see where it goes. Open a part and lines go to every other part it shares a signal with (the star view), so you can see at a glance which chips are involved. The 3D switch on the board shows it as a slab you can turn, tilt and flip to match a board on the bench, with the same part, signals and star lines as the flat view. Parts are boxes whose heights are estimated from the package type, not measured. Layers apart pulls the copper layers away from each other, so inner layers and the vias of a followed signal can be seen. The flat 2D view stays the tool for close tracing. The Schematic button shows the board's Commodore schematic from amigawiki.org beside it: opening a part finds its reference on the sheets, followed signals are marked in their colours, and a click on a marked name goes to it on the board. A dashed mark is only a possible match (a similar name, a bus label, or another revision). Machines with a schematic but no open board yet (A600, A1200, A3000, A4000T, CD32 and others) can be opened on their own and searched. Bench notes let you write down what you measured, tried or replaced, on a pin, a part or anywhere on the board. They stay in your browser, and a set of notes (an overlay, for example one repair) can be exported to a file, sent with a board to someone else, added to and sent back.
 
+Opening a port (serial, parallel, video, floppy, game ports, keyboard, internal floppy, IDE, power) shows its pinout: a drawing of the connector with each pin's signal, and a switch between looking into the port and looking from behind at the solder side. The drawing always says which way it is seen. Next to each pin is the net the board has on it, and any difference from the pinout is marked and explained. Pins whose signal no source confirms say "not confirmed". Search finds ports by name.
+
 amigapcb.org, which many of us relied on for this, was retired in December 2026. Its board data was never open. Amiga Board View is built only from openly licensed board designs, so anyone may use, copy, fix and host it.
 
 **It never guesses a connection.** People cut and bridge traces based on what it shows, so anything not known from the sources is shown as unknown.
@@ -17,6 +19,10 @@ amigapcb.org, which many of us relied on for this, was retired in December 2026.
 About the A4000 pad data: scratje's board file started out on amigapcb.org, and its author later released it under GPL-3.0-or-later. That release is what makes it usable here. Nothing else on this site comes from amigapcb.org.
 
 Each board is described in `boards/<id>/board.yaml`: its sources pinned to an exact version, its licence, how it differs from the original, and which nets are power and ground (the star view leaves those out unless asked). The viewer shows the same details for every board. Schematic links point to [amigawiki.org](https://www.amigawiki.org/doku.php?id=en:service:schematics) (CC BY-NC-ND 3.0).
+
+## Port pinouts
+
+Each port type is one file in `pinouts/`, with every pin's signal and the sources it comes from (`pinouts/_sources.yaml`: the Amiga Hardware Reference Manual and the Commodore schematics). `boards/<id>/pinouts.yaml` says which connector is which port. The build compares every pin with the net the board has on it. A difference stops the build until it is explained in that file's `known` list, and the explanation is shown with the pin. A pin no source confirms is written `signal: null` with the reason. Not covered yet: the audio and composite jacks, Zorro, CPU and video slots, and the A500's expansion edge connector.
 
 ## Licences
 

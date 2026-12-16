@@ -1,5 +1,5 @@
 name: Keyboard (5-pin DIN)
-connector: {type: table, why: "no source for the face numbering of this socket yet, so it is not drawn"}
+connector: {type: table, why: "no source for the face numbering of this socket yet"}
 src: [a2000-sch]
 note: "Pins 6 and 7 on the board are the socket's shell, tied to ground."
 pins:

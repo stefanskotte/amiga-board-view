@@ -41,7 +41,8 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
   if (query.trim()) {
     const r = search(m, query)
     out.append(el('h2', '', 'Parts (' + r.partCount + ')'))
-    for (const x of r.parts) out.append(row(x.ref, x.val, () => { act.go(x); act.openPart(x) }))
+    const port = new Map((m.data.pinouts?.ports ?? []).map(q => [q.ref, q.name]))
+    for (const x of r.parts) out.append(row(x.ref, port.get(x.ref) ?? x.val, () => { act.go(x); act.openPart(x) }))
     out.append(el('h2', '', 'Signals (' + r.signalCount + ')'))
     for (const [x, i] of r.signals) out.append(row(x, m.nets[i].pins.length + ' pins', () => act.toggle(i)))
     if (r.more) out.append(el('p', 'm', 'Showing the first 80 of each. Type more to narrow it down.'))
@@ -50,7 +51,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
   if (!sel.length) {
     out.append(el('p', 'm', 'Click a pad, via or trace to follow its signal. Click it again to remove it. Up to 8 signals can be shown at once.'),
       el('p', 'm', 'Solid lines are on the side you are viewing. Dashed lines are on another layer.'),
-      el('p', 'm', 'Search finds parts by reference (U152) or value (74F244, Gary), and signals by name (_KBRST).'),
+      el('p', 'm', 'Search finds parts by reference (U152), value (74F244, Gary) or port (serial), and signals by name (_KBRST).'),
       el('p', 'm', 'Open a part to see lines to every other part it shares a signal with.'))
     return ''
   }

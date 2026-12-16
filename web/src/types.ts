@@ -17,6 +17,8 @@ export interface BoardData {
   vias: Via[]
   polys: Poly[]
   parts: Part[]
+  /** Port pinouts from pinouts/*.yaml and boards/<id>/pinouts.yaml, each pin checked against this board's net. */
+  pinouts?: Pinouts
   /** Power and ground nets, named by hand in board.yaml. Missing in older files. */
   power?: number[]
   outline: number[][]
@@ -40,3 +42,13 @@ export interface BoardMeta {
 /** Present only in the offline file: every board embedded, so nothing is fetched. */
 export interface Embedded { index: BoardMeta[]; boards: Record<string, BoardData> }
 declare global { var ABV_DATA: Embedded | undefined }
+
+/** How a port's connector is drawn: a D-sub by its standard numbering, a header from the board's pads, or a table only. */
+export type Connector = { type: 'dsub'; pins: number; gender: 'male' | 'female' } | { type: 'pads' } | { type: 'table'; why: string }
+/** agree / differ: the board's named net matches or not; noname: the board's net has only an automatic name;
+ *  open: no net on the board's pad; nopad: no such pad; nc: not connected on both; unknown: the pinout's signal is not confirmed. */
+export type PinStatus = 'agree' | 'differ' | 'noname' | 'open' | 'nopad' | 'nc' | 'unknown'
+/** [pin, signal (null: not confirmed; 'NC': not connected), description, why not confirmed, source keys, board net, status, note on a difference] */
+export type PortPin = [n: string, signal: string | null, desc: string | null, why: string | null, src: string[], net: string | null, status: PinStatus, note: string | null]
+export interface Port { ref: string; port: string; name: string; connector: Connector; note: string | null; checked: string | null; pins: PortPin[] }
+export interface Pinouts { sources: Record<string, { cite: string; url: string }>; ports: Port[] }

@@ -1,3 +1,4 @@
+import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex } from './data'
 import { hitPad, hitTrack } from './hit'
 import { buildModel, type Box, type Model, type PadM, type PartM } from './model'
@@ -115,11 +116,12 @@ function render() {
   if (part) {
     const s = star(model, part, { power, withPower, pin: pinSel })
     st.star = starOn ? { from: part, s, hot: null } : null   // the next pointer move sets the hot line again
-    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows }, both(schPart(part), nui.partSection(part, pinSel)))
+    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows }, both(portSection(part), both(schPart(part), nui.partSection(part, pinSel))))
   } else {
     st.star = null; found = renderList(out, model, search.value, st.sel, actions, notice)
     if (search.value.trim()) { const n = nui.searchSection(search.value); if (n) out.append(n) }
     else if (nui.notes) { if (nui.any()) out.prepend(nui.panel()); else out.append(nui.panel()) }   // your notes first once there are some
+    if (!search.value.trim() && !st.sel.length) { const pl = portList(model); if (pl) out.append(pl) }
   }
   clr.disabled = !st.sel.length
   sch.highlight(part?.ref ?? null, st.sel)
@@ -152,6 +154,27 @@ function openPart(p: PartM) {
   else if (!part) trail = []
   go(p); showPart(p, true)
   if (sch.open && sch.reveal(p.ref)) syncHash()
+}
+/** The board's ports, shown when nothing is chosen, each opening its connector with its pinout. */
+function portList(m: Model): Node | null {
+  const ps = m.data.pinouts?.ports; if (!ps?.length) return null
+  const d = el('div', 'ports'); d.append(el('h2', '', 'Ports (' + ps.length + ')'))
+  for (const p of ps) {
+    const b = el('button', 'r'); b.append(el('span', '', p.ref), el('span', '', p.name))
+    b.onclick = () => { const o = m.parts.find(q => q.ref === p.ref); if (o) { actions.go(o); actions.openPart(o) } }
+    d.append(b)
+  }
+  return d
+}
+/** The open part's port drawing and pin list, when pinouts/*.yaml describes it. */
+let portView: PortView = 'face'
+function portSection(p: PartM): Node | null {
+  const all = model?.data.pinouts, port = all?.ports.find(q => q.ref === p.ref)
+  if (!all || !port) return null
+  return renderPort(port, all, p.pads, portView, pinSel?.n ?? null, {
+    pin: n => { const d = p.pads.find(q => q.n === n); if (d) actions.pin(p, d); else say(`Pin ${n} has no pad on this board.`) },
+    view: v => { portView = v; render(); say(v === 'face' ? 'Showing the port as seen looking in.' : 'Showing the port from behind.') },
+  })
 }
 const both = (a: Node | null, b: Node | null) => { if (!a) return b; if (!b) return a; const d = el('div'); d.append(a, b); return d }
 /** "On the schematic: sheet 3, 7" for a part or a signal, each sheet a button that opens it there. */

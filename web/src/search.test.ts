@@ -15,6 +15,11 @@ describe('search', () => {
     expect(r.parts.map(p => p.ref)).toEqual(['R5'])
     expect(search(buildModel(fixture), 'a1').signals).toEqual([['A1', 1]])
   })
+  it('finds a connector by the name of its port', () => {
+    const parts: Part[] = ['CN300', 'U1'].map(r => [r, '', 0, [['1', 0, 0, 10, 10, 0, 0, 0, -1]], []])
+    const pinouts = { sources: {}, ports: [{ ref: 'CN300', port: 'serial-db25', name: 'Serial (RS-232)', connector: { type: 'pads' as const }, note: null, checked: null, pins: [] }] }
+    expect(search(buildModel({ ...fixture, parts, pinouts }), 'serial').parts.map(p => p.ref)).toEqual(['CN300'])
+  })
   it('shows at most 80 of each and says there are more', () => {
     const nets = Array.from({ length: 100 }, (_, i) => 'SIG' + i)
     const r = search(buildModel({ ...fixture, nets } as BoardData), 'sig')

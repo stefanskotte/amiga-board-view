@@ -11,7 +11,8 @@ export interface SearchResult { parts: PartM[]; partCount: number; signals: [str
 /** Parts by reference or value, and signals by name. Exact reference first, then prefix, then natural order. */
 export function search(m: Model, query: string): SearchResult {
   const t = query.trim().toLowerCase(), tf = family(t)
-  const parts = m.parts.filter(p => p.ref.toLowerCase().includes(t) || p.val.toLowerCase().includes(t) || family(p.val).includes(tf))
+  const port = new Map((m.data.pinouts?.ports ?? []).map(q => [q.ref, q.name.toLowerCase()]))
+  const parts = m.parts.filter(p => p.ref.toLowerCase().includes(t) || p.val.toLowerCase().includes(t) || family(p.val).includes(tf) || !!port.get(p.ref)?.includes(t))
     .sort((a, b) => {
       const ar = a.ref.toLowerCase(), br = b.ref.toLowerCase()
       return +(br === t) - +(ar === t) || +br.startsWith(t) - +ar.startsWith(t) || natural(a.ref, b.ref)
