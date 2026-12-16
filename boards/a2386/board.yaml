@@ -1,0 +1,15 @@
+id: a2386
+order: 30
+name: A2386SX Rev 1.0
+kind: 'Original Commodore board, marked beta by its author'
+credit: Chris (Scrat), Amiga PCB Explorer (amigapcb.org)
+licence: CC BY-SA 4.0
+visibility: public
+layout: {source: amigapcb_data, path: boards/a2386/parts.json, reader: amigapcb}
+sources:
+  - name: amigapcb_data
+    url: https://github.com/stefanskotte/amigapcb-data
+    commit: c1e6d800eb0974feca70a45a721eebae184ade7b
+    licence: CC BY-SA 4.0
+note: 'Chris''s notes: A2386SX bridge board. Converted from Chris''s Amiga PCB Explorer data. This board''s data has no netlist, so every net is named by its copper (Net-(part-pin)); nets that run through the inner layers or planes may be split. There is no board outline in the data: the edge drawn is a rectangle around the pads. The tooling holes TOOL3 to TOOL6 are placed off the board in the data and are left out.'
+known_track_mismatches: 0

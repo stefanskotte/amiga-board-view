@@ -3,6 +3,7 @@ LICENCE_URLS = {
     'GPL-3.0': 'https://www.gnu.org/licenses/gpl-3.0.html',
     'GPL-3.0-or-later': 'https://www.gnu.org/licenses/gpl-3.0.html',
     'CC BY-NC-SA 4.0': 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/',
     'CC0': 'https://creativecommons.org/publicdomain/zero/1.0/',
     'CC BY-NC-ND 3.0': 'https://creativecommons.org/licenses/by-nc-nd/3.0/',
     'ReAmiga terms': 'https://www.reamiga.info/',   # no licence type: the author's own terms, quoted in each board's note

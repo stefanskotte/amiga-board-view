@@ -165,6 +165,10 @@ if __name__=='__main__':
             import sprint_board
             try: B.append(sprint_board.convert(path,gerber_files(m,S),meta,board=L.get('board')))
             except (sprint_board.BoardError,ManifestError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
+        elif L['reader']=='amigapcb':   # Chris's Amiga PCB Explorer data: parts and netlist, copper as artwork
+            import amigapcb_board
+            try: B.append(amigapcb_board.convert(path,meta))
+            except (amigapcb_board.BoardError,OSError,ValueError,KeyError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
         else: B.append(convert(path,meta,pads,vals))
     over=[d['id'] for m,d in zip(M,B) if check(d)>m['known_track_mismatches']]
     for m,d in zip(M,B):

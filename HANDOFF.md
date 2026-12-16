@@ -5,6 +5,8 @@ amigapcb.org (Amiga PCB Explorer by Chris / Scrat) was retired on 15 December 20
 
 Chris's farewell notice says the raw board data was never meant to be public and asks people to respect that. So nothing here was taken from his site, from beavertail.co.uk or from github.com/benur75/Amiga-PCB-explorer-Custom. One source, scratje/a4000, does originate from amigapcb.org, but its README says it was released under GPL v3 or later.
 
+On 16 December 2026 the agreement over Chris's data passed to Stefan, who decided to publish Chris's ten boards under CC BY-SA 4.0, credited to Chris (Stefan and the previous holder had donated to him). The data is at https://github.com/stefanskotte/amigapcb-data, holding Chris's JSON only. `tools/amigapcb_board.py` reads it: pins and netlist from `parts.json`, connections from the copper artwork (traced like the Gerbers, inner planes not traced). Each board's pins and layers line up at a shift found by voting (it differs from board to board). Where the netlist and the copper disagree the pin is shown as unknown, never guessed; the counts are in each board's note. The boards have no outline: the edge is a rectangle round the pads, so the CD32 ones look wider than they are. Never publish the previous holder's app code, mirroring tools or request files.
+
 ## Live
 - Site: https://amiga-board-view.vercel.app (Vercel team "Stefan Skotte's projects", project `amiga-board-view`).
 - Repo: https://github.com/stefanskotte/amiga-board-view (public, GPL-3.0-or-later code).

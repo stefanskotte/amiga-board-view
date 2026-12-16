@@ -12,7 +12,7 @@ def ids():
     return [b['id'] for b in json.load(open(os.path.join(D, 'data', 'index.json')))]
 
 def test_site_has_per_board_data():
-    assert ids() == ['a4000', 'a500p', 'a2000', 'rea1200-r10', 'rea1200-r11', 'rea1200-r12', 'rea1200-r14', 'rea1200-r141', 'rea1200-r15', 'rea1200-r17', 'a1200-clone', 'rea3000', 'rea4000cr', 'recd32']
+    assert ids() == ['a4000', 'a500p', 'a2000', 'rea1200-r10', 'rea1200-r11', 'rea1200-r12', 'rea1200-r14', 'rea1200-r141', 'rea1200-r15', 'rea1200-r17', 'a1200-clone', 'rea3000', 'rea4000cr', 'recd32', 'a500-r8a', 'a600-r2a', 'a1200-r1d1', 'a1200-r2b', 'a4000-r2', 'a4000-rb-chris', 'a4000t-r4', 'cd32-r3', 'cd32-r41', 'a2386']
     for f in ['index.html', 'Amiga-Board-View.html', 'vercel.json'] + [f'data/{i}.json' for i in ids()]:
         assert os.path.isfile(os.path.join(D, f)), f
 

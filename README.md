@@ -4,7 +4,7 @@ An open explorer for Amiga motherboards, for people who repair them and people w
 
 Opening a port (serial, parallel, video, floppy, game ports, keyboard, internal floppy, IDE, power) shows its pinout: a drawing of the connector with each pin's signal, and a switch between looking into the port and looking from behind at the solder side. The drawing always says which way it is seen. Next to each pin is the net the board has on it, and any difference from the pinout is marked and explained. Pins whose signal no source confirms say "not confirmed". Search finds ports by name.
 
-amigapcb.org, which many of us relied on for this, was retired in December 2026. Its board data was never open. Amiga Board View is built only from openly licensed board designs, so anyone may use, copy, fix and host it.
+amigapcb.org, which many of us relied on for this, was retired in December 2026. Amiga Board View is built only from openly licensed board data, so anyone may use, copy, fix and host it. That now includes Chris's own boards from amigapcb.org, published under CC BY-SA 4.0 (see below).
 
 **It never guesses a connection.** People cut and bridge traces based on what it shows, so anything not known from the sources is shown as unknown.
 
@@ -20,10 +20,22 @@ amigapcb.org, which many of us relied on for this, was retired in December 2026.
 | A3000 Rev 9.4 (ReAmiga) | Open remake of the A3000 | John Hertell, reamiga.info | The author's terms |
 | ReAmiga 4000CR | Open remake of the A4000 CR Rev D | John Hertell and Róbert Tihanyi, reamiga.info | The author's terms |
 | ReCD32 | Open remake of the CD32 | John Hertell and Róbert Tihanyi, reamiga.info | The author's terms |
+| A500 Rev 8A | Original Commodore board | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |
+| A600 Rev 2A | Original Commodore board (beta) | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |
+| A1200 Rev 1D.1 | Original Commodore board (beta) | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |
+| A1200 Rev 2B | Original Commodore board | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |
+| A4000D Rev 2 | Original Commodore board | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |
+| A4000D Rev B | Original Commodore board | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |
+| A4000T Rev 4 | Original Commodore board (beta) | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |
+| CD32 Rev 3 | Original Commodore board (beta) | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |
+| CD32 Rev 4.1 | Original Commodore board (beta) | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |
+| A2386SX Rev 1.0 | Original Commodore board (beta) | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |
 
 The ReAmiga boards are read from their Sprint-Layout files and Gerbers. The Gerbers are the copper the boards were made from, so connections come from copper that touches, and nets have generated names such as `Net-(U8-Pad1)`. Sprint files have no pin numbers, so pads are numbered in the order the file lists them, never called pins. These boards carry a banner: a missing line is not proof that there is no connection. The star view leaves out the nets that fill an inner plane layer unless asked. Each board quotes the terms in its own files. The ReAmiga 1200 Rev 1.0 to 1.4.1 files say "Free for you to do what you like with. please do not evolve and close."; the later ReAmiga files say "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." and ask companies to contact the authors first. The A1200 clone's files state no terms of their own.
 
-About the A4000 pad data: scratje's board file started out on amigapcb.org, and its author later released it under GPL-3.0-or-later. That release is what makes it usable here. Nothing else on this site comes from amigapcb.org.
+About the A4000 pad data: scratje's board file started out on amigapcb.org, and its author later released it under GPL-3.0-or-later. That release is what makes it usable here.
+
+The ten original Commodore boards credited to Chris (A500 Rev 8A, A600 Rev 2A, A1200 Rev 1D.1 and Rev 2B, A4000D Rev 2 and Rev B, A4000T Rev 4, CD32 Rev 3 and Rev 4.1, A2386SX) are Chris's own Amiga PCB Explorer data, published with the holder's agreement under CC BY-SA 4.0 at [stefanskotte/amigapcb-data](https://github.com/stefanskotte/amigapcb-data). Thank you, Chris. Several were marked beta by Chris, and his notes are shown with each board. Pins whose netlist name the copper contradicts are shown as unknown.
 
 Each board is described in `boards/<id>/board.yaml`: its sources pinned to an exact version, its licence, how it differs from the original, and which nets are power and ground (the star view leaves those out unless asked). The viewer shows the same details for every board. Schematic links point to [amigawiki.org](https://www.amigawiki.org/doku.php?id=en:service:schematics) (CC BY-NC-ND 3.0).
 
@@ -61,4 +73,4 @@ npm --prefix web ci                        # once; needs Node 24
 
 Boards come in through pull requests. Every pull request is converted and checked automatically. Pull requests from branches of this repo also get a preview link. The steps are in [`CONTRIBUTING.md`](CONTRIBUTING.md), and for coding agents in [`AGENTS.md`](AGENTS.md).
 
-Board data must come from openly licensed designs, schematics, scans or your own measurements. Please don't submit data taken from amigapcb.org or other PCB Explorer sites: it was never released openly.
+Board data must come from openly licensed designs, schematics, scans or your own measurements. Please don't submit data taken from other PCB Explorer sites: it was never released openly.

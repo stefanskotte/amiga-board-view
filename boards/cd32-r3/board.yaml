@@ -1,0 +1,17 @@
+id: cd32-r3
+order: 28
+name: CD32 Rev 3
+kind: 'Original Commodore board, marked beta by its author'
+credit: Chris (Scrat), Amiga PCB Explorer (amigapcb.org)
+licence: CC BY-SA 4.0
+visibility: public
+layout: {source: amigapcb_data, path: boards/cd32r3/parts.json, reader: amigapcb}
+sources:
+  - name: amigapcb_data
+    url: https://github.com/stefanskotte/amigapcb-data
+    commit: c1e6d800eb0974feca70a45a721eebae184ade7b
+    licence: CC BY-SA 4.0
+note: 'Chris''s notes: First production revision. Converted from Chris''s Amiga PCB Explorer data: parts and netlist from his parts list, connections from his copper artwork. Where the netlist and the copper disagree, the pin is shown as unknown (101 of 2543 pins); 802 pins the netlist leaves unnamed take the name of their copper. The power and ground planes are not traced, so plane pins keep their netlist names. There is no board outline in the data: the edge drawn is a rectangle around the pads.'
+power_nets: ['GROUND', 'VCC', '+12V', '+AV', '+VID']
+known_track_mismatches: 161   # track ends on pins shown as unknown, where the netlist and the copper disagree
+schematic: {set: CD32_R3, same_revision: true}

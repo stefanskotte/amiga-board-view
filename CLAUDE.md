@@ -15,7 +15,7 @@ npm --prefix web test                  # viewer unit tests
 The viewer is the TypeScript app in `web/`. Edit `web/`, never `dist/`. Each board is `boards/<id>/board.yaml`. Before committing: `.venv/bin/python tools/check_public.py` and `.venv/bin/pytest tests`.
 
 ## Constraints
-- Board data comes from openly licensed projects, schematics, scans or measurements. It does not come from amigapcb.org, beavertail.co.uk or other PCB Explorer clones (reasons in `HANDOFF.md`).
+- Board data comes from openly licensed projects, schematics, scans or measurements. One exception: Chris's own amigapcb.org data, which Stefan holds and published under CC BY-SA 4.0 at github.com/stefanskotte/amigapcb-data (16 December 2026), credited to Chris. Nothing comes from beavertail.co.uk or other PCB Explorer clones, and never publish their app code, mirroring tools or request files (reasons in `HANDOFF.md`).
 - The output stays one HTML file that works from `file://` with no network.
 - Every board shows its source, licence and how it differs from the original.
 - Never guess a connection. People cut and bridge traces based on this; show unknowns as unknown.

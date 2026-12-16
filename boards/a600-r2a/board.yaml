@@ -1,0 +1,17 @@
+id: a600-r2a
+order: 22
+name: A600 Rev 2A
+kind: 'Original Commodore board, marked beta by its author'
+credit: Chris (Scrat), Amiga PCB Explorer (amigapcb.org)
+licence: CC BY-SA 4.0
+visibility: public
+layout: {source: amigapcb_data, path: boards/a600r2a/parts.json, reader: amigapcb}
+sources:
+  - name: amigapcb_data
+    url: https://github.com/stefanskotte/amigapcb-data
+    commit: c1e6d800eb0974feca70a45a721eebae184ade7b
+    licence: CC BY-SA 4.0
+note: 'Chris''s notes: Rev 2 pre-production board, Gayle -02. ATTENTION: Board layout has several issues, use with caution! Converted from Chris''s Amiga PCB Explorer data: parts and netlist from his parts list, connections from his copper artwork. Where the netlist and the copper disagree, the pin is shown as unknown (629 of 2578 pins); 833 pins the netlist leaves unnamed take the name of their copper. The power and ground planes are not traced, so plane pins keep their netlist names. There is no board outline in the data: the edge drawn is a rectangle around the pads.'
+power_nets: ['GROUND', 'VCC', '+12V', '-12V', '+AV', '-AV', '+VID']
+known_track_mismatches: 94   # track ends on pins shown as unknown, where the netlist and the copper disagree
+schematic: {set: A600_R2, same_revision: false, note: 'This schematic is the A600 Rev 2; this board is the Rev 2A.'}

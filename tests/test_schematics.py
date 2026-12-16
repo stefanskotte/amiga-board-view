@@ -82,7 +82,10 @@ def test_link_counts():
 DATA = os.path.join(ROOT, 'web', 'public', 'data')
 # Measured 16 December 2026. The ReAmiga boards are linked to Commodore sheets that are not their revision: the remakes
 # add parts, and the A1200 sheets do not label the E-numbered EMI filter parts one by one (184 of the clone's 601).
-FLOOR = {'a4000': 1, 'rea1200': 0.45, 'a1200': 0.55, 'recd32': 0.6}
+# Chris's original boards (measured the same day) are linked to the nearest revision's sheets, and his parts lists add
+# board-level parts the sheets do not label (E-numbered filters, test points, a few with suffixed references).
+FLOOR = {'a4000': 1, 'rea1200': 0.45, 'a1200': 0.55, 'recd32': 0.6, 'a500-r8a': 0.7, 'a600-r2a': 0.6, 'a4000-r2': 0.97,
+         'a4000-rb-chris': 0.97, 'a4000t-r4': 0.95, 'cd32-r3': 0.7, 'cd32-r41': 0.7}
 
 @pytest.mark.skipif(not os.path.exists(os.path.join(DATA, 'sch', 'A4000_Rb.json')), reason='schematics not built')
 def test_built_boards_find_their_parts_on_the_sheets():

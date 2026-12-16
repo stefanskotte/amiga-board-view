@@ -1,0 +1,242 @@
+"""Read a board from Chris's Amiga PCB Explorer data (github.com/stefanskotte/amigapcb-data, CC BY-SA 4.0).
+
+A board folder has parts.json (each part's pins: position in inches and net name from Chris's netlist), pcb-info.json
+(size) and layers/<NAME>.json: the artwork in pixels at 200 dpi, as stroked paths and flashes. TOP, BOT, IN1 and IN2
+are signal copper. VCC and GND are negative power planes (copper everywhere except what is drawn), not traced here:
+their nets still come from the pin lists, as on the A4000 replica.
+
+Connections: each signal layer is drawn into a bitmap and its copper regions labelled; plated holes join the layers.
+A region takes the net name its pins carry in the netlist. When a region's pins carry two different names, the copper
+and the netlist disagree there: the pins keep their netlist names and the region's copper gets no net, so nothing is
+shown as connected that the two sources do not agree on. A pin with no name in the netlist takes the name of its
+region only when that region carries exactly one name; otherwise it has no known connection.
+"""
+import collections, json, math, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gerber
+from sprint_board import _UF, _body, q
+
+class BoardError(Exception): pass
+
+DPI, INCH = 200, 25.4
+SIGNAL = ('TOP', 'BOT', 'IN1', 'IN2')   # index = the boards.json copper layer
+
+def _mm(px, py): return px / DPI * INCH, -py / DPI * INCH   # layer pixels -> mm, y up (as gerber.py works)
+
+def _load(folder, name):
+    p = os.path.join(folder, name)
+    with open(p, encoding='utf8') as f: d = json.load(f)
+    if not isinstance(d, dict) or d.get('code') != 'OK' or 'data' not in d: raise BoardError(f'{p}: not a board data file')
+    return d['data']
+
+def _layer(js):
+    """A layer's paths and flashes as a gerber.Layer (mm, y up), plus its flashes as (kind, x, y, w, h)."""
+    L = gerber.Layer(); codes = {}; fl = []
+    def ap(w, h):
+        k = (w, h)
+        if k not in codes:
+            codes[k] = len(codes) + 10
+            L.apertures[codes[k]] = ('C', (w / DPI * INCH,)) if not h else ('R', (w / DPI * INCH, h / DPI * INCH))
+        return codes[k]
+    for p in js.get('paths', []):
+        if not p['ap_w']: continue
+        pts = [_mm(p['start']['x'], p['start']['y'])] + [_mm(t['x'], t['y']) for t in p['points']]
+        if len(pts) == 1: pts.append(pts[0])
+        L.ops.append((True, 'stroke', (ap(p['ap_w'], p['ap_h']), pts)))
+    for f in js.get('flashes', []):
+        if not f['ap_w']: continue
+        x, y = _mm(f['x'], f['y'])
+        L.ops.append((True, 'flash', (ap(f['ap_w'], f['ap_h']), x, y)))
+        w = f['ap_w'] / DPI * INCH; fl.append((f['ftype'], x, y, w, f['ap_h'] / DPI * INCH if f['ap_h'] else w, not f['ap_h']))
+    return L, fl
+
+def _align(pins, flashes):
+    """The shift (mm) that puts the parts list's pins (inches) on the layers' flashed pads: every sampled pin votes for
+    each offset to a nearby flash, in 0.005 inch steps, and the most common one wins. It differs from board to board."""
+    import numpy as np
+    P = np.array(pins) * INCH; F = np.unique(np.round(np.array(flashes), 3), axis=0)   # a through-hole pad is on both layers: one vote
+    S = P[np.random.default_rng(0).choice(len(P), min(400, len(P)), replace=False)]
+    k = np.round((F[None, :, :] - S[:, None, :]).reshape(-1, 2) / (0.005 * INCH)).astype(np.int64)
+    vals, cnt = np.unique(k, axis=0, return_counts=True)
+    ox, oy = vals[cnt.argmax()] * 0.005 * INCH
+    return float(ox), float(oy)
+
+class _Grid:
+    """Points by 1 mm cell, for 'what is within r mm of here'."""
+    def __init__(self, items): # items: (x, y, value)
+        self.g = collections.defaultdict(list)
+        for it in items: self.g[int(math.floor(it[0])), int(math.floor(it[1]))].append(it)
+    def near(self, x, y, r):
+        best, bd = None, r
+        for gx in range(int(math.floor(x - r)), int(math.floor(x + r)) + 1):
+            for gy in range(int(math.floor(y - r)), int(math.floor(y + r)) + 1):
+                for it in self.g.get((gx, gy), ()):
+                    d = math.hypot(it[0] - x, it[1] - y)
+                    if d <= bd: best, bd = it, d
+        return best
+
+def convert(parts_path, meta, px=0.03175):
+    import numpy as np, scipy.ndimage as nd
+    folder = os.path.dirname(parts_path)
+    info = _load(folder, 'pcb-info.json'); comps = _load(folder, 'parts.json').get('comp') or {}
+    have = {l['layer'] for l in info.get('layers', [])}
+    layers, flashes = {}, {}
+    for name in [*SIGNAL, 'DRL', 'SST', 'SSB']:
+        if name in have: layers[name], flashes[name] = _layer(_load(os.path.join(folder, 'layers'), name + '.json')['layer'])
+    if 'TOP' not in layers or 'BOT' not in layers: raise BoardError('the TOP and BOT copper layers are needed')
+    raw = [(float(p['x']), float(p['y'])) for c in comps.values() for p in (c.get('pins') or {}).values()]
+    if not raw: raise BoardError('the parts list has no pins')
+    ox, oy = _align(raw, [(x, y) for n in ('TOP', 'BOT') for _, x, y, *_ in flashes[n]])
+    pin_mm = lambda x, y: (float(x) * INCH + ox, float(y) * INCH + oy)   # parts.json has y up, as gerber.py does
+    holes = _Grid([(x, y, w) for _, x, y, w, _, _ in flashes.get('DRL', [])])
+    pads_at = {n: _Grid([(x, y, (k, w, h, rnd)) for k, x, y, w, h, rnd in flashes[n]]) for n in ('TOP', 'BOT')}
+    # Pins, in the order the file lists them; a pin on a drill hole goes through the board.
+    pins = []   # (ref, pin, x, y, through, side, netname)
+    for ref, c in comps.items():
+        side = 1 if c.get('layer') == 'BOT' else 0
+        for pn, p in (c.get('pins') or {}).items():
+            x, y = pin_mm(p['x'], p['y'])
+            nm = str(p.get('netname') or '').strip()   # '0' is the data's placeholder for no name (the A2386 has only that)
+            pins.append((ref, str(pn), x, y, holes.near(x, y, 0.2) is not None, side, '' if nm == '0' else nm))
+    on = sum(1 for _, _, x, y, t, s, _ in pins if pads_at['BOT' if s and not t else 'TOP'].near(x, y, 0.15))
+    if on < 0.85 * len(pins):
+        raise BoardError(f'only {on} of {len(pins)} pins lie on a pad in the copper: the parts and layers do not line up')
+    print(meta['id'], f'pins lined up with the copper at ({ox:.2f}, {oy:.2f}) mm: {on} of {len(pins)} on a flashed pad')
+    # The area to draw: every layer's artwork, plus a margin.
+    bx = [L.box() for n, L in layers.items() if n in SIGNAL and L.box()]
+    box = (min(b[0] for b in bx) - 1, min(b[1] for b in bx) - 1, max(b[2] for b in bx) + 1, max(b[3] for b in bx) + 1)
+    tpins = _Grid([(x, y, i) for i, (_, _, x, y, t, _, _) in enumerate(pins) if t])
+    vias = [(x, y, w) for _, x, y, w, _, _ in flashes.get('DRL', []) if tpins.near(x, y, 0.2) is None]   # holes no pin uses
+    want = collections.defaultdict(list)   # layer index -> [(key, x, y)]
+    for i, (_, _, x, y, t, s, _) in enumerate(pins):
+        for li in (range(len(SIGNAL)) if t else (s,)): want[li].append((('pin', i), x, y))
+    for i, (x, y, _) in enumerate(vias):
+        for li in range(len(SIGNAL)): want[li].append((('via', i), x, y))
+    for li, name in enumerate(SIGNAL):
+        if name not in layers: continue
+        for k, (dark, kind, d) in enumerate(layers[name].ops):
+            if kind == 'stroke': want[li].append((('stroke', li, k), *d[1][0]))
+    uf = _UF(); region_of = {}
+    x0, y0, x1, y1 = box
+    for li, name in enumerate(SIGNAL):
+        if name not in layers: continue
+        img = gerber.raster(layers[name], box, px)
+        lab, _ = nd.label(img, structure=np.ones((3, 3), bool)); del img
+        Hh, W = lab.shape
+        for key, x, y in want[li]:
+            c, r = int((x - x0) / px), int((y1 - y) / px)
+            if not (0 <= r < Hh and 0 <= c < W): continue
+            v = int(lab[r, c])   # no copper right there: not joined (never borrowed from a neighbouring track)
+            if v: region_of.setdefault(key, []).append((li, v)); uf.find((li, v))
+        del lab
+    for key, rs in region_of.items():   # plated holes join their copper on every layer
+        if key[0] == 'via' or (key[0] == 'pin' and pins[key[1]][4]):
+            for r in rs[1:]: uf.union(rs[0], r)
+    def root(key):
+        rs = region_of.get(key)
+        return uf.find(rs[0]) if rs else None
+    # Names per joined region, from the netlist.
+    members = collections.defaultdict(list)
+    for i, p in enumerate(pins):
+        r = root(('pin', i))
+        if r is not None: members[r].append(i)
+    netlist = any(p[6] for p in pins)
+    nets, idx = [], {}
+    def nid(name):
+        if name not in idx: idx[name] = len(nets); nets.append(name)
+        return idx[name]
+    for p in pins:   # every netlist name, in file order
+        if p[6] and netlist: nid(p[6])
+    # A region's name: the one name its pins agree on. Where its pins carry several names, the one that at least two of
+    # them share (the copper confirms it); if none or several do, the region's copper gets no net.
+    region_net, conflicts, contradicted, from_copper = {}, 0, 0, 0
+    count = {r: collections.Counter(pins[i][6] for i in ms if pins[i][6] and netlist) for r, ms in members.items()}
+    for r, ms in members.items():
+        c = count[r]; sure = [n for n, k in c.items() if k >= 2]
+        if len(c) == 1: region_net[r] = nid(next(iter(c)))
+        elif len(c) > 1:
+            conflicts += 1
+            if len(sure) == 1: region_net[r] = nid(sure[0])
+        elif len(ms) > 1:   # copper joins pins the netlist names nothing (or there is no netlist): a generated name
+            a = pins[ms[0]]; region_net[r] = nid(f'Net-({a[0]}-{a[1]})')
+    def pin_net(i):
+        """The netlist name where the copper agrees with it; unknown where the copper joins the pin to pins named
+        otherwise (so a pad never shows a name its own copper does not carry). A pin alone on its copper (a plane pin)
+        keeps its name; a pin the netlist names nothing takes its copper's name."""
+        nm, r = pins[i][6] if netlist else '', root(('pin', i))
+        if nm:
+            if r is None or len(members[r]) == 1: return nid(nm)
+            return region_net[r] if region_net.get(r, -1) >= 0 and region_net[r] == nid(nm) else -1
+        return region_net.get(r, -1)
+    net = lambda key: region_net.get(root(key), -1)
+    # The board edge: the data has none, so a rectangle round the flashed pads and vias of the outer copper, plus 2 mm.
+    # (Silk and stray artwork reach far outside the board on some of the boards.)
+    fx = [x for n in ('TOP', 'BOT') for _, x, _, *_ in flashes[n]]; fy = [y for n in ('TOP', 'BOT') for _, _, y, *_ in flashes[n]]
+    def span(v):   # registration marks sit alone at the film's corners: ends more than 10 mm from the next flash are dropped
+        v = sorted(v); i, j = 0, len(v) - 1
+        while j - i > 1 and v[i + 1] - v[i] > 10: i += 1
+        while j - i > 1 and v[j] - v[j - 1] > 10: j -= 1
+        return v[i], v[j]
+    (l, r_), (b0, t0) = span(fx), span(fy); l, b0, r_, t0 = l - 2, b0 - 2, r_ + 2, t0 + 2
+    outline = [[q(l), q(-t0), q(r_), q(-t0), q(r_), q(-b0), q(l), q(-b0), q(l), q(-t0)]]
+    # Parts; a part whose pins all lie off the board (a few are parked beside it in the data) is left out and counted.
+    parts = []; off_board = []; stray = []; by_ref = collections.defaultdict(list)
+    for i, p in enumerate(pins):
+        if l <= p[2] <= r_ and b0 <= p[3] <= t0: by_ref[p[0]].append(i)
+        else: stray.append(f'{p[0]}-{p[1]}')   # a pin placed off the board (a slip in the data): left out, counted
+    off_board = sorted({ref for ref in comps if ref not in by_ref and any(s.split('-')[0] == ref for s in stray)})
+    for ref, c in comps.items():
+        ps = by_ref.get(ref)
+        if not ps: continue
+        side = 1 if c.get('layer') == 'BOT' else 0
+        out, loc = [], []
+        for i in ps:
+            _, pn, x, y, t, s, nm = pins[i]
+            if netlist and not nm and pin_net(i) >= 0: from_copper += 1
+            if netlist and nm and pin_net(i) < 0: contradicted += 1
+            f = pads_at['BOT' if s and not t else 'TOP'].near(x, y, 0.15)
+            if f: _, w, h, rnd = f[2]; x, y = f[0], f[1]
+            else: w = h = 1.0; rnd = True
+            out.append([pn, q(x), q(-y), q(w), q(h), 0, int(rnd), 2 if t else s, pin_net(i)])
+            loc.append((x, -y, w, h, t))
+        parts.append([ref, '', side, out, [], _body(ref, '', loc)])
+    # Silk: each line goes to the part on its side whose pads, widened by 1.5 mm, hold its middle (the smallest such part).
+    boxes = []
+    for k, p in enumerate(parts):
+        xs = [a[1] for a in p[3]]; ys = [a[2] for a in p[3]]
+        boxes.append((min(xs) - 150, min(ys) - 150, max(xs) + 150, max(ys) + 150, p[2], k))
+    cell = collections.defaultdict(list)
+    for b in boxes:
+        for gx in range(b[0] // 1000, b[2] // 1000 + 1):
+            for gy in range(b[1] // 1000, b[3] // 1000 + 1): cell[gx, gy].append(b)
+    for name, side in (('SST', 0), ('SSB', 1)):
+        if name not in layers: continue
+        for _, kind, d in layers[name].ops:
+            if kind != 'stroke': continue
+            pts = [(q(x), q(-y)) for x, y in d[1]]
+            mx, my = (pts[0][0] + pts[-1][0]) // 2, (pts[0][1] + pts[-1][1]) // 2
+            hit = [b for b in cell.get((mx // 1000, my // 1000), ()) if b[4] == side and b[0] <= mx <= b[2] and b[1] <= my <= b[3]]
+            if hit:
+                b = min(hit, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+                parts[b[5]][4].append([v for pt in pts for v in pt])
+    # Copper for drawing
+    tr = collections.defaultdict(lambda: [[], [], [], []])
+    for li, name in enumerate(SIGNAL):
+        if name not in layers: continue
+        G = layers[name]
+        for k, (dark, kind, d) in enumerate(G.ops):
+            if kind != 'stroke': continue
+            _, prm = G.apertures[d[0]]; w = prm[0] if len(prm) == 1 else min(prm)
+            s = tr[net(('stroke', li, k))][li]
+            for (ax, ay), (bx2, by2) in zip(d[1], d[1][1:]):
+                s += [q(ax), q(-ay), q(bx2), q(-by2), q(w)]
+    vlist = []
+    for i, (x, y, w) in enumerate(vias):
+        f = pads_at['TOP'].near(x, y, 0.15)
+        vlist.append([q(x), q(-y), q(f[2][1] if f else w), net(('via', i))])
+    d = dict(meta, nets=nets, tracks=[[k, *v] for k, v in tr.items()], vias=vlist, polys=[], parts=parts, outline=outline)
+    if not netlist: d['copper_only'] = True
+    print(meta['id'], f'{len(pins)} pins ({on} on a pad), {len(parts)} parts, {len(nets)} nets, {len(vlist)} vias;',
+          f'{len(off_board)} parts and {len(stray)} pins off the board left out {stray[:8]}; {conflicts} copper regions whose pins carry different netlist names; {contradicted} pins whose netlist name the copper contradicts '
+          f'(shown as unknown); {from_copper} pins the netlist names nothing, named by their copper')
+    return d

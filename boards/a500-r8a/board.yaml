@@ -1,0 +1,17 @@
+id: a500-r8a
+order: 21
+name: A500 Rev 8A
+kind: 'Original Commodore board'
+credit: Chris (Scrat), Amiga PCB Explorer (amigapcb.org)
+licence: CC BY-SA 4.0
+visibility: public
+layout: {source: amigapcb_data, path: boards/a500r8a/parts.json, reader: amigapcb}
+sources:
+  - name: amigapcb_data
+    url: https://github.com/stefanskotte/amigapcb-data
+    commit: c1e6d800eb0974feca70a45a721eebae184ade7b
+    licence: CC BY-SA 4.0
+note: 'Chris''s notes: Last known production revision, stripped-down A500+ board. Converted from Chris''s Amiga PCB Explorer data: parts and netlist from his parts list, connections from his copper artwork. Where the netlist and the copper disagree, the pin is shown as unknown (832 of 2580 pins); 398 pins the netlist leaves unnamed take the name of their copper. The power and ground planes are not traced, so plane pins keep their netlist names. There is no board outline in the data: the edge drawn is a rectangle around the pads.'
+power_nets: ['GROUND', 'VCC', '+12V', '-12V', '+AV', '-AV']
+known_track_mismatches: 159   # track ends on pins shown as unknown, where the netlist and the copper disagree
+schematic: {set: A500_R6, same_revision: false, note: 'This schematic is the A500 Rev 6; this board is the Rev 8A (A500+), so some circuits differ.'}
