@@ -8,7 +8,7 @@ export interface Spot { n: string; x: number; y: number }
 /** Where each pin sits, in pin pitches, as seen from `view`. D-sub: the standard numbering, wide row on top
  *  (male face: pin 1 top left; a female socket's face mirrors it; from behind mirrors the face). Pads: the board's own pad
  *  positions seen from above, mirrored from below. Table-only connectors have no drawing. */
-export function faceLayout(c: Connector, pads: { n: string; x: number; y: number }[] | null, view: PortView): Spot[] | null {
+export function faceLayout(c: Connector, pads: { n: string; x: number; y: number }[] | null, view: PortView, pins?: string[]): Spot[] | null {
   if (c.type === 'dsub') {
     const top = Math.ceil(c.pins / 2), out: Spot[] = []
     for (let i = 1; i <= c.pins; i++) out.push(i <= top ? { n: String(i), x: i - 1, y: 0 } : { n: String(i), x: i - top - 0.5, y: 1 })
@@ -16,7 +16,8 @@ export function faceLayout(c: Connector, pads: { n: string; x: number; y: number
     return mirror ? out.map(p => ({ ...p, x: top - 1 - p.x })) : out
   }
   if (c.type === 'pads' && pads) {
-    const ps = pads.filter(p => /^[1-9]\d*$/.test(p.n))
+    const want = pins && new Set(pins), seen = new Set<string>()   // only the port's own pins: shell and mounting pads neither drawn nor counted
+    const ps = pads.filter(p => /^[1-9]\d*$/.test(p.n) && (!want || want.has(p.n)) && !seen.has(p.n) && !!seen.add(p.n))
     if (!ps.length) return null
     const xs = ps.map(p => p.x), ys = ps.map(p => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs)
     const steps = [...xs.map(x => x - x0), ...ys.map(y => y - y0)].filter(d => d > 20)
@@ -57,7 +58,7 @@ export interface PortActions { pin(n: string): void; view(v: PortView): void }
 export function renderPort(port: Port, all: Pinouts, pads: { n: string; x: number; y: number }[], view: PortView, cur: string | null, act: PortActions): HTMLElement {
   const box = el('section', 'port')
   box.append(el('h2', '', 'Port: ' + port.name), el('p', 'm', describe(port.connector) + (port.checked ? '. Checked against: ' + port.checked + '.' : '.')))
-  const spots = faceLayout(port.connector, pads, view), pins = new Map(port.pins.map(p => [p[0], p]))
+  const spots = faceLayout(port.connector, pads, view, port.pins.map(p => p[0])), pins = new Map(port.pins.map(p => [p[0], p]))
   if (spots) {
     const sw = el('div', 'seg pv')
     for (const [v, t] of [['face', port.connector.type === 'dsub' ? 'Looking in' : 'From above'], ['back', port.connector.type === 'dsub' ? 'From behind' : 'From below']] as const) {

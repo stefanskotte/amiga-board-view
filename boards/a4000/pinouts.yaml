@@ -20,6 +20,7 @@ known:
   CN350.14: "+M350 is +5V_USER through R383 (47 ohm) and ferrite FB364: the pull-up (sheet 8)."
   CN175.4: "+W182 is the user +5V after ferrite FB177 (sheet 4)."
   CN351.3: "Not connected on this board; the manual's table lists GND."
+  CN351.6: "The manual's table lists pin 6 as not connected, but this board wires it to U352 pin 4 (74LS38), U351 pin 9 (74LS74A) and U355 pin 13 (74LS125A) on an unnamed net. Do not use it as a free pin."
   CN351.12: "This board brings a second drive select (_SEL1) to pin 12; the manual's table, for one internal drive, lists it as not connected."
   CN351.16: "The board's net here is named _MTRI; the manual lists _MTR0D (motor)."
   CN900.27: "The A4000 sheet connects IO_CH_RDY to pin 27, but this replica board has no net on pin 27. Check the board before relying on it."

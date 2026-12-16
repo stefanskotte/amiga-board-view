@@ -4,7 +4,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import pinouts as P
 DEF = {'name': 'Test port', 'connector': {'type': 'dsub', 'pins': 9, 'gender': 'male'}, 'src': ['hrm'],
-       'pins': {1: {'signal': 'FORWARD*', 'nets': ['UP?']}, 2: {'signal': 'GND', 'nets': ['GND']}, 3: {'signal': 'NC'},
+       'pins': {1: {'signal': 'FORWARD*', 'nets': ['=UP?']}, 2: {'signal': 'GND', 'nets': ['GND']}, 3: {'signal': 'NC'},
                 4: {'signal': None, 'why': 'not read yet'}, 5: {'signal': '-5V', 'nets': ['-5V'], 'models': {'a500': {'signal': '-12V', 'nets': ['-12V']}}}}}
 SRC = {'hrm': {'cite': 'Manual', 'url': 'https://example.org'}}
 
@@ -23,7 +23,38 @@ def test_a_named_net_in_the_list_agrees_and_wildcards_match():
 
 def test_auto_named_nets_are_no_name_never_a_match_or_a_mismatch():
     for n in ('Net-(CN9-Pad14)', 'N$39615', '/sheet/Net-(R1-Pad2)', 'unconnected-(J1-Pad1)'):
-        assert run([('1', n)])['1']['status'] == 'noname', n
+        assert run2([('1', n)], others=[n])['1']['status'] == 'noname', n
+
+def board2(pads, others=()):
+    """J1 with pads [(name, net)], plus a part U1 with pads on the nets in `others`."""
+    nets = sorted({n for _, n in pads if n} | set(others))
+    j = [[p, 0, 0, 1, 1, 0, 0, 2, nets.index(n) if n else -1] for p, n in pads]
+    u = [[str(i + 1), 0, 0, 1, 1, 0, 0, 2, nets.index(n)] for i, n in enumerate(others)]
+    return {'nets': nets, 'parts': [['J1', '', 0, j, [], []], ['U1', '', 0, u, [], []]]}
+
+def run2(pads, others=()):
+    r = P.check(board2(pads, others), {'model': 'x', 'ports': {'J1': {'port': 't'}}, 'known': {}}, {'t': DEF}, SRC)
+    return {p['n']: p for p in r[0]['pins']}
+
+def test_an_nc_pin_whose_unnamed_net_reaches_another_part_differs():
+    # the pinout says not connected, but the board wires the pin to logic: never pass that as fine
+    assert run2([('3', 'Net-(J1-Pad3)')], others=['Net-(J1-Pad3)'])['3']['status'] == 'differ'
+
+def test_an_unnamed_net_on_one_pad_only_is_no_connection():
+    r = run2([('2', 'Net-(J1-Pad2)'), ('3', 'Net-(J1-Pad3)')])
+    assert r['2']['status'] == 'open'   # GND per the pinout, but the pad reaches nothing
+    assert r['3']['status'] == 'nc'
+    assert run2([('2', 'Net-(J1-Pad2)')], others=['Net-(J1-Pad2)'])['2']['status'] == 'noname'
+
+def test_active_low_and_active_high_names_are_different_nets():
+    # TXD and _TXD sit on opposite sides of a line driver; ~X, _X and X* are the same mark
+    assert P.norm('_TXD') != P.norm('TXD')
+    assert P.norm('/Paula/~fire1') == P.norm('_FIRE1') == P.norm('FIRE1*')
+
+def test_a_pattern_takes_the_polarity_of_its_signal_unless_it_says_otherwise():
+    assert P.matches('~CHNG', 'CHNG', '_CHNG') and P.matches('/sheet/_TXD', 'TXD', '_TXD')
+    assert not P.matches('TXD', 'TXD', '_TXD') and not P.matches('_TXD', 'TXD', 'TXD')
+    assert P.matches('/Paula/up1', '=UP?', 'FORWARD*') and not P.matches('~up1', '=UP?', 'FORWARD*')
 
 def test_an_unlisted_name_differs():
     assert run([('1', 'TXD')])['1']['status'] == 'differ'

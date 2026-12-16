@@ -4,19 +4,19 @@ src: [hrm, a2000-sch, a4000-sch]
 note: "The A2000 and A4000 sheets use PC names for pins 14 and 16 (AUTO, INIT). The manual (A500, A2000, A3000 column) calls them +5V pull-up and RESET*."
 pins:
   1: {signal: _STROBE, nets: [STROBE]}
-  2: {signal: D0, nets: [D0]}
-  3: {signal: D1, nets: [D1]}
-  4: {signal: D2, nets: [D2]}
-  5: {signal: D3, nets: [D3]}
-  6: {signal: D4, nets: [D4]}
-  7: {signal: D5, nets: [D5]}
-  8: {signal: D6, nets: [D6]}
-  9: {signal: D7, nets: [D7]}
+  2: {signal: D0, nets: []}
+  3: {signal: D1, nets: []}
+  4: {signal: D2, nets: []}
+  5: {signal: D3, nets: []}
+  6: {signal: D4, nets: []}
+  7: {signal: D5, nets: []}
+  8: {signal: D6, nets: []}
+  9: {signal: D7, nets: []}
   10: {signal: _ACK, nets: [ACK]}
   11: {signal: BUSY, nets: [BUSY]}
   12: {signal: POUT, nets: [POUT]}
   13: {signal: SEL, nets: [SEL]}
-  14: {signal: +5V pull-up, desc: "AUTO on the A2000 and A4000 sheets; +5V through 47 ohm", nets: [AUTO]}
+  14: {signal: +5V pull-up, desc: "AUTO on the A2000 and A4000 sheets; +5V through 47 ohm", nets: [AUTO, _AUTO]}  # the A500+ board names it ~auto
   15: {signal: NC, desc: "_ERR on the A2000 and A4000 sheets, not connected"}
   16: {signal: _RESET, desc: "INIT on the A2000 and A4000 sheets", nets: [INIT, RESET]}
   17: {signal: GND, nets: [GND]}

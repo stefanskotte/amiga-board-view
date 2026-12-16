@@ -11,5 +11,7 @@ ports:
   CN303: {port: floppy-34}
   CN400: {port: power-a2000, checked: "A2000 Rev 6 schematic, CN400"}
 known:
+  CN303.3: "Not connected on this board (its net reaches no other pad); the manual's table lists GND."
+  CN303.14: "The manual's table lists pin 14 as not connected, but this board joins it to pin 4, U108 pin 9 (74LS74A) and U203 pin 4 (74LS38) on an unnamed net. Do not use it as a free pin."
   CN303.6: "This board has _INUSE0 on pin 6; the manual's table lists it as not connected."
   CN303.12: "This board brings a second drive select (_SEL1) to pin 12; the manual's table, for one internal drive, lists it as not connected."

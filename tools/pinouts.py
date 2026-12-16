@@ -12,6 +12,7 @@ Pin status:
 Every differ, open and nopad must be explained in the board's `known` notes; a note with nothing to explain is reported too.
 """
 import fnmatch, glob, os, re
+from collections import Counter
 import yaml
 
 class PinoutError(Exception): pass
@@ -20,8 +21,21 @@ AUTO = re.compile(r'^(?:.*/)?(?:Net-\(|N\$\d|unconnected-)')
 NEEDS_NOTE = ('differ', 'open', 'nopad')
 
 def norm(name):
-    """Compare names without the sheet path, the active-low marks and case: '/Paula & Audio Stuff/~fire1' -> 'FIRE1'."""
-    return name.rsplit('/', 1)[-1].strip().lstrip('~_').rstrip('*').upper()
+    """Compare names without the sheet path or case, keeping polarity: the active-low marks ~X, _X and X* all become _X,
+    so '/Paula & Audio Stuff/~fire1' -> '_FIRE1' and TXD stays apart from _TXD (the two sides of a line driver)."""
+    n = name.rsplit('/', 1)[-1].strip()
+    low = n.startswith(('~', '_')) or n.endswith('*')
+    return ('_' if low else '') + n.lstrip('~_').rstrip('*').upper()
+
+def matches(net, pattern, signal):
+    """Does a board net match one of a pin's names? A name with no active-low mark takes the polarity of the pin's signal,
+    so CHNG on _CHNG matches ~CHNG but not CHNG. '=NAME' means exactly NAME with no mark, for a board that names an
+    active-low line without one (the A500+ joystick lines up1, fire1)."""
+    if pattern.startswith('='): pat = norm(pattern[1:])
+    else:
+        pat = norm(pattern)
+        if not pat.startswith('_') and norm(signal or '').startswith('_'): pat = '_' + pat
+    return fnmatch.fnmatchcase(norm(net), pat)
 
 def load_defs(root):
     src = yaml.safe_load(open(os.path.join(root, 'pinouts', '_sources.yaml')))
@@ -49,6 +63,7 @@ def _known(known):
 
 def check(board, bmap, defs, src):
     nets, parts = board['nets'], {p[0]: p for p in board['parts']}
+    on_net = Counter(a[8] for q in board['parts'] for a in q[3] if a[8] >= 0)   # pads per net
     model, known = bmap.get('model'), _known(bmap.get('known') or {})
     res = []
     for ref, use in (bmap.get('ports') or {}).items():
@@ -64,12 +79,13 @@ def check(board, bmap, defs, src):
                 if s not in src: raise PinoutError(f'{use["port"]} pin {n}: unknown source "{s}"')
             sig, pad = p['signal'], pads.get(str(n))
             net = nets[pad[8]] if pad is not None and pad[8] >= 0 else None
+            lone = net is not None and AUTO.match(net) and on_net[pad[8]] == 1   # an unnamed net on this pad alone reaches nothing
             if sig is None: st = 'unknown'
-            elif sig == 'NC': st = 'nc' if net is None else 'noname' if AUTO.match(net) else 'differ'
+            elif sig == 'NC': st = 'nc' if net is None or lone else 'differ'   # an unnamed net to other pads is still a connection
             elif pad is None: st = 'nopad'
-            elif net is None: st = 'open'
+            elif net is None or lone: st = 'open'
             elif AUTO.match(net): st = 'noname'
-            else: st = 'agree' if any(fnmatch.fnmatchcase(norm(net), norm(x)) for x in p.get('nets') or []) else 'differ'
+            else: st = 'agree' if any(matches(net, x, sig) for x in p.get('nets') or []) else 'differ'
             note = next((t for pins_, t in known.values() if (ref, str(n)) in pins_), None)
             pins.append({'n': str(n), 'signal': sig, 'desc': p.get('desc'), 'why': p.get('why'), 'src': p.get('src') or d.get('src') or [],
                          'net': net, 'status': st, 'note': note})

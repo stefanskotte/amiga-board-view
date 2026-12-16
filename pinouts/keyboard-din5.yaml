@@ -1,5 +1,5 @@
 name: Keyboard (5-pin DIN)
-connector: {type: table, why: "no source for the face numbering of this socket yet"}
+connector: {type: table, why: "the numbers below are the A2000 schematic's and this board's pad numbers. Published keyboard pinouts number this socket differently (1 clock, 2 data, 4 ground, 5 +5V), and no source here settles which numbering is on the socket's face. Go by the signal, not the number"}
 src: [a2000-sch]
 note: "Pins 6 and 7 on the board are the socket's shell, tied to ground."
 pins:

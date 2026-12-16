@@ -34,6 +34,12 @@ describe('headers are drawn from the board pads', () => {
     expect(at(top, '1')).toEqual([0, 0]); expect(at(top, '3')).toEqual([1, 0]); expect(at(top, '2')).toEqual([0, 1])
     expect(at(faceLayout({ type: 'pads' }, pads, 'back')!, '1')).toEqual([1, 0])
   })
+  it('only the pins the port has are drawn and set the pitch: a mounting pad numbered past them is left out', () => {
+    const power = [{ n: '1', x: 0, y: 0 }, { n: '2', x: 635, y: 0 }, { n: '3', x: 1270, y: 0 }, { n: '4', x: 0, y: 635 }, { n: '7', x: 444, y: -600 }]
+    const l = faceLayout({ type: 'pads' }, power, 'face', ['1', '2', '3', '4'])!
+    expect(l.map(p => p.n)).toEqual(['1', '2', '3', '4'])
+    expect(at(l, '3')).toEqual([2, 0]); expect(at(l, '4')).toEqual([0, 1])
+  })
   it('a table-only connector has no drawing', () => {
     expect(faceLayout({ type: 'table', why: 'x' }, pads, 'face')).toBeNull()
   })
