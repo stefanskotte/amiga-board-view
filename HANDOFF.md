@@ -84,7 +84,6 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 - Rebase the UI on daisyUI.
 - Parts lists pulled from the schematic PDFs.
 - Assembly / component locator mode: a button like Schematic that opens a categorised checklist of parts, saved as you go so a build over many sessions keeps its place. Repair mode stays the default (16 December 2026).
-- 3D minors: Esc does not move the camera, arrow keys do not pan, Turn goes one way only, notes are not shown in 3D.
 
 ## Next steps
 1. Name the ReAmiga boards' power and ground nets, from the schematics or by measuring, and map their pad numbers to pins where a datasheet makes it certain.

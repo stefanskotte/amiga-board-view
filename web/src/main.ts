@@ -78,8 +78,11 @@ function make3d(L: typeof import('./three3d')) {
     lost: () => { toast('The 3D view ran out of graphics memory and was closed. The 2D view works as before.'); want3d = false; set3d(false, true) },
     pad: (h, p, touch) => { if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
     openPart: o => openPart(o),
+    note: (n, p) => { hideTip(); nui.show(n, p) },
     hover: (h, p) => {
       if (!h) { if (!tip.classList.contains('card')) hideTip(); return }
+      if (tip.classList.contains('card')) return   // an open card stays until closed
+      if ('at' in h) { tip.classList.remove('note'); tip.replaceChildren(...nui.tipFor(h)); placeTip(p); return }
       if ('pads' in h) { tip.classList.remove('card', 'note'); tip.replaceChildren(el('b', '', h.ref), ` ${h.val || 'value unknown'} · ${pinCount(model!, h.pads.length)} · ${h.th ? 'through-hole' : h.side ? 'bottom' : 'top'}${h.body ? ` · about ${(h.body[6] / 100).toFixed(1)} mm tall (estimated)` : ''}`); placeTip(p) }
       else showTip(p, h, h.net, false)
     },
@@ -88,7 +91,7 @@ function make3d(L: typeof import('./three3d')) {
 function set3d(on: boolean, quiet: boolean) {
   if (on && !d3!.ok) { if (!quiet) toast('The 3D view needs WebGL, which this browser has turned off or does not offer. The 2D view works as before.'); on = false }
   in3d = on; document.body.classList.toggle('d3', on); hideTip()
-  for (const i of ['oth', 'inn', 'not', 'nadd']) { const x = $<HTMLInputElement>(i); x.disabled = on; x.closest('label')?.classList.toggle('off', on) }   // 2D only
+  for (const i of ['oth', 'inn', 'nadd']) { const x = $<HTMLInputElement>(i); x.disabled = on; x.closest('label')?.classList.toggle('off', on) }   // 2D only
   $('v2d').setAttribute('aria-pressed', String(!on)); $('v3d').setAttribute('aria-pressed', String(on))
   if (on && model) { d3!.setOpen(true); d3!.useBoard(model); d3!.setSide(view.side, true); if (part) d3!.focus(part); if (!d3!.ring) toast('This board\'s outline does not close in the data, so 3D shows its bounding box instead.'); say('3D view. Drag to turn, scroll or pinch to zoom. Click a part or a pin.') }
   else { d3?.setOpen(false); if (!quiet) say('2D view.') }
@@ -96,7 +99,7 @@ function set3d(on: boolean, quiet: boolean) {
 }
 
 // ---- drawing
-function draw() { if (in3d) { d3!.update(); return } if (!raf) raf = requestAnimationFrame(frame) }
+function draw() { if (in3d) { st.notes = nui.placed(); d3!.update(); return } if (!raf) raf = requestAnimationFrame(frame) }
 let last = 0
 const wz = new WheelZoom()
 function frame(t: number) {
@@ -453,6 +456,9 @@ addEventListener('keydown', e => {
   if ((e.target as HTMLElement).closest('#sp') || solo) { if (e.key === '/') { e.preventDefault(); search.focus() } else if (e.key === '0') sch.fit(); else if (e.key === '+' || e.key === '=') sch.zoomAt(sch.W / 2, sch.H / 2, 1.4); else if (e.key === '-') sch.zoomAt(sch.W / 2, sch.H / 2, 1 / 1.4); return }
   if (in3d) {   // the 3D view has its own keys; the 2D ones that would act on the hidden flat view do nothing
     if (e.key === 'r') return d3!.rotate()
+    if (e.key === 'R') return d3!.rotate(-1)
+    const pan: Record<string, [number, number]> = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }
+    if (pan[e.key]) { e.preventDefault(); return d3!.pan(...pan[e.key]) }
     if (e.key === 'l') return d3!.layFlat()
     if (e.key === '+' || e.key === '=') return d3!.dolly(1 / 1.4)
     if (e.key === '-' || e.key === '_') return d3!.dolly(1.4)
@@ -545,11 +551,11 @@ $('vsch').onclick = () => { document.body.classList.remove('boardtab'); syncView
 const about = $<HTMLDialogElement>('aboutd')
 $('about').onclick = () => about.showModal()
 $('v2d').onclick = () => use3d(false); $('v3d').onclick = () => use3d(true)
-$('t3flat').onclick = () => d3?.layFlat(); $('t3turn').onclick = () => d3?.rotate(); $('t3flip').onclick = () => setSide(view.side ? 0 : 1); $('t3reset').onclick = () => d3?.reset()
+$('t3flat').onclick = () => d3?.layFlat(); $('t3turn').onclick = () => d3?.rotate(); $('t3turnl').onclick = () => d3?.rotate(-1); $('t3flip').onclick = () => setSide(view.side ? 0 : 1); $('t3reset').onclick = () => d3?.reset()
 $<HTMLInputElement>('t3apart').oninput = e => d3?.setSpread(+(e.target as HTMLInputElement).value / 100)
 $<HTMLInputElement>('t3parts').onchange = e => d3?.setParts((e.target as HTMLInputElement).checked)
 if (offline) { $('offp').remove(); document.body.classList.add('offline') }   // the offline file is already the offline file
-info.open = matchMedia('(min-width: 761px)').matches
+info.open = false   // Source and licence starts collapsed (Stefan, 16 December 2026); the summary line stays in view
 
 function size() {
   const r = $('v').getBoundingClientRect(), d = devicePixelRatio || 1
@@ -566,6 +572,7 @@ const hook = {
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
   notes: () => nui.notes, notesShown: () => nui.placed().length,
   sch: () => sch.state(), d3: () => d3?.state() ?? null, use3d,
+  d3at: (x: number, y: number, side: 0 | 1) => d3 ? d3.project(x, y, (side ? 1 : -1) * 82) : null,
   d3part: (ref: string) => { const o = model?.parts.find(x => x.ref === ref); return o && d3 ? d3.projectPart(o) : null },
   d3pad: (ref: string, pin: string) => { const o = model?.parts.find(x => x.ref === ref), q = o?.pads.find(x => x.n === pin); return q && d3 ? d3.project(q.x, q.y, (q.L === 1 ? 1 : -1) * 82) : null }, schClick: (x: number, y: number) => sch.click([x, y], false), schOpen: openSch,
   starAll: (all: boolean) => model && Object.fromEntries(model.parts.map(p => [p.ref, star(model!, p, { power, withPower: all }).dests.map(d => [d.part.ref, d.nets.map(n => model!.data.nets[n])])])),

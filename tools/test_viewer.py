@@ -51,6 +51,8 @@ with sync_playwright() as p:
     g.fill('#s', '_KBRST'); g.click('#out .r >> nth=0'); g.wait_for_timeout(200)
     check('search _KBRST then click shows its 4 pins', g.inner_text('#out').startswith('_KBRST (4 pins)'))
     check('the address remembers the signal', 'signal=_KBRST' in g.evaluate('location.hash'))
+    check('Source and licence starts collapsed', g.evaluate("!document.getElementById('info').open") and g.is_visible('#info summary'))
+    g.click('#info summary'); check('opening Source and licence shows the source', g.is_visible('#info a[href="https://github.com/Acill/A4000RevB"]'))
     check('a4000 licence links to the GPL text', g.locator(f'#info a[href="{GPL}"]').count() == 1)
     check('a4000 links its design files', g.locator('#info a[href="https://github.com/Acill/A4000RevB"]').count() == 1)
 
@@ -60,7 +62,7 @@ with sync_playwright() as p:
     check('a ninth signal drops the oldest one', len(shown) == 8 and names[0] not in shown and names[8] in shown)
 
     g.evaluate("id => window.__abv.load(id)", 'a500p')
-    info = g.inner_text('#info')
+    info = g.text_content('#info')
     check('a500p info has no schematic link and no "null"', 'null' not in info and g.locator('#info a', has_text='chematic').count() == 0)
 
     g.click('#v'); g.keyboard.press('f')
@@ -534,6 +536,24 @@ with sync_playwright() as p:
     g.click('#t3reset'); g.wait_for_timeout(700); s3 = g.evaluate('window.__abv.d3()')
     check('3D: Reset turns back the short way to no turn', s3['turn'] == 0 and abs(s3['rot'] - s3['turnTo']) < 1e-3 and abs(s3['turnTo'] - round(s3['turnTo'] / 6.283185307) * 6.283185307) < 1e-3)
     check('3D: part references float over the boxes', s3['labels'])
+    # arrow keys pan, turning goes both ways, notes are on the board
+    g.focus('#c3'); t0 = g.evaluate('window.__abv.d3().target'); g.keyboard.press('ArrowLeft'); g.wait_for_timeout(500); t1 = g.evaluate('window.__abv.d3().target')
+    check(f'3D: an arrow key pans the view ({t0} -> {t1})', t0 != t1)
+    g.click('#t3turnl'); g.wait_for_timeout(700); s3 = g.evaluate('window.__abv.d3()')
+    check('3D: the other Turn button turns a quarter the other way', s3['turn'] == 3 and abs(s3['rot'] - s3['turnTo']) < 1e-3 and abs(s3['turnTo'] - round(s3['turnTo'] / 6.283185307) * 6.283185307 - 3.14159265 / 2) < 1e-3)
+    g.focus('#c3'); g.keyboard.press('Shift+R'); g.wait_for_timeout(700)
+    check('3D: Shift+R turns the other way too', g.evaluate('window.__abv.d3().turn') == 2)
+    g.click('#t3reset'); g.click('#t3flat'); g.wait_for_timeout(800)
+    g.evaluate("() => { const a = window.__abv, q = a.model().parts.find(p => p.ref === 'U150'); a.notes().save({ id: 'n3d', at: { kind: 'board', x: Math.round((q.bb[0] + q.bb[2]) / 2), y: Math.round(q.bb[1] - 400) }, text: 'seen in 3D', t: Date.now() }); a.redraw() }")
+    g.wait_for_timeout(500)
+    check('3D: notes are drawn on the board', g.evaluate('window.__abv.d3().notes') == 1)
+    nt = g.evaluate("() => { const a = window.__abv, n = a.notes().all().find(n => n.id === 'n3d'); return a.d3at(n.at.x, n.at.y, 0) }"); click3(g, nt)
+    check('3D: clicking a note shows it', g.is_visible('#tip') and 'seen in 3D' in g.inner_text('#tip') and g.is_visible('#tip button[aria-label="Close note"]'))
+    g.click('#tip button[aria-label="Close note"]')
+    if not g.is_visible('#not'): g.click('#laybtn')   # narrower screens keep the layer switches behind Layers
+    g.uncheck('#not'); g.wait_for_timeout(500)
+    check('3D: the Notes switch works in 3D', g.evaluate('window.__abv.d3().notes') == 0); g.check('#not'); g.wait_for_timeout(300)
+    if g.get_attribute('#laybtn', 'aria-expanded') == 'true': g.click('#laybtn')
     g.uncheck('#t3parts'); g.wait_for_timeout(200)
     check('3D: the Parts box hides the part boxes', g.evaluate('window.__abv.d3().showParts') is False); g.check('#t3parts')
     g.click('#v2d'); g.wait_for_timeout(300)

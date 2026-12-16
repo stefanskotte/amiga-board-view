@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { arcControl, area, boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
 import { hitPad } from './hit'
+import { hitNote, type Note } from './notes'
 import type { Model, PadM, PartM } from './model'
 import { paint, paintLayer, type DrawState } from './render'
 import { centre } from './star'
@@ -13,10 +14,12 @@ export interface Host3D {
   part(): PartM | null
   /** A click or tap on a pad, with the screen point for a card. */
   pad(h: PadM, p: [number, number], touch: boolean): void
+  /** A click or tap on a note's marker. */
+  note(n: Note, p: [number, number]): void
   /** A click or tap on a part's body. */
   openPart(o: PartM): void
   /** The pointer is over a pad, a part or nothing (null): show or hide the tooltip. */
-  hover(h: PadM | PartM | null, p: [number, number]): void
+  hover(h: PadM | PartM | Note | null, p: [number, number]): void
   say(t: string): void
   /** The graphics memory was lost (a phone under pressure): go back to 2D. */
   lost(): void
@@ -143,12 +146,15 @@ export class View3D {
   /** The highlights changed: repaint the faces (only when what they show changed), recolour parts, redraw the star. */
   update() { this.dirty = true; this.draw() }
   private dirty = false
+  /** Notes painted on the faces, for the tests. */
+  private notes = 0
   private refresh() {
     if (!this.ok || !this.model || !this.open) return
-    const s = this.h.state(), key = JSON.stringify([s.sel, s.layers.pour, s.layers.silk])
+    const s = this.h.state(), key = JSON.stringify([s.sel, s.layers.pour, s.layers.silk, s.notes.map(([n, x, y, a]) => [n.id, n.text, x, y, a])])
     if (key !== this.painted) {
       this.painted = key
-      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false }, sel: s.sel, hover: null, flash: null, star: null, notes: [], noteHot: null }
+      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false }, sel: s.sel, hover: null, flash: null, star: null, notes: s.notes, noteHot: null }
+      this.notes = s.notes.length
       for (const t of this.tex) { paint(t.c.getContext('2d')!, this.model, t.v, st, 1); t.t.needsUpdate = true }
     }
     const part = this.h.part(), dests = new Map((s.star?.s.dests ?? []).map(d => [d.part, d]))
@@ -251,9 +257,17 @@ export class View3D {
   /** Turn the board so `side` faces up (as in 2D, the bottom is seen mirrored). */
   setSide(side: 0 | 1, now = false) { this.side = side; this.anim('flip', this.gFlip.rotation.z, side * Math.PI, v => { this.gFlip.rotation.z = v }, now); this.update() }
   /** A quarter turn, clockwise seen from above. Quick presses add up: each heads for the next quarter from the last target. */
-  rotate() {
-    this.turn = (this.turn + 1) % 4; this.turnTo -= Math.PI / 2
+  /** Turn a quarter: dir 1 clockwise seen from above, -1 the other way. */
+  rotate(dir: 1 | -1 = 1) {
+    this.turn = (this.turn + dir + 4) % 4; this.turnTo -= dir * Math.PI / 2
     this.anim('turn', this.gTurn.rotation.y, this.turnTo, v => { this.gTurn.rotation.y = v })
+  }
+  /** Slide the view sideways (dx) or up and down (dy), as a share of the distance to the point looked at. */
+  pan(dx: number, dy: number) {
+    const t = this.ctl.target, d = this.cam.position.distanceTo(t)
+    const right = new THREE.Vector3().setFromMatrixColumn(this.cam.matrix, 0), up = new THREE.Vector3().setFromMatrixColumn(this.cam.matrix, 1)
+    const m = right.multiplyScalar(dx * d).add(up.multiplyScalar(dy * d))
+    this.moveCam(this.cam.position.clone().add(m), t.clone().add(m))
   }
   /** Zoom by moving the camera towards (f < 1) or away from the point it looks at. */
   dolly(f: number) { const t = this.ctl.target; this.moveCam(t.clone().add(this.cam.position.clone().sub(t).multiplyScalar(f)), t.clone()) }
@@ -330,7 +344,7 @@ export class View3D {
   }
 
   // ---- pointer: a click on a part opens it; on a face, the pad under it acts as in 2D
-  private pick(X: number, Y: number, touch: boolean): { pad: PadM | null; part: PartM | null } {
+  private pick(X: number, Y: number, touch: boolean): { pad: PadM | null; part: PartM | null; note?: Note } {
     if (!this.model) return { pad: null, part: null }
     const ray = new THREE.Raycaster(), n = new THREE.Vector2(X / this.W * 2 - 1, -(Y / this.H) * 2 + 1)
     ray.setFromCamera(n, this.cam)
@@ -341,6 +355,8 @@ export class View3D {
     const p = this.bg.worldToLocal(hit.point.clone()), side = hit.object.userData.side as 0 | 1
     const v = new Viewport(); v.side = side
     v.k = 1 / (hit.distance * 2 * Math.tan(this.cam.fov * Math.PI / 360) / this.H * MM)   // screen pixels per board unit at that spot
+    const tv = this.tex[side]?.v   // a note's marker is where it was painted on the face's texture
+    if (tv && this.spread === 0) { const note = hitNote(this.h.state().notes, tv, ...tv.toScreen(p.x, p.y), touch ? 16 : 10); if (note) return { pad: null, part: null, note } }
     const [sx, sy] = v.toScreen(p.x, p.y)
     return { pad: hitPad(this.model, v, sx, sy, touch ? 12 : 4), part: null }
   }
@@ -352,14 +368,14 @@ export class View3D {
       const p = at(e); this.rest = e.pointerType === 'touch' ? null : p
       if (down) { moved = Math.max(moved, Math.hypot(p[0] - down[0], p[1] - down[1])); if (moved > 5) this.h.hover(null, p); return }
       if (e.pointerType === 'touch') return
-      const { pad, part } = this.pick(...p, false)
-      this.h.hover(pad ?? part, p); c.style.cursor = pad || part ? 'pointer' : 'grab'
+      const { pad, part, note } = this.pick(...p, false)
+      this.h.hover(note ?? pad ?? part, p); c.style.cursor = note || pad || part ? 'pointer' : 'grab'
     })
     c.addEventListener('pointerup', e => {
       const p = at(e), click = down && moved <= 5; down = null; this.held = false
       if (!click) return
-      const touch = e.pointerType === 'touch', { pad, part } = this.pick(...p, touch)
-      if (pad) this.h.pad(pad, p, touch); else if (part) this.h.openPart(part); else this.h.hover(null, p)
+      const touch = e.pointerType === 'touch', { pad, part, note } = this.pick(...p, touch)
+      if (note) this.h.note(note, p); else if (pad) this.h.pad(pad, p, touch); else if (part) this.h.openPart(part); else this.h.hover(null, p)
     })
     c.addEventListener('pointerleave', e => { this.rest = null; this.held = false; if (e.pointerType !== 'touch') this.h.hover(null, [0, 0]) })
     c.addEventListener('contextmenu', e => e.preventDefault())
@@ -367,7 +383,7 @@ export class View3D {
   state() {
     return { ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
-      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0 }
+      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0 }
   }
 }
 
