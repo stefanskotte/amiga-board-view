@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture'
-import { buildModel } from './model'
+import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, pinsTitle, powerWords } from './model'
 
 const m = buildModel(fixture)
 const u1 = m.parts.find(p => p.ref === 'U1')!
@@ -33,5 +33,32 @@ describe('board model', () => {
   it('keeps the body for the 3D view, and none when the data has none', () => {
     expect(m.parts.find(p => p.ref === 'R5')!.body).toEqual([3000, 2950, 3400, 2950, 3400, 3050, 60, 'chip'])
     expect(u1.body).toBeUndefined()
+  })
+})
+
+describe('pad numbering', () => {
+  const data = (pin_names?: 'file-order') => ({ format: 1 as const, id: 'x', nets: [], tracks: [], vias: [], polys: [], outline: [], parts: [], ...(pin_names ? { pin_names } : {}) })
+  it('says pin on a board with pin numbers', () => {
+    const m = buildModel(data())
+    expect([pinLabel(m, '3'), pinCount(m, 1), pinCount(m, 14), pinsTitle(m)]).toEqual(['Pin 3', '1 pin', '14 pins', 'Pins'])
+  })
+  it('says pad on a board whose pads are numbered in file order', () => {
+    const m = buildModel(data('file-order'))
+    expect([pinLabel(m, '3'), pinCount(m, 1), pinCount(m, 14), pinsTitle(m)]).toEqual(['Pad 3', '1 pad', '14 pads', 'Pads'])
+  })
+})
+
+describe('left-out nets', () => {
+  const base = { format: 1 as const, id: 'x', nets: [], tracks: [], vias: [], polys: [], outline: [], parts: [] }
+  it('are power and ground where named by hand, inner-plane nets on a copper-only board', () => {
+    expect([powerWords(buildModel(base)), powerWords(buildModel({ ...base, copper_only: true }))])
+      .toEqual([['Include power and ground', 'power or ground'], ['Include inner-plane nets', 'on inner-plane nets']])
+  })
+})
+
+describe('copper-only banner', () => {
+  it('says a missing line is not proof, in full and in a phone-length line', () => {
+    for (const t of [COPPER_ONLY, COPPER_SHORT]) expect(t).toMatch(/missing line is not proof/)
+    expect(COPPER_SHORT.length).toBeLessThanOrEqual(60)
   })
 })

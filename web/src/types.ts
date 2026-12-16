@@ -22,6 +22,12 @@ export interface BoardData {
   /** Power and ground nets, named by hand in board.yaml. Missing in older files. */
   power?: number[]
   outline: number[][]
+  /** 'file-order': the source has no pin numbers, so pads are numbered in the order its file lists them (Sprint-Layout). */
+  pin_names?: 'file-order'
+  /** Connections come only from touching copper in the board's Gerbers: a missing line is not proof of no connection. */
+  copper_only?: boolean
+  /** On a copper-only board: the nets filling an inner plane layer, left out of the star view by default. */
+  plane_nets?: number[]
 }
 
 export interface BoardMeta {

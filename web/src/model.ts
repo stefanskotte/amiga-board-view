@@ -4,7 +4,22 @@ export type Box = [number, number, number, number]
 export interface PadM { part: PartM; n: string; x: number; y: number; w: number; h: number; a: number; round: boolean; L: 0 | 1 | 2; net: number }
 export interface PartM { ref: string; val: string; side: 0 | 1; bb: Box; pads: PadM[]; th: boolean; outlines: number[][]; body?: Body }
 export interface NetM { pins: PadM[]; vias: Via[] }
-export interface Model { data: BoardData; parts: PartM[]; nets: NetM[]; grid: Map<string, PadM[]>; box: Box }
+/** pin: what a pad is called on this board. 'pad' when the source has no pin numbers and pads are numbered in file order. */
+export interface Model { data: BoardData; parts: PartM[]; nets: NetM[]; grid: Map<string, PadM[]>; box: Box; pin: 'pin' | 'pad' }
+
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+export const pinLabel = (m: Model, n: string) => cap(m.pin) + ' ' + n
+export const pinCount = (m: Model, k: number) => k + ' ' + m.pin + (k === 1 ? '' : 's')
+export const pinsTitle = (m: Model) => cap(m.pin) + 's'
+/** The switch label and the phrase for the nets the star view leaves out: power and ground named by hand, or on a
+ *  copper-only board the nets that fill an inner plane layer (nothing there is named, so nothing is called ground). */
+export const powerWords = (m: Model): [string, string] => m.data.copper_only ? ['Include inner-plane nets', 'on inner-plane nets'] : ['Include power and ground', 'power or ground']
+/** Said once on a part of a board whose pads are numbered in file order. */
+export const FILE_ORDER = 'This board\'s layout file has no pin numbers: pads are numbered in the order the file lists them, not by pin.'
+/** The banner on a board whose connections come only from its copper. */
+/** The same, short enough for one line on a phone. */
+export const COPPER_SHORT = 'Copper only: a missing line is not proof of no connection.'
+export const COPPER_ONLY = 'Connections come from the copper in this board\'s Gerbers. A missing line is not proof that there is no connection.'
 
 export const BUCKET = 500
 export const key = (i: number, j: number) => i + ',' + j
@@ -36,5 +51,5 @@ export function buildModel(data: BoardData): Model {
     return o
   })
   for (const a of data.outline) for (let i = 0; i < a.length; i += 2) grow(box, a[i], a[i + 1])
-  return { data, parts, nets, grid, box }
+  return { data, parts, nets, grid, box, pin: data.pin_names === 'file-order' ? 'pad' : 'pin' }
 }

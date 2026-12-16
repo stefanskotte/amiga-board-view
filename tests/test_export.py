@@ -61,6 +61,13 @@ def test_power_nets_exported(out):
         assert [f['nets'][i] for i in f['power']] == names, bid
 
 @need_build
+def test_a_copper_only_board_leaves_out_its_inner_plane_nets(out):
+    d, _ = out
+    for bid in ('rea1200-r17', 'rea3000', 'rea4000cr', 'recd32'):
+        f = json.load(open(d / (bid + '.json'), encoding='utf8'))
+        assert f['copper_only'] and f['power'] and f['power'] == f['plane_nets'], bid
+
+@need_build
 def test_unknown_power_net_fails(tmp_path, monkeypatch):
     import export_data, manifest
     real = manifest.load_boards

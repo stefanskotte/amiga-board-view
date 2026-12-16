@@ -1,4 +1,4 @@
-import type { Model, PadM, PartM } from './model'
+import { FILE_ORDER, pinCount, pinLabel, pinsTitle, powerWords, type Model, type PadM, type PartM } from './model'
 import type { Selected } from './render'
 import { natural, search } from './search'
 import type { Star } from './star'
@@ -44,7 +44,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
     const port = new Map((m.data.pinouts?.ports ?? []).map(q => [q.ref, q.name]))
     for (const x of r.parts) out.append(row(x.ref, port.get(x.ref) ?? x.val, () => { act.go(x); act.openPart(x) }))
     out.append(el('h2', '', 'Signals (' + r.signalCount + ')'))
-    for (const [x, i] of r.signals) out.append(row(x, m.nets[i].pins.length + ' pins', () => act.toggle(i)))
+    for (const [x, i] of r.signals) out.append(row(x, pinCount(m, m.nets[i].pins.length), () => act.toggle(i)))
     if (r.more) out.append(el('p', 'm', 'Showing the first 80 of each. Type more to narrow it down.'))
     return `${r.partCount} parts and ${r.signalCount} signals found.`
   }
@@ -58,7 +58,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
   for (const s of sel) {
     const n = m.nets[s.n], h = el('h2'), x = el('button', '', 'Remove')
     x.onclick = () => act.toggle(s.n); x.setAttribute('aria-label', 'Remove ' + names[s.n])
-    h.append(swatch(s.c), el('span', '', names[s.n] + ' (' + n.pins.length + ' pins)'), x); out.append(h)
+    h.append(swatch(s.c), el('span', '', names[s.n] + ' (' + pinCount(m, n.pins.length) + ')'), x); out.append(h)
     const sh = act.sheets?.(s.n); if (sh) out.append(sh)
     for (const d of [...n.pins].sort((a, b) => natural(a.part.ref, b.part.ref) || natural(a.n, b.n)).slice(0, 400))
       out.append(row([d.part.ref + ' pin ' + d.n + ' ', el('span', 'sd', sideOf(d))], value(d.part), () => act.go(d.part, d)))
@@ -73,7 +73,7 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   const h = el('h2', '', p.ref); h.tabIndex = -1
   if (star?.prev) { const b = el('button', '', 'Back to ' + star.prev); b.onclick = act.back; h.append(b) }
   const c = el('button', star?.prev ? 'cl' : '', 'Close'); c.onclick = act.close; h.append(c)
-  out.append(h, el('p', 'm', (p.val || 'No value listed') + ', ' + (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ', ' + p.pads.length + ' pins'))
+  out.append(h, el('p', 'm', (p.val || 'No value listed') + ', ' + (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ', ' + pinCount(m, p.pads.length)))
   if (sel.length) {
     const c = el('div', 'chips')
     for (const s of sel) {
@@ -85,11 +85,12 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   }
   if (extra) out.append(extra)
   if (star) renderStar(out, m, star, act)
-  out.append(el('h2', '', 'Pins (' + p.pads.length + ')'))
+  out.append(el('h2', '', pinsTitle(m) + ' (' + p.pads.length + ')'))
+  if (m.pin === 'pad') out.append(el('p', 'm', FILE_ORDER))
   const colour = new Map(sel.map(s => [s.n, s.c]))
   for (const d of [...p.pads].sort((a, b) => natural(a.n, b.n))) {
     const c = colour.get(d.net)
-    const r = row(c ? [swatch(c), 'Pin ' + d.n] : 'Pin ' + d.n, d.net < 0 ? 'not connected' : m.data.nets[d.net], () => act.pin(p, d))
+    const r = row(c ? [swatch(c), pinLabel(m, d.n)] : pinLabel(m, d.n), d.net < 0 ? 'not connected' : m.data.nets[d.net], () => act.pin(p, d))
     if (star?.pin === d) { r.classList.add('cur'); r.setAttribute('aria-current', 'true') }
     out.append(r)
   }
@@ -99,19 +100,19 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
 function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions) {
   const { s, pin } = t, names = (ns: number[]) => ns.map(n => m.data.nets[n]).join(', ')
   out.append(el('h2', '', 'Connected parts (' + s.dests.length + ')'))
-  const sw = el('div', 'sw2'), pw = check('stp', 'Include power and ground', t.withPower, act.starPower)
+  const sw = el('div', 'sw2'), pw = check('stp', powerWords(m)[0], t.withPower, act.starPower)
   if (pin) { pw.querySelector('input')!.disabled = true; pw.title = 'A chosen pin always shows its own signal' }
   sw.append(check('stl', 'Show lines', t.on, act.starLines), pw); out.append(sw)
   if (pin) {
-    const p = el('p', 'm'), b = el('button', 'lnk', 'Show all pins'); b.onclick = act.allPins
-    p.append('Only pin ' + pin.n + (pin.net < 0 ? ', no known connection' : ' (' + m.data.nets[pin.net] + ')') + '. ', b); out.append(p)
+    const p = el('p', 'm'), b = el('button', 'lnk', 'Show all ' + m.pin + 's'); b.onclick = act.allPins
+    p.append('Only ' + m.pin + ' ' + pin.n + (pin.net < 0 ? ', no known connection' : ' (' + m.data.nets[pin.net] + ')') + '. ', b); out.append(p)
   }
   if (s.left.length) out.append(el('p', 'm', 'Left out: ' + names(s.left) + '.'))
-  const onlyPower = s.unconnected ? 'Its connected pins are power or ground only.' : 'All its pins are power or ground.'
-  if (!s.dests.length) out.append(el('p', 'm', pin ? (pin.net < 0 ? 'This pin has no known connection.' : 'No other part is on this signal.')
-    : s.left.length ? onlyPower + ' Tick Include power and ground to see those.' : 'No other part shares a signal with it.'))
+  const [sw1, sw2] = powerWords(m), onlyPower = s.unconnected ? `Its connected ${m.pin}s are ${sw2} only.` : `All its ${m.pin}s are ${sw2}.`
+  if (!s.dests.length) out.append(el('p', 'm', pin ? (pin.net < 0 ? `This ${m.pin} has no known connection.` : 'No other part is on this signal.')
+    : s.left.length ? onlyPower + ` Tick ${sw1} to see those.` : 'No other part shares a signal with it.'))
   for (const d of t.allRows ? s.dests : s.dests.slice(0, STAR_ROWS)) {
-    const to = pin ? (d.pads.length === 1 ? 'pin ' : 'pins ') + d.pads.map(q => q.n).join(', ') : plural(d.nets.length, 'signal')
+    const to = pin ? (d.pads.length === 1 ? m.pin + ' ' : m.pin + 's ') + d.pads.map(q => q.n).join(', ') : plural(d.nets.length, 'signal')
     const r = row([d.part.ref + ' ', el('span', 'sd', d.part.val || 'value unknown')], to, () => act.openPart(d.part))
     r.classList.add('st')
     r.title = names(d.nets.slice(0, 40)) + (d.nets.length > 40 ? ' …' : '')

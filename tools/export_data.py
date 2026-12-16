@@ -19,6 +19,7 @@ def export(root, out):
         missing = [n for n in m.get('power_nets', []) if n not in b['nets']]
         if missing: raise ValueError(f"{m['id']}: power_nets {', '.join(missing)} not on the board")
         power = [b['nets'].index(n) for n in m.get('power_nets', [])]   # named by hand in board.yaml; the star view leaves them out by default
+        if not power and b.get('copper_only'): power = b.get('plane_nets', [])   # unnamed: the nets filling an inner plane layer
         pm, ports = pinouts.load_board(root, m['id']), None
         if pm:   # port pinouts, checked against this board's nets; an unexplained mismatch stops the build
             res = pinouts.check(b, pm, defs, srcs)

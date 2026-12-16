@@ -109,3 +109,11 @@ def test_parts_with_no_reference_or_a_repeated_one_get_names_that_say_so(tmp_pat
     d = board(tmp_path, objs, top=[('R', 10, -10), ('R', 20, -10), ('R', 30, -10), ('R', 40, -10)])
     assert sorted(p[0] for p in d['parts']) == ['(unnamed 1)', '(unnamed 2)', 'C1', 'C1 (2)']
     assert set(d['nets']) == {'Net-((unnamed 1)-Pad1)', 'Net-(C1-Pad1)', 'Net-(C1 (2)-Pad1)', 'Net-((unnamed 2)-Pad1)'}
+
+def test_the_net_filling_an_inner_layer_is_a_plane_net(tmp_path):
+    objs = ref('J1', 1) + [tht(10, -10, 1), tht(30, -10, 1), tht(50, -10, 1)] + outline()
+    pads = [('C', 10, -10), ('C', 30, -10), ('C', 50, -10)]
+    d = board(tmp_path, objs, top=pads, bottom=pads, inner1=[('PLANE', 1, -29, 59, -1), ('CLEAR', 50, -10)])
+    assert [d['nets'][i] for i in d['plane_nets']] == ['Net-(J1-Pad1)']
+    d = smd_board(tmp_path)
+    assert d['plane_nets'] == []

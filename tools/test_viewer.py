@@ -7,7 +7,9 @@ import functools, http.server, os, sys, threading
 from playwright.sync_api import sync_playwright
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.makedirs(R + '/build/shots', exist_ok=True)
-EXPECT = {'a4000': 5458, 'a500p': 4268, 'a2000': 7674}   # pads checked per board; must not change
+EXPECT = {'a4000': 5458, 'a500p': 4268, 'a2000': 7674,   # pads checked per board; must not change
+          'rea1200-r10': 3573, 'rea1200-r11': 3567, 'rea1200-r12': 3568, 'rea1200-r14': 3536, 'rea1200-r141': 3536, 'rea1200-r15': 3632,
+          'rea1200-r17': 3526, 'a1200-clone': 3248, 'rea3000': 10072, 'rea4000cr': 5620, 'recd32': 2357}
 GPL = 'https://www.gnu.org/licenses/gpl-3.0.html'
 
 # Put each pad at the centre of the canvas and ask the app what is there.
@@ -157,6 +159,10 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a4000', size=(390, 844), has_touch=True, is_mobile=True)
     hh = g.evaluate("document.querySelector('header').getBoundingClientRect().height")
     check(f'phone header is compact ({hh:.0f}px)', hh <= 100 and not g.is_visible('#lay'))
+    g.evaluate("id => window.__abv.load(id)", 'rea1200-r17'); g.wait_for_timeout(300)
+    hh = g.evaluate("document.querySelector('header').getBoundingClientRect().height")
+    check(f'phone header with the copper-only banner is compact ({hh:.0f}px)', hh <= 100 and g.is_visible('#copper') and 'not proof' in g.inner_text('#copper'))
+    g.evaluate("id => window.__abv.load(id)", 'a4000'); g.wait_for_timeout(300)
     g.click('#laybtn')
     check('the Layers button shows the layer switches', g.is_visible('#lay'))
     g.close()
@@ -219,8 +225,20 @@ with sync_playwright() as p:
         for all_ in (False, True):
             got = {k: {r: set(ns) for r, ns in v} for k, v in g.evaluate("a => window.__abv.starAll(a)", all_).items()}
             check(f'{bid}: star of every part matches the data ({"with" if all_ else "without"} power)', got == star_py(d, all_))
-        check(f'{bid}: power and ground are named for the board', len(d.get('power', [])) >= 6)
+        if d.get('copper_only'): check(f'{bid}: the inner-plane nets are left out by default', len(d.get('power', [])) >= 1 and d['power'] == d.get('plane_nets'))
+        else: check(f'{bid}: power and ground are named for the board', len(d.get('power', [])) >= 6)
 
+    # ---- a copper-only board from Sprint-Layout and Gerbers
+    g = open_page(b, '#board=rea1200-r17&part=U8')
+    o = g.inner_text('#out')
+    check('Sprint board: the banner says connections come from copper only', g.is_visible('#copper') and 'not proof' in g.inner_text('#copper'))
+    check('Sprint board: pads, never pins, with the file-order note', 'Pads (44)' in o and 'not by pin' in o and 'Pin ' not in o and '44 pads' in o)
+    check('Sprint board: the switch names inner-plane nets, not power and ground', 'Include inner-plane nets' in o and 'power and ground' not in o)
+    g.click('#out .r:has-text("Pad 3") >> nth=0'); g.wait_for_timeout(100); o = g.inner_text('#out')
+    check('Sprint board: choosing a pad says pad', 'Only pad 3' in o and 'pin=3' in g.evaluate('location.hash'))
+    g.evaluate("id => window.__abv.load(id)", 'a4000'); g.wait_for_timeout(300)
+    check('a KiCad board has no copper-only banner', not g.is_visible('#copper'))
+    g.close()
     g = open_page(b, '#board=a4000&part=U150')
     s0 = g.evaluate('window.__abv.star()')
     check('U150 opens with star lines and a list of connected parts', s0 and len(s0['dests']) > 50 and 'Connected parts (' + str(len(s0['dests'])) + ')' in g.inner_text('#out'))

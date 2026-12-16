@@ -120,12 +120,15 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
             elif kind == 'region' and k > clear:
                 for c in d:
                     for vx, vy in c[:3]: want[li].append((('region', li, k), vx - dx, vy - dy))
-    uf = _UF(); region_of = {}; empty = []
+    uf = _UF(); region_of = {}; empty = []; planes = []
     x0, y0, x1, y1 = box
     for li, name in enumerate(LAYERS):
         if name not in L: continue
         img = gerber.raster(L[name], box, px)
         lab, _ = nd.label(img, structure=np.ones((3, 3), bool)); del img
+        if li >= 2:   # an inner layer's plane: the one copper region covering at least a fifth of the drawn area
+            area = np.bincount(lab.ravel()); area[0] = 0
+            if area.size > 1 and area.max() >= 0.2 * lab.size: planes.append((li, int(area.argmax())))
         H, W = lab.shape
         for key, x, y in want[li]:
             c, r = int((x + dx - x0) / px), int((y1 - y - dy) / px)
@@ -156,6 +159,7 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
         r = root(('pad', i))
         if r is not None and r not in idx: idx[r] = len(nets); nets.append(f'Net-({_name(o, refs, pads)})')
     net = lambda key: idx.get(root(key), -1)
+    plane_nets = sorted({idx[uf.find(p)] for p in planes if uf.find(p) in idx})
     _vector_check(objs, pads, refs, lambda i: root(('pad', i)))
     # Parts
     parts = []; order = collections.defaultdict(list)
@@ -198,7 +202,7 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
         if _through(o) and not o.component_id:
             x, y, w = _pad(o)[:3]; vias.append([q(x), q(-y), q(w), net(('pad', i))])
     d = dict(meta, nets=nets, tracks=[[k, *v] for k, v in tr.items()], vias=vias, polys=polys, parts=parts, outline=outline,
-             pin_names='file-order', copper_only=True)
+             pin_names='file-order', copper_only=True, plane_nets=plane_nets)
     print(meta['id'], f'Gerbers lined up at ({dx:.3f}, {dy:.3f}) mm by {hit} of {tot} top pads;', len(parts), 'parts,', len(nets), 'nets,', len(vias), 'vias')
     return d
 

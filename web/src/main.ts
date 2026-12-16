@@ -1,7 +1,7 @@
 import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex } from './data'
 import { hitPad, hitTrack } from './hit'
-import { buildModel, type Box, type Model, type PadM, type PartM } from './model'
+import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, type Model, type PadM, type PartM } from './model'
 import { el, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, star, type StarDest } from './star'
 import { COLOURS, paint, type DrawState } from './render'
@@ -80,7 +80,7 @@ function make3d(L: typeof import('./three3d')) {
     openPart: o => openPart(o),
     hover: (h, p) => {
       if (!h) { if (!tip.classList.contains('card')) hideTip(); return }
-      if ('pads' in h) { tip.classList.remove('card', 'note'); tip.replaceChildren(el('b', '', h.ref), ` ${h.val || 'value unknown'} · ${h.pads.length} pins · ${h.th ? 'through-hole' : h.side ? 'bottom' : 'top'}${h.body ? ` · about ${(h.body[6] / 100).toFixed(1)} mm tall (estimated)` : ''}`); placeTip(p) }
+      if ('pads' in h) { tip.classList.remove('card', 'note'); tip.replaceChildren(el('b', '', h.ref), ` ${h.val || 'value unknown'} · ${pinCount(model!, h.pads.length)} · ${h.th ? 'through-hole' : h.side ? 'bottom' : 'top'}${h.body ? ` · about ${(h.body[6] / 100).toFixed(1)} mm tall (estimated)` : ''}`); placeTip(p) }
       else showTip(p, h, h.net, false)
     },
   }, $<HTMLCanvasElement>('c3'))
@@ -137,14 +137,14 @@ function select(n: number) {
 function toggle(n: number) {
   if (!model || loading) return
   const i = st.sel.findIndex(s => s.n === n), name = model.data.nets[n]
-  if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${model.nets[n].pins.length} pins.`); if (sch.open && !part) sch.revealNet(n) }
+  if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${pinCount(model, model.nets[n].pins.length)}.`); if (sch.open && !part) sch.revealNet(n) }
   notice = ''; search.value = ''; render(); draw()
 }
 /** Show a part in the panel. A new part starts with all its pins and without power and ground. */
 function showPart(p: PartM, focus = false) {
   if (p !== part) { pinSel = null; withPower = false; allRows = false }
   part = p; render(); draw()
-  say(`${p.ref}, ${p.val || 'value unknown'}, ${p.pads.length} pins, connected to ${st.star?.s.dests.length ?? 0} parts.`)
+  say(`${p.ref}, ${p.val || 'value unknown'}, ${pinCount(model!, p.pads.length)}, connected to ${st.star?.s.dests.length ?? 0} parts.`)
   if (focus) out.querySelector<HTMLElement>('h2')?.focus()
 }
 /** Open a part from another one (a list row or a line), remembering where we were so Back returns there. */
@@ -172,7 +172,7 @@ function portSection(p: PartM): Node | null {
   const all = model?.data.pinouts, port = all?.ports.find(q => q.ref === p.ref)
   if (!all || !port) return null
   return renderPort(port, all, p.pads, portView, pinSel?.n ?? null, {
-    pin: n => { const d = p.pads.find(q => q.n === n); if (d) actions.pin(p, d); else say(`Pin ${n} has no pad on this board.`) },
+    pin: n => { const d = p.pads.find(q => q.n === n); if (d) actions.pin(p, d); else say(`${pinLabel(model!, n)} has no pad on this board.`) },
     view: v => { portView = v; render(); say(v === 'face' ? 'Showing the port as seen looking in.' : 'Showing the port from behind.') },
   })
 }
@@ -219,13 +219,13 @@ function choosePin(d: PadM, move: boolean) {
   if (!model) return
   if (pinSel === d) {
     pinSel = null; const i = st.sel.findIndex(s => s.n === d.net); if (i >= 0) st.sel.splice(i, 1)
-    render(); draw(); say(`Pin ${d.n} no longer chosen; showing all pins.`); return
+    render(); draw(); say(`${pinLabel(model!, d.n)} no longer chosen; showing all ${model!.pin}s.`); return
   }
   pinSel = d; if (d.net >= 0) select(d.net)
   notice = ''; render()
   if (move) go(d.part, d); else draw()
   out.querySelector('.r.cur')?.scrollIntoView({ block: 'nearest' })
-  say(`Pin ${d.n}${d.net < 0 ? ', no known connection' : ' (' + model.data.nets[d.net] + ')'}: connected to ${st.star?.s.dests.length ?? 0} parts.`)
+  say(`${pinLabel(model, d.n)}${d.net < 0 ? ', no known connection' : ' (' + model.data.nets[d.net] + ')'}: connected to ${st.star?.s.dests.length ?? 0} parts.`)
 }
 const refocus = (sel: string) => out.querySelector<HTMLElement>(sel)?.focus()
 const actions: PanelActions = {
@@ -269,7 +269,7 @@ function applyLink(l: LinkState, notes: string[] = [], replace = false) {
   let p: PartM | undefined
   if (l.part) { p = model.parts.find(o => lower(o.ref) === lower(l.part!)); if (!p) notes.push(`Part ${l.part} not found on ${meta.name}.`) }
   pinSel = null
-  if (p && l.pin) { pinSel = p.pads.find(d => lower(d.n) === lower(l.pin!)) ?? null; if (!pinSel) notes.push(`Pin ${l.pin} not found on ${p.ref}.`) }
+  if (p && l.pin) { pinSel = p.pads.find(d => lower(d.n) === lower(l.pin!)) ?? null; if (!pinSel) notes.push(`${pinLabel(model, l.pin)} not found on ${p.ref}.`) }
   notice = notes.join(' ')
   part = p ?? null
   trail = []
@@ -311,6 +311,7 @@ async function open(id: string, l: LinkState = {}) {
   }
   if (data === STALE) return
   meta = m; renderInfo($('infob'), m); $('kind').textContent = m.kind
+  $('copper').hidden = !data.copper_only; $('copper').replaceChildren(...data.copper_only ? [el('span', 'lg', COPPER_ONLY), el('span', 'ph', COPPER_SHORT)] : [])   // never claim a missing line means no connection
   model = models.get(m.id) ?? buildModel(data); models.set(m.id, model)
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = null; loading = false
   power = new Set(data.power ?? []); nui.open(m.id)
@@ -333,7 +334,7 @@ function showTip(p: [number, number], h: PadM | null, net: number, card: boolean
   if (!model) return
   const name = net < 0 ? 'not connected' : model.data.nets[net]
   if (h) {
-    tip.replaceChildren(el('b', '', h.part.ref + ' pin ' + h.n), el('div', '', name)); if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h)))
+    tip.replaceChildren(el('b', '', h.part.ref + ' ' + model!.pin + ' ' + h.n), el('div', '', name)); if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h)))
     const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }); if (nt) tip.append(el('div', 'ntext', '✎ ' + nt[0].text.slice(0, 200)))
   }
   else tip.replaceChildren(el('b', '', name))
