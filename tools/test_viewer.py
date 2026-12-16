@@ -194,6 +194,8 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a4000', size=(390, 844), has_touch=True, is_mobile=True)
     hh = g.evaluate("document.getElementById('bar').getBoundingClientRect().height")
     check(f'phone: the controls fold into a slim top bar ({hh:.0f}px)', hh <= 90 and g.is_visible('#b') and g.is_visible('#s') and not g.is_visible('#oth') and not g.is_visible('#about'))
+    sb = g.locator('#s').bounding_box(); vt = g.locator('#v').bounding_box()['y']
+    check(f'phone: nothing in the bar hangs over the board (search ends at {sb["y"] + sb["height"]:.0f}, board starts at {vt:.0f})', sb['y'] + sb['height'] <= vt + 1 and g.evaluate("document.getElementById('bar').scrollHeight") <= g.evaluate("document.getElementById('bar').clientHeight") + 1)
     g.evaluate("id => window.__abv.load(id)", 'rea1200-r17'); g.wait_for_timeout(300)
     hh = g.evaluate("document.getElementById('bar').getBoundingClientRect().height")
     check(f'phone: the copper-only banner sits on the board, the bar stays slim ({hh:.0f}px)', hh <= 90 and g.is_visible('#copper') and 'not proof' in g.inner_text('#copper'))
@@ -548,6 +550,7 @@ with sync_playwright() as p:
         ph = open_page(b, '#board=a4000&part=U152&sheet=3', size=(390, 844), has_touch=True, is_mobile=True)
         wait_drawn(ph)
         check('phone: the schematic replaces the board, with a switch back', ph.is_visible('#sp') and not ph.is_visible('#v') and ph.is_visible('#vboard'))
+        check('phone: with the schematic open the bar still ends above it', ph.evaluate("document.getElementById('bar').scrollHeight <= document.getElementById('bar').clientHeight + 1") and ph.locator('.sph').bounding_box()['y'] >= ph.locator('#bar').bounding_box()['height'] - 1)
         cb = ph.locator('#sc').bounding_box(); hb = ph.locator('#bar').bounding_box()
         check(f'phone: the sheet gets the full width and a usable height ({cb["width"]:.0f}x{cb["height"]:.0f})', cb['width'] >= 380 and cb['height'] >= 300 and hb['width'] >= 380)
         ph.click('#vboard'); ph.wait_for_timeout(200)
