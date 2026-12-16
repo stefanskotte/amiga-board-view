@@ -43,4 +43,12 @@ describe('build progress', () => {
     const bad = { getItem: () => null, setItem: () => { throw new Error('full') } }
     const q = new Progress('x', bad, tick); q.set('A', true); expect(q.saved).toBe(false); expect(q.has('A')).toBe(true)
   })
+  it('reset also unticks what another tab ticked since this one loaded', () => {
+    const kv = mem(), a = new Progress('x', kv, tick), b = new Progress('x', kv, tick)
+    a.set('R5', true); b.reset()
+    expect(new Progress('x', kv, tick).has('R5')).toBe(false)
+  })
+  it('refuses a file whose parts list is missing, with a plain message', () => {
+    expect(() => new Progress('x', mem(), tick).import('{"format":1,"board":"x","at":null}')).toThrow('This is not a build progress file.')
+  })
 })

@@ -41,12 +41,14 @@ export class Progress {
   }
   count(refs: string[]) { let n = 0; for (const r of refs) if (this.has(r)) n++; return n }
   placed(): Set<string> { return new Set(Object.keys(this.at).filter(r => this.has(r))) }
-  reset() { this.setMany(Object.keys(this.at), false) }
+  reset() { this.merge(this.read()); this.setMany(Object.keys(this.at), false) }
+  /** Take in what another tab stored. */
+  reload() { this.merge(this.read()) }
   export(): string { return JSON.stringify({ format: 1, board: this.board, at: this.at } satisfies Stored, null, 1) }
   import(text: string): { added: number } {
     let s: Stored
     try { s = JSON.parse(text) } catch { throw new Error('This is not a build progress file.') }
-    if (s?.format !== 1 || typeof s.at !== 'object') throw new Error('This is not a build progress file.')
+    if (s?.format !== 1 || typeof s.at !== 'object' || s.at === null || Array.isArray(s.at)) throw new Error('This is not a build progress file.')
     if (s.board !== this.board) throw new Error(`This is build progress for board ${s.board}, not ${this.board}.`)
     this.merge(this.read()); const added = this.merge(s.at); this.write()
     return { added }

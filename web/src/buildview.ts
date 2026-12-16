@@ -7,7 +7,7 @@ import { drawOrder } from './build'
 import { pal } from './theme'
 
 /** refs: the open group (null: none open). pulse: when the chosen part was chosen, in performance.now() ms. */
-export interface BuildDraw { refs: Set<string> | null; placed: Set<string>; chosen: string | null; pulse: number | null; inset?: number }
+export interface BuildDraw { refs: Set<string> | null; placed: Set<string>; chosen: string | null; pulse: number | null; cover?: [number, number] }
 
 /** The other-side bar's screen box from the last paint, for clicks; null when not shown. Arrows drawn, for checks. */
 export let buildBar: [number, number, number, number] | null = null
@@ -47,7 +47,7 @@ function screenBox(v: Viewport, o: PartM) {
 
 /** Draws over the board in screen pixels. Returns true while the pulse still runs. */
 export function drawBuild(cx: CanvasRenderingContext2D, m: Model, v: Viewport, d: BuildDraw, dpr: number): boolean {
-  const { W, H } = v
+  const [cw, ch] = d.cover ?? [0, 0], W = v.W - cw, H = v.H - ch   // the free area: the panel or sheet counts as off screen
   buildBar = null; buildArrows = 0
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.setLineDash([]); cx.textAlign = 'center'; cx.textBaseline = 'middle'
   if (!d.refs) {   // no group open: placed parts are faintly grey, so progress shows at a glance
@@ -66,13 +66,14 @@ export function drawBuild(cx: CanvasRenderingContext2D, m: Model, v: Viewport, d
     const done = d.placed.has(o.ref), [l0, t0, r0, b0] = screenBox(v, o), mx = (l0 + r0) / 2, my = (t0 + b0) / 2
     if (r0 < 0 || b0 < 0 || l0 > W || t0 > H) {
       if (done) continue
-      arrows.push(edgePoint(mx, my, W, H - (d.inset ?? 0))); buildArrows++
+      arrows.push(edgePoint(mx, my, W, H)); buildArrows++
       continue
     }
-    const [l, t, r, b] = minBox(l0, t0, r0, b0)
-    cx.fillStyle = done ? pal.noteOther : C; cx.globalAlpha = done ? 0.55 : 0.92
+    const [l, t, r, b] = minBox(l0, t0, r0, b0), big = Math.min(r0 - l0, b0 - t0) > 32   // big enough to see its pads: see-through, so pin 1 and polarity show
+    cx.fillStyle = done ? pal.noteOther : C; cx.globalAlpha = big ? (done ? 0.25 : 0.3) : done ? 0.55 : 0.92
     cx.beginPath(); cx.roundRect(l - 3, t - 3, r - l + 6, b - t + 6, 4); cx.fill(); cx.globalAlpha = 1
-    cx.lineWidth = o.ref === d.chosen ? 3 : 1.5; cx.strokeStyle = done ? pal.bg : pal.text; cx.stroke()
+    cx.lineWidth = o.ref === d.chosen ? 3 : big ? 2.5 : 1.5; cx.strokeStyle = big && !done ? C : done ? pal.bg : pal.text; cx.stroke()
+    if (big) { cx.lineWidth = 1; cx.strokeStyle = pal.text; cx.stroke() }
     const lab = done ? '✓ ' + o.ref : o.ref, lw = cx.measureText(lab).width / 2 + 2, box = [mx - lw, b + 6, mx + lw, b + 20]
     if (o.ref === d.chosen || !labs.some(q => box[0] < q[2] && q[0] < box[2] && box[1] < q[3] && q[1] < box[3])) {   // a crowded label waits for zoom
       labs.push(box); cx.lineWidth = 3; cx.strokeStyle = pal.halo; cx.fillStyle = pal.text; cx.strokeText(lab, mx, b + 13); cx.fillText(lab, mx, b + 13)
@@ -104,7 +105,7 @@ export function drawBuild(cx: CanvasRenderingContext2D, m: Model, v: Viewport, d
   if (there) {
     const txt = there + ' more on the ' + (v.side ? 'top' : 'bottom') + ': flip to see'
     cx.font = '600 13px system-ui'; cx.textAlign = 'left'; const w = cx.measureText(txt).width + 16
-    const y = H - (d.inset ?? 0) - 40   // above a phone's bottom sheet
+    const y = H - 40   // above a phone's bottom sheet
     buildBar = [10, y, 10 + w, y + 28]
     cx.fillStyle = C; cx.beginPath(); cx.roundRect(10, y, w, 28, 6); cx.fill(); cx.fillStyle = pal.bg; cx.fillText(txt, 18, y + 14)
   }

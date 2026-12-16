@@ -41,6 +41,17 @@ const build = new BuildUI({
     wz.clear(); view.ox += (view.W - cw) / 2 - x; view.oy += (view.H - ch) / 2 - y
     if (in3d) d3!.focus(o)
   },
+  show: parts => {
+    if (!parts.length || in3d) return
+    const [cw, ch] = covered(), b: Box = [Infinity, Infinity, -Infinity, -Infinity]
+    let all = true
+    for (const o of parts) {
+      const q = o.bb; b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[2]); b[3] = Math.max(b[3], q[3])
+      const [x, y] = view.toScreen((q[0] + q[2]) / 2, (q[1] + q[3]) / 2); if (x < 0 || y < 0 || x > view.W - cw || y > view.H - ch) all = false
+    }
+    if (!all) { wz.clear(); view.fit([b[0] - 400, b[1] - 400, b[2] + 400, b[3] + 400], 0.94, view.k, [cw, ch]) }   // never zoom in to do it
+  },
+  side: () => view.side,
   draw: () => draw(), changed: () => { if (mode === "build") render() }, say: t => say(t), toast: t => toast(t),
   noted: r => !!nui.on({ kind: 'part', part: r })?.length, storage: store,
 })
@@ -129,7 +140,7 @@ function frame(t: number) {
   const z = wz.step(last ? Math.min(t - last, 100) : 16); last = z ? t : 0
   if (z) { const k = view.k; view.zoomAt(...z); if (view.k === k) wz.clear(); draw() }   // at a zoom limit, drop the rest
   st.notes = nui.placed()
-  st.build = mode === 'build' && model ? { ...build.draw(), inset: covered()[1] } : null
+  st.build = mode === 'build' && model ? { ...build.draw(), cover: covered() } : null
   if (model && paint(cx, model, view, st, devicePixelRatio || 1)) draw()
 }
 function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab') }; draw() }
@@ -138,7 +149,7 @@ function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn
 function render() {
   if (solo) { sch.renderSearch(out, search.value); syncHash(); return '' }
   if (!model || loading) return ''
-  if (mode === 'build') { build.viewSide = view.side; build.render($('build'), search.value); renderNotes(); syncHash(); return '' }
+  if (mode === 'build') { build.viewSide = view.side; build.render($('build'), search.value, notice); renderNotes(); syncHash(); return '' }
   let found = ''
   if (part) {
     const s = star(model, part, { power, withPower, pin: pinSel })
@@ -325,18 +336,19 @@ function findNet(m: Model, name: string) {
   return all.length === 1 ? all[0] : -1      // a case-insensitive match only when it is unambiguous
 }
 /** Show what a link points at. Unknown parts and signals are named, never guessed. */
-function applyLink(l: LinkState, notes: string[] = [], replace = false) {
+function applyLink(l: LinkState, notes: string[] = [], replace = false, keep = false) {
   if (!model || !meta || loading) return
-  if (l.mode === 'build' || (!replace && mode === 'build')) {   // a board picked from the list keeps build mode
+  if (l.mode === 'build' || (keep && mode === 'build')) {   // a board picked from the list keeps build mode; a link says its own
     setMode('build', true)
-    if (l.group) { if (build.groups.some(g => g.key === l.group)) build.openGroup(l.group); else notes.push(`No group ${l.group} on ${meta.name}.`) }
+    if (l.group) { if (build.groups.some(g => g.key === l.group)) build.openGroup(l.group); else { build.openGroup(null); notes.push(`No group ${l.group} on ${meta.name}.`) } }
+    else if (!keep) build.openGroup(null)
     if (l.part) { const o = model.parts.find(x => lower(x.ref) === lower(l.part!)); if (o && build.groupOf(o.ref)) build.choose(o.ref, true); else notes.push(`Part ${l.part} not found among the parts to place on ${meta.name}.`) }
     if (l.side != null) setSide(l.side)
     if (l.view === '3d' && !in3d) use3d(true, true)
     notice = notes.join(' '); showPane('d'); render(); draw(); if (notice) say(notice)
     return
   }
-  if (replace && mode === 'build') setMode('repair', true)
+  if (mode === 'build') setMode('repair', true)
   if (replace) st.sel = []
   for (const name of l.signals ?? []) { const i = findNet(model, name); if (i < 0) notes.push(`Signal ${name} not found on ${meta.name}.`); else select(i) }
   let p: PartM | undefined
@@ -366,7 +378,7 @@ async function openSolo(id: string, l: LinkState) {
   if (!l.sheet) sch.fit()
   render(); say(`${sch.meta?.title ?? id} schematic loaded.`)
 }
-async function open(id: string, l: LinkState = {}) {
+async function open(id: string, l: LinkState = {}, keep = false) {
   if (l.schematic || id.startsWith('sch:')) return openSolo(l.schematic ?? id.slice(4), l)
   if (solo) { solo = null; document.body.classList.remove('solo'); openSch(false) }
   const notes: string[] = []
@@ -399,7 +411,7 @@ async function open(id: string, l: LinkState = {}) {
   })
   if (in3d) d3!.useBoard(model)
   fit(); say(`${m.name} loaded.`)
-  applyLink(l, notes)
+  applyLink(l, notes, false, keep)
 }
 
 // ---- the pin card (hover with a mouse; a tap on touch, with a button to follow the signal)
@@ -465,6 +477,9 @@ cv.addEventListener('contextmenu', e => {
   const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p)
 })
 
+addEventListener('storage', e => {   // another tab ticked parts on this board
+  if (build.progress && e.key === 'abv-build:' + build.progress.board) { build.progress.reload(); if (mode === 'build') render(); draw() }
+})
 addEventListener('storage', e => {   // another tab saved notes for this board
   if (nui.notes && e.key === 'abv-notes:' + nui.notes.board) { nui.notes.reload(); if (!nui.editing) render(); draw() }
 })
@@ -473,13 +488,19 @@ addEventListener('storage', e => {   // another tab saved notes for this board
 /** Build mode: the part under the pointer. A part of the open group wins inside its drawn box (at least 16 px). */
 function buildHit(p: [number, number]): PartM | null {
   if (!model) return null
-  if (build.group) for (const r of build.group.refs) {
-    const o = build.part(r); if (!o || !(o.th || o.side === view.side)) continue
-    const a = view.toScreen(o.bb[0], o.bb[1]), b = view.toScreen(o.bb[2], o.bb[3])
-    const [l, t, rr, bb] = minBox(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]))
-    if (p[0] >= l - 3 && p[0] <= rr + 3 && p[1] >= t - 3 && p[1] <= bb + 3) return o
+  if (build.group) {   // what is drawn on top wins: parts still to place, then the nearest centre
+    const placed = build.progress!.placed(); let best: PartM | null = null, bd = Infinity, bu = false
+    for (const r of build.group.refs) {
+      const o = build.part(r); if (!o || !(o.th || o.side === view.side)) continue
+      const a = view.toScreen(o.bb[0], o.bb[1]), b = view.toScreen(o.bb[2], o.bb[3])
+      const [l, t, rr, bb] = minBox(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]))
+      if (p[0] < l - 3 || p[0] > rr + 3 || p[1] < t - 3 || p[1] > bb + 3) continue
+      const u = !placed.has(r), dd = Math.hypot(p[0] - (l + rr) / 2, p[1] - (t + bb) / 2)
+      if ((u && !bu) || (u === bu && dd < bd)) { best = o; bd = dd; bu = u }
+    }
+    if (best) return best
   }
-  const o = partAt(model, ...view.toBoard(...p), view.side)
+  const o = partAt(model, ...view.toBoard(...p), view.side, 8 / view.k)
   return o && build.groupOf(o.ref) ? o : null
 }
 const inBar = (p: [number, number]) => mode === 'build' && !!buildBar && p[0] >= buildBar[0] && p[0] <= buildBar[2] && p[1] >= buildBar[1] && p[1] <= buildBar[3]
@@ -557,7 +578,7 @@ addEventListener('keydown', e => {
     if (e.key === 'n') return
   }
   if (mode === 'build' && !nui.placing) {
-    if (e.key === ' ' && build.chosen && !(e.target as HTMLElement).closest('button')) { e.preventDefault(); return build.tick(build.chosen) }
+    if (e.key === ' ' && build.chosen && !(e.target as HTMLElement).closest('button, summary, a, input, [tabindex]:not(canvas)')) { e.preventDefault(); return build.space() }
     if (e.key === '[' || e.key === ']') return build.step(e.key === ']' ? 1 : -1)
     if (e.key === 'Escape' && build.group && !tip.classList.contains('card')) return build.openGroup(null)
   }
@@ -571,7 +592,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'Escape') { if (nui.placing) nui.togglePlace(false); else if (tip.classList.contains('card')) { hideTip(); actions.hot(null) } else if (part) backPart(); else if (paneOpen()) hidePane() }
 })
 search.addEventListener('keydown', e => {
-  const first = out.querySelector<HTMLButtonElement>('.r')
+  const first = (mode === 'build' ? $('build') : out).querySelector<HTMLButtonElement>('.r')
   if (e.key === 'Enter') { e.preventDefault(); first?.click() }
   else if (e.key === 'ArrowDown' && first) { e.preventDefault(); first.focus() }
   else if (e.key === 'Escape') { e.preventDefault(); search.value = ''; notice = ''; render() }
@@ -593,7 +614,7 @@ addEventListener('hashchange', () => {
 })
 
 // ---- header and buttons
-pick.onchange = () => { closeMenus(); open(pick.value) }
+pick.onchange = () => { closeMenus(); open(pick.value, {}, true) }
 $('top').onclick = () => setSide(0); $('bot').onclick = () => setSide(1)
 $('zin').onclick = () => zoom(view.W / 2, view.H / 2, 1.4)
 $('zout').onclick = () => zoom(view.W / 2, view.H / 2, 1 / 1.4)
@@ -681,7 +702,7 @@ $('v2d').onclick = () => use3d(false); $('v3d').onclick = () => use3d(true)
 function setMode(m: 'repair' | 'build', quiet = false) {
   if (m !== mode) {
     mode = m; part = pinSel = null; trail = []; st.sel = []; st.star = null; st.hover = null; notice = ''; hideTip()
-    if (m === 'repair') { build.group = null; build.chosen = null }
+    if (m === 'repair') { build.group = null; build.chosen = null } else out.replaceChildren()   // nothing of Repair's list stays reachable behind Build
   }
   document.body.classList.toggle('building', m === 'build')
   $('mrep').setAttribute('aria-pressed', String(m === 'repair')); $('mbld').setAttribute('aria-pressed', String(m === 'build'))

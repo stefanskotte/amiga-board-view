@@ -663,19 +663,20 @@ with sync_playwright() as p:
     SPREAD = """() => { const c = document.getElementById('c'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data, bg = [d[0], d[1], d[2]]
       let s = 0; for (let i = 0; i < d.length; i += 4 * 97) s += Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]); return s }"""
     PLACE = """g => { const a = window.__abv, v = a.view(), m = a.model(), b = a.build(), grp = b.groups.find(x => x.key === g)
+      const pw = document.body.classList.contains('pane') && innerWidth > 760 ? document.getElementById('pane').offsetWidth : 0
       let inside = 0, vis = 0
       for (const r of grp.refs) { const o = m.parts.find(p => p.ref === r); if (!(o.th || o.side === v.side)) continue; vis++
-        const [x, y] = v.toScreen((o.bb[0] + o.bb[2]) / 2, (o.bb[1] + o.bb[3]) / 2); if (x >= 0 && y >= 0 && x <= v.W && y <= v.H) inside++ }
+        const [x, y] = v.toScreen((o.bb[0] + o.bb[2]) / 2, (o.bb[1] + o.bb[3]) / 2); if (x >= 0 && y >= 0 && x <= v.W - pw && y <= v.H) inside++ }
       return [vis, inside, b.arrows] }"""
     g = open_page(b, '#board=a4000')
     before = g.evaluate(SPREAD)
     g.click('#mbld'); g.wait_for_timeout(200)
     check('build: the switch turns build mode on and the link says so', 'mode=build' in g.evaluate('location.hash') and g.get_attribute('#mbld', 'aria-pressed') == 'true' and g.is_visible('#build') and 'Placed 0 of' in g.inner_text('#build'))
-    g.click(f'button.bgb[data-key="{G}"]'); g.wait_for_timeout(300)
+    g.click(f'.bgrp[data-key="{G}"] .bgb'); g.wait_for_timeout(300)
     after = g.evaluate(SPREAD)
     check(f'build: opening a group fades the rest of the board ({after} vs {before})', 'group=' in g.evaluate('location.hash') and after < 0.6 * before)
     vis, inside, arrows = g.evaluate(PLACE, G)
-    check(f'build: every part of the group on this side is in view ({inside} of {vis})', vis >= 5 and inside == vis and arrows == 0)
+    check(f'build: every part of the group on this side is in view or has an edge arrow, the panel counting as off screen ({inside} in view, {arrows} arrows, {vis})', vis >= 5 and inside + arrows == vis)
     g.evaluate('window.__abv.view().zoomAt(300, 300, 5)'); g.evaluate('window.__abv.redraw()'); g.wait_for_timeout(200)
     vis, inside, arrows = g.evaluate(PLACE, G)
     check(f'build: zoomed in, the parts off screen get edge arrows ({inside} in view, {arrows} arrows, {vis} on this side)', inside < vis and inside + arrows == vis)
@@ -701,6 +702,12 @@ with sync_playwright() as p:
     check('build: back in Repair the link has no build mode and the Details panel is back', 'mode=' not in g.evaluate('location.hash') and g.is_visible('#out') and not g.is_visible('#build'))
     g.fill('#s', '_KBRST'); g.click('#out .r >> nth=0'); g.wait_for_timeout(200)
     check('build: back in Repair, following a signal works as before', 'signal=_KBRST' in g.evaluate('location.hash'))
+    g.click('#mbld'); g.fill('#s', 'C10'); g.press('#s', 'Enter'); g.wait_for_timeout(200)
+    check('build: Enter in the search box opens the first matching group, not a hidden Repair row', g.evaluate('window.__abv.build().group') is not None and 'signal=' not in g.evaluate('location.hash') and 'mode=build' in g.evaluate('location.hash'))
+    g.evaluate("location.hash = '#board=a500p&part=U1&signal=GND'"); g.wait_for_function("window.__abv.model() && window.__abv.model().data.id === 'a500p'"); g.wait_for_timeout(300)
+    check('build: a Repair link to another board opens in Repair with its signal', g.evaluate('window.__abv.build().mode') == 'repair' and 'signal=GND' in g.evaluate('location.hash'))
+    g.evaluate("location.hash = '#board=a500p&mode=build&group=nonsense'"); g.wait_for_timeout(300)
+    check('build: an unknown group in a link is named in the panel', 'No group nonsense' in g.inner_text('#build'))
     g.close()
     g = open_page(b, '#board=a500-r8a&mode=build'); g.wait_for_timeout(200)
     check('build: a board without values groups its parts by type and says so', 'value not in the data' in g.inner_text('#build') and 'grouped by type' in g.inner_text('#build'))
