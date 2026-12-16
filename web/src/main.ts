@@ -6,6 +6,8 @@ import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, ty
 import { el, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, star, type StarDest } from './star'
 import { COLOURS, noteAt, paint, type DrawState } from './render'
+import { BuildUI, partAt } from './buildui'
+import { buildBar, buildArrows, minBox } from './buildview'
 import { applyTheme, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
 import type { BoardData, BoardMeta } from './types'
 import { formatHash, parseHash, type LinkState } from './url'
@@ -30,6 +32,18 @@ let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = fals
 /** The parts opened before this one, with the view at the time, for Back. */
 let trail: { part: PartM; pin: PadM | null; k: number; ox: number; oy: number; side: 0 | 1 }[] = []
 const latest = latestOnly<BoardData>(), models = new Map<string, Model>()
+let mode: 'repair' | 'build' = 'repair'
+const store = () => { try { return localStorage } catch { return null } }
+const build = new BuildUI({
+  centre: o => {
+    if (!o.th && o.side !== view.side) setSide(o.side)
+    const [cw, ch] = covered(), [x, y] = view.toScreen((o.bb[0] + o.bb[2]) / 2, (o.bb[1] + o.bb[3]) / 2)
+    wz.clear(); view.ox += (view.W - cw) / 2 - x; view.oy += (view.H - ch) / 2 - y
+    if (in3d) d3!.focus(o)
+  },
+  draw: () => draw(), changed: () => { if (mode === "build") render() }, say: t => say(t), toast: t => toast(t),
+  noted: r => !!nui.on({ kind: 'part', part: r })?.length, storage: store,
+})
 const say = (t: string) => { statusLine.textContent = t }
 let toastT = 0
 /** A short message on the board that everyone can see (the status line is for screen readers). */
@@ -101,7 +115,7 @@ function set3d(on: boolean, quiet: boolean) {
 }
 
 // ---- drawing
-function draw() { if (in3d) { st.notes = nui.placed(); d3!.update(); return } if (!raf) raf = requestAnimationFrame(frame) }
+function draw() { if (in3d) { st.notes = nui.placed(); st.build = mode === 'build' && model ? build.draw() : null; d3!.update(); return } if (!raf) raf = requestAnimationFrame(frame) }
 let last = 0
 const wz = new WheelZoom()
 function frame(t: number) {
@@ -109,6 +123,7 @@ function frame(t: number) {
   const z = wz.step(last ? Math.min(t - last, 100) : 16); last = z ? t : 0
   if (z) { const k = view.k; view.zoomAt(...z); if (view.k === k) wz.clear(); draw() }   // at a zoom limit, drop the rest
   st.notes = nui.placed()
+  st.build = mode === 'build' && model ? { ...build.draw(), inset: covered()[1] } : null
   if (model && paint(cx, model, view, st, devicePixelRatio || 1)) draw()
 }
 function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab') }; draw() }
@@ -117,6 +132,7 @@ function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn
 function render() {
   if (solo) { sch.renderSearch(out, search.value); syncHash(); return '' }
   if (!model || loading) return ''
+  if (mode === 'build') { build.viewSide = view.side; build.render($('build'), search.value); renderNotes(); syncHash(); return '' }
   let found = ''
   if (part) {
     const s = star(model, part, { power, withPower, pin: pinSel })
@@ -160,7 +176,7 @@ function hidePane() {
 }
 function setTab(t: 'd' | 'n') {
   const d = t === 'd'; $('tabd').setAttribute('aria-selected', String(d)); $('tabn').setAttribute('aria-selected', String(!d))
-  out.hidden = !d; $('notes').hidden = d; $('nbtn').setAttribute('aria-pressed', String(!d && paneOpen()))
+  out.hidden = !d || mode === 'build'; $('build').hidden = !d || mode !== 'build'; $('notes').hidden = d; $('nbtn').setAttribute('aria-pressed', String(!d && paneOpen()))
 }
 $('tabd').onclick = () => setTab('d'); $('tabn').onclick = () => setTab('n')
 $('px').onclick = hidePane
@@ -239,7 +255,7 @@ function backPart() {
   wz.clear(); setSide(t.side); view.k = t.k; view.ox = t.ox; view.oy = t.oy; draw()
 }
 function setSide(s: 0 | 1) {
-  view.setSide(s); if (in3d) d3!.setSide(s); $('top').setAttribute('aria-pressed', String(!s)); $('bot').setAttribute('aria-pressed', String(!!s)); syncHash(); draw()
+  view.setSide(s); if (in3d) d3!.setSide(s); if (mode === 'build' && build.sideOnly) render(); $('top').setAttribute('aria-pressed', String(!s)); $('bot').setAttribute('aria-pressed', String(!!s)); syncHash(); draw()
 }
 function fit() { if (model) { wz.clear(); view.fit(model.box); if (in3d) d3!.reset(); draw() } }
 /** Bring a part (and a pin) into view. With star lines on, the view takes in its most connected parts too, so the lines can be seen. */
@@ -291,7 +307,7 @@ function syncHash() {
   if (solo) { written = formatHash({ schematic: solo, sheet }); if (location.hash !== written) history.replaceState(null, '', written); written = location.hash; return }
   if (!meta || !model || loading) return
   const names = model.data.nets
-  written = formatHash({ board: meta.id, part: part?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side, sheet, view: in3d ? '3d' : undefined })
+  written = formatHash({ board: meta.id, part: part?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side, sheet, view: in3d ? '3d' : undefined, ...mode === 'build' ? { mode: 'build' as const, group: build.group?.key, part: build.chosen ?? undefined, pin: undefined, signals: [] } : {} })
   if (location.hash !== written) history.replaceState(null, '', written)
   written = location.hash   // as the browser keeps it
 }
@@ -305,6 +321,16 @@ function findNet(m: Model, name: string) {
 /** Show what a link points at. Unknown parts and signals are named, never guessed. */
 function applyLink(l: LinkState, notes: string[] = [], replace = false) {
   if (!model || !meta || loading) return
+  if (l.mode === 'build' || (!replace && mode === 'build')) {   // a board picked from the list keeps build mode
+    setMode('build', true)
+    if (l.group) { if (build.groups.some(g => g.key === l.group)) build.openGroup(l.group); else notes.push(`No group ${l.group} on ${meta.name}.`) }
+    if (l.part) { const o = model.parts.find(x => lower(x.ref) === lower(l.part!)); if (o && build.groupOf(o.ref)) build.choose(o.ref, true); else notes.push(`Part ${l.part} not found among the parts to place on ${meta.name}.`) }
+    if (l.side != null) setSide(l.side)
+    if (l.view === '3d' && !in3d) use3d(true, true)
+    notice = notes.join(' '); showPane('d'); render(); draw(); if (notice) say(notice)
+    return
+  }
+  if (replace && mode === 'build') setMode('repair', true)
   if (replace) st.sel = []
   for (const name of l.signals ?? []) { const i = findNet(model, name); if (i < 0) notes.push(`Signal ${name} not found on ${meta.name}.`); else select(i) }
   let p: PartM | undefined
@@ -357,7 +383,7 @@ async function open(id: string, l: LinkState = {}) {
   $('copper').hidden = !data.copper_only; $('copper').replaceChildren(...data.copper_only ? [el('span', 'lg', COPPER_ONLY), el('span', 'ph', COPPER_SHORT)] : [])   // never claim a missing line means no connection
   model = models.get(m.id) ?? buildModel(data); models.set(m.id, model)
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = null; loading = false
-  power = new Set(data.power ?? []); nui.open(m.id)
+  power = new Set(data.power ?? []); nui.open(m.id); build.open(m.id, model)
   const forBoard = m.id
   const netParts = model.nets.map(x => [...new Set(x.pins.map(d => d.part.ref))])
   sch.useBoard(m.schematic ?? null, data.nets, model.parts.map(p => p.ref), netParts).then(linked => {
@@ -438,6 +464,19 @@ addEventListener('storage', e => {   // another tab saved notes for this board
 })
 
 // ---- input on the board
+/** Build mode: the part under the pointer. A part of the open group wins inside its drawn box (at least 16 px). */
+function buildHit(p: [number, number]): PartM | null {
+  if (!model) return null
+  if (build.group) for (const r of build.group.refs) {
+    const o = build.part(r); if (!o || !(o.th || o.side === view.side)) continue
+    const a = view.toScreen(o.bb[0], o.bb[1]), b = view.toScreen(o.bb[2], o.bb[3])
+    const [l, t, rr, bb] = minBox(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]))
+    if (p[0] >= l - 3 && p[0] <= rr + 3 && p[1] >= t - 3 && p[1] <= bb + 3) return o
+  }
+  const o = partAt(model, ...view.toBoard(...p), view.side)
+  return o && build.groupOf(o.ref) ? o : null
+}
+const inBar = (p: [number, number]) => mode === 'build' && !!buildBar && p[0] >= buildBar[0] && p[0] <= buildBar[2] && p[1] >= buildBar[1] && p[1] <= buildBar[3]
 const pt = new Map<number, [number, number]>(); let mv = 0, pd = 0
 const pos = (e: PointerEvent | WheelEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
 const zoom = (x: number, y: number, f: number) => { view.zoomAt(x, y, f); draw() }
@@ -450,6 +489,7 @@ cv.onpointermove = e => {
     const nh = noteAt(...p)
     if ((nh?.id ?? null) !== st.noteHot) { st.noteHot = nh?.id ?? null; draw() }
     if (nh) { if (st.hover) { st.hover = null; draw() } actions.hot(null); tip.replaceChildren(...nui.tipFor(nh)); placeTip(p); cv.style.cursor = 'pointer'; return }
+    if (mode === 'build') { hideTip(); cv.style.cursor = buildHit(p) || inBar(p) ? 'pointer' : nui.placing ? 'copy' : ''; return }
     const { h, l } = under(p, false)
     if (h !== st.hover) { st.hover = h; draw() }
     actions.hot(l?.part ?? null)
@@ -468,6 +508,12 @@ cv.onpointerup = e => {
     if (nui.placing) { const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p); pd = 0; return }
     const nh = noteAt(...p)
     if (nh && !(touch && hitPad(model, view, ...p, 12))) { hideTip(); nui.show(nh, p); pd = 0; return }   // on touch a pin wins: its card shows the note
+    if (mode === 'build') {
+      if (inBar(p)) { setSide(view.side ? 0 : 1); pd = 0; return }
+      const o = buildHit(p)
+      if (o) { if (o.ref === build.chosen) build.tick(o.ref); else build.choose(o.ref, false); showPane('d') }
+      pd = 0; return
+    }
     const { h, n, l } = under(p, touch)
     if (touch) {
       if (l) { actions.hot(l.part); showLineTip(p, l, true) }
@@ -503,6 +549,11 @@ addEventListener('keydown', e => {
     if (e.key === '+' || e.key === '=') return d3!.dolly(1 / 1.4)
     if (e.key === '-' || e.key === '_') return d3!.dolly(1.4)
     if (e.key === 'n') return
+  }
+  if (mode === 'build' && !nui.placing) {
+    if (e.key === ' ' && build.chosen && !(e.target as HTMLElement).closest('button')) { e.preventDefault(); return build.tick(build.chosen) }
+    if (e.key === '[' || e.key === ']') return build.step(e.key === ']' ? 1 : -1)
+    if (e.key === 'Escape' && build.group && !tip.classList.contains('card')) return build.openGroup(null)
   }
   if (e.key === 'f') setSide(view.side ? 0 : 1)
   else if (e.key === '0') fit()
@@ -542,7 +593,10 @@ $('zin').onclick = () => zoom(view.W / 2, view.H / 2, 1.4)
 $('zout').onclick = () => zoom(view.W / 2, view.H / 2, 1 / 1.4)
 $('zfit').onclick = fit
 clr.onclick = () => { st.sel = []; search.value = ''; notice = ''; render(); draw(); say('All signals cleared.') }
-search.oninput = () => { if (search.value.trim()) showPane('d'); if (solo) { render(); return } if (loading) return; notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
+search.oninput = () => {
+  if (search.value.trim()) showPane('d'); if (solo) { render(); return } if (loading) return
+  if (mode === 'build') { const r = search.value.trim().toLowerCase(), o = r && model?.parts.find(x => x.ref.toLowerCase() === r); if (o && build.groupOf(o.ref)) build.choose(o.ref, true); else render(); return }
+  notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
 for (const i of ['oth', 'inn', 'pou', 'sil', 'lab']) $(i).onchange = readLayers
 $('not').onchange = () => { nui.shown = checked('not'); draw() }
 $('nadd').onclick = () => nui.togglePlace()
@@ -617,6 +671,19 @@ $('vsch').onclick = () => { document.body.classList.remove('boardtab'); syncView
 const about = $<HTMLDialogElement>('aboutd')
 $('about').onclick = () => about.showModal()
 $('v2d').onclick = () => use3d(false); $('v3d').onclick = () => use3d(true)
+/** Repair (the default) or Build. Switching clears the open part, pin and followed signals; side and 2D/3D stay. */
+function setMode(m: 'repair' | 'build', quiet = false) {
+  if (m !== mode) {
+    mode = m; part = pinSel = null; trail = []; st.sel = []; st.star = null; st.hover = null; notice = ''; hideTip()
+    if (m === 'repair') { build.group = null; build.chosen = null }
+  }
+  document.body.classList.toggle('building', m === 'build')
+  $('mrep').setAttribute('aria-pressed', String(m === 'repair')); $('mbld').setAttribute('aria-pressed', String(m === 'build'))
+  $('tabd').textContent = m === 'build' ? 'Build' : 'Details'
+  setTab($('notes').hidden ? 'd' : 'n')
+  if (!quiet) { if (m === 'build') showPane('d'); render(); draw(); say(m === 'build' ? 'Build mode: tick parts off as you place them.' : 'Repair mode.') }
+}
+$('mrep').onclick = () => setMode('repair'); $('mbld').onclick = () => setMode('build')
 $('t3flat').onclick = () => d3?.layFlat(); $('t3turn').onclick = () => d3?.rotate(); $('t3turnl').onclick = () => d3?.rotate(-1); $('t3flip').onclick = () => setSide(view.side ? 0 : 1); $('t3reset').onclick = () => d3?.reset()
 $<HTMLInputElement>('t3apart').oninput = e => d3?.setSpread(+(e.target as HTMLInputElement).value / 100)
 $<HTMLInputElement>('t3parts').onchange = e => d3?.setParts((e.target as HTMLInputElement).checked)
@@ -637,6 +704,7 @@ const hook = {
   hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y) : -1,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
   notes: () => nui.notes, notesShown: () => nui.placed().length,
+  build: () => ({ mode, group: build.group?.key ?? null, chosen: build.chosen, placed: build.placedCount, total: build.total, arrows: buildArrows, bar: buildBar, groups: build.groups.map(g => ({ key: g.key, label: g.label, stage: g.stage, refs: g.refs })) }),
   sch: () => sch.state(), d3: () => d3?.state() ?? null, use3d,
   d3at: (x: number, y: number, side: 0 | 1) => d3 ? d3.project(x, y, (side ? 1 : -1) * 82) : null,
   d3part: (ref: string) => { const o = model?.parts.find(x => x.ref === ref); return o && d3 ? d3.projectPart(o) : null },
