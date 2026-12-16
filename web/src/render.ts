@@ -3,6 +3,7 @@ import { centre, segments, weight, type Star } from './star'
 import type { Placed } from './notesui'
 import type { Viewport } from './view'
 import { DARK, pal } from './theme'
+import { drawBuild, type BuildDraw } from './buildview'
 
 /** Highlight colours, in the order new signals take them (the theme's own; these are the dark theme's). */
 export const COLOURS = DARK.sel
@@ -11,7 +12,7 @@ export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: b
 export interface Selected { n: number; c: string }
 /** The star view of the open part: lines to every part it shares a signal with. hot: the line under the cursor or list row. */
 export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
-export interface DrawState { layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; notes: Placed[]; noteHot: string | null }
+export interface DrawState { layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; notes: Placed[]; noteHot: string | null; build?: BuildDraw | null }
 
 function screenBox(v: Viewport, q: Box): Box {
   const a = v.toScreen(q[0], q[1]), b = v.toScreen(q[2], q[3])
@@ -132,6 +133,7 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
       }
     }
   }
+  if (s.build && drawBuild(cx, m, v, s.build, dpr)) again = true
   drawNotes(cx, s, v, dpr)
   return again
 }
