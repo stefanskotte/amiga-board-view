@@ -96,9 +96,11 @@ with sync_playwright() as p:
 
     # ---- a pasted link replaces the selection
     g = open_page(b, '#board=a4000&signal=A1&signal=A2')
-    g.evaluate("location.hash = '#board=a4000&signal=_KBRST'"); g.wait_for_timeout(200)
-    shown = g.eval_on_selector_all('#out h2 > span:nth-child(2)', 'e => e.map(x => x.textContent.split(" (")[0])')
-    check('a pasted link replaces the shown signals', shown == ['_KBRST'])
+    g.evaluate("location.hash = '#board=a4000&signal=_KBRST'")
+    js = '() => [...document.querySelectorAll("#out h2 > span:nth-child(2)")].map(x => x.textContent.split(" (")[0])'
+    try: g.wait_for_function(f'({js})().join() == "_KBRST"', timeout=5000)
+    except Exception: print('  state:', g.evaluate(js), g.evaluate('location.hash'), g.inner_text('#out')[:200].replace('\n', ' | '))
+    check('a pasted link replaces the shown signals', g.evaluate(js) == ['_KBRST'])
 
     # ---- search: families, keyboard
     g.fill('#s', '74F244')
