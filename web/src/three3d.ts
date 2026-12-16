@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { pal } from './theme'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { arcControl, area, boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
-import { hitPad } from './hit'
+import { hitPad, hitTrack } from './hit'
 import { hitNote, type Note } from './notes'
 import type { Model, PadM, PartM } from './model'
 import { paint, paintLayer, type DrawState } from './render'
@@ -19,6 +19,8 @@ export interface Host3D {
   note(n: Note, p: [number, number]): void
   /** A click or tap on a part's body. */
   openPart(o: PartM): void
+  /** A click (click true) or hover on a trace or via of a signal, away from pads. */
+  net(n: number, p: [number, number], click: boolean): void
   /** The pointer is over a pad, a part or nothing (null): show or hide the tooltip. */
   hover(h: PadM | PartM | Note | null, p: [number, number]): void
   say(t: string): void
@@ -340,12 +342,13 @@ export class View3D {
   private rest: [number, number] | null = null; private held = false
   private rehover() {
     if (!this.rest || this.held) return
-    const { pad, part } = this.pick(...this.rest, false)
-    this.h.hover(pad ?? part, this.rest); this.canvas.style.cursor = pad || part ? 'pointer' : 'grab'
+    const { pad, part, net } = this.pick(...this.rest, false)
+    if (net != null && !pad && !part) this.h.net(net, this.rest, false); else this.h.hover(pad ?? part, this.rest)
+    this.canvas.style.cursor = pad || part || net != null ? 'pointer' : 'grab'
   }
 
   // ---- pointer: a click on a part opens it; on a face, the pad under it acts as in 2D
-  private pick(X: number, Y: number, touch: boolean): { pad: PadM | null; part: PartM | null; note?: Note } {
+  private pick(X: number, Y: number, touch: boolean): { pad: PadM | null; part: PartM | null; note?: Note; net?: number } {
     if (!this.model) return { pad: null, part: null }
     const ray = new THREE.Raycaster(), n = new THREE.Vector2(X / this.W * 2 - 1, -(Y / this.H) * 2 + 1)
     ray.setFromCamera(n, this.cam)
@@ -359,7 +362,10 @@ export class View3D {
     const tv = this.tex[side]?.v   // a note's marker is where it was painted on the face's texture
     if (tv && this.spread === 0) { const note = hitNote(this.h.state().notes, tv, ...tv.toScreen(p.x, p.y), touch ? 16 : 10); if (note) return { pad: null, part: null, note } }
     const [sx, sy] = v.toScreen(p.x, p.y)
-    return { pad: hitPad(this.model, v, sx, sy, touch ? 12 : 4), part: null }
+    const pad = hitPad(this.model, v, sx, sy, touch ? 12 : 4)
+    if (pad) return { pad, part: null }
+    const net = hitTrack(this.model, v, sx, sy)   // a trace or via on the face that was hit, as in 2D
+    return net >= 0 ? { pad: null, part: null, net } : { pad: null, part: null }
   }
   private input() {
     const c = this.canvas; let down: [number, number] | null = null, moved = 0
@@ -369,14 +375,15 @@ export class View3D {
       const p = at(e); this.rest = e.pointerType === 'touch' ? null : p
       if (down) { moved = Math.max(moved, Math.hypot(p[0] - down[0], p[1] - down[1])); if (moved > 5) this.h.hover(null, p); return }
       if (e.pointerType === 'touch') return
-      const { pad, part, note } = this.pick(...p, false)
-      this.h.hover(note ?? pad ?? part, p); c.style.cursor = note || pad || part ? 'pointer' : 'grab'
+      const { pad, part, note, net } = this.pick(...p, false)
+      if (net != null && !pad && !part && !note) this.h.net(net, p, false); else this.h.hover(note ?? pad ?? part, p)
+      c.style.cursor = note || pad || part || net != null ? 'pointer' : 'grab'
     })
     c.addEventListener('pointerup', e => {
       const p = at(e), click = down && moved <= 5; down = null; this.held = false
       if (!click) return
-      const touch = e.pointerType === 'touch', { pad, part, note } = this.pick(...p, touch)
-      if (note) this.h.note(note, p); else if (pad) this.h.pad(pad, p, touch); else if (part) this.h.openPart(part); else this.h.hover(null, p)
+      const touch = e.pointerType === 'touch', { pad, part, note, net } = this.pick(...p, touch)
+      if (note) this.h.note(note, p); else if (pad) this.h.pad(pad, p, touch); else if (part) this.h.openPart(part); else if (net != null) this.h.net(net, p, true); else this.h.hover(null, p)
     })
     c.addEventListener('pointerleave', e => { this.rest = null; this.held = false; if (e.pointerType !== 'touch') this.h.hover(null, [0, 0]) })
     c.addEventListener('contextmenu', e => e.preventDefault())

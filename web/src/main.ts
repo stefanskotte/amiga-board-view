@@ -79,6 +79,7 @@ function make3d(L: typeof import('./three3d')) {
     lost: () => { toast('The 3D view ran out of graphics memory and was closed. The 2D view works as before.'); want3d = false; set3d(false, true) },
     pad: (h, p, touch) => { if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
     openPart: o => openPart(o),
+    net: (n, p, click) => { if (click) { hideTip(); toggle(n) } else if (!tip.classList.contains('card')) showTip(p, null, n, false) },
     note: (n, p) => { hideTip(); nui.show(n, p) },
     hover: (h, p) => {
       if (!h) { if (!tip.classList.contains('card')) hideTip(); return }

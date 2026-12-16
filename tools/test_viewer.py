@@ -565,6 +565,17 @@ with sync_playwright() as p:
     g.click('#t3reset'); g.wait_for_timeout(600)
     pt = g.evaluate("window.__abv.d3part('U150')"); click3(g, pt)
     check('3D: clicking a part opens it', g.inner_text('#out h2 >> nth=0').startswith('U150'))
+    g.click('#t3flat'); g.wait_for_timeout(700)
+    tr = g.evaluate("""() => { const a = window.__abv, m = a.model(), d = m.data, P = m.parts.map(p => p.bb), M = 300
+      const free = (x, y) => !P.some(b => x > b[0] - M && x < b[2] + M && y > b[1] - M && y < b[3] + M) && !d.vias.some(v => Math.hypot(v[0] - x, v[1] - y) < 200)
+      for (const t of d.tracks) { if (t[0] < 0 || /^N\\$/.test(d.nets[t[0]])) continue; const s = t[1]
+        for (let i = 0; i < s.length; i += 5) { const x = (s[i] + s[i + 2]) / 2, y = (s[i + 1] + s[i + 3]) / 2, l = Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1])
+          if (l > 800 && s[i + 4] >= 20 && free(x, y)) { const q = a.d3at(x, y, 0); if (q && q[0] > 50 && q[1] > 50 && q[0] < a.view().W - 80 && q[1] < a.view().H - 50) return [q, d.nets[t[0]]] } } } return null }""")
+    if tr:
+        click3(g, tr[0])
+        check(f'3D: clicking a trace follows its signal, as in 2D ({tr[1]})', 'signal=' + urllib.parse.quote(tr[1]) in g.evaluate('location.hash') or 'signal=' + tr[1] in g.evaluate('location.hash'))
+    else: check('3D: found a trace away from parts to click', False)
+    g.click('#t3reset'); g.wait_for_timeout(600)
     # the board moving under a still pointer (wheel zoom, Turn, Reset, keys) must not leave a tooltip for what was there before
     g.wait_for_timeout(600); pt = g.evaluate("window.__abv.d3part('U150')")
     r3 = g.locator('#c3').bounding_box(); g.mouse.move(r3['x'] + 5, r3['y'] + 5); g.mouse.move(r3['x'] + pt[0], r3['y'] + pt[1], steps=4); g.wait_for_timeout(150)

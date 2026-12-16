@@ -92,6 +92,7 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 ## Backlog (Stefan's ideas, in the order given)
 - 3D: ride along a trace through the board ("POV follow a trace").
 - Parts lists pulled from the schematic PDFs.
+- Schematic (PDF) pane: needs its own search and zoom (16 December 2026).
 - Assembly / component locator mode: a button like Schematic that opens a categorised checklist of parts, saved as you go so a build over many sessions keeps its place. Repair mode stays the default (16 December 2026).
 
 ## Next steps
