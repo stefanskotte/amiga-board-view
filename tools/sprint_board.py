@@ -19,6 +19,10 @@ LAYERS = ('top', 'bottom', 'inner1', 'inner2')   # index = the boards.json coppe
 SPRINT_LAYER = {sprint.C1: 0, sprint.C2: 1, sprint.I1: 2, sprint.I2: 3}
 q = lambda v: int(round(v * 100))
 
+def _through(o):
+    """A through-hole pad with a drill: it reaches every copper layer. One without a drill is a pad on its own layer."""
+    return o.type == sprint.THT_PAD and o.inner > 0
+
 def _pad(o):
     """(x, y, w, h, angle, round) in mm, y up, for a .lay6 pad. Sizes and angles as KiCad's importer reads them."""
     pts = o.points
@@ -81,12 +85,19 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
     # Parts: a component's reference text (shape 1) and value text (shape 2); its pads in file order.
     refs = {o.component_id: o for o in objs if o.type == sprint.TEXT and o.shape == 1 and o.component_id}
     vals = {o.component_id: o.text for o in objs if o.type == sprint.TEXT and o.shape == 2 and o.component_id}
+    # A part with no reference is "(unnamed k)"; a reference the file repeats is "C13 (2)" from its second use on, so
+    # every part can be found, linked and noted on its own. The file's own text is never otherwise changed.
+    seen, unnamed = collections.Counter(), 0
+    for cid in sorted(refs):
+        t = refs[cid]; r = t.text.strip()
+        if not r: unnamed += 1; t.text = f'(unnamed {unnamed})'; continue
+        seen[r] += 1
+        t.text = r if seen[r] == 1 else f'{r} ({seen[r]})'
     # A through-hole pad whose ring is no wider than its hole has no copper: a bare (mounting) hole, left out.
     pads = [o for o in objs if o.type == sprint.SMD_PAD or (o.type == sprint.THT_PAD and o.outer > o.inner)]
-    holes = [o for o in pads if o.type == sprint.THT_PAD and o.plated]
     L = {k: gerber.read(open(p, encoding='latin-1').read()) for k, p in gerbers.items() if p}
     if 'top' not in L or 'bottom' not in L: raise BoardError('the top and bottom copper Gerbers are needed')
-    top_pads = [_pad(o)[:2] for o in pads if o.type == sprint.THT_PAD or o.layer == sprint.C1]
+    top_pads = [_pad(o)[:2] for o in pads if _through(o) or o.layer == sprint.C1]
     flashes = [(d[1], d[2]) for dark, k, d in L['top'].ops if k == 'flash' and dark]
     dx, dy, hit, tot = _align(top_pads, flashes)
     # The area to draw: the board's outline (or all its objects), plus a margin, in Gerber coordinates.
@@ -97,7 +108,7 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
     want = collections.defaultdict(list)    # layer -> [(key, x, y)] in .lay6 mm
     for i, o in enumerate(pads):
         x, y = _pad(o)[:2]
-        if o.type == sprint.THT_PAD:
+        if _through(o):
             for li in range(4): want[li].append((('pad', i), x, y))
         elif o.layer in SPRINT_LAYER: want[SPRINT_LAYER[o.layer]].append((('pad', i), x, y))
     for li, name in enumerate(LAYERS):
@@ -125,10 +136,10 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
                     win = lab[max(0, r - 2):r + 3, max(0, c - 2):c + 3].ravel(); win = win[win > 0]
                     v = int(np.bincount(win).argmax()) if win.size else 0
             if v: region_of.setdefault(key, []).append((li, v)); uf.find((li, v))
-            elif key[0] == 'pad' and (pads[key[1]].type == sprint.SMD_PAD or li < 2): empty.append((key[1], li))
+            elif key[0] == 'pad' and (not _through(pads[key[1]]) or li < 2): empty.append((key[1], li))
         del lab
     for i, o in enumerate(pads):   # plated holes join their copper on every layer
-        if o.type == sprint.THT_PAD and o.plated:
+        if _through(o) and o.plated:
             rs = region_of.get(('pad', i), [])
             for r in rs[1:]: uf.union(rs[0], r)
     if empty:
@@ -156,11 +167,11 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
         out, loc, sides = [], [], []
         for n, i in enumerate(ps, 1):
             o = pads[i]; x, y, w, h, ang, rnd = _pad(o)
-            layer = 2 if o.type == sprint.THT_PAD else (1 if o.layer == sprint.C2 else 0)
+            layer = 2 if _through(o) else (1 if o.layer == sprint.C2 else 0)
             sides.append(layer)
             out.append([str(n), q(x), q(-y), q(w), q(h), round(ang % 180, 1), int(rnd), layer, net(('pad', i))])
             lw, lh = (h, w) if round(ang / 90) % 2 else (w, h)
-            loc.append((x, -y, lw, lh, o.type == sprint.THT_PAD))
+            loc.append((x, -y, lw, lh, _through(o)))
         sm = [s for s in sides if s < 2]
         side = max(set(sm), key=sm.count) if sm else (1 if t.layer == sprint.S2 else 0)
         silk = [[c for (sx, sy) in s.points for c in (q(sprint.mm(sx)), q(-sprint.mm(sy)))]
@@ -184,7 +195,7 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
     outline = [[c for (sx, sy) in o.points for c in (q(sprint.mm(sx)), q(-sprint.mm(sy)))] for o in objs if o.layer == sprint.OUTLINE and len(o.points) > 1]
     vias = []
     for i, o in enumerate(pads):
-        if o.type == sprint.THT_PAD and not o.component_id:
+        if _through(o) and not o.component_id:
             x, y, w = _pad(o)[:3]; vias.append([q(x), q(-y), q(w), net(('pad', i))])
     d = dict(meta, nets=nets, tracks=[[k, *v] for k, v in tr.items()], vias=vias, polys=polys, parts=parts, outline=outline,
              pin_names='file-order', copper_only=True)
@@ -207,7 +218,7 @@ def _vector_check(objs, pads, refs, root):
         for gx in (-1, 0, 1):
             for gy in (-1, 0, 1):
                 for i, px_, py_, r, o in where.get((int(x) + gx, int(y) + gy), ()):
-                    if (o.type == sprint.THT_PAD or o.layer == layer) and math.hypot(px_ - x, py_ - y) < r: return i
+                    if (_through(o) or o.layer == layer) and math.hypot(px_ - x, py_ - y) < r: return i
         return None
     bad = []
     for o in objs:

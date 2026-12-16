@@ -1,0 +1,28 @@
+id: rea3000
+order: 18
+name: A3000 Rev 9.4 (ReAmiga)
+kind: 'Open remake of the Commodore A3000: parts and traces may differ from the original'
+credit: John Hertell, reamiga.info
+licence: ReAmiga terms
+visibility: public
+layout:
+  source: reamiga_a3000rev94
+  path: A3000Rev94/A3000D.lay6
+  reader: sprint
+  gerbers:
+    top: A3000Rev94/A3000D_soldermask_top/A3000D_copper_top.gtl
+    bottom: A3000Rev94/A3000D_soldermask_top/A3000D_copper_bottom.gbl
+    inner1: A3000Rev94/A3000D_soldermask_top/A3000D_copper_inner1.gl2
+    inner2: A3000Rev94/A3000D_soldermask_top/A3000D_copper_inner2.gl3
+sources:
+- name: reamiga_a3000rev94
+  url: https://www.reamiga.info/webfiles/R3000/A3000Rev94.zip
+  sha256: fab0e97955d01012fb75ea294b3c1fa07532c3af5ed50926bf6a9bc1789fb149
+  licence: ReAmiga terms
+note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. The archive also holds an
+  LED board, not shown here. The author''s terms: "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." Companies are asked to contact the authors first. No warranty.'
+known_track_mismatches: 0
+schematic:
+  set: A3000
+  same_revision: false
+  note: This schematic is the Commodore A3000. This board is a remake (Rev 9.4), so parts and signals with the same name may be different circuits.

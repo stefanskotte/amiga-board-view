@@ -1,0 +1,28 @@
+id: a1200-clone
+order: 17
+name: A1200 Rev 1D.4 clone (John Hertell)
+kind: 'Clone of the Commodore A1200 Rev 1D.4: untested, may differ from the original'
+credit: John Hertell, reamiga.info
+licence: ReAmiga terms
+visibility: public
+layout:
+  source: reamiga_a1200-clone
+  path: A1200-CLONE/A1200.lay6
+  reader: sprint
+  gerbers:
+    top: A1200-CLONE/A1200-CLONE/A1200_copper_top.gtl
+    bottom: A1200-CLONE/A1200-CLONE/A1200_copper_bottom.gbl
+    inner1: A1200-CLONE/A1200-CLONE/A1200_copper_inner1.gl2
+    inner2: A1200-CLONE/A1200-CLONE/A1200_copper_inner2.gl3
+sources:
+- name: reamiga_a1200-clone
+  url: https://www.reamiga.info/webfiles/R1200/A1200-CLONE.zip
+  sha256: d567f826764ceea7c4df71471c1eaebe4867e0ae47676be836eda868208b2858
+  licence: ReAmiga terms
+note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. The author says this clone
+  is not tested. The author''s terms: "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." Companies are asked to contact the authors first. No warranty.'
+known_track_mismatches: 0
+schematic:
+  set: A1200_R1
+  same_revision: false
+  note: This schematic is the Commodore A1200 Rev 1. This board is a clone of Rev 1D.4, so parts and signals with the same name may still differ.

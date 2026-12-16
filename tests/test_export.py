@@ -16,7 +16,7 @@ def out(tmp_path_factory):
 @need_build
 def test_index_in_manifest_order(out):
     d, idx = out
-    assert [b['id'] for b in idx] == ['a4000', 'a500p', 'a2000']
+    assert [b['id'] for b in idx] == ['a4000', 'a500p', 'a2000', 'rea1200-r10', 'rea1200-r11', 'rea1200-r12', 'rea1200-r14', 'rea1200-r141', 'rea1200-r15', 'rea1200-r17', 'a1200-clone', 'rea3000', 'rea4000cr', 'recd32']
     assert json.load(open(d / 'index.json')) == idx
 
 @need_build

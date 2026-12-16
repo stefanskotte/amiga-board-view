@@ -1,0 +1,29 @@
+id: rea1200-r141
+order: 14
+name: ReAmiga 1200 Rev 1.4.1
+kind: 'Open remake of the Commodore A1200 Rev 1D.4 with additions and fixes: parts and traces differ from the original'
+credit: John Hertell, reamiga.info
+licence: ReAmiga terms
+visibility: public
+layout:
+  source: reamiga_reamiga1200rev141
+  path: ReAmiga1200/R1200.lay6
+  reader: sprint
+  gerbers:
+    top: ReAmiga1200/ReAmiga1200/R1200_copper_top.gtl
+    bottom: ReAmiga1200/ReAmiga1200/R1200_copper_bottom.gbl
+    inner1: ReAmiga1200/ReAmiga1200/R1200_copper_inner1.gl2
+    inner2: ReAmiga1200/ReAmiga1200/R1200_copper_inner2.gl3
+sources:
+- name: reamiga_reamiga1200rev141
+  url: https://www.reamiga.info/webfiles/R1200/ReAmiga1200Rev141.zip
+  sha256: 9dc6af915be30b1617d222cf064416381859458df855a19fd2d71b46999ac7ff
+  licence: ReAmiga terms
+note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. The archive''s notes end at
+  Rev 1.4; what changed in 1.4.1 is not written down. The author''s terms: "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." Companies are asked to contact
+  the authors first. No warranty.'
+known_track_mismatches: 0
+schematic:
+  set: A1200_R1
+  same_revision: false
+  note: This schematic is the Commodore A1200 Rev 1. This board is the ReAmiga 1200 Rev 1.4.1, a remake of Rev 1D.4 with changes, so parts and signals with the same name may be different circuits.

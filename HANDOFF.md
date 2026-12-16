@@ -37,7 +37,7 @@ Bench notes (`web/src/notes.ts`, `notesui.ts`): notes on a pin, a part or a boar
 - **Not checked:** nothing has been compared with a physical board.
 
 ## Known issues
-- A4000 CN300 pin 26 is on GND, but a track of `N$652` ends in it. Unresolved; check the schematic.
+- A4000 CN300 pin 26 (resolved 16 December 2026): the `N$652` track ends 3.19 mm from the centre of this 2.54 mm-radius round pad, in the corner of its square but not on it. `convert.check()` treated every pad as a square; it now tests round pads as circles, and the A4000 has no mismatches.
 - A500+ P1 pin 87 has no net, and tracks A13 to A16 end in it. Not investigated.
 - A4000 ground and +5V planes are not drawn, because the KiCad file has the zones without fills. The pins are still listed.
 - 317 of 882 A4000 nets have generated names (`N$...`).
@@ -77,4 +77,3 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 2. **A3000**, from the ReAmiga 3000 Rev 9.4 files: http://www.reamiga.info/webfiles/R3000/A3000Rev94.zip (Stefan, 16 December 2026). Check the format and licence first; the schematic set A3000 is already linked.
 3. **A4000CR** (ReAmiga 4000CR): https://www.reamiga.info/webfiles/Re4000CR/ReAmiga4000CR.zip, and **CD32** (ReCD32): https://www.reamiga.info/webfiles/ReCD32/ReCD32.zip (Stefan, 16 December 2026). Same checks: format, licence, and how each differs from the Commodore board.
 4. Replace `N$...` names. `sources/Acill_A4000RevB/ASCII/A4000-Replica-Schematics-Acill.txt` (PADS Logic export) has named signals and may help. Untried.
-5. Resolve CN300 pin 26 against the A4000 Rev B schematic.

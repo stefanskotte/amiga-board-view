@@ -1,0 +1,30 @@
+id: rea1200-r17
+order: 16
+name: ReAmiga 1200 Rev 1.7
+kind: 'Open remake of the Commodore A1200 Rev 1D.4 with additions and fixes: parts and traces differ from the original'
+credit: John Hertell, reamiga.info
+licence: ReAmiga terms
+visibility: public
+layout:
+  source: reamiga_reamiga1200rev17
+  path: ReAmiga1200Rev17/LocatorR1200Rev17.lay6
+  reader: sprint
+  gerbers:
+    top: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_copper_top.gbr
+    bottom: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_copper_bottom.gbr
+    inner1: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_copper_inner1.gbr
+    inner2: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_copper_inner2.gbr
+  board: ReAmiga 1200 Rev 1.7
+sources:
+- name: reamiga_reamiga1200rev17
+  url: https://www.reamiga.info/webfiles/R1200/ReAmiga1200Rev17.zip
+  sha256: eb4a19f9ea2b3cc2ba3dc2a2cb0d2b76bfa7d5984e20d54bd1e791ebeac6c648
+  licence: ReAmiga terms
+note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. The file also holds the mouse
+  and S-Video boards; only the main board is shown. The author''s terms: "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." Companies are asked to contact
+  the authors first. No warranty.'
+known_track_mismatches: 0
+schematic:
+  set: A1200_R1
+  same_revision: false
+  note: This schematic is the Commodore A1200 Rev 1. This board is the ReAmiga 1200 Rev 1.7, a remake of Rev 1D.4 with changes, so parts and signals with the same name may be different circuits.

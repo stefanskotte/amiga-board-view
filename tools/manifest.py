@@ -10,6 +10,8 @@ REQUIRED = {'id': str, 'order': int, 'name': str, 'kind': str, 'credit': str, 'l
 OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict}
 SOURCE = ('name', 'url', 'licence')   # plus exactly one pin: a git 'commit', or the 'sha256' of a zip at the url
 LAYOUT = ('source', 'path', 'reader')
+READERS = ('kicad', 'sprint')
+GERBERS = ('top', 'bottom', 'inner1', 'inner2')
 FIX_ROLES = ('pads', 'values', 'crosscheck')
 SHA = re.compile(r'[0-9a-f]{40}')
 SHA256 = re.compile(r'[0-9a-f]{64}')
@@ -39,6 +41,15 @@ def _check(rel, folder, b):
     for k in LAYOUT:
         if not b['layout'].get(k): fail(f'field "layout" is missing "{k}"')
         if not isinstance(b['layout'][k], str): fail(f'field "layout" entry "{k}" must be text')
+    L = b['layout']
+    if L['reader'] not in READERS: fail(f'field "layout" has reader "{L["reader"]}" (allowed: {", ".join(READERS)})')
+    extra = set(L) - set(LAYOUT) - ({'gerbers', 'board'} if L['reader'] == 'sprint' else set())
+    if extra: fail(f'field "layout" has unknown entries {", ".join(sorted(extra))}')
+    if L['reader'] == 'sprint':   # the Gerbers are the copper the board was made from; the .lay6 adds the parts
+        g = L.get('gerbers')
+        if not isinstance(g, dict) or not {'top', 'bottom'} <= set(g) or not set(g) <= set(GERBERS) or not all(isinstance(v, str) and v for v in g.values()):
+            fail(f'field "layout" needs "gerbers" with "top" and "bottom" (and "inner1", "inner2" on a four-layer board) as file paths')
+        if 'board' in L and not isinstance(L['board'], str): fail('field "layout" entry "board" must be text')
     if not all(isinstance(n, str) for n in b.get('power_nets', [])): fail('field "power_nets" must be a list of text')
     for role in b.get('fixes', {}):
         if role not in FIX_ROLES: fail(f'field "fixes" has unknown entry "{role}" (allowed: {", ".join(FIX_ROLES)})')
@@ -71,6 +82,15 @@ def load_boards(root, include_private=False):
         if b['order'] in seen: raise ManifestError(f'{seen[b["order"]]} and {b["_file"]}: both use "order: {b["order"]}"')
         seen[b['order']] = b['_file']
     return sorted((b for b in boards if include_private or b['visibility'] == 'public'), key=lambda b: b['order'])
+
+def gerber_files(b, src):
+    """The Sprint layout's Gerber paths under src, by layer; ManifestError if one isn't there."""
+    out = {}
+    for k, v in b['layout']['gerbers'].items():
+        p = os.path.join(src, b['layout']['source'], v)
+        if not os.path.isfile(p): raise ManifestError(f'{b.get("_file", "boards/" + b["id"] + "/board.yaml")}: Gerber {b["layout"]["source"]}/{v} not found (run tools/fetch_sources.py?)')
+        out[k] = p
+    return out
 
 def layout_file(b, src):
     """Path of the board's layout file under src (the sources/ folder); ManifestError if it isn't there."""

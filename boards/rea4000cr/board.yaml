@@ -1,0 +1,29 @@
+id: rea4000cr
+order: 19
+name: ReAmiga 4000CR
+kind: 'Open remake of the Commodore A4000 CR Rev D: parts and traces may differ from the original'
+credit: John Hertell and Róbert Tihanyi, reamiga.info
+licence: ReAmiga terms
+visibility: public
+layout:
+  source: reamiga_reamiga4000cr
+  path: ReAmiga4000CR/ReAmiga4000CR.lay6
+  reader: sprint
+  gerbers:
+    top: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_copper_top.gtl
+    bottom: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_copper_bottom.gbl
+    inner1: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_copper_inner1.gl2
+    inner2: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_copper_inner2.gl3
+sources:
+- name: reamiga_reamiga4000cr
+  url: https://www.reamiga.info/webfiles/Re4000CR/ReAmiga4000CR.zip
+  sha256: 9b9660b47f18e928eae795e6d9986e7c490ffe7ab7bc5084c4a723073e4ea448
+  licence: ReAmiga terms
+note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. The authors say it is made
+  from the Commodore A4000 CR Rev D board. The author''s terms: "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." Companies are asked to contact the authors
+  first. No warranty.'
+known_track_mismatches: 0
+schematic:
+  set: A4000CR_Rd
+  same_revision: false
+  note: This schematic is the Commodore A4000 CR Rev D, which this board was made from. It is a remake, so parts and signals with the same name may still differ.

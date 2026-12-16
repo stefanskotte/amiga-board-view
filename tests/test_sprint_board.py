@@ -96,3 +96,16 @@ def test_a_hole_without_a_copper_ring_is_a_bare_hole(tmp_path):
     objs = ref('R1', 1) + ref('R2', 2) + [smd(10, -10, 1), smd(30, -10, 1), smd(30, -20, 2), bare] + outline()
     d = board(tmp_path, objs, top=[('R', 10, -10), ('R', 30, -10), ('R', 30, -20), ('T', 10, -10, 30, -10)])
     assert d['vias'] == []
+
+def test_a_through_hole_pad_without_a_drill_is_a_pad_on_its_own_layer(tmp_path):
+    centre = obj(2, 20 * U, -20 * U, 1.0 * U, 0, layer=1, shape=1, comp=2)
+    objs = ref('R1', 1) + ref('U1', 2) + [smd(10, -10, 1), smd(30, -10, 1), centre] + outline()
+    d = board(tmp_path, objs, top=[('R', 10, -10), ('R', 30, -10), ('C', 20, -20), ('T', 10, -10, 30, -10)])
+    u1 = next(p for p in d['parts'] if p[0] == 'U1')
+    assert u1[3][0][7] == 0 and nets_of(d)['U1.1'] == 'Net-(U1-Pad1)'
+
+def test_parts_with_no_reference_or_a_repeated_one_get_names_that_say_so(tmp_path):
+    objs = ref('', 1) + ref('C1', 2) + ref('C1', 3) + ref('', 4) + [smd(10, -10, 1), smd(20, -10, 2), smd(30, -10, 3), smd(40, -10, 4)] + outline()
+    d = board(tmp_path, objs, top=[('R', 10, -10), ('R', 20, -10), ('R', 30, -10), ('R', 40, -10)])
+    assert sorted(p[0] for p in d['parts']) == ['(unnamed 1)', '(unnamed 2)', 'C1', 'C1 (2)']
+    assert set(d['nets']) == {'Net-((unnamed 1)-Pad1)', 'Net-(C1-Pad1)', 'Net-(C1 (2)-Pad1)', 'Net-((unnamed 2)-Pad1)'}

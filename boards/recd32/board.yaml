@@ -1,0 +1,28 @@
+id: recd32
+order: 20
+name: ReCD32
+kind: 'Open remake of the Commodore CD32: parts and traces may differ from the original'
+credit: John Hertell and Róbert Tihanyi, reamiga.info
+licence: ReAmiga terms
+visibility: public
+layout:
+  source: reamiga_recd32
+  path: ReCD32/ReCD32.lay6
+  reader: sprint
+  gerbers:
+    top: ReCD32/ReCD32/ReCD32/ReCD32_copper_top.gtl
+    bottom: ReCD32/ReCD32/ReCD32/ReCD32_copper_bottom.gbl
+    inner1: ReCD32/ReCD32/ReCD32/ReCD32_copper_inner1.gl2
+    inner2: ReCD32/ReCD32/ReCD32/ReCD32_copper_inner2.gl3
+sources:
+- name: reamiga_recd32
+  url: https://www.reamiga.info/webfiles/ReCD32/ReCD32.zip
+  sha256: 8945d2bc0850358b9c40fc15f6ef1caf134d0d31ccd930d196bb089f134b1c36
+  licence: ReAmiga terms
+note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. The author''s terms: "Feel
+  free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." Companies are asked to contact the authors first. No warranty.'
+known_track_mismatches: 0
+schematic:
+  set: CD32_R4
+  same_revision: false
+  note: This schematic is the Commodore CD32 Rev 4. The ReCD32 files do not say which Commodore revision it follows, so parts and signals with the same name may be different circuits.

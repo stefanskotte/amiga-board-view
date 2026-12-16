@@ -17,8 +17,8 @@ def write(root, folder, data):
     d.mkdir(parents=True)
     (d / 'board.yaml').write_text(yaml.safe_dump(data))
 
-def test_loads_three_boards_in_order():
-    assert [b['id'] for b in load_boards(ROOT)] == ['a4000', 'a500p', 'a2000']
+def test_loads_the_boards_in_order():
+    assert [b['id'] for b in load_boards(ROOT)] == ['a4000', 'a500p', 'a2000', 'rea1200-r10', 'rea1200-r11', 'rea1200-r12', 'rea1200-r14', 'rea1200-r141', 'rea1200-r15', 'rea1200-r17', 'a1200-clone', 'rea3000', 'rea4000cr', 'recd32']
 
 def test_boards_sorted_by_order(tmp_path):
     write(tmp_path, 'a', board(id='a', order=2))
@@ -139,3 +139,23 @@ def test_an_archive_cannot_write_outside_its_folder(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match='outside'):
         fetch_sources.fetch({**ZIP, 'sha256': hashlib.sha256(data).hexdigest()})
     assert not (tmp_path / 'sources/evil.txt').exists()
+
+SPRINT = {'source': 'src', 'path': 'B/b.lay6', 'reader': 'sprint', 'board': 'Main',
+          'gerbers': {'top': 'G/t.gtl', 'bottom': 'G/b.gbl', 'inner1': 'G/1.gl2', 'inner2': 'G/2.gl3'}}
+
+def test_a_sprint_layout_names_its_gerbers(tmp_path):
+    write(tmp_path, 'x', board(layout=SPRINT))
+    assert load_boards(str(tmp_path))[0]['layout']['gerbers']['top'] == 'G/t.gtl'
+
+@pytest.mark.parametrize('layout', [
+    {**SPRINT, 'gerbers': {'top': 'G/t.gtl'}},                       # no bottom
+    {**SPRINT, 'gerbers': {'top': 'G/t.gtl', 'bottom': 'b', 'inner9': 'x'}},
+    {k: v for k, v in SPRINT.items() if k != 'gerbers'},
+    {**SPRINT, 'reader': 'eagle'},
+    {**SPRINT, 'board': 3},
+    {'source': 'src', 'path': 'x.kicad_pcb', 'reader': 'kicad', 'gerbers': {'top': 'a', 'bottom': 'b'}},
+])
+def test_layout_fields_are_checked(tmp_path, layout):
+    write(tmp_path, 'x', board(layout=layout))
+    with pytest.raises(ManifestError, match='layout'):
+        load_boards(str(tmp_path))

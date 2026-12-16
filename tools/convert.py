@@ -135,7 +135,9 @@ def check(d):
                             for r,a in g.get((x//300+gx,y//300+gy),()):
                                 if a[7]!=2 and a[7]!=L: continue
                                 dx,dy=rot(x/1-a[1],y/1-a[2],-a[5])
-                                if abs(dx)<a[3]/2-3 and abs(dy)<a[4]/2-3:
+                                inside=abs(dx)<a[3]/2-3 and abs(dy)<a[4]/2-3
+                                if inside and a[6]==1 and a[3]==a[4]: inside=math.hypot(dx,dy)<a[3]/2-3   # a round pad: not its square's corners
+                                if inside:
                                     if a[8]==t[0]: ok+=1; touched.add((r,a[0],a[1],a[2]))
                                     else: bad+=1; ex.append((r,a[0],d['nets'][a[8]] if a[8]>=0 else None,d['nets'][t[0]] if t[0]>=0 else None))
     multi=collections.Counter(a[8] for p in d['parts'] for a in p[3] if a[8]>=0)
@@ -146,7 +148,7 @@ def check(d):
     return d_bad
 if __name__=='__main__':
     sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-    from manifest import load_boards, ManifestError, layout_file
+    from manifest import load_boards, ManifestError, layout_file, gerber_files
     from fixes import FIXES
     try: M=load_boards(ROOT); P=[layout_file(m,S) for m in M]
     except ManifestError as e: sys.exit(str(e))
@@ -158,8 +160,12 @@ if __name__=='__main__':
         pads=FIXES[fx['pads']](S) if 'pads' in fx else None
         vals=FIXES[fx['values']](S) if 'values' in fx else None
         L=m['layout']
-        if L['reader']!='kicad': sys.exit(f'boards/{m["id"]}/board.yaml: reader "{L["reader"]}" is not supported yet')
-        B.append(convert(path,dict(id=m['id'],name=m['name'],kind=m['kind'],src=m['credit'],lic=m['licence']),pads,vals))
+        meta=dict(id=m['id'],name=m['name'],kind=m['kind'],src=m['credit'],lic=m['licence'])
+        if L['reader']=='sprint':   # parts from the .lay6, copper and connections from the Gerbers
+            import sprint_board
+            try: B.append(sprint_board.convert(path,gerber_files(m,S),meta,board=L.get('board')))
+            except (sprint_board.BoardError,ManifestError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
+        else: B.append(convert(path,meta,pads,vals))
     over=[d['id'] for m,d in zip(M,B) if check(d)>m['known_track_mismatches']]
     for m,d in zip(M,B):
         fx=m.get('fixes',{})
