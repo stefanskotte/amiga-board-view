@@ -36,7 +36,9 @@ export function bus(word: string): { base: string; lo: number; hi: number } | nu
 /** Names a tool made up, which say nothing about the schematic. */
 const generated = (n: string) => /^(N\$|Net-\(|unconnected-)/i.test(n) || /^\d+$/.test(n)
 
-export function indexSet(s: SchSet, nets: string[], refs: string[], sameRev: boolean): SchIndex {
+/** netParts: the part references on each signal. A signal's name on a sheet is exact only when one of those parts is on the
+ *  same sheet: a word like DIR or OE is also a pin name inside a chip's symbol, and that says nothing about the board's signal. */
+export function indexSet(s: SchSet, nets: string[], refs: string[], netParts: string[][], sameRev: boolean): SchIndex {
   const exactNet = new Map<string, number[]>(), normNet = new Map<string, number[]>(), refSet = new Set(refs)
   const add = (m: Map<string, number[]>, k: string, v: number) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]) }
   nets.forEach((n, i) => { if (!generated(n)) { add(exactNet, n, i); add(normNet, norm(n), i) } })
@@ -46,6 +48,8 @@ export function indexSet(s: SchSet, nets: string[], refs: string[], sameRev: boo
 
   const parts = new Map<string, Hit[]>(), netHits = new Map<number, Hit[]>(), wordLinks = new Map<string, { parts: string[]; nets: [number, boolean][] }>()
   const push = <K>(m: Map<K, Hit[]>, k: K, h: Hit) => { const a = m.get(k); if (a) a.push(h); else m.set(k, [h]) }
+  const onPage = s.pages.map(pg => new Set(pg.words.map(w => w[0])))
+  const partNear = (n: number, page: number) => (netParts[n] ?? []).some(r => onPage[page].has(r))
   s.pages.forEach((pg, page) => pg.words.forEach(([t], i) => {
     if (generated(t)) return
     const lp: string[] = [], ln: [number, boolean][] = []
@@ -55,7 +59,7 @@ export function indexSet(s: SchSet, nets: string[], refs: string[], sameRev: boo
     }
     const ex = exactNet.get(t)
     const found = new Map<number, boolean>()
-    for (const n of ex ?? []) found.set(n, sameRev)
+    for (const n of ex ?? []) found.set(n, sameRev && !refSet.has(t) && partNear(n, page))   // a word that is also a part reference: can't tell which
     for (const n of normNet.get(norm(t)) ?? []) if (!found.has(n)) found.set(n, false)
     const b = bus(t)
     if (b) for (const [k, n] of byBase.get(b.base) ?? []) if (k >= b.lo && k <= b.hi && !found.has(n)) found.set(n, false)

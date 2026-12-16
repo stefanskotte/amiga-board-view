@@ -10,6 +10,7 @@ import { Viewport, WheelZoom } from './view'
 import { hitNote } from './notes'
 import { NotesUI } from './notesui'
 import { SchUI } from './schemui'
+import type { Hit } from './schem'
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
 const cv = $<HTMLCanvasElement>('c'), cx = cv.getContext('2d')!, out = $('out'), search = $<HTMLInputElement>('s'), pick = $<HTMLSelectElement>('b')
@@ -37,7 +38,7 @@ let solo: string | null = null
 const narrow = matchMedia('(max-width: 1099px)')
 const sch = new SchUI({
   netName: n => model?.data.nets[n] ?? '',
-  say,
+  say, onSheet: () => syncHash(),
   onPart: ref => { const p = model?.parts.find(o => o.ref === ref); if (!p) return; boardTab(); openPart(p) },
   onNet: n => { if (!model) return; boardTab(); if (!st.sel.some(s => s.n === n)) toggle(n); else { render(); draw() } },
 }, offline)
@@ -104,17 +105,20 @@ function openPart(p: PartM) {
 }
 const both = (a: Node | null, b: Node | null) => { if (!a) return b; if (!b) return a; const d = el('div'); d.append(a, b); return d }
 /** "On the schematic: sheet 3, 7" for a part or a signal, each sheet a button that opens it there. */
-function sheetLine(sheets: number[], exact: boolean, go: (sheet: number) => void, what: string) {
+function sheetLine(hits: Hit[] | undefined, go: (sheet: number) => void, what: string) {
   if (!sch.ix || !sch.meta) return null
-  const p = el('p', 'shl')
-  if (!sheets.length) { p.textContent = `Not found on the ${sch.meta.title} schematic.`; return p }
-  p.append(exact ? 'On the schematic: ' : 'Possibly on the schematic: ')
-  for (const n of sheets.slice(0, 12)) { const b = el('button', 'lnk', 'sheet ' + (n + 1)); b.setAttribute('aria-label', `Show ${what} on sheet ${n + 1}`); b.onclick = () => go(n); p.append(b) }
+  const p = el('p', 'shl'), sure = sch.ix.sheetsOf(hits?.filter(h => h.exact)), maybe = sch.ix.sheetsOf(hits).filter(n => !sure.includes(n))
+  if (!sure.length && !maybe.length) { p.textContent = `Not found on the ${sch.meta.title} schematic.`; return p }
+  const add = (ns: number[], possible: boolean) => {
+    for (const n of ns.slice(0, 12)) { const b = el('button', 'lnk' + (possible ? ' maybe' : ''), 'sheet ' + (n + 1)); b.setAttribute('aria-label', `Show ${what} on sheet ${n + 1}${possible ? ', a possible match' : ''}`); b.onclick = () => go(n); p.append(b) }
+  }
+  if (sure.length) { p.append('On the schematic: '); add(sure, false) }
+  if (maybe.length) { p.append(sure.length ? '; possibly: ' : 'Possibly on the schematic (check it): '); add(maybe, true) }
   return p
 }
 function schPart(p: PartM) {
   const h = sch.ix?.parts.get(p.ref)
-  return sheetLine(sch.partSheets(p.ref), !!h?.some(x => x.exact), n => { openSch(true); const w = h!.find(x => x.page === n)!; sch.show(n, w.i); syncHash() }, p.ref)
+  return sheetLine(h, n => { openSch(true); const w = h!.find(x => x.page === n)!; sch.show(n, w.i); syncHash() }, p.ref)
 }
 function closePart() { part = pinSel = null; trail = []; notice = ''; search.value = ''; hideTip(); render(); draw() }
 function backPart() {
@@ -160,7 +164,7 @@ const actions: PanelActions = {
   allPins: () => { pinSel = null; render(); draw(); refocus('#stl') },
   allRows: () => { allRows = true; render(); refocus('#out .r.st:nth-of-type(13)') },
   hot: o => { if (st.star && st.star.hot !== o) { st.star.hot = o; draw() } },
-  sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(sch.netSheets(n), !!h?.some(x => x.exact), k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
+  sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(h, k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
 }
 
 // ---- links in the address (#board=a4000&part=U152&signal=_KBRST&side=bottom)
@@ -205,9 +209,10 @@ async function openSolo(id: string, l: LinkState) {
   document.body.classList.add('solo'); pick.value = 'sch:' + id; $('kind').textContent = 'Schematic only'
   $('infob').replaceChildren(el('div', '', 'Schematic only: no open board layout for this machine yet.'))
   openSch(true); search.value = ''; render()
+  if (l.sheet) sch.show(l.sheet - 1)   // kept until the set has loaded
   await sch.useSet(id)
   if (solo !== id) return
-  if (l.sheet) sch.show(l.sheet - 1); else sch.fit()
+  if (!l.sheet) sch.fit()
   render(); say(`${sch.meta?.title ?? id} schematic loaded.`)
 }
 async function open(id: string, l: LinkState = {}) {
@@ -233,7 +238,12 @@ async function open(id: string, l: LinkState = {}) {
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = null; loading = false
   power = new Set(data.power ?? []); nui.open(m.id)
   const forBoard = m.id
-  sch.useBoard(m.schematic ?? null, data.nets, model.parts.map(p => p.ref)).then(() => { if (meta?.id === forBoard && !loading) { render(); if (sch.open && part) sch.reveal(part.ref) } })
+  const netParts = model.nets.map(x => [...new Set(x.pins.map(d => d.part.ref))])
+  sch.useBoard(m.schematic ?? null, data.nets, model.parts.map(p => p.ref), netParts).then(linked => {
+    if (meta?.id !== forBoard || loading) return
+    if (sch.open && part && !linked) sch.reveal(part.ref)
+    render()
+  })
   fit(); say(`${m.name} loaded.`)
   applyLink(l, notes)
 }
@@ -361,7 +371,7 @@ addEventListener('keydown', e => {
   const t = (e.target as HTMLElement).tagName
   if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open) return
   if (e.key === 'Escape' && $('stip').classList.contains('card')) { $('stip').style.display = 'none'; $('stip').classList.remove('card'); return }
-  if ((e.target as HTMLElement).id === 'sc' || solo) { if (e.key === '/') { e.preventDefault(); search.focus() } else if (e.key === '0') sch.fit(); else if (e.key === '+' || e.key === '=') sch.zoomAt(sch.W / 2, sch.H / 2, 1.4); else if (e.key === '-') sch.zoomAt(sch.W / 2, sch.H / 2, 1 / 1.4); return }
+  if ((e.target as HTMLElement).closest('#sp') || solo) { if (e.key === '/') { e.preventDefault(); search.focus() } else if (e.key === '0') sch.fit(); else if (e.key === '+' || e.key === '=') sch.zoomAt(sch.W / 2, sch.H / 2, 1.4); else if (e.key === '-') sch.zoomAt(sch.W / 2, sch.H / 2, 1 / 1.4); return }
   if (e.key === 'f') setSide(view.side ? 0 : 1)
   else if (e.key === '0') fit()
   else if (e.key === '+' || e.key === '=') zoom(view.W / 2, view.H / 2, 1.4)
@@ -418,7 +428,8 @@ function openSch(on: boolean) {
   if (on === sch.open) return
   sch.setOpen(on); $('schb').setAttribute('aria-pressed', String(on))
   if (on) { document.body.classList.remove('boardtab'); syncViews(); if (part && !sch.reveal(part.ref)) sch.fit() }
-  size(); syncHash()
+  size(); if (part) go(part, pinSel ?? undefined)   // the board got narrower: bring the part back into view
+  syncHash()
 }
 function syncViews() { const b = document.body.classList.contains('boardtab'); $('vboard').setAttribute('aria-pressed', String(b)); $('vsch').setAttribute('aria-pressed', String(!b)) }
 /** After a click on the schematic, a narrow screen shows the board, where the click went. */
@@ -446,7 +457,7 @@ $('vsch').onclick = () => { document.body.classList.remove('boardtab'); syncView
 }
 const about = $<HTMLDialogElement>('aboutd')
 $('about').onclick = () => about.showModal()
-if (offline) $('offp').remove()   // the offline file is already the offline file
+if (offline) { $('offp').remove(); document.body.classList.add('offline') }   // the offline file is already the offline file
 info.open = matchMedia('(min-width: 761px)').matches
 
 function size() {

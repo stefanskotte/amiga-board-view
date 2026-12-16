@@ -347,6 +347,26 @@ with sync_playwright() as p:
         g.click('#schb'); st_ = wait_drawn(g)
         check('opening the schematic shows the sheet with U152, marked as a match', st_['page'] == 2 and not st_['error'] and any(m['kind'] == 'part' and m['text'] == 'U152' and m['exact'] for m in st_['marks']))
         check('the link keeps the sheet', 'sheet=3' in g.evaluate('location.hash'))
+        g.focus('#sc'); g.keyboard.press('PageDown'); g.wait_for_timeout(300)
+        check('changing sheet updates the link', 'sheet=4' in g.evaluate('location.hash'))
+        g2 = open_page(b, '#board=a4000&sheet=5'); st2 = wait_drawn(g2)
+        check('a link with a sheet opens that sheet', st2['page'] == 4 and st2['open'] and 'sheet=5' in g2.evaluate('location.hash'))
+        g2.close()
+        g2 = open_page(b, '#board=a4000&part=U152&sheet=7'); st2 = wait_drawn(g2)
+        check('a link with a part and a sheet keeps the sheet', st2['page'] == 6 and 'sheet=7' in g2.evaluate('location.hash'))
+        g2.close()
+        # a signal name that is also a pin name inside chip symbols: only possible on sheets without its parts
+        g2 = open_page(b, '#board=a4000&signal=DIR&sheet=10'); st2 = wait_drawn(g2)
+        dirm = [m for m in st2['marks'] if m['text'] == 'DIR']
+        check('DIR inside a chip symbol is only a possible match', dirm and not any(m['exact'] for m in dirm))
+        check('...and the panel says possibly', 'possibly' in g2.inner_text('#out').lower())
+        g2.close()
+        # the drawing fails: say so once, no endless retries
+        g2 = b.new_page(viewport={'width': 1400, 'height': 860}); reqs = []
+        g2.route('**/data/sch/*.pdf', lambda r: (reqs.append(1), r.abort()))
+        g2.goto(URL + '#board=a4000&sheet=2'); g2.wait_for_function('window.__abv && window.__abv.ready'); g2.wait_for_timeout(2500)
+        check('a schematic that cannot be drawn says so, with Try again, and stops asking', 'Could not draw' in g2.inner_text('#spban') and g2.locator('#spban button:has-text("Try again")').count() == 1 and len(reqs) <= 3)
+        g2.close()
         check('every sheet carries the credit and licence', 'amigawiki.org' in g.inner_text('#spc') and g.locator('#spc a[href="https://creativecommons.org/licenses/by-nc-nd/3.0/"]').count() == 1)
         g.click('#out h2 button:has-text("Close")'); g.fill('#s', '_DTACK'); g.click('#out h2:has-text("Signals") ~ .r >> text="_DTACK"'); g.wait_for_timeout(300)
         st_ = wait_drawn(g); n = g.evaluate("() => window.__abv.model().data.nets.indexOf('_DTACK')")
@@ -384,8 +404,14 @@ with sync_playwright() as p:
         ph = open_page(b, '#board=a4000&part=U152&sheet=3', size=(390, 844), has_touch=True, is_mobile=True)
         wait_drawn(ph)
         check('phone: the schematic replaces the board, with a switch back', ph.is_visible('#sp') and not ph.is_visible('#v') and ph.is_visible('#vboard'))
+        cb = ph.locator('#sc').bounding_box(); hb = ph.locator('header').bounding_box()
+        check(f'phone: the sheet gets the full width and a usable height ({cb["width"]:.0f}x{cb["height"]:.0f})', cb['width'] >= 380 and cb['height'] >= 300 and hb['width'] >= 380)
         ph.click('#vboard'); ph.wait_for_timeout(200)
         check('phone: Board shows the board again', ph.is_visible('#v') and not ph.is_visible('#sp'))
+        ph.close()
+        ph = open_page(b, '#schematic=A600_R2&sheet=2', size=(390, 844), has_touch=True, is_mobile=True); wait_drawn(ph)
+        cb = ph.locator('#sc').bounding_box()
+        check(f'phone: a schematic on its own is usable too ({cb["width"]:.0f}x{cb["height"]:.0f})', cb['width'] >= 380 and cb['height'] >= 300)
         ph.close()
 
     # ---- smooth wheel zoom

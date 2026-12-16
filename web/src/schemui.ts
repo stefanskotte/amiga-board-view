@@ -8,6 +8,8 @@ export interface SchHost {
   onPart(ref: string): void
   onNet(n: number): void
   say(t: string): void
+  /** The sheet changed, so the link can follow. */
+  onSheet(): void
 }
 /** How a board relates to its schematic (from board.yaml). */
 export interface SchLink { set: string; same_revision: boolean; note?: string }
@@ -22,6 +24,7 @@ let lib: Promise<PdfLib> | null = null
 /** pdf.js is fetched the first time a sheet is drawn, so the board view never waits for it. */
 function pdfjs(): Promise<PdfLib> {
   lib ??= (import(/* @vite-ignore */ url('pdfjs/pdf.min.mjs')) as Promise<PdfLib>).then(l => { l.GlobalWorkerOptions.workerSrc = url('pdfjs/pdf.worker.min.mjs'); return l })
+  lib.catch(() => { lib = null })   // a failed load may be tried again later, not served from a cache of the failure
   return lib
 }
 async function json<T>(p: string): Promise<T> { const r = await fetch(p); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<T> }
@@ -46,7 +49,15 @@ export class SchUI {
   private gen = 0; private hiT = 0; private raf = 0; private hot: number | null = null
   private flash: { i: number; t: number } | null = null
   private wz = new WheelZoom()
-  private board: { nets: string[]; refs: string[] } | null = null
+  private board: { nets: string[]; refs: string[]; netParts: string[][] } | null = null
+  /** Each useBoard/useSet call gets a number; a slower, older load never lands over a newer one. */
+  private req = 0
+  /** A sheet asked for before its set was loaded (from a link). */
+  private pending: number | null = null
+  /** The set whose drawing failed: not tried again until Retry. */
+  private failed: string | null = null
+  /** In a schematic on its own, the search hit last shown stays marked. */
+  private keep: { page: number; i: number } | null = null
   error = ''
 
   constructor(private h: SchHost, readonly offline: boolean) {
@@ -65,27 +76,38 @@ export class SchUI {
     try { this.sets = await json<SchMeta[]>('data/sch/index.json') } catch { this.sets = [] }
   }
   /** The board on screen, or none for a schematic on its own. Loads the set's word index (not the drawing) so the panel can list sheets. */
-  async useBoard(link: SchLink | null, nets: string[] | null, refs: string[] | null) {
-    this.link = link; this.board = nets && refs ? { nets, refs } : null
-    this.part = null; this.nets = []; this.ix = null
+  /** Returns true when a sheet asked for by a link was shown, so the caller doesn't move away from it. */
+  async useBoard(link: SchLink | null, nets: string[] | null, refs: string[] | null, netParts: string[][] | null): Promise<boolean> {
+    const my = ++this.req
+    this.link = link; this.board = nets && refs && netParts ? { nets, refs, netParts } : null
+    this.part = null; this.nets = []; this.ix = null; this.keep = null
     const id = link?.set
-    if (!id || this.offline) { this.meta = this.set = null; this.paint(); return }
-    await this.loadSet(id)
+    if (!id || this.offline) { this.meta = this.set = null; this.pending = null; this.paint(); return false }
+    return this.loadSet(id, my)
   }
-  async useSet(id: string) { this.link = null; this.board = null; this.ix = null; await this.loadSet(id) }
-  private async loadSet(id: string) {
+  async useSet(id: string): Promise<boolean> { const my = ++this.req; this.link = null; this.board = null; this.ix = null; this.keep = null; return this.loadSet(id, my) }
+  private async loadSet(id: string, my: number): Promise<boolean> {
     this.error = ''
     await this.loadIndex()
+    if (my !== this.req) return false
     this.meta = this.sets.find(s => s.id === id) ?? null
-    if (!this.meta) { this.set = null; this.error = `The schematic ${id} is not on this site.`; this.paint(); return }
+    if (!this.meta) { this.set = null; this.error = `The schematic ${id} is not on this site.`; this.paint(); return false }
     if (this.set?.id !== id) {
-      try { this.set = await json<SchSet>(`data/sch/${encodeURIComponent(id)}.json`) }
-      catch (e) { this.set = null; this.error = `Could not load the schematic ${this.meta.title} (${(e as Error).message}).`; this.paint(); return }
-      this.page = 0; this.low = this.hi = null; this.hot = null; this.flash = null
+      this.set = null; this.low = this.hi = null; this.hot = null; this.flash = null
+      let got: SchSet
+      try { got = await json<SchSet>(`data/sch/${encodeURIComponent(id)}.json`) }
+      catch (e) { if (my === this.req) { this.error = `Could not load the schematic ${this.meta.title} (${(e as Error).message}).`; this.paint() } return false }
+      if (my !== this.req) return false
+      this.set = got; this.page = 0
     }
-    if (this.board && this.link) this.ix = indexSet(this.set, this.board.nets, this.board.refs, this.link.same_revision)
+    if (this.board && this.link) this.ix = indexSet(this.set!, this.board.nets, this.board.refs, this.board.netParts, this.link.same_revision)
     this.paint()
+    const p = this.pending; this.pending = null
+    if (p != null) { this.show(p); return true }
+    return false
   }
+  /** Try drawing again after a failure. */
+  retry() { this.failed = null; this.error = ''; this.docFor = ''; this.doc = null; this.paint() }
 
   /** Sheets (0-based) holding a part, or a signal's labels. */
   partSheets(ref: string) { return this.ix ? this.ix.sheetsOf(this.ix.parts.get(ref)) : [] }
@@ -115,10 +137,11 @@ export class SchUI {
 
   /** Show a sheet (0-based); with a word, centre it and flash it. */
   show(page: number, word?: number) {
-    if (!this.set) return
+    if (!this.set) { this.pending = page; return }
     page = Math.max(0, Math.min(this.set.pages.length - 1, page))
     const changed = page !== this.page || !this.low || this.low.page !== page
     this.page = page; this.hi = null; this.tip.style.display = 'none'; this.hot = null; this.flash = null
+    if (this.keep && this.keep.page !== page) this.keep = null
     if (changed || word == null) this.fit()
     if (word != null) {
       const w = this.set.pages[page].words[word], cx = (w[1] + w[3]) / 2, cy = (w[2] + w[4]) / 2
@@ -127,7 +150,7 @@ export class SchUI {
     }
     this.syncPicker(); this.h.say(`${this.set.title}, sheet ${page + 1} of ${this.set.pages.length}.`)
     if (changed) this.renderLow(); else this.schedule()
-    this.draw()
+    this.draw(); this.h.onSheet()
   }
   private fitK() { const p = this.set!.pages[this.page]; return Math.min(this.W / p.w, this.H / p.h) * 0.96 }
   fit() {
@@ -150,7 +173,8 @@ export class SchUI {
     ban.replaceChildren(); cr.replaceChildren(); sel.replaceChildren()
     if (this.offline) {
       t.textContent = 'Schematics'
-      const p = el('p', 'm'); p.append('The schematics are too large for this offline file. They are on the website: ', link('Amiga Board View', SITE + location.hash), '.')
+      const a = link('Amiga Board View', SITE); a.onclick = () => { a.href = SITE + location.hash }   // the link follows what is on screen when it is clicked
+      const p = el('p', 'm'); p.append('The schematics are too large for this offline file. They are on the website: ', a, '.')
       ban.append(p); this.blank(); return
     }
     if (!this.meta || !this.set) {
@@ -159,10 +183,15 @@ export class SchUI {
       this.blank(); return
     }
     t.textContent = this.meta.title
+    if (this.error) {
+      const p = el('p', 'notice', this.error + ' '), b = el('button', '', 'Try again'); b.onclick = () => this.retry(); p.append(b); ban.append(p)
+    }
     if (this.link && !this.link.same_revision) ban.append(el('p', 'notice', (this.link.note ?? 'This schematic is another revision of the board.') + ' Every highlight is only a possible match.'))
-    cr.append('Schematic ', this.meta.title, ' from ', link(this.meta.credit, this.meta.credit_url), ', ', link(this.meta.licence, this.meta.licence_url), ', shown unchanged. ', link('Original PDF', this.meta.pdf_url))
+    cr.append(el('span', 'lg', 'Schematic '), this.meta.title, ' from ', link(this.meta.credit, this.meta.credit_url), ', ', link(this.meta.licence, this.meta.licence_url),
+      el('span', 'lg', ' (as stated on its schematics page)'), ', shown unchanged. ', link('Original PDF', this.meta.pdf_url), '.')
+    if (this.ix) cr.append(' ', el('span', 'lg', 'Solid mark: the same name. '), 'Dashed: only a possible match; check it.')
     this.syncPicker(); this.size()
-    if (this.open && (!this.low || this.low.page !== this.page)) this.renderLow()
+    if (this.open && !this.failed && (!this.low || this.low.page !== this.page)) this.renderLow()
   }
   private blank() { this.low = this.hi = null; this.draw() }
   private syncPicker() {
@@ -192,6 +221,7 @@ export class SchUI {
   private async getPage(): Promise<PdfPage | null> {
     if (!this.meta || this.offline) return null
     const id = this.meta.id
+    if (this.failed === id) return null
     if (this.docFor !== id) {   // one load per set, shared by every draw that asks while it is under way
       const old = this.doc; this.docFor = id
       this.doc = pdfjs().then(L => L.getDocument({ url: url(`data/sch/${encodeURIComponent(id)}.pdf`), standardFontDataUrl: url('pdfjs/standard_fonts/') }).promise)
@@ -199,7 +229,7 @@ export class SchUI {
     }
     const mine = this.doc!
     try { const d = await mine; return this.doc === mine ? d.getPage(this.page + 1) : null }
-    catch (e) { if (this.doc === mine) { this.docFor = ''; this.doc = null; this.error = `Could not draw the schematic (${(e as Error).message}).`; this.paint() } return null }
+    catch (e) { if (this.doc === mine) { this.failed = id; this.docFor = ''; this.doc = null; this.error = `Could not draw the schematic (${(e as Error).message}).`; this.paint() } return null }
   }
   private async renderLow() {
     const g = ++this.gen, page = this.page
@@ -259,6 +289,7 @@ export class SchUI {
       if (this.part) mark(ix.parts.get(this.part), ACC)
     }
     c.setLineDash([])
+    if (this.keep && this.keep.page === this.page && words[this.keep.i]) { const [x, y, w, hh] = this.box(words[this.keep.i]); c.globalAlpha = 0.3; c.fillStyle = ACC; c.fillRect(x, y, w, hh); c.globalAlpha = 1; c.strokeStyle = ACC; c.lineWidth = 2; c.strokeRect(x, y, w, hh) }
     if (this.hot != null && words[this.hot]) { const [x, y, w, hh] = this.box(words[this.hot]); c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.strokeRect(x - 1, y - 1, w + 2, hh + 2) }
     if (this.flash) {
       const a = 1 - (performance.now() - this.flash.t) / 1200
@@ -364,7 +395,7 @@ export class SchUI {
     out.append(el('h2', '', `Found (${hits.length})`))
     for (const [p, i] of hits.slice(0, 200)) {
       const r = el('button', 'r'); r.append(el('span', '', this.set.pages[p].words[i][0]), el('span', '', 'sheet ' + (p + 1)))
-      r.onclick = () => this.show(p, i); out.append(r)
+      r.onclick = () => { this.keep = { page: p, i }; this.show(p, i) }; out.append(r)
     }
     if (hits.length > 200) out.append(el('p', 'm', 'Showing the first 200. Type more to narrow it down.'))
   }

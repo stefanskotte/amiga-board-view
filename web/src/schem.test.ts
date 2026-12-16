@@ -25,7 +25,8 @@ describe('matching a board to its sheets', () => {
   const s = set(page('U152', '_DTACK', 'D(31:0)', 'FC0', 'D12', '1', 'N$12'), page('U152', 'R5'))
   const nets = ['_DTACK', 'D12', 'FC_0', 'N$12', '1', 'D13']
   const refs = ['U152', 'R5', 'D12', 'C9']
-  const ix = indexSet(s, nets, refs, true)
+  const onNet = [['U152'], ['U152'], ['U152'], [], [], ['U152']]   // the parts on each signal
+  const ix = indexSet(s, nets, refs, onNet, true)
 
   it('finds a part on every sheet it is on, exactly', () => {
     expect(ix.parts.get('U152')).toEqual([{ page: 0, i: 0, exact: true }, { page: 1, i: 0, exact: true }])
@@ -37,7 +38,7 @@ describe('matching a board to its sheets', () => {
   it('the same name is a match; a normalised one or a bus label is possible', () => {
     expect(ix.nets.get(0)).toEqual([{ page: 0, i: 1, exact: true }])
     expect(ix.nets.get(2)).toEqual([{ page: 0, i: 3, exact: false }])
-    expect(ix.nets.get(1)).toEqual([{ page: 0, i: 2, exact: false }, { page: 0, i: 4, exact: true }])
+    expect(ix.nets.get(1)).toEqual([{ page: 0, i: 2, exact: false }, { page: 0, i: 4, exact: false }])   // D12 is also a part: possible
     expect(ix.nets.get(5)).toEqual([{ page: 0, i: 2, exact: false }])
   })
   it('generated names and plain numbers never match', () => {
@@ -45,15 +46,20 @@ describe('matching a board to its sheets', () => {
     expect(ix.nets.get(4)).toBeUndefined()
   })
   it('another revision makes everything possible', () => {
-    const o = indexSet(s, nets, refs, false)
+    const o = indexSet(s, nets, refs, onNet, false)
     expect(o.parts.get('U152')!.every(h => !h.exact)).toBe(true)
     expect(o.nets.get(0)).toEqual([{ page: 0, i: 1, exact: false }])
   })
   it('a word says what it links to, so a bus label offers every signal on it', () => {
     expect(ix.links(0, 0)).toEqual({ parts: ['U152'], nets: [] })
     expect(ix.links(0, 2)).toEqual({ parts: [], nets: [[1, false], [5, false]] })
-    expect(ix.links(0, 4)).toEqual({ parts: ['D12'], nets: [[1, true]] })
+    expect(ix.links(0, 4)).toEqual({ parts: ['D12'], nets: [[1, false]] })
     expect(ix.links(0, 5)).toEqual({ parts: [], nets: [] })
+  })
+  it('a signal name is a match only on a sheet that also shows a part on that signal; elsewhere it may be a pin name', () => {
+    const t = set(page('U300', 'DIR'), page('U400', 'DIR'))
+    const d = indexSet(t, ['DIR'], ['U300', 'U400'], [['U300', 'U353']], true)
+    expect(d.nets.get(0)).toEqual([{ page: 0, i: 1, exact: true }, { page: 1, i: 1, exact: false }])
   })
   it('lists the sheets of a part or signal', () => {
     expect(ix.sheetsOf(ix.parts.get('U152'))).toEqual([0, 1])
