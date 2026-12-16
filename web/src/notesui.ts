@@ -6,7 +6,7 @@ import type { Viewport } from './view'
 /** What notes need from the viewer. */
 export interface NotesHost {
   model(): Model | null; view: Viewport; tip: HTMLElement
-  draw(): void; render(): void; say(t: string): void; go(o: PartM, d?: PadM): void; hideTip(): void
+  draw(): void; render(): void; say(t: string): void; toast(t: string): void; go(o: PartM, d?: PadM): void; hideTip(): void
 }
 /** A note marker to draw: note, board position, whether its overlay is the one being edited. */
 export type Placed = [Note, number, number, boolean]
@@ -23,6 +23,7 @@ export class NotesUI {
   placing = false
   shown = true
   private err = ''
+  private orig = ''
   constructor(private h: NotesHost) {}
 
   open(board: string) { this.notes = new Notes(board, store()); this.editing = null; this.placing = false }
@@ -44,23 +45,34 @@ export class NotesUI {
   /** The card for writing or editing a note, at screen point p. */
   edit(n: Note | null, at: Anchor, p: [number, number]) {
     if (!this.notes) return
+    this.commit()   // a note being written is saved, never dropped, when another one is opened
     const note = n ?? { id: newId(), at, text: '', t: Date.now() }, isNew = !n, tip = this.h.tip
-    this.editing = note; this.placing = false; this.syncPlace()
+    this.editing = note; this.orig = note.text; this.placing = false; this.syncPlace()
+    if (!this.shown) { this.shown = true; const c = document.getElementById('not') as HTMLInputElement | null; if (c) c.checked = true }
     const ta = el('textarea'); ta.value = note.text; ta.rows = 5; ta.id = 'nte'; ta.setAttribute('aria-label', 'Note text')
     ta.placeholder = 'What you measured, tried or replaced'
     const o = isNew ? this.notes.active : this.overlayOf(note)
     const save = el('button', 'pri', 'Save'), cancel = el('button', '', 'Cancel'), row = el('div', 'nbtn')
     row.append(save, cancel)
     if (!isNew) { const del = el('button', '', 'Delete'); del.onclick = () => { this.notes!.remove(note.id); this.close(`Note on ${label(note)} deleted.`) }; row.append(del) }
+    /** Cancel and Escape ask first when the text was changed. */
+    const cancelAsk = () => {
+      if (ta.value.trim() === this.orig.trim()) return this.close('')
+      const q = el('span', 'm', 'Discard your changes? '), yes = el('button', '', 'Discard'), no = el('button', 'pri', 'Keep writing')
+      yes.onclick = () => this.close('Changes discarded.'); no.onclick = () => { row.replaceChildren(...keep); ta.focus() }
+      const keep = [...row.childNodes]; row.replaceChildren(q, yes, no); no.focus()
+    }
     save.onclick = () => {
       const t = ta.value.trim()
       if (!t) { if (!isNew) this.notes!.remove(note.id); this.close(isNew ? '' : `Note on ${label(note)} deleted.`); return }
       this.notes!.save({ ...note, text: t, t: Date.now() })
       this.close(`Note on ${label(note)} saved${this.notes!.saved ? '' : ', but this browser is not keeping notes: export them before you close the page'}.`)
     }
-    cancel.onclick = () => this.close('')
+    cancel.onclick = cancelAsk
+    ta.oninput = () => { if (this.editing) this.draft = ta.value }
+    this.draft = note.text
     ta.onkeydown = e => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.close('') }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelAsk() }
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click() }
     }
     tip.replaceChildren(el('b', '', 'Note: ' + label(note)), el('div', 'm', (o?.title ?? '') + (isNew ? '' : ' · last edited ' + day(note.t))), ta, row)
@@ -70,10 +82,19 @@ export class NotesUI {
     tip.style.top = Math.max(6, Math.min(p[1] + 14, v.H - tip.offsetHeight - 6)) + 'px'
     ta.focus(); this.h.draw()
   }
+  /** The text in the open note box, kept so it can be saved if the box has to go. */
+  private draft = ''
+  /** Save the open note if its text changed (board switch, another note opened). */
+  commit() {
+    const n = this.editing; if (!n || !this.notes) return
+    const t = this.draft.trim()
+    if (t && t !== this.orig.trim()) { this.notes.save({ ...n, text: t, t: Date.now() }); this.h.toast(`Note on ${label(n)} saved.`) }
+    this.editing = null; this.h.tip.classList.remove('note'); this.h.tip.replaceChildren(); this.h.hideTip()
+  }
   close(msg: string) {
     this.editing = null; this.h.tip.classList.remove('note')
     this.h.tip.replaceChildren(); (document.getElementById('c') as HTMLElement | null)?.focus({ preventScroll: true })   // a hidden note box must not keep the keyboard
-    this.h.hideTip(); this.h.render(); this.h.draw(); if (msg) this.h.say(msg) }
+    this.h.hideTip(); this.h.render(); this.h.draw(); if (msg) this.h.toast(msg) }
 
   /** Open the editor for an existing note: bring it into view first. */
   goTo(n: Note) {
@@ -83,7 +104,7 @@ export class NotesUI {
     else { const v = this.h.view; v.ox += v.W / 2 - v.toScreen(p[0], p[1])[0]; v.oy += v.H / 2 - v.toScreen(p[0], p[1])[1]; this.h.draw() }
     this.edit(n, n.at, this.h.view.toScreen(p[0], p[1]))
   }
-  togglePlace(on = !this.placing) { this.placing = on; this.syncPlace(); this.h.say(on ? 'Click where the note goes. Escape cancels.' : '') }
+  togglePlace(on = !this.placing) { this.placing = on; this.syncPlace(); if (on) this.h.toast('Click where the note goes. Escape cancels.') }
   private syncPlace() { const b = document.getElementById('nadd'); b?.setAttribute('aria-pressed', String(this.placing)); const c = document.getElementById('c'); if (c) c.style.cursor = this.placing ? 'copy' : '' }
 
   /** A note's text for a hover tooltip. */
@@ -112,6 +133,21 @@ export class NotesUI {
     return box
   }
 
+  /** Notes whose text, place or overlay title matches a search, in every overlay. */
+  searchSection(q: string): HTMLElement | null {
+    const t = q.trim().toLowerCase(), m = this.h.model(); if (!t || !this.notes || !m) return null
+    const hits = this.notes.everything().filter(([n, o]) => (n.text + ' ' + label(n) + ' ' + o.title).toLowerCase().includes(t))
+    if (!hits.length) return null
+    const box = el('div'); box.append(el('h2', '', 'Notes (' + hits.length + ')'))
+    for (const [n, o] of hits.slice(0, 80)) {
+      const r = el('button', 'r nr'), l = el('span'); l.append(label(n) + ' ', el('span', 'sd', o.title))
+      r.append(l, el('span', '', first(n.text))); r.onclick = () => this.goTo(n); r.disabled = !where(n, m); box.append(r)
+    }
+    return box
+  }
+  /** Does the overlay being edited have notes? (The Notes panel then comes first.) */
+  any() { return !!this.notes?.active.notes.length }
+
   /** The Notes panel: overlays, sharing, and the notes of the active overlay, newest first. */
   panel(): HTMLElement {
     const N = this.notes!, box = el('div', 'npanel'), act = N.active
@@ -121,7 +157,7 @@ export class NotesUI {
     for (const o of N.overlays()) sel.add(new Option(o.title + ' (' + o.notes.length + ')', o.id, false, o.id === act.id))
     sel.onchange = () => { N.setActive(sel.value); this.h.render(); this.h.draw() }
     const title = el('input'); title.id = 'ovt'; title.value = act.title; title.setAttribute('aria-label', 'Overlay title')
-    title.onchange = () => { N.rename(act.id, title.value); this.h.render(); this.h.say('Overlay renamed.') }
+    title.onchange = () => { N.rename(act.id, title.value); const o = sel.selectedOptions[0]; if (o) o.text = N.active.title + ' (' + N.active.notes.length + ')' }   // no redraw: a click on Export right after must still land
     const r1 = el('div', 'nbar'); r1.append(sel); box.append(r1)
     const r2 = el('label', 'nbar'); r2.append('Title ', title); box.append(r2)
     const nw = el('button', '', 'New overlay'); nw.onclick = () => { N.create('Repair ' + day(Date.now())); this.h.render(); this.h.draw(); (document.getElementById('ovt') as HTMLInputElement | null)?.select() }
@@ -129,31 +165,38 @@ export class NotesUI {
     ex.onclick = () => {
       const a = el('a'); a.href = URL.createObjectURL(new Blob([N.exportFile(act.id)], { type: 'application/json' }))
       a.download = `${N.board}-${slug(act.title)}-${new Date().toISOString().slice(0, 10)}.notes.json`; a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000); this.h.say(`Exported ${act.notes.length} notes.`)
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000); this.h.toast(`Exported "${N.active.title}", ${N.active.notes.length} notes. Send the file with the board.`)
     }
     const im = el('button', '', 'Import'); im.title = 'Open a notes file someone sent you'
     const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.id = 'nimp'; file.hidden = true
     im.onclick = () => file.click()
     file.onchange = async () => {
-      const f = file.files?.[0]; if (!f) return
+      const f = file.files?.[0]; file.value = ''; if (!f) return
       try {
+        if (f.size > 2_000_000) throw new Error('This file is too large to be a notes file.')
         const r = N.import(await f.text())
         this.h.render(); this.h.draw()
-        this.h.say(`Imported "${r.overlay}": ${r.added} new, ${r.updated} updated, ${r.kept} unchanged${r.skipped ? `, ${r.skipped} unreadable skipped` : ''}.`)
-      } catch (e) { this.err = (e as Error).message; this.h.say(this.err); this.h.render() }
+        const parts = [`${r.added} new`, `${r.updated} updated`, `${r.kept} unchanged`]
+        if (r.removed) parts.push(`${r.removed} deleted there`)
+        if (r.conflicts) parts.push(`${r.conflicts} changed on both sides, both versions kept`)
+        if (r.skipped) parts.push(`${r.skipped} unreadable skipped`)
+        this.h.toast(`Imported "${r.overlay}": ${parts.join(', ')}.` + (N.saved ? '' : ' This browser could not keep them: export before closing.'))
+      } catch (e) { this.err = (e as Error).message; this.h.toast(this.err); this.h.render() }
     }
     const r3 = el('div', 'nbar'); r3.append(nw, ex, im, file)
     if (N.overlays().length > 1) {
       const del = el('button', '', 'Delete overlay')
       del.onclick = () => {
-        const q = el('span', 'm', `Delete "${act.title}" and its ${act.notes.length} notes? `), y = el('button', '', 'Delete'), n = el('button', '', 'Keep')
-        y.onclick = () => { N.removeOverlay(act.id); this.h.render(); this.h.draw(); this.h.say('Overlay deleted.') }; n.onclick = () => this.h.render()
-        r3.replaceChildren(q, y, n); y.focus()
+        const q = el('span', 'm', `Delete "${act.title}" and its ${act.notes.length} notes? Export it first to keep a copy. `), y = el('button', '', 'Delete'), n = el('button', '', 'Keep')
+        y.onclick = () => { N.removeOverlay(act.id); this.h.render(); this.h.draw(); this.h.toast('Overlay deleted.') }; n.onclick = () => this.h.render()
+        r3.replaceChildren(q, ex, y, n); n.focus()
       }
       r3.append(del)
     }
     box.append(r3)
     if (!N.saved) box.append(el('p', 'm notice', 'This browser is not keeping notes. Export them before you close the page.'))
+    if (N.warning) box.append(el('p', 'm notice', N.warning))
+    if (N.overlays().length > 1) box.append(el('p', 'm', 'On the board: yellow marks this overlay, blue the others.'))
     const list = [...act.notes].sort((a, b) => b.t - a.t), m = this.h.model()!
     if (!list.length) box.append(el('p', 'm', 'No notes yet. Use the Note button on the board, right-click a spot or a pin, or open a part to add one.'))
     for (const n of list) {

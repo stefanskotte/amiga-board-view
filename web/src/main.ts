@@ -25,7 +25,13 @@ let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = fals
 let trail: { part: PartM; pin: PadM | null; k: number; ox: number; oy: number; side: 0 | 1 }[] = []
 const latest = latestOnly<BoardData>(), models = new Map<string, Model>()
 const say = (t: string) => { statusLine.textContent = t }
-const nui = new NotesUI({ model: () => model, view, tip, draw: () => draw(), render: () => { render() }, say, go: (o, d) => go(o, d), hideTip: () => hideTip() })
+let toastT = 0
+/** A short message on the board that everyone can see (the status line is for screen readers). */
+function toast(t: string) {
+  const b = $('toast'); b.textContent = t; b.hidden = false; say(t)
+  clearTimeout(toastT); toastT = window.setTimeout(() => { b.hidden = true }, 5000)
+}
+const nui = new NotesUI({ model: () => model, view, tip, draw: () => draw(), render: () => { render() }, say, toast, go: (o, d) => go(o, d), hideTip: () => hideTip() })
 
 // ---- drawing
 function draw() { if (!raf) raf = requestAnimationFrame(frame) }
@@ -50,7 +56,8 @@ function render() {
     renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows }, nui.partSection(part, pinSel))
   } else {
     st.star = null; found = renderList(out, model, search.value, st.sel, actions, notice)
-    if (!search.value.trim() && nui.notes) out.append(nui.panel())
+    if (search.value.trim()) { const n = nui.searchSection(search.value); if (n) out.append(n) }
+    else if (nui.notes) { if (nui.any()) out.prepend(nui.panel()); else out.append(nui.panel()) }   // your notes first once there are some
   }
   clr.disabled = !st.sel.length
   syncHash()
@@ -166,7 +173,7 @@ async function open(id: string, l: LinkState = {}) {
   const notes: string[] = []
   let m = findBoard(id)
   if (!m) { m = boards[0]; notes.push(`Board ${id} not found; showing ${m.name}.`); l = {} }   // never apply another board's part or signals
-  pick.value = m.id; loading = true; nui.editing = null; hideTip(); clr.disabled = true
+  pick.value = m.id; loading = true; nui.commit(); hideTip(); clr.disabled = true
   out.replaceChildren(el('p', 'm', `Loading ${m.name}…`)); say(`Loading ${m.name}.`)
   let data: BoardData | typeof STALE
   try { data = await latest(loadBoard(m.id)) }
@@ -249,6 +256,10 @@ cv.addEventListener('contextmenu', e => {
   const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p)
 })
 
+addEventListener('storage', e => {   // another tab saved notes for this board
+  if (nui.notes && e.key === 'abv-notes:' + nui.notes.board) { nui.notes.reload(); if (!nui.editing) render(); draw() }
+})
+
 // ---- input on the board
 const pt = new Map<number, [number, number]>(); let mv = 0, pd = 0
 const pos = (e: PointerEvent | WheelEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
@@ -259,7 +270,7 @@ cv.onpointermove = e => {
   const p = pos(e), o = pt.get(e.pointerId)
   if (!o) {
     if (tip.classList.contains('card') || nui.editing) return
-    const nh = hitNote(st.notes, view, ...p)
+    const nh = hitNote(st.notes, view, ...p, 8)
     if ((nh?.id ?? null) !== st.noteHot) { st.noteHot = nh?.id ?? null; draw() }
     if (nh) { if (st.hover) { st.hover = null; draw() } actions.hot(null); tip.replaceChildren(...nui.tipFor(nh)); placeTip(p); cv.style.cursor = 'pointer'; return }
     const { h, l } = under(p, false)
@@ -278,8 +289,8 @@ cv.onpointerup = e => {
     const p = pos(e), touch = e.pointerType === 'touch'
     if (nui.editing) { pd = 0; return }
     if (nui.placing) { const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p); pd = 0; return }
-    const nh = hitNote(st.notes, view, ...p, touch ? 16 : 10)
-    if (nh) { hideTip(); nui.edit(nh, nh.at, p); pd = 0; return }
+    const nh = hitNote(st.notes, view, ...p, 8)
+    if (nh && !(touch && hitPad(model, view, ...p, 12))) { hideTip(); nui.edit(nh, nh.at, p); pd = 0; return }   // on touch a pin wins: its card shows the note
     const { h, n, l } = under(p, touch)
     if (touch) {
       if (l) { actions.hot(l.part); showLineTip(p, l, true) }

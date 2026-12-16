@@ -19,7 +19,7 @@ describe('bench notes', () => {
   it('edit replaces, remove deletes', () => {
     const kv = mem(), n = new Notes('fx', kv)
     n.save(pinNote); n.save({ ...pinNote, text: 'now 5.0 V', t: 3000 }); n.save(boardNote); n.remove('b')
-    expect(new Notes('fx', kv).all()).toEqual([{ ...pinNote, text: 'now 5.0 V', t: 3000 }])
+    expect(new Notes('fx', kv).all()).toEqual([{ ...pinNote, text: 'now 5.0 V', t: 3000, rev: 2 }])
   })
   it('finds the note on a pin or a part in the overlay being edited', () => {
     const n = new Notes('fx', mem()); n.save(pinNote)
@@ -67,10 +67,9 @@ describe('bench notes', () => {
     expect(mine.import(pete.exportFile(job.id))).toEqual({ overlay: "Pete's A4000", added: 1, updated: 0, kept: 1 })
     expect(mine.overlays().find(o => o.id === job.id)!.notes.map(n => n.id)).toEqual(['a', 'p2'])
   })
-  it('newer edits win when the same overlay comes back', () => {
+  it('an edit made by the other person wins when the overlay comes back', () => {
     const a = new Notes('fx', mem()); a.save(pinNote); const id = a.active.id
     const b = new Notes('fx', mem()); b.import(a.exportFile(id)); b.save({ ...pinNote, text: 'newer', t: 5000 })
-    a.save({ ...pinNote, text: 'older', t: 2000 })
     expect(a.import(b.exportFile(id))).toEqual({ overlay: 'My notes', added: 0, updated: 1, kept: 0 })
     expect(a.find(pinNote.at)!.text).toBe('newer')
   })
@@ -95,5 +94,68 @@ describe('bench notes', () => {
     const [x, y] = v.toScreen(2500, 2000)
     expect(hitNote(placed, v, x + 3, y - 3)?.id).toBe('b')
     expect(hitNote(placed, v, x + 30, y)).toBeNull()
+  })
+})
+
+describe('bench notes, sharing safely', () => {
+  const kvShared = mem
+  it('two tabs on the same board keep each other\'s notes', () => {
+    const kv = kvShared(), a = new Notes('fx', kv), b = new Notes('fx', kv)
+    a.save(pinNote); b.save(boardNote)
+    expect(new Notes('fx', kv).all().map(n => n.id).sort()).toEqual(['a', 'b'])
+    b.reload(); expect(b.all().map(n => n.id).sort()).toEqual(['a', 'b'])
+  })
+  it('a deletion travels with the overlay and does not come back', () => {
+    const a = new Notes('fx', mem()); a.save(pinNote); a.save(boardNote); const id = a.active.id
+    const b = new Notes('fx', mem()); b.import(a.exportFile(id)); b.remove('a')
+    expect(a.import(b.exportFile(id))).toMatchObject({ removed: 1 })
+    expect(a.all().map(n => n.id)).toEqual(['b'])
+    expect(b.import(a.exportFile(id))).toMatchObject({ added: 0 })
+    expect(b.all().map(n => n.id)).toEqual(['b'])
+  })
+  it('the later edit wins by revision, not by the clock', () => {
+    const a = new Notes('fx', mem()); a.save({ ...pinNote, t: 9_000_000 }); const id = a.active.id
+    const b = new Notes('fx', mem()); b.import(a.exportFile(id)); b.save({ ...b.all()[0], text: 'edited by Pete', t: 10 })   // Pete's clock is behind
+    expect(a.import(b.exportFile(id))).toMatchObject({ updated: 1 })
+    expect(a.find(pinNote.at)!.text).toBe('edited by Pete')
+  })
+  it('when both sides changed the same note, both versions are kept', () => {
+    const a = new Notes('fx', mem()); a.save(pinNote); const id = a.active.id
+    const b = new Notes('fx', mem()); b.import(a.exportFile(id)); b.save({ ...b.all()[0], text: 'theirs' })
+    a.save({ ...a.all()[0], text: 'mine' })
+    expect(a.import(b.exportFile(id))).toMatchObject({ conflicts: 1 })
+    expect(a.all().map(n => n.text).sort()).toEqual(['mine', 'theirs'])
+  })
+  it('refuses huge files and trims what it keeps', () => {
+    const a = new Notes('fx', mem())
+    expect(() => a.import('x'.repeat(2_000_001))).toThrow(/too large/)
+    const f = JSON.stringify({ app: 'amiga-board-view', kind: 'notes', version: 1, board: 'fx', overlay: { id: 'o9', title: 'T'.repeat(500), created: 1 },
+      notes: [{ id: 'z', at: { kind: 'pin', part: 'U1', pin: '2', junk: 'j'.repeat(1000) }, text: 'ok', t: 9e15, rev: 1 }, { id: 'w', at: { kind: 'pin', part: 'U'.repeat(100), pin: '1' }, text: 'x', t: 1, rev: 1 }] })
+    const r = a.import(f)
+    expect(r).toMatchObject({ added: 1, skipped: 1 })
+    const o = a.overlays().find(x => x.id === 'o9')!
+    expect(o.title.length).toBe(100)
+    expect(o.notes[0].at).toEqual({ kind: 'pin', part: 'U1', pin: '2' })
+    expect(o.notes[0].t).toBeLessThanOrEqual(Date.now())
+  })
+  it('a note id already used in another overlay gets a new id on import', () => {
+    const a = new Notes('fx', mem()); a.save(pinNote)
+    const f = JSON.stringify({ app: 'amiga-board-view', kind: 'notes', version: 1, board: 'fx', overlay: { id: 'other', title: 'Other', created: 1 }, notes: [{ ...pinNote, text: 'forged', rev: 5 }] })
+    a.import(f)
+    expect(a.overlays()[0].notes[0].text).toBe('measured 4.9 V')
+    expect(a.overlays()[1].notes[0].id).not.toBe('a')
+  })
+  it('unreadable stored notes are kept aside, not overwritten', () => {
+    const kv = mem(); kv.setItem('abv-notes:fx', '{broken')
+    const n = new Notes('fx', kv)
+    expect(n.warning).toMatch(/could not be read/)
+    n.save(pinNote)
+    expect([...kv.d.entries()].some(([k, v]) => k.startsWith('abv-notes:fx:unreadable:') && v === '{broken')).toBe(true)
+  })
+  it('notes of a kind this version does not know are kept when saving', () => {
+    const kv = mem()
+    kv.setItem('abv-notes:fx', JSON.stringify({ active: 'o', overlays: [{ id: 'o', title: 'T', created: 1, notes: [{ id: 'q', at: { kind: 'net', net: 'GND' }, text: 'future', t: 1, rev: 1 }] }] }))
+    const n = new Notes('fx', kv); n.save(pinNote)
+    expect(kv.getItem('abv-notes:fx')).toContain('future')
   })
 })

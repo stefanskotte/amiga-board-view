@@ -29,6 +29,8 @@ h2 button.cl{margin-left:0}.sw2{display:flex;flex-wrap:wrap;gap:4px 14px;margin:
 #tip.note{width:300px;max-width:calc(100% - 12px)}#tip textarea{width:100%;margin:6px 0 2px;font:inherit;color:var(--ink);background:#262c36;border:1px solid var(--line);border-radius:5px;padding:6px;resize:vertical}
 .nbtn{display:flex;gap:6px}#tip .nbtn button{width:auto;flex:1;margin-top:4px}.pri{background:var(--acc);border-color:var(--acc);color:#1b1408;font-weight:600}.ntext{white-space:pre-wrap;overflow-wrap:anywhere}
 .nbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.nbar input{flex:1;min-width:120px}.nbar select{max-width:100%}.nsec{margin:6px 0}.nrow{margin:3px 0}
+#toast{position:absolute;left:10px;bottom:10px;max-width:min(420px,calc(100% - 80px));background:#0b0d10ee;border:1px solid var(--acc);border-radius:6px;padding:7px 10px;z-index:6}
+#tip{z-index:8}@media(max-width:760px){#tip.note{position:fixed;left:6px!important;right:6px;top:auto!important;bottom:6px;width:auto;max-width:none;z-index:20}}
 #nadd[aria-pressed=true]{background:#ffd84d;border-color:#ffd84d;color:#1b1408}
 #kind{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:1599px){.tag{display:none}}
@@ -43,7 +45,7 @@ h2 button.cl{margin-left:0}.sw2{display:flex;flex-wrap:wrap;gap:4px 14px;margin:
 <div id="lay"><label class="c"><input type="checkbox" id="oth" checked>Other side</label><label class="c"><input type="checkbox" id="inn">Inner tracks</label><label class="c"><input type="checkbox" id="pou" checked>Copper areas</label><label class="c"><input type="checkbox" id="sil" checked>Outlines</label><label class="c"><input type="checkbox" id="lab" checked>Labels</label><label class="c"><input type="checkbox" id="not" checked>Notes</label></div>
 <button id="clr" disabled>Clear signals</button><button id="copy">Copy link</button><button id="about" aria-haspopup="dialog">About</button></header>
 <div id="v"><canvas id="c" tabindex="0" role="application" aria-label="Board. Click a pin to follow its signal. Arrow keys pan, plus and minus zoom, 0 fits, f flips."></canvas><div id="tip"></div>
-<div class="zoom"><button id="nadd" aria-pressed="false" title="Add a note on the board (n). Right-click also adds one.">Note</button><button id="zin" aria-label="Zoom in" title="Zoom in (+)">+</button><button id="zout" aria-label="Zoom out" title="Zoom out (−)">−</button><button id="zfit" title="Fit board (0)">Fit</button></div></div>
+<div id="toast" aria-hidden="true" hidden></div><div class="zoom"><button id="nadd" aria-pressed="false" title="Add a note on the board (n). Right-click also adds one.">Note</button><button id="zin" aria-label="Zoom in" title="Zoom in (+)">+</button><button id="zout" aria-label="Zoom out" title="Zoom out (−)">−</button><button id="zfit" title="Fit board (0)">Fit</button></div></div>
 <aside><div id="sb"><input id="s" type="search" placeholder="Part, value or signal" aria-label="Search part, value or signal" autocomplete="off" aria-controls="out"></div><div id="status" class="sr" role="status" aria-live="polite"></div><div id="out"></div><details id="info"><summary>Source and licence</summary><div id="infob"></div></details></aside>
 <dialog id="aboutd" aria-labelledby="abh"><h2 id="abh">About Amiga Board View</h2>
 <p>A free, open viewer for Amiga motherboards, for repair work and for people making new boards. Search a part, value or signal, or click a pin, and every place that signal goes is highlighted on both sides of the board.</p>
