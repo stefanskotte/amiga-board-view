@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { boxOf, faceUV, loops } from './board3d'
+import { Viewport } from './view'
+
+const area = (r: number[]) => { let a = 0; for (let i = 0; i < r.length - 2; i += 2) a += r[i] * r[i + 3] - r[i + 2] * r[i + 1]; return Math.abs(a / 2) }
+
+describe('board outline', () => {
+  it('joins separate edges into one closed ring', () => {
+    const r = loops([[0, 0, 100, 0], [100, 0, 100, 50], [100, 50, 0, 50], [0, 50, 0, 0]])
+    expect(r).toHaveLength(1); expect(area(r[0])).toBeCloseTo(5000)
+  })
+  it('joins edges drawn in either direction and with small gaps', () => {
+    const r = loops([[0, 0, 100, 0], [100, 50, 100, 2], [100, 50, 0, 50], [0, 0, 0, 50]])
+    expect(r).toHaveLength(1); expect(area(r[0])).toBeGreaterThan(4800)
+  })
+  it('keeps holes, largest ring first', () => {
+    const hole = [40, 20, 45, 20, 45, 25, 40, 25, 40, 20]
+    const r = loops([hole, [0, 0, 100, 0], [100, 0, 100, 50], [100, 50, 0, 50], [0, 50, 0, 0]])
+    expect(r).toHaveLength(2); expect(area(r[0])).toBeCloseTo(5000); expect(area(r[1])).toBeCloseTo(25)
+  })
+  it('gives no ring when a gap is too wide to be a drawing error', () => {
+    expect(loops([[0, 0, 100, 0], [100, 0, 100, 50], [100, 50, 0, 50], [0, 50, 0, 30]])).toEqual([])
+  })
+})
+
+describe('part boxes', () => {
+  it('reads an axis-aligned box', () => {
+    expect(boxOf([0, 0, 200, 0, 200, 100, 450, 'ic'])).toEqual({ cx: 100, cy: 50, w: 200, l: 100, a: 0, h: 450, cls: 'ic' })
+  })
+  it('reads a turned box', () => {
+    const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6)
+    const b = boxOf([0, 0, 200 * c, 200 * s, 200 * c - 100 * s, 200 * s + 100 * c, 60, 'chip'])!
+    expect(b.w).toBeCloseTo(200); expect(b.l).toBeCloseTo(100); expect(b.a).toBeCloseTo(Math.PI / 6)
+    expect(b.cx).toBeCloseTo((200 * c - 100 * s) / 2); expect(b.cy).toBeCloseTo((200 * s + 100 * c) / 2)
+  })
+  it('has no box for a flat part or a missing body', () => {
+    expect(boxOf([0, 0, 10, 0, 10, 10, 0, 'flat'])).toBeNull(); expect(boxOf(undefined)).toBeNull()
+  })
+})
+
+describe('face textures', () => {
+  it('maps a board point to where paint() draws it, v measured from the bottom', () => {
+    const v = new Viewport(); v.W = 400; v.H = 200; v.fit([0, 0, 1000, 500], 1)
+    expect(faceUV(v, 0, 0)).toEqual([0, 1]); expect(faceUV(v, 1000, 500)).toEqual([1, 0])
+    v.setSide(1); v.fit([0, 0, 1000, 500], 1)
+    expect(faceUV(v, 0, 0)).toEqual([1, 1])   // the bottom is drawn mirrored
+  })
+})
