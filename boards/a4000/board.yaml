@@ -19,6 +19,6 @@ sources:
 fixes: {pads: scratje_a4000_pads, values: acill_bom_values, crosscheck: scratje_net_crosscheck}
 schematic_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
 note: Ground and +5V run in inner planes, which are not drawn. Both are still in the pin lists.
-power_nets: ['GND', '+5V', '+12V', '-5V', '-12V', '+5V_USER', '+12V_USER', '-12V_USER']   # left out of the star view by default; named by hand
+power_nets: ['GND', '+5V', '+12V', '-5V', '-12V', '+5V_USER', '+12V_USER', '-12V_USER', 'AUDIO', '+AVID']   # left out of the star view by default; named by hand
 known_track_mismatches: 2   # CN300 pin 26 and one more, see HANDOFF.md
 schematic: {set: A4000_Rb, same_revision: true}
