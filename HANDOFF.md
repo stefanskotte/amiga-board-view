@@ -57,6 +57,17 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 
 `tools/export_data.py` splits it into `data/<id>.json` (`format: 1`) and `data/index.json` (name, kind, credit, licence with link, source link, schematic link, note), in the manifest's `order`. `tools/make_offline.py` embeds both in the offline file as `window.ABV_DATA`. A new licence needs a link in `tools/licences.py`.
 
+## Backlog (Stefan's ideas, in the order given)
+- 3D: ride along a trace through the board ("POV follow a trace").
+- The top menu as a sidebar that can be toggled, to leave room for the board.
+- Notes in a list; clicking one goes to its spot on the board.
+- Rebase the UI on daisyUI.
+- Clicking an existing note shows it first; edit and delete sit behind a "..." menu.
+- An X to close an open note.
+- Switching between schematics sometimes does not take; possibly the browser cache (16 December 2026).
+- Parts lists pulled from the schematic PDFs.
+- 3D minors: Esc does not move the camera, arrow keys do not pan, Turn goes one way only, notes are not shown in 3D.
+
 ## Next steps
 1. **A1200**, through the ReAmiga 1200 layout (Sprint-Layout file, needs the `.lay6` reader planned in milestone 7).
    - Files: https://www.reamiga.info/webfiles/R1200/ (Stefan, 16 December 2026). They differ slightly from the Commodore board, so the board's note must say how. Check their licence before using them.
