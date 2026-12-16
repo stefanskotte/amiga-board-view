@@ -9,7 +9,27 @@ export interface SchSet { id: string; title: string; revision: string; licence: 
 /** A set in data/sch/index.json. */
 export interface SchMeta { id: string; title: string; revision: string; licence: string; licence_url: string; credit: string; credit_url: string; pdf_url: string; pages: number }
 /** A word that matches: exact, or only possible (a normalised name, a bus label, a name that is also something else, another revision). */
-export interface Hit { page: number; i: number; exact: boolean }
+export interface Hit { page: number; i: number; exact: boolean; alone?: boolean }
+
+/** Is word i on its own, not part of a longer label such as "U176 POWER" (a chip's power pins, drawn apart from it, with
+ *  POWER touching the reference underneath)? A word right beside it on the same line, or one touching it above or below,
+ *  makes it part of a label. A part's value printed a little below its reference (a gap of a fifth of the text height or
+ *  more) does not. */
+export function standsAlone(words: Word[], i: number): boolean {
+  const [, x0, y0, x1, y1] = words[i], h = y1 - y0, cy = (y0 + y1) / 2, touch = h * 0.2
+  return !words.some((w, j) => {
+    if (j === i) return false
+    const sameLine = Math.abs((w[2] + w[4]) / 2 - cy) < h / 2 && w[1] < x1 + h && w[3] > x0 - h
+    const stacked = w[1] < x1 && w[3] > x0 && w[2] < y1 + touch && w[4] > y0 - touch
+    return sameLine || stacked
+  })
+}
+
+/** Where to open a part: a standalone reference on the sheet shown, else on the first sheet that has one, else any. */
+export function bestHit(hits: Hit[] | undefined, page: number): Hit | undefined {
+  if (!hits?.length) return undefined
+  return hits.find(h => h.alone && h.page === page) ?? hits.find(h => h.alone) ?? hits.find(h => h.page === page) ?? hits[0]
+}
 export interface SchIndex {
   parts: Map<string, Hit[]>
   nets: Map<number, Hit[]>
@@ -55,7 +75,7 @@ export function indexSet(s: SchSet, nets: string[], refs: string[], netParts: st
     const lp: string[] = [], ln: [number, boolean][] = []
     if (refSet.has(t)) {
       const exact = sameRev && !normNet.has(norm(t))   // D12 the diode or D12 the data line: can't tell from text
-      push(parts, t, { page, i, exact }); lp.push(t)
+      push(parts, t, { page, i, exact, alone: standsAlone(pg.words, i) }); lp.push(t)
     }
     const ex = exactNet.get(t)
     const found = new Map<number, boolean>()

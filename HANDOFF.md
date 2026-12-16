@@ -59,8 +59,11 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 
 ## Next steps
 1. **A1200**, through the ReAmiga 1200 layout (Sprint-Layout file, needs the `.lay6` reader planned in milestone 7).
+   - Files: https://www.reamiga.info/webfiles/R1200/ (Stefan, 16 December 2026). They differ slightly from the Commodore board, so the board's note must say how. Check their licence before using them.
    - Schematics: https://www.amigawiki.org/doku.php?id=en:service:schematics lists searchable PDFs for A1200 Rev 1 and Rev 2, and for A500 Rev 6, A600, A2000, A3000, A3000T, A4000, A4000CR, A4000T and CD32. They are CC BY-NC-ND 3.0: shown unchanged with credit, on a non-commercial site (decided 15 December 2026).
    - A schematic gives parts and connections, not positions. Start with a searchable part and signal list, then add positions from scans. The viewer currently needs pad positions, so a list-only board needs a small change.
    - Extracting nets from a schematic PDF has not been tried. Check results by hand.
-2. Replace `N$...` names. `sources/Acill_A4000RevB/ASCII/A4000-Replica-Schematics-Acill.txt` (PADS Logic export) has named signals and may help. Untried.
-3. Resolve CN300 pin 26 against the A4000 Rev B schematic.
+2. **A3000**, from the ReAmiga 3000 Rev 9.4 files: http://www.reamiga.info/webfiles/R3000/A3000Rev94.zip (Stefan, 16 December 2026). Check the format and licence first; the schematic set A3000 is already linked.
+3. **A4000CR** (ReAmiga 4000CR): https://www.reamiga.info/webfiles/Re4000CR/ReAmiga4000CR.zip, and **CD32** (ReCD32): https://www.reamiga.info/webfiles/ReCD32/ReCD32.zip (Stefan, 16 December 2026). Same checks: format, licence, and how each differs from the Commodore board.
+4. Replace `N$...` names. `sources/Acill_A4000RevB/ASCII/A4000-Replica-Schematics-Acill.txt` (PADS Logic export) has named signals and may help. Untried.
+5. Resolve CN300 pin 26 against the A4000 Rev B schematic.

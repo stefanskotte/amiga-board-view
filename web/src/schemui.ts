@@ -1,5 +1,5 @@
 import { el, link } from './panel'
-import { indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
+import { bestHit, indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
 import { WheelZoom } from './view'
 
 /** What the schematic pane needs from the rest of the app. */
@@ -125,8 +125,7 @@ export class SchUI {
   }
   /** Go to the first sheet with the part and centre its reference. */
   reveal(ref: string) {
-    const h = this.ix?.parts.get(ref); if (!h?.length) return false
-    const on = h.find(x => x.page === this.page) ?? h[0]
+    const on = bestHit(this.ix?.parts.get(ref), this.page); if (!on) return false   // the chip's own label, not "U176 POWER"
     this.show(on.page, on.i); return true
   }
   revealNet(n: number) {

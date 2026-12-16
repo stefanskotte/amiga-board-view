@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bus, indexSet, norm, type SchSet } from './schem'
+import { bestHit, bus, indexSet, norm, type SchSet } from './schem'
 
 const page = (...words: string[]) => ({ w: 100, h: 100, words: words.map((t, i) => [t, i, 0, i + 1, 1] as [string, number, number, number, number]) })
 const set = (...pages: ReturnType<typeof page>[]): SchSet => ({ id: 'S', title: 'S', revision: '', licence: '', credit: '', credit_url: '', pdf_url: '', pages })
@@ -29,11 +29,11 @@ describe('matching a board to its sheets', () => {
   const ix = indexSet(s, nets, refs, onNet, true)
 
   it('finds a part on every sheet it is on, exactly', () => {
-    expect(ix.parts.get('U152')).toEqual([{ page: 0, i: 0, exact: true }, { page: 1, i: 0, exact: true }])
+    expect(ix.parts.get('U152')).toMatchObject([{ page: 0, i: 0, exact: true }, { page: 1, i: 0, exact: true }])
     expect(ix.parts.get('C9')).toBeUndefined()
   })
   it('a reference that is also a signal name is only possible', () => {
-    expect(ix.parts.get('D12')).toEqual([{ page: 0, i: 4, exact: false }])
+    expect(ix.parts.get('D12')).toMatchObject([{ page: 0, i: 4, exact: false }])
   })
   it('the same name is a match; a normalised one or a bus label is possible', () => {
     expect(ix.nets.get(0)).toEqual([{ page: 0, i: 1, exact: true }])
@@ -63,5 +63,24 @@ describe('matching a board to its sheets', () => {
   })
   it('lists the sheets of a part or signal', () => {
     expect(ix.sheetsOf(ix.parts.get('U152'))).toEqual([0, 1])
+  })
+})
+
+describe('which place a part opens at', () => {
+  const w = (t: string, x: number, y: number): [string, number, number, number, number] => [t, x, y, x + 6 * t.length, y + 8]
+  // as on the A4000 sheet 4: the power block's "U176" with "POWER" touching it underneath; the chip's U176 with its value a gap below
+  const s = set({ w: 600, h: 400, words: [w('U176', 10, 10), w('POWER', 8, 16), w('U176', 300, 200), w('HN62402', 300, 213)] },
+                { w: 600, h: 400, words: [w('U176', 50, 50)] })
+  const ix = indexSet(s, [], ['U176'], [], true)
+  it('a reference standing alone wins over one inside a longer label', () => {
+    expect(ix.parts.get('U176')!.map(h => h.alone)).toEqual([false, true, true])
+    expect(bestHit(ix.parts.get('U176'), 0)).toMatchObject({ page: 0, i: 2 })
+  })
+  it('on the sheet shown first, else the first sheet with a standalone one', () => {
+    expect(bestHit(ix.parts.get('U176'), 1)).toMatchObject({ page: 1, i: 0 })
+    const only = indexSet(set({ w: 600, h: 400, words: [w('U176', 10, 10), w('POWER', 40, 10)] },   // a word right beside it counts too
+      { w: 600, h: 400, words: [w('U176', 50, 50)] }), [], ['U176'], [], true)
+    expect(bestHit(only.parts.get('U176'), 0)).toMatchObject({ page: 1, i: 0 })
+    expect(bestHit(undefined, 0)).toBeUndefined()
   })
 })
