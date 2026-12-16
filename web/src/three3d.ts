@@ -317,7 +317,16 @@ export class View3D {
     this.tweens = this.tweens.filter(t => now - t.t0 < 350)
     const changed = this.ctl.update()
     this.r.render(this.scene, this.cam); this.frames++
-    if (moving || changed) this.draw()
+    if (moving || changed) { if (!this.stale && this.rest && !this.held) this.h.hover(null, this.rest); this.draw(); this.stale = true }
+    else if (this.stale) { this.stale = false; this.rehover() }   // the board moved under a still pointer: name what is there now
+  }
+  private stale = false
+  /** Where a mouse pointer rests over the canvas (null when it left, or for touch), and whether a button is down. */
+  private rest: [number, number] | null = null; private held = false
+  private rehover() {
+    if (!this.rest || this.held) return
+    const { pad, part } = this.pick(...this.rest, false)
+    this.h.hover(pad ?? part, this.rest); this.canvas.style.cursor = pad || part ? 'pointer' : 'grab'
   }
 
   // ---- pointer: a click on a part opens it; on a face, the pad under it acts as in 2D
@@ -338,21 +347,21 @@ export class View3D {
   private input() {
     const c = this.canvas; let down: [number, number] | null = null, moved = 0
     const at = (e: PointerEvent): [number, number] => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
-    c.addEventListener('pointerdown', e => { down = at(e); moved = 0 })
+    c.addEventListener('pointerdown', e => { down = at(e); moved = 0; this.held = true })
     c.addEventListener('pointermove', e => {
-      const p = at(e)
+      const p = at(e); this.rest = e.pointerType === 'touch' ? null : p
       if (down) { moved = Math.max(moved, Math.hypot(p[0] - down[0], p[1] - down[1])); if (moved > 5) this.h.hover(null, p); return }
       if (e.pointerType === 'touch') return
       const { pad, part } = this.pick(...p, false)
       this.h.hover(pad ?? part, p); c.style.cursor = pad || part ? 'pointer' : 'grab'
     })
     c.addEventListener('pointerup', e => {
-      const p = at(e), click = down && moved <= 5; down = null
+      const p = at(e), click = down && moved <= 5; down = null; this.held = false
       if (!click) return
       const touch = e.pointerType === 'touch', { pad, part } = this.pick(...p, touch)
       if (pad) this.h.pad(pad, p, touch); else if (part) this.h.openPart(part); else this.h.hover(null, p)
     })
-    c.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') this.h.hover(null, [0, 0]) })
+    c.addEventListener('pointerleave', e => { this.rest = null; this.held = false; if (e.pointerType !== 'touch') this.h.hover(null, [0, 0]) })
     c.addEventListener('contextmenu', e => e.preventDefault())
   }
   state() {
