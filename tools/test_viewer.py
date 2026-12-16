@@ -101,6 +101,12 @@ with sync_playwright() as p:
     try: g.wait_for_function(f'({js})().join() == "_KBRST"', timeout=5000)
     except Exception: print('  state:', g.evaluate(js), g.evaluate('location.hash'), g.inner_text('#out')[:200].replace('\n', ' | '))
     check('a pasted link replaces the shown signals', g.evaluate(js) == ['_KBRST'])
+    # the app writing the address (here: pressing Top) just as a link is pasted must not throw the link away
+    g.evaluate("location.hash = '#board=a4000&signal=_RESET'; document.getElementById('top').click()")
+    try: g.wait_for_function(f'({js})().join() == "_RESET"', timeout=3000)
+    except Exception: pass
+    check('a link pasted while the app updates the address still applies', g.evaluate(js) == ['_RESET'])
+    g.evaluate("location.hash = '#board=a4000&signal=_KBRST'"); g.wait_for_function(f'({js})().join() == "_KBRST"', timeout=5000)
 
     # ---- search: families, keyboard
     g.fill('#s', '74F244')

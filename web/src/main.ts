@@ -219,13 +219,17 @@ const actions: PanelActions = {
 
 // ---- links in the address (#board=a4000&part=U152&signal=_KBRST&side=bottom)
 let written = ''
+/** Write the shown state into the address. If the address changed since the last write (a pasted link, back or
+ *  forward) and its hashchange has not been handled yet, leave it: overwriting it would lose the link. */
 function syncHash() {
+  if (written && location.hash !== written) return
   const sheet = sch.open && sch.set ? sch.page + 1 : undefined
-  if (solo) { written = formatHash({ schematic: solo, sheet }); if (location.hash !== written) history.replaceState(null, '', written); return }
+  if (solo) { written = formatHash({ schematic: solo, sheet }); if (location.hash !== written) history.replaceState(null, '', written); written = location.hash; return }
   if (!meta || !model || loading) return
   const names = model.data.nets
   written = formatHash({ board: meta.id, part: part?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side, sheet, view: in3d ? '3d' : undefined })
   if (location.hash !== written) history.replaceState(null, '', written)
+  written = location.hash   // as the browser keeps it
 }
 const lower = (s: string) => s.toLowerCase()
 const findBoard = (id: string) => boards.find(b => lower(b.id) === lower(id))
@@ -454,6 +458,7 @@ out.addEventListener('keydown', e => {
 })
 addEventListener('hashchange', () => {
   if (location.hash === written) return
+  written = location.hash   // taken in: from here the app writes the address again
   const l = parseHash(location.hash)
   if (l.schematic) { if (l.schematic !== solo) open('sch:' + l.schematic, l); else if (l.sheet) sch.show(l.sheet - 1); return }
   if (loading || solo || (l.board && findBoard(l.board)?.id !== meta?.id)) open(l.board ?? boards[0].id, l)
