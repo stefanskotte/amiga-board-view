@@ -112,8 +112,8 @@ The rules live in one function with a table of tests, one per example above and 
 - Notes keep working and are drawn above the build highlight.
 
 ## Progress
-- Stored in this browser per board, in localStorage under `abv-build:<board id>`: `{ format: 1, board, placed: { ref:
-  time } }`. Written at once on every tick. A board whose part list no longer has a stored reference keeps it in the
+- Stored in this browser per board, in localStorage under `abv-build:<board id>`: `{ format: 1, board, at: { ref: [ticked 0|1,
+  time] } }`. Written at once on every tick. A board whose part list no longer has a stored reference keeps it in the
   file but does not count it.
 - Two tabs on the same board merge on write, like notes do.
 - Export progress saves `<board>-build-<date>.json`; import merges (a part placed in either is placed). A file for

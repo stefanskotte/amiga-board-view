@@ -16,7 +16,7 @@
 - Nothing floats over the board except what the spec names (the other-side bar, edge arrows, crosshairs); no new toolbars.
 - Repair mode must behave exactly as today; every existing check in `tools/test_viewer.py` still passes.
 - Colours come from `pal` (`theme.ts`); no hard-coded colours in drawing code.
-- Storage key `abv-build:<board id>`, value `{ format: 1, board, placed: { ref: time } }`.
+- Storage key `abv-build:<board id>`, value `{ format: 1, board, at: { ref: [0|1, time] } }` (latest wins).
 - Link: `mode=build`, `group=<key>`; Repair writes neither.
 
 ## Review Focus
