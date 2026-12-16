@@ -532,6 +532,18 @@ with sync_playwright() as p:
         check('...a result shows its sheet', g.evaluate(SCH)['drawn'])
         g.select_option('#b', 'a4000'); g.wait_for_timeout(800)
         check('back to a board from a schematic on its own', not g.evaluate("document.body.classList.contains('solo')") and g.evaluate("() => window.__abv.model().data.id") == 'a4000')
+        # find on the sheets, next to a board
+        g = open_page(b, '#board=a4000&sheet=1'); wait_drawn(g)
+        g.fill('#sfind', 'U152'); g.wait_for_timeout(400); f1 = g.evaluate(SCH)
+        check(f'find: text on the sheets jumps to the first sheet with it and counts the matches ({g.inner_text("#sfc")})', f1['find']['n'] >= 1 and f1['find']['here'] >= 1 and g.inner_text('#sfc').startswith('1 of'))
+        if f1['find']['n'] > 1:
+            g.press('#sfind', 'Enter'); g.wait_for_timeout(300)
+            check('find: Enter goes to the next match', g.inner_text('#sfc').startswith('2 of') and g.evaluate(SCH)['find']['i'] == 1)
+        g.fill('#sfind', 'zzqqxx'); g.wait_for_timeout(200)
+        check('find: text that is not there says so', g.inner_text('#sfc') == 'Not found')
+        g.press('#sfind', 'Escape'); g.wait_for_timeout(100)
+        check('find: Escape clears it and keeps the schematic open', g.input_value('#sfind') == '' and g.is_visible('#sp'))
+        g.close()
         # phone: the schematic takes the board's place, with Board | Schematic
         ph = open_page(b, '#board=a4000&part=U152&sheet=3', size=(390, 844), has_touch=True, is_mobile=True)
         wait_drawn(ph)

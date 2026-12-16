@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestHit, bus, indexSet, norm, type SchSet } from './schem'
+import { bestHit, bus, findText, indexSet, norm, type SchSet } from './schem'
 
 const page = (...words: string[]) => ({ w: 100, h: 100, words: words.map((t, i) => [t, i, 0, i + 1, 1] as [string, number, number, number, number]) })
 const set = (...pages: ReturnType<typeof page>[]): SchSet => ({ id: 'S', title: 'S', revision: '', licence: '', credit: '', credit_url: '', pdf_url: '', pages })
@@ -83,4 +83,13 @@ describe('which place a part opens at', () => {
     expect(bestHit(only.parts.get('U176'), 0)).toMatchObject({ page: 1, i: 0 })
     expect(bestHit(undefined, 0)).toBeUndefined()
   })
+})
+
+describe('finding text on the sheets', () => {
+  const W = (t: string, x: number, y: number) => [t, x, y, x + 10, y + 5] as [string, number, number, number, number]
+  const s = set({ w: 100, h: 100, words: [W('_KBRST', 50, 40), W('U152', 10, 10), W('kbrst', 5, 40)] }, { w: 100, h: 100, words: [W('KBRST2', 0, 0)] })
+  it('finds any text on any sheet, case ignored, in reading order', () => {
+    expect(findText(s, 'kbrst')).toEqual([[0, 2], [0, 0], [1, 0]])
+  })
+  it('finds nothing for an empty search', () => { expect(findText(s, '  ')).toEqual([]) })
 })

@@ -1,6 +1,6 @@
 import { el, link } from './panel'
 import { pal } from './theme'
-import { bestHit, indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
+import { bestHit, findText, indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
 import { WheelZoom } from './view'
 
 /** What the schematic pane needs from the rest of the app. */
@@ -58,6 +58,11 @@ export class SchUI {
   private failed: string | null = null
   /** In a schematic on its own, the search hit last shown stays marked. */
   private keep: { page: number; i: number } | null = null
+  /** Find on the sheets: what was asked, in which set, the matches and which one is shown. */
+  private fq = ''
+  private fset: SchSet | null = null
+  private finds: [number, number][] = []
+  private fi = -1
   error = ''
 
   constructor(private h: SchHost, readonly offline: boolean) {
@@ -67,6 +72,10 @@ export class SchUI {
     $('spprev').onclick = () => this.show(this.page - 1); $('spnext').onclick = () => this.show(this.page + 1)
     $('szin').onclick = () => this.zoomAt(this.W / 2, this.H / 2, 1.4); $('szout').onclick = () => this.zoomAt(this.W / 2, this.H / 2, 1 / 1.4)
     $('szfit').onclick = () => this.fit()
+    const fin = $('sfind') as HTMLInputElement
+    fin.oninput = () => this.find(fin.value, 0)
+    fin.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); this.find(fin.value, e.shiftKey ? -1 : 1) } else if (e.key === 'Escape' && fin.value) { e.preventDefault(); e.stopPropagation(); fin.value = ''; this.find('', 0) } }
+    $('sfp').onclick = () => this.find(fin.value, -1); $('sfn').onclick = () => this.find(fin.value, 1)
     this.input()
     new ResizeObserver(() => this.size()).observe($('spv'))
   }
@@ -278,6 +287,23 @@ export class SchUI {
     if (hi && hi.page === this.page) { const f = k / hi.k; c.drawImage(hi.c, this.ox - hi.ox * f, this.oy - hi.oy * f, hi.c.width / d * f, hi.c.height / d * f) }
     this.drawMarks()
   }
+  /** Find text on every sheet. d 0: the first match on or after the sheet shown; 1 or -1: the next or previous match. */
+  find(q: string, d: 0 | 1 | -1) {
+    if (!this.set) return
+    const again = q === this.fq && this.fset === this.set
+    if (!again) { this.fq = q; this.fset = this.set; this.finds = findText(this.set, q); this.fi = -1 }
+    const n = this.finds.length
+    if (n) {
+      if (!again || this.fi < 0 || d === 0) { const j = this.finds.findIndex(([p]) => p >= this.page); this.fi = j < 0 ? 0 : j; if (again && d === -1) this.fi = (this.fi - 1 + n) % n }
+      else this.fi = (this.fi + d + n) % n
+      const [p, i] = this.finds[this.fi]; this.show(p, i)
+    }
+    const c = document.getElementById('sfc')!, t = q.trim()
+    c.textContent = !t ? '' : n ? `${this.fi + 1} of ${n}` : 'Not found'; c.classList.toggle('none', !!t && !n)
+    ;(document.getElementById('sfp') as HTMLButtonElement).disabled = (document.getElementById('sfn') as HTMLButtonElement).disabled = n < 2
+    this.h.say(!t ? '' : n ? `${t}: match ${this.fi + 1} of ${n}, sheet ${this.finds[this.fi][0] + 1}.` : `${t} is not on these sheets.`)
+    this.draw()
+  }
   /** Highlights over the sheet, never in it: the part in the accent colour, each signal in its colour; possible ones dashed. */
   private drawMarks() {
     const c = this.cx, ix = this.ix, words = this.set!.pages[this.page].words
@@ -294,6 +320,13 @@ export class SchUI {
       if (this.part) mark(ix.parts.get(this.part), pal.hot)
     }
     c.setLineDash([])
+    if (this.fq.trim() && this.fset === this.set) {   // found text: every match on this sheet, the current one ringed
+      for (const [k, [p, i]] of this.finds.entries()) {
+        if (p !== this.page || !words[i]) continue
+        const [x, y, w, hh] = this.box(words[i]); c.globalAlpha = 0.28; c.fillStyle = pal.sel[1]; c.fillRect(x, y, w, hh); c.globalAlpha = 1
+        c.strokeStyle = k === this.fi ? pal.text : pal.sel[1]; c.lineWidth = k === this.fi ? 3 : 1.5; c.strokeRect(x - (k === this.fi ? 3 : 0), y - (k === this.fi ? 3 : 0), w + (k === this.fi ? 6 : 0), hh + (k === this.fi ? 6 : 0))
+      }
+    }
     if (this.keep && this.keep.page === this.page && words[this.keep.i]) { const [x, y, w, hh] = this.box(words[this.keep.i]); c.globalAlpha = 0.3; c.fillStyle = pal.hot; c.fillRect(x, y, w, hh); c.globalAlpha = 1; c.strokeStyle = pal.hot; c.lineWidth = 2; c.strokeRect(x, y, w, hh) }
     if (this.hot != null && words[this.hot]) { const [x, y, w, hh] = this.box(words[this.hot]); c.strokeStyle = pal.text; c.lineWidth = 1.5; c.strokeRect(x - 1, y - 1, w + 2, hh + 2) }
     if (this.flash) {
@@ -410,6 +443,6 @@ export class SchUI {
     const marks: { text: string; exact: boolean; box: number[]; kind: string }[] = []
     const add = (hs: Hit[] | undefined, kind: string) => { for (const h of hs ?? []) if (h.page === this.page) marks.push({ text: words[h.i][0], exact: h.exact, box: this.box(words[h.i]), kind }) }
     if (this.ix) { if (this.part) add(this.ix.parts.get(this.part), 'part'); for (const s of this.nets) add(this.ix.nets.get(s.n), 'net:' + s.n) }
-    return { open: this.open, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error }
+    return { find: { n: this.finds.length, i: this.fi, here: this.finds.filter(([p]) => p === this.page).length }, open: this.open, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error }
   }
 }

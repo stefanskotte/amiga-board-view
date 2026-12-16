@@ -566,7 +566,7 @@ addEventListener('keydown', e => {
   const t = (e.target as HTMLElement).tagName
   if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open) return
   if (e.key === 'Escape' && $('stip').classList.contains('card')) { $('stip').style.display = 'none'; $('stip').classList.remove('card'); return }
-  if ((e.target as HTMLElement).closest('#sp') || solo) { if (e.key === '/') { e.preventDefault(); search.focus() } else if (e.key === '0') sch.fit(); else if (e.key === '+' || e.key === '=') sch.zoomAt(sch.W / 2, sch.H / 2, 1.4); else if (e.key === '-') sch.zoomAt(sch.W / 2, sch.H / 2, 1 / 1.4); return }
+  if ((e.target as HTMLElement).closest('#sp') || solo) { if (e.key === '/') { e.preventDefault(); (solo ? search : $('sfind')).focus() } else if (e.key === '0') sch.fit(); else if (e.key === '+' || e.key === '=') sch.zoomAt(sch.W / 2, sch.H / 2, 1.4); else if (e.key === '-') sch.zoomAt(sch.W / 2, sch.H / 2, 1 / 1.4); return }
   if (in3d) {   // the 3D view has its own keys; the 2D ones that would act on the hidden flat view do nothing
     if (e.key === 'r') return d3!.rotate()
     if (e.key === 'R') return d3!.rotate(-1)

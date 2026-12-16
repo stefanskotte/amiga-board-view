@@ -92,3 +92,16 @@ export function indexSet(s: SchSet, nets: string[], refs: string[], netParts: st
     sheetsOf: h => [...new Set((h ?? []).map(x => x.page))].sort((a, b) => a - b),
   }
 }
+
+/** Every word on every sheet that contains q (case ignored), by sheet, then in reading order: [page, word]. */
+export function findText(s: SchSet, q: string): [number, number][] {
+  const t = q.trim().toLowerCase(), out: [number, number][] = []
+  if (!t) return out
+  s.pages.forEach((pg, p) => {
+    const hits = pg.words.flatMap((w, i) => w[0].toLowerCase().includes(t) ? [i] : [])
+    const line = (w: Word) => Math.round(w[2] / Math.max(2, (w[4] - w[2]) * 0.8))   // words on one line share a row
+    hits.sort((a, b) => line(pg.words[a]) - line(pg.words[b]) || pg.words[a][1] - pg.words[b][1])
+    for (const i of hits) out.push([p, i])
+  })
+  return out
+}
