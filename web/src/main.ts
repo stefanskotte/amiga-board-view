@@ -2,10 +2,11 @@ import { STALE, latestOnly, loadBoard, loadIndex } from './data'
 import { hitPad, hitTrack } from './hit'
 import { buildModel, type Model, type PadM, type PartM } from './model'
 import { el, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
+import { hitLine, star, type StarDest } from './star'
 import { COLOURS, paint, type DrawState } from './render'
 import type { BoardData, BoardMeta } from './types'
 import { formatHash, parseHash, type LinkState } from './url'
-import { Viewport } from './view'
+import { Viewport, WheelZoom } from './view'
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
 const cv = $<HTMLCanvasElement>('c'), cx = cv.getContext('2d')!, out = $('out'), search = $<HTMLInputElement>('s'), pick = $<HTMLSelectElement>('b')
@@ -14,23 +15,34 @@ const checked = (i: string) => $<HTMLInputElement>(i).checked
 const offline = !!globalThis.ABV_DATA
 
 const view = new Viewport()
-const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true }, sel: [], hover: null, flash: null }
+const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true }, sel: [], hover: null, flash: null, star: null }
 let boards: BoardMeta[] = [], meta: BoardMeta | null = null, model: Model | null = null
 let part: PartM | null = null, notice = '', loading = true, raf = 0
+let pinSel: PadM | null = null, starOn = true, withPower = false, power = new Set<number>()   // star view
 const latest = latestOnly<BoardData>(), models = new Map<string, Model>()
 const say = (t: string) => { statusLine.textContent = t }
 
 // ---- drawing
 function draw() { if (!raf) raf = requestAnimationFrame(frame) }
-function frame() { raf = 0; if (model && paint(cx, model, view, st, devicePixelRatio || 1)) draw() }
+let last = 0
+function frame(t: number) {
+  raf = 0
+  const z = wz.step(last ? Math.min(t - last, 100) : 16); last = z ? t : 0
+  if (z) { view.zoomAt(...z); draw() }
+  if (model && paint(cx, model, view, st, devicePixelRatio || 1)) draw()
+}
 function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab') }; draw() }
 
 // ---- panel: the part view when a part is open, else search results or the chosen signals
 function render() {
   if (!model || loading) return ''
   let found = ''
-  if (part) renderPart(out, model, part, st.sel, actions, notice)
-  else found = renderList(out, model, search.value, st.sel, actions, notice)
+  if (part) {
+    const s = star(model, part, { power, withPower, pin: pinSel })
+    const hot = st.star?.from === part ? st.star.hot : null
+    st.star = starOn ? { from: part, s, hot: s.dests.some(d => d.part === hot) ? hot : null } : null
+    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel })
+  } else { st.star = null; found = renderList(out, model, search.value, st.sel, actions, notice) }
   clr.disabled = !st.sel.length
   syncHash()
   return found
@@ -48,8 +60,9 @@ function toggle(n: number) {
   notice = ''; search.value = ''; render(); draw()
 }
 function showPart(p: PartM, focus = false) {
-  part = p; render()
-  say(`${p.ref}, ${p.val || 'value unknown'}, ${p.pads.length} pins.`)
+  if (p !== part) pinSel = null
+  part = p; render(); draw()
+  say(`${p.ref}, ${p.val || 'value unknown'}, ${p.pads.length} pins, connected to ${st.star?.s.dests.length ?? 0} parts.`)
   if (focus) out.querySelector<HTMLElement>('h2')?.focus()
 }
 function setSide(s: 0 | 1) {
@@ -65,8 +78,16 @@ function go(o: PartM, d?: PadM) {
 const actions: PanelActions = {
   go, toggle,
   openPart: p => showPart(p, true),
-  pin: (p, d) => { if (d.net >= 0 && !st.sel.some(s => s.n === d.net)) toggle(d.net); go(p, d) },
-  back: () => { part = null; notice = ''; search.value = ''; render() },
+  pin: (p, d) => {
+    pinSel = d; if (d.net >= 0 && !st.sel.some(s => s.n === d.net)) toggle(d.net); else render()
+    go(p, d); out.querySelector('.r.cur')?.scrollIntoView({ block: 'nearest' })
+    say(`Pin ${d.n}${d.net < 0 ? ', not connected' : ' (' + model!.data.nets[d.net] + ')'}: connected to ${st.star?.s.dests.length ?? 0} parts.`)
+  },
+  back: () => { part = null; pinSel = null; notice = ''; search.value = ''; render(); draw() },
+  starLines: on => { starOn = on; render(); draw() },
+  starPower: on => { withPower = on; render(); draw(); say(`Connected to ${st.star?.s.dests.length ?? 0} parts.`) },
+  allPins: () => { pinSel = null; render(); draw(); out.querySelector<HTMLInputElement>('#stl')?.focus() },
+  hot: o => { if (st.star && st.star.hot !== o) { st.star.hot = o; draw() } },
 }
 
 // ---- links in the address (#board=a4000&part=U152&signal=_KBRST&side=bottom)
@@ -74,7 +95,7 @@ let written = ''
 function syncHash() {
   if (!meta || !model || loading) return
   const names = model.data.nets
-  written = formatHash({ board: meta.id, part: part?.ref, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side })
+  written = formatHash({ board: meta.id, part: part?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side })
   if (location.hash !== written) history.replaceState(null, '', written)
 }
 const lower = (s: string) => s.toLowerCase()
@@ -91,6 +112,8 @@ function applyLink(l: LinkState, notes: string[] = [], replace = false) {
   for (const name of l.signals ?? []) { const i = findNet(model, name); if (i < 0) notes.push(`Signal ${name} not found on ${meta.name}.`); else select(i) }
   let p: PartM | undefined
   if (l.part) { p = model.parts.find(o => lower(o.ref) === lower(l.part!)); if (!p) notes.push(`Part ${l.part} not found on ${meta.name}.`) }
+  pinSel = null
+  if (p && l.pin) { pinSel = p.pads.find(d => lower(d.n) === lower(l.pin!)) ?? null; if (!pinSel) notes.push(`Pin ${l.pin} not found on ${p.ref}.`) }
   notice = notes.join(' ')
   part = p ?? null
   if (p) go(p)
@@ -118,7 +141,8 @@ async function open(id: string, l: LinkState = {}) {
   if (data === STALE) return
   meta = m; renderInfo($('infob'), m); $('kind').textContent = m.kind
   model = models.get(m.id) ?? buildModel(data); models.set(m.id, model)
-  st.sel = []; st.hover = st.flash = null; search.value = ''; part = null; loading = false
+  st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = null; loading = false
+  power = new Set(data.power ?? [])
   fit(); say(`${m.name} loaded.`)
   applyLink(l, notes)
 }
@@ -139,6 +163,20 @@ function showTip(p: [number, number], h: PadM | null, net: number, card: boolean
   tip.style.top = Math.max(6, Math.min(p[1] + 14, view.H - tip.offsetHeight - 6)) + 'px'
 }
 
+/** The card for a star line: which part it goes to and the signals they share. */
+function showLineTip(p: [number, number], d: StarDest, card: boolean) {
+  if (!model || !part) return
+  const names = d.nets.map(n => model!.data.nets[n]), more = names.length > 12 ? ` and ${names.length - 12} more` : ''
+  tip.replaceChildren(el('b', '', part.ref + ' → ' + d.part.ref), el('div', 'm', d.part.val || 'value unknown'),
+    el('div', '', `${names.length} signal${names.length === 1 ? '' : 's'}: ${names.slice(0, 12).join(', ')}${more}`))
+  if (card) { const b = el('button', '', 'Open ' + d.part.ref); b.onclick = () => { hideTip(); openDest(d.part) }; tip.append(b) }
+  tip.classList.toggle('card', card); tip.style.display = 'block'
+  tip.style.left = Math.max(6, Math.min(p[0] + 14, view.W - tip.offsetWidth - 6)) + 'px'
+  tip.style.top = Math.max(6, Math.min(p[1] + 14, view.H - tip.offsetHeight - 6)) + 'px'
+}
+function openDest(o: PartM) { actions.hot(null); go(o); showPart(o) }
+const lineAt = (p: [number, number], tol = 5) => st.star && part ? hitLine(st.star.s, part, view, ...p, tol) : null
+
 // ---- input on the board
 const pt = new Map<number, [number, number]>(); let mv = 0, pd = 0
 const pos = (e: PointerEvent | WheelEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
@@ -149,9 +187,11 @@ cv.onpointermove = e => {
   const p = pos(e), o = pt.get(e.pointerId)
   if (!o) {
     if (tip.classList.contains('card')) return
-    const h = hitPad(model, view, ...p)
+    const h = hitPad(model, view, ...p), l = h ? null : lineAt(p)
     if (h !== st.hover) { st.hover = h; draw() }
-    h ? showTip(p, h, h.net, false) : hideTip()
+    actions.hot(l?.part ?? null)
+    h ? showTip(p, h, h.net, false) : l ? showLineTip(p, l, false) : hideTip()
+    cv.style.cursor = l ? 'pointer' : ''
     return
   }
   pt.set(e.pointerId, p)
@@ -161,15 +201,21 @@ cv.onpointermove = e => {
 cv.onpointerup = e => {
   if (pt.delete(e.pointerId) && mv <= 4 && !pt.size && model && !loading) {
     const p = pos(e), touch = e.pointerType === 'touch'
-    const h = hitPad(model, view, ...p, touch ? 12 : 4), n = h ? h.net : hitTrack(model, view, ...p)
-    if (touch) { if (h || n >= 0) { st.hover = h; showTip(p, h, n, true); draw() } else { hideTip(); if (st.hover) { st.hover = null; draw() } } }
+    const h = hitPad(model, view, ...p, touch ? 12 : 4), l = h ? null : lineAt(p, touch ? 10 : 5), n = h ? h.net : l ? -1 : hitTrack(model, view, ...p)
+    if (h && h.part === part && pinSel !== h) { pinSel = h; render(); draw() }   // a pin of the open part narrows its star
+    if (touch) {
+      if (l) { actions.hot(l.part); showLineTip(p, l, true) }
+      else if (h || n >= 0) { st.hover = h; showTip(p, h, n, true); draw() } else { hideTip(); actions.hot(null); if (st.hover) { st.hover = null; draw() } }
+    }
+    else if (l) openDest(l.part)
     else if (n >= 0) toggle(n)
   }
   pd = 0
 }
 cv.onpointercancel = e => { pt.delete(e.pointerId) }
-cv.onpointerleave = e => { if (e.pointerType !== 'touch' && !tip.classList.contains('card')) hideTip(); if (e.pointerType !== 'touch' && st.hover) { st.hover = null; draw() } }
-cv.addEventListener('wheel', e => { e.preventDefault(); zoom(...pos(e), Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))) }, { passive: false })
+cv.onpointerleave = e => { if (e.pointerType !== 'touch' && !tip.classList.contains('card')) { hideTip(); actions.hot(null) } if (e.pointerType !== 'touch' && st.hover) { st.hover = null; draw() } }
+const wz = new WheelZoom()
+cv.addEventListener('wheel', e => { e.preventDefault(); const f = wz.add(...pos(e), e.deltaY, e.deltaMode, e.ctrlKey, view.H); f ? zoom(...pos(e), f) : draw() }, { passive: false })
 
 // ---- keys
 const PAN = 80
@@ -243,6 +289,9 @@ const hook = {
   ready: false,
   boards: () => boards, load: (id: string) => open(id), model: () => model, view: () => view,
   setSide, fit, redraw: draw, hitPad: (X: number, Y: number) => model && hitPad(model, view, X, Y),
+  /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
+  starAll: (all: boolean) => model && Object.fromEntries(model.parts.map(p => [p.ref, star(model!, p, { power, withPower: all }).dests.map(d => [d.part.ref, d.nets.length])])),
+  star: () => st.star && { from: st.star.from.ref, dests: st.star.s.dests.map(d => [d.part.ref, d.nets.length]), hot: st.star.hot?.ref ?? null },
 }
 ;(window as unknown as { __abv: typeof hook }).__abv = hook
 

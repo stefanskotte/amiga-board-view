@@ -85,7 +85,7 @@ with sync_playwright() as p:
     check('side=bottom in a link opens the bottom', g.get_attribute('#bot', 'aria-pressed') == 'true')
 
     # ---- part view stays while following its pins
-    g.click('#out .r >> nth=0'); g.wait_for_timeout(100)
+    g.click('#out h2:has-text("Pins") ~ .r:not(.st) >> nth=0'); g.wait_for_timeout(100)
     h = g.evaluate('location.hash')
     check('clicking a pin keeps the part open and adds its signal', g.inner_text('#out').startswith('U152') and 'part=U152' in h and 'signal=' in h)
     g.click('#bot')
@@ -189,6 +189,72 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a4000&part=U152')
     check('#part=U152 opens that part', g.inner_text('#out').startswith('U152'))
     g.close()
+    # ---- star view
+    def star_py(d, all_):
+        """Independent of the viewer: for each part, the other parts sharing a known net, and how many nets."""
+        power = set(d.get('power', [])); on = {}
+        for o in d['parts']:
+            for pad in o[3]:
+                if pad[8] >= 0: on.setdefault(pad[8], set()).add(o[0])
+        out = {}
+        for o in d['parts']:
+            nets = {pad[8] for pad in o[3] if pad[8] >= 0 and (all_ or pad[8] not in power)}
+            c = {}
+            for n in nets:
+                for r in on[n] - {o[0]}: c[r] = c.get(r, 0) + 1
+            out[o[0]] = c
+        return out
+    g = open_page(b)
+    for bid in EXPECT:
+        g.evaluate("id => window.__abv.load(id)", bid)
+        d = g.evaluate("() => window.__abv.model().data")
+        for all_ in (False, True):
+            got = {k: dict(v) for k, v in g.evaluate("a => window.__abv.starAll(a)", all_).items()}
+            check(f'{bid}: star of every part matches the data ({"with" if all_ else "without"} power)', got == star_py(d, all_))
+        check(f'{bid}: power and ground are named for the board', len(d.get('power', [])) >= 6)
+
+    g = open_page(b, '#board=a4000&part=U150')
+    s0 = g.evaluate('window.__abv.star()')
+    check('U150 opens with star lines and a list of connected parts', s0 and len(s0['dests']) > 50 and 'Connected parts (' + str(len(s0['dests'])) + ')' in g.inner_text('#out'))
+    check('the list says power and ground are left out', 'Left out: +5V, GND.' in g.inner_text('#out'))
+    check('the most connected part is listed first', g.inner_text('#out .r.st >> nth=0').startswith(s0['dests'][0][0]))
+    g.check('#stp'); n1 = len(g.evaluate('window.__abv.star()')['dests'])
+    check('Include power and ground adds parts', n1 > len(s0['dests'])); g.uncheck('#stp')
+    g.uncheck('#stl'); check('Show lines off hides the lines, keeps the list', g.evaluate('window.__abv.star()') is None and g.locator('#out .r.st').count() > 0); g.check('#stl')
+    pt = g.evaluate("""() => { const a = window.__abv, v = a.view(), m = a.model(), s = a.star(), P = r => m.parts.find(p => p.ref === r)
+      const c = p => v.toScreen((p.bb[0] + p.bb[2]) / 2, (p.bb[1] + p.bb[3]) / 2), A = c(P(s.from))
+      for (const [r] of s.dests) { const B = c(P(r)); for (let t = 0.35; t < 0.9; t += 0.05) { const x = A[0] + t * (B[0] - A[0]), y = A[1] + t * (B[1] - A[1])
+        if (x > 20 && y > 20 && x < v.W - 60 && y < v.H - 20 && !a.hitPad(x, y)) return [x, y] } } return null }""")
+    if pt:
+        g.mouse.move(*pt); g.wait_for_timeout(100); hot = g.evaluate('window.__abv.star().hot')
+        check('hovering a star line names both parts and the shared signals', g.is_visible('#tip') and 'U150 →' in g.inner_text('#tip') and 'signal' in g.inner_text('#tip') and hot)
+        g.mouse.click(*pt); g.wait_for_timeout(100)
+        check('clicking a star line opens the part at its end', g.inner_text('#out').startswith(hot))
+    else: check('found a point on a star line away from pads', False)
+    g.goto(URL.split('#')[0] + '#board=a4000&part=U150'); g.wait_for_timeout(300)
+    g.click('#out .r:has-text("Pin 10") >> nth=0'); g.wait_for_timeout(100)
+    s1 = g.evaluate('window.__abv.star()')
+    check('a pin row narrows the star to that pin', 'pin=10' in g.evaluate('location.hash') and 0 < len(s1['dests']) < len(s0['dests']) and all(n == 1 for _, n in s1['dests']))
+    g.click('#out button:has-text("Show all pins")')
+    check('Show all pins brings the whole star back', len(g.evaluate('window.__abv.star()')['dests']) == len(s0['dests']) and 'pin=' not in g.evaluate('location.hash'))
+    g = open_page(b, '#board=a4000&part=U150&pin=10')
+    check('a link with a pin opens the narrowed star', 'Only pin 10 (' in g.inner_text('#out') and g.evaluate('window.__abv.star()')['dests'] == s1['dests'])
+    g.click('#out h2 button:has-text("Back")'); g.fill('#s', 'U150'); g.press('#s', 'Enter'); g.wait_for_timeout(100)
+    check('Back forgets the chosen pin', 'Only pin' not in g.inner_text('#out') and 'pin=' not in g.evaluate('location.hash'))
+    g = open_page(b, '#board=a4000&part=U150&pin=999')
+    check('an unknown pin is named, and the whole star is shown', 'Pin 999 not found on U150.' in g.inner_text('#out') and len(g.evaluate('window.__abv.star()')['dests']) == len(s0['dests']))
+    cap = g.evaluate("""() => { const s = window.__abv.starAll(false), m = window.__abv.model(), P = new Set(m.data.power)
+      return m.parts.find(p => !s[p.ref].length && p.pads.some(d => P.has(d.net)) && p.pads.every(d => d.net < 0 || P.has(d.net)))?.ref }""")
+    g = open_page(b, '#board=a4000&part=' + cap)
+    check(f'{cap}, with only power pins, says why it has no lines', 'power or ground only' in g.inner_text('#out'))
+
+    # ---- smooth wheel zoom
+    g = open_page(b, '#board=a4000')
+    g.mouse.move(500, 400); k0 = g.evaluate('window.__abv.view().k'); g.mouse.wheel(0, 100)
+    ks = g.evaluate("""() => new Promise(r => { const k = [], f = () => { k.push(window.__abv.view().k); k.length < 40 ? requestAnimationFrame(f) : r(k) }; requestAnimationFrame(f) })""")
+    steps = len({round(k, 9) for k in ks})
+    check(f'one wheel notch zooms smoothly over {steps} frames to the full step', steps >= 4 and abs(ks[-1] / k0 - 2.718281828 ** -0.16) < 1e-6)
+
     b.close()
 if srv: srv.shutdown()
 if err or fail: sys.exit(f'FAILED {fail} {err}')

@@ -1,9 +1,16 @@
 import type { Model, PadM, PartM } from './model'
 import type { Selected } from './render'
 import { natural, search } from './search'
+import type { Star } from './star'
 import type { BoardMeta } from './types'
 
-export interface PanelActions { go(o: PartM, d?: PadM): void; openPart(o: PartM): void; toggle(n: number): void; pin(o: PartM, d: PadM): void; back(): void }
+export interface PanelActions {
+  go(o: PartM, d?: PadM): void; openPart(o: PartM): void; toggle(n: number): void; pin(o: PartM, d: PadM): void; back(): void
+  starLines(on: boolean): void; starPower(on: boolean): void; allPins(): void; hot(o: PartM | null): void
+}
+/** What the part view shows of the star: the result, and the switches that made it. */
+export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null }
+const STAR_ROWS = 200
 
 export const el = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', x?: string) => {
   const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e
@@ -17,6 +24,11 @@ const row = (a: string | (string | Node)[], b: string, f: () => void) => {
 export const link = (text: string, href: string) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a }
 export const sideOf = (d: PadM) => d.L === 2 ? 'through-hole' : d.L ? 'bottom' : 'top'
 const value = (p: PartM) => p.val || 'value unknown'
+const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many)
+const check = (id: string, text: string, on: boolean, f: (on: boolean) => void) => {
+  const l = el('label', 'c'), i = el('input'); i.type = 'checkbox'; i.id = id; i.checked = on; i.onchange = () => f(i.checked)
+  l.append(i, text); return l
+}
 
 /** The search results, the chosen signals, or the help text. */
 export function renderList(out: HTMLElement, m: Model, query: string, sel: Selected[], act: PanelActions, notice = ''): string {
@@ -35,7 +47,8 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
   if (!sel.length) {
     out.append(el('p', 'm', 'Click a pad, via or trace to follow its signal. Click it again to remove it. Up to 8 signals can be shown at once.'),
       el('p', 'm', 'Solid lines are on the side you are viewing. Dashed lines are on another layer.'),
-      el('p', 'm', 'Search finds parts by reference (U152) or value (74F244, Gary), and signals by name (_KBRST).'))
+      el('p', 'm', 'Search finds parts by reference (U152) or value (74F244, Gary), and signals by name (_KBRST).'),
+      el('p', 'm', 'Open a part to see lines to every other part it shares a signal with.'))
     return ''
   }
   for (const s of sel) {
@@ -49,7 +62,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
 }
 
 /** One part and its pins, with the signals already shown, so following a pin keeps the part open. */
-export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[], act: PanelActions, notice = '') {
+export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[], act: PanelActions, notice = '', star: StarPanel | null = null) {
   out.replaceChildren()
   if (notice) out.append(el('p', 'm notice', notice))
   const h = el('h2', '', p.ref), b = el('button', '', 'Back'); b.onclick = act.back; h.append(b); h.tabIndex = -1
@@ -63,11 +76,40 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
     }
     out.append(c)
   }
+  if (star) renderStar(out, m, star, act)
+  out.append(el('h2', '', 'Pins (' + p.pads.length + ')'))
   const colour = new Map(sel.map(s => [s.n, s.c]))
   for (const d of [...p.pads].sort((a, b) => natural(a.n, b.n))) {
     const c = colour.get(d.net)
-    out.append(row(c ? [swatch(c), 'Pin ' + d.n] : 'Pin ' + d.n, d.net < 0 ? 'not connected' : m.data.nets[d.net], () => act.pin(p, d)))
+    const r = row(c ? [swatch(c), 'Pin ' + d.n] : 'Pin ' + d.n, d.net < 0 ? 'not connected' : m.data.nets[d.net], () => act.pin(p, d))
+    if (star?.pin === d) { r.classList.add('cur'); r.setAttribute('aria-current', 'true') }
+    out.append(r)
   }
+}
+
+/** The parts the open part shares signals with, grouped, with the switches for the lines. Nothing here is inferred. */
+function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions) {
+  const { s, pin } = t, names = (ns: number[]) => ns.map(n => m.data.nets[n]).join(', ')
+  out.append(el('h2', '', 'Connected parts (' + s.dests.length + ')'))
+  const sw = el('div', 'sw2'); sw.append(check('stl', 'Show lines', t.on, act.starLines))
+  if (!pin) sw.append(check('stp', 'Include power and ground', t.withPower, act.starPower))
+  out.append(sw)
+  if (pin) {
+    const p = el('p', 'm'), b = el('button', 'lnk', 'Show all pins'); b.onclick = act.allPins
+    p.append('Only pin ' + pin.n + (pin.net < 0 ? '' : ' (' + m.data.nets[pin.net] + ')') + '. ', b); out.append(p)
+  }
+  if (s.left.length) out.append(el('p', 'm', 'Left out: ' + names(s.left) + '.'))
+  if (!s.dests.length) out.append(el('p', 'm', pin ? (pin.net < 0 ? 'This pin is not connected in the source design.' : 'No other part is on this signal.')
+    : s.left.length ? 'Its other pins are power or ground only. Tick Include power and ground to see those.' : 'No other part shares a signal with it.'))
+  for (const d of s.dests.slice(0, STAR_ROWS)) {
+    const r = row([d.part.ref + ' ', el('span', 'sd', d.part.val || 'value unknown')], plural(d.nets.length, 'signal'), () => { act.go(d.part); act.openPart(d.part) })
+    r.classList.add('st')
+    r.title = names(d.nets.slice(0, 40)) + (d.nets.length > 40 ? ' …' : '')
+    r.onmouseenter = r.onfocus = () => act.hot(d.part); r.onmouseleave = r.onblur = () => act.hot(null)
+    out.append(r)
+  }
+  if (s.dests.length > STAR_ROWS) out.append(el('p', 'm', 'Showing the first ' + STAR_ROWS + ' of ' + s.dests.length + '.'))
+  if (s.unconnected) out.append(el('p', 'm', plural(s.unconnected, 'pin') + (s.unconnected === 1 ? ' is' : ' are') + ' not connected in the source design, so ' + (s.unconnected === 1 ? 'it draws' : 'they draw') + ' no line.'))
 }
 
 /** Where the board comes from and under what licence, with links. */

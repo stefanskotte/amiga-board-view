@@ -24,7 +24,7 @@ Working: the site (`dist/index.html`, which loads `dist/data/<id>.json` per boar
 
 Licences differ per board. The site and the offline file are aggregates: each board keeps its own licence and notice, and no board's data is relicensed. The code is GPL-3.0-or-later.
 
-Viewer: pan, zoom, pinch, top/bottom flip, layer toggles, search by part, value or signal, up to 8 highlighted signals with pin lists. Keys: `f` flips, `0` fits, `/` searches. Links: `#board=…&part=…&signal=…`, kept up to date in the address. Licence and source are links.
+Viewer: pan, zoom (a mouse-wheel notch is eased; trackpads pass straight through), pinch, top/bottom flip, layer toggles, search by part, value or signal, up to 8 highlighted signals with pin lists. Star view (`web/src/star.ts`): an open part draws lines to every part sharing a net, weighted by count, dashed to the far side; power and ground (`power_nets` in each `board.yaml`, named by hand) are left out unless included; a chosen pin narrows it to that net; pins with no net are counted, never drawn. `test_viewer.py` checks every part's star on every board against its own computation from the data. Keys: `f` flips, `0` fits, `/` searches. Links: `#board=…&part=…&pin=…&signal=…`, kept up to date in the address. Licence and source are links.
 
 ## What was checked
 - `convert.py` checks that track ends lying inside a pad carry that pad's net. Matches / mismatches: a4000 8968 / 2, a500p 3747 / 4, a2000 6052 / 0. It fails if mismatches rise above these.

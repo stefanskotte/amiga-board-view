@@ -1,6 +1,6 @@
 # Amiga Board View
 
-An open explorer for Amiga motherboards, for people who repair them and people who make new ones. Pick a board, find a part, follow a signal from pin to pin, and see where it goes.
+An open explorer for Amiga motherboards, for people who repair them and people who make new ones. Pick a board, find a part, follow a signal from pin to pin, and see where it goes. Open a part and lines go to every other part it shares a signal with (the star view), so you can see at a glance which chips are involved.
 
 amigapcb.org, which many of us relied on for this, was retired in December 2026. Its board data was never open. Amiga Board View is built only from openly licensed board designs, so anyone may use, copy, fix and host it.
 
@@ -16,7 +16,7 @@ amigapcb.org, which many of us relied on for this, was retired in December 2026.
 
 About the A4000 pad data: scratje's board file started out on amigapcb.org, and its author later released it under GPL-3.0-or-later. That release is what makes it usable here. Nothing else on this site comes from amigapcb.org.
 
-Each board is described in `boards/<id>/board.yaml`: its sources pinned to an exact version, its licence, and how it differs from the original. The viewer shows the same details for every board. Schematic links point to [amigawiki.org](https://www.amigawiki.org/doku.php?id=en:service:schematics) (CC BY-NC-ND 3.0).
+Each board is described in `boards/<id>/board.yaml`: its sources pinned to an exact version, its licence, how it differs from the original, and which nets are power and ground (the star view leaves those out unless asked). The viewer shows the same details for every board. Schematic links point to [amigawiki.org](https://www.amigawiki.org/doku.php?id=en:service:schematics) (CC BY-NC-ND 3.0).
 
 ## Licences
 

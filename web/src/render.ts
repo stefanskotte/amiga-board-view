@@ -1,4 +1,5 @@
 import type { Box, Model, PadM, PartM } from './model'
+import { centre, weight, type Star } from './star'
 import type { Viewport } from './view'
 
 /** Highlight colours, in the order new signals take them. */
@@ -7,7 +8,33 @@ const COPPER = ['#b5633f', '#4470b8', '#7d6a3a', '#5d7a4a']
 
 export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean }
 export interface Selected { n: number; c: string }
-export interface DrawState { layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null }
+/** The star view of the open part: lines to every part it shares a signal with. hot: the line under the cursor or list row. */
+export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
+export interface DrawState { layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null }
+
+const STAR = '#ffffff', HOT = '#f0b35a'
+function screenBox(v: Viewport, q: Box): Box {
+  const a = v.toScreen(q[0], q[1]), b = v.toScreen(q[2], q[3])
+  return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]
+}
+/** Drawn in screen pixels, so line weights read the same at every zoom. Dashed: the other part is on the far side. */
+function drawStar(cx: CanvasRenderingContext2D, d: StarDraw, v: Viewport, dpr: number) {
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.lineCap = 'round'
+  const [ax, ay] = v.toScreen(...centre(d.from))
+  const dests = [...d.s.dests].sort((a, b) => +(a.part === d.hot) - +(b.part === d.hot))   // the hot line on top
+  for (const t of dests) {
+    const [bx, by] = v.toScreen(...centre(t.part)), hot = t.part === d.hot
+    cx.setLineDash(!t.part.th && t.part.side !== v.side ? [7, 5] : [])
+    cx.strokeStyle = hot ? HOT : STAR; cx.globalAlpha = hot ? 1 : 0.55; cx.lineWidth = weight(t.nets.length) + (hot ? 1.5 : 0)
+    cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(bx, by); cx.stroke()
+    cx.setLineDash([]); cx.globalAlpha = 1; cx.fillStyle = hot ? HOT : STAR
+    cx.beginPath(); cx.arc(bx, by, hot ? 5 : 3.5, 0, 7); cx.fill()
+    if (hot) { const q = screenBox(v, t.part.bb); cx.strokeStyle = HOT; cx.lineWidth = 2; cx.strokeRect(q[0] - 4, q[1] - 4, q[2] - q[0] + 8, q[3] - q[1] + 8) }
+  }
+  const q = screenBox(v, d.from.bb); cx.setLineDash([]); cx.strokeStyle = HOT; cx.lineWidth = 2.5; cx.globalAlpha = 1
+  cx.strokeRect(q[0] - 4, q[1] - 4, q[2] - q[0] + 8, q[3] - q[1] + 8)
+  cx.fillStyle = HOT; cx.beginPath(); cx.arc(ax, ay, 5, 0, 7); cx.fill()
+}
 
 type ByWidth = Record<string, Path2D>
 interface NetPaths { t: ByWidth[]; poly: [number, Path2D][] }
@@ -82,6 +109,7 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
     cx.strokeRect(q[0] - e, q[1] - e, q[2] - q[0] + 2 * e, q[3] - q[1] + 2 * e); cx.globalAlpha = 1
     if (age < 3500) again = true; else s.flash = null
   }
+  if (s.star) drawStar(cx, s.star, v, dpr)
   if (Ly.labels) {
     cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 3; cx.strokeStyle = '#0b0d10'
     const taken: Box[] = []   // label boxes already drawn, in screen pixels: a label that would overlap one is skipped
