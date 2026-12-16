@@ -51,16 +51,16 @@ export class NotesUI {
     const note = n ?? { id: newId(), at, text: '', t: Date.now() }, isNew = !n, tip = this.h.tip
     this.editing = note; this.orig = note.text; this.placing = false; this.syncPlace()
     if (!this.shown) { this.shown = true; const c = document.getElementById('not') as HTMLInputElement | null; if (c) c.checked = true }
-    const ta = el('textarea'); ta.value = note.text; ta.rows = 5; ta.id = 'nte'; ta.setAttribute('aria-label', 'Note text')
+    const ta = el('textarea', 'textarea'); ta.value = note.text; ta.rows = 5; ta.id = 'nte'; ta.setAttribute('aria-label', 'Note text')
     ta.placeholder = 'What you measured, tried or replaced'
     const o = isNew ? this.notes.active : this.overlayOf(note)
-    const save = el('button', 'pri', 'Save'), cancel = el('button', '', 'Cancel'), row = el('div', 'nbtn')
+    const save = el('button', 'btn btn-sm btn-primary', 'Save'), cancel = el('button', 'btn btn-sm', 'Cancel'), row = el('div', 'nbtn')
     row.append(save, cancel)
-    if (!isNew) { const del = el('button', '', 'Delete'); del.onclick = () => { this.notes!.remove(note.id); this.close(`Note on ${label(note, this.word)} deleted.`) }; row.append(del) }
+    if (!isNew) { const del = el('button', 'btn btn-sm', 'Delete'); del.onclick = () => { this.notes!.remove(note.id); this.close(`Note on ${label(note, this.word)} deleted.`) }; row.append(del) }
     /** Cancel and Escape ask first when the text was changed. */
     const cancelAsk = () => {
       if (ta.value.trim() === this.orig.trim()) return this.close('')
-      const q = el('span', 'm', 'Discard your changes? '), yes = el('button', '', 'Discard'), no = el('button', 'pri', 'Keep writing')
+      const q = el('span', 'm', 'Discard your changes? '), yes = el('button', 'btn btn-sm', 'Discard'), no = el('button', 'btn btn-sm btn-primary', 'Keep writing')
       yes.onclick = () => this.close('Changes discarded.'); no.onclick = () => { row.replaceChildren(...keep); ta.focus() }
       const keep = [...row.childNodes]; row.replaceChildren(q, yes, no); no.focus()
     }
@@ -88,7 +88,7 @@ export class NotesUI {
     const tip = this.h.tip, o = this.overlayOf(n)
     const more = el('button', 'nx', '…'), menu = el('div', 'nbtn')
     more.setAttribute('aria-label', 'More actions'); more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false')
-    const ed = el('button', '', 'Edit'), del = el('button', '', 'Delete')
+    const ed = el('button', 'btn btn-sm', 'Edit'), del = el('button', 'btn btn-sm', 'Delete')
     ed.onclick = () => this.edit(n, n.at, p)
     del.onclick = () => { this.notes!.remove(n.id); this.close(`Note on ${label(n, this.word)} deleted.`) }
     menu.append(ed, del); menu.hidden = true
@@ -180,21 +180,21 @@ export class NotesUI {
     const N = this.notes!, box = el('div', 'npanel'), act = N.active
     box.append(el('h2', '', 'Notes'))
     if (this.err) { box.append(el('p', 'm notice', this.err)); this.err = '' }
-    const sel = el('select'); sel.id = 'ovl'; sel.setAttribute('aria-label', 'Notes overlay being edited')
+    const sel = el('select', 'select select-sm'); sel.id = 'ovl'; sel.setAttribute('aria-label', 'Notes overlay being edited')
     for (const o of N.overlays()) sel.add(new Option(o.title + ' (' + o.notes.length + ')', o.id, false, o.id === act.id))
     sel.onchange = () => { N.setActive(sel.value); this.h.render(); this.h.draw() }
-    const title = el('input'); title.id = 'ovt'; title.value = act.title; title.setAttribute('aria-label', 'Overlay title')
+    const title = el('input', 'input input-sm'); title.id = 'ovt'; title.value = act.title; title.setAttribute('aria-label', 'Overlay title')
     title.onchange = () => { N.rename(act.id, title.value); const o = sel.selectedOptions[0]; if (o) o.text = N.active.title + ' (' + N.active.notes.length + ')' }   // no redraw: a click on Export right after must still land
     const r1 = el('div', 'nbar'); r1.append(sel); box.append(r1)
     const r2 = el('label', 'nbar'); r2.append('Title ', title); box.append(r2)
-    const nw = el('button', '', 'New overlay'); nw.onclick = () => { N.create('Repair ' + day(Date.now())); this.h.render(); this.h.draw(); (document.getElementById('ovt') as HTMLInputElement | null)?.select() }
-    const ex = el('button', '', 'Export'); ex.id = 'nexp'; ex.title = 'Save this overlay to a file to keep it or send it to someone'
+    const nw = el('button', 'btn btn-sm', 'New overlay'); nw.onclick = () => { N.create('Repair ' + day(Date.now())); this.h.render(); this.h.draw(); (document.getElementById('ovt') as HTMLInputElement | null)?.select() }
+    const ex = el('button', 'btn btn-sm', 'Export'); ex.id = 'nexp'; ex.title = 'Save this overlay to a file to keep it or send it to someone'
     ex.onclick = () => {
       const a = el('a'); a.href = URL.createObjectURL(new Blob([N.exportFile(act.id)], { type: 'application/json' }))
       a.download = `${N.board}-${slug(act.title)}-${new Date().toISOString().slice(0, 10)}.notes.json`; a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000); this.h.toast(`Exported "${N.active.title}", ${N.active.notes.length} notes. Send the file with the board.`)
     }
-    const im = el('button', '', 'Import'); im.title = 'Open a notes file someone sent you'
+    const im = el('button', 'btn btn-sm', 'Import'); im.title = 'Open a notes file someone sent you'
     const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.id = 'nimp'; file.hidden = true
     im.onclick = () => file.click()
     file.onchange = async () => {
@@ -212,9 +212,9 @@ export class NotesUI {
     }
     const r3 = el('div', 'nbar'); r3.append(nw, ex, im, file)
     if (N.overlays().length > 1) {
-      const del = el('button', '', 'Delete overlay')
+      const del = el('button', 'btn btn-sm', 'Delete overlay')
       del.onclick = () => {
-        const q = el('span', 'm', `Delete "${act.title}" and its ${act.notes.length} notes? Export it first to keep a copy. `), y = el('button', '', 'Delete'), n = el('button', '', 'Keep')
+        const q = el('span', 'm', `Delete "${act.title}" and its ${act.notes.length} notes? Export it first to keep a copy. `), y = el('button', 'btn btn-sm', 'Delete'), n = el('button', 'btn btn-sm', 'Keep')
         y.onclick = () => { N.removeOverlay(act.id); this.h.render(); this.h.draw(); this.h.toast('Overlay deleted.') }; n.onclick = () => this.h.render()
         r3.replaceChildren(q, ex, y, n); n.focus()
       }

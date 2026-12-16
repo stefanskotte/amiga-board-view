@@ -1,0 +1,46 @@
+/* Tailwind 4 (theme and utilities, no Preflight, so the page's own base styles stay) and daisyUI 5 with one theme,
+   "abv", in the viewer's colours. Compiled and inlined at build time: nothing is fetched when the page runs. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../index.html";
+@source "./";
+@plugin "daisyui" {
+  themes: false;
+  exclude: rootscrollgutter, rootcolor;
+}
+@plugin "daisyui/theme" {
+  name: "abv";
+  default: true;
+  prefersdark: true;
+  color-scheme: dark;
+  themecontroller: false;
+  --color-base-100: #14171c;
+  --color-base-200: #1c2027;
+  --color-base-300: #262c36;
+  --color-base-content: #e9ecf1;
+  --color-primary: #f0b35a;
+  --color-primary-content: #1b1408;
+  --color-secondary: #5aa9f0;
+  --color-secondary-content: #0b1420;
+  --color-accent: #ffd84d;
+  --color-accent-content: #1b1408;
+  --color-neutral: #262c36;
+  --color-neutral-content: #e9ecf1;
+  --color-info: #5aa9f0;
+  --color-info-content: #0b1420;
+  --color-success: #6cc070;
+  --color-success-content: #0b1a0c;
+  --color-warning: #ffcf8a;
+  --color-warning-content: #1b1408;
+  --color-error: #ff7a59;
+  --color-error-content: #1f0a05;
+  --radius-selector: 0.25rem;
+  --radius-field: 0.3125rem;
+  --radius-box: 0.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}

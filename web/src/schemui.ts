@@ -189,7 +189,7 @@ export class SchUI {
     }
     t.textContent = this.meta.title
     if (this.error) {
-      const p = el('p', 'notice', this.error + ' '), b = el('button', '', 'Try again'); b.onclick = () => this.retry(); p.append(b); ban.append(p)
+      const p = el('p', 'notice', this.error + ' '), b = el('button', 'btn btn-sm', 'Try again'); b.onclick = () => this.retry(); p.append(b); ban.append(p)
     }
     if (this.link && !this.link.same_revision) ban.append(el('p', 'notice', (this.link.note ?? 'This schematic is another revision of the board.') + ' Every highlight is only a possible match.'))
     cr.append(el('span', 'lg', 'Schematic '), this.meta.title, ' from ', link(this.meta.credit, this.meta.credit_url), ', ', link(this.meta.licence, this.meta.licence_url),
@@ -354,11 +354,11 @@ export class SchUI {
     const partHits = (ref: string) => this.ix!.parts.get(ref)?.find(h => h.page === this.page && h.i === i)
     for (const r of l.parts) {
       const ex = !!partHits(r)?.exact
-      if (card) { const b = el('button', '', `Open part ${r}${pr(ex)}`); b.onclick = () => { this.tip.style.display = 'none'; this.h.onPart(r) }; items.push(b) }
+      if (card) { const b = el('button', 'btn btn-sm', `Open part ${r}${pr(ex)}`); b.onclick = () => { this.tip.style.display = 'none'; this.h.onPart(r) }; items.push(b) }
       else items.push(el('div', '', `Part ${r} on the board${pr(ex)}`))
     }
     for (const [n, ex] of l.nets.slice(0, card ? 12 : 6)) {
-      if (card) { const b = el('button', '', `Follow signal ${this.h.netName(n)}${pr(ex)}`); b.onclick = () => { this.tip.style.display = 'none'; this.h.onNet(n) }; items.push(b) }
+      if (card) { const b = el('button', 'btn btn-sm', `Follow signal ${this.h.netName(n)}${pr(ex)}`); b.onclick = () => { this.tip.style.display = 'none'; this.h.onNet(n) }; items.push(b) }
       else items.push(el('div', '', `Signal ${this.h.netName(n)}${pr(ex)}`))
     }
     if (l.nets.length > (card ? 12 : 6)) items.push(el('div', 'm', `and ${l.nets.length - (card ? 12 : 6)} more`))

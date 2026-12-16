@@ -1,3 +1,4 @@
+import './app.css'
 import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex } from './data'
 import { hitPad, hitTrack } from './hit'
@@ -342,11 +343,11 @@ function showTip(p: [number, number], h: PadM | null, net: number, card: boolean
   }
   else tip.replaceChildren(el('b', '', name))
   if (card && net >= 0) {
-    const on = st.sel.some(s => s.n === net), b = el('button', '', on ? 'Remove signal' : 'Follow signal')
+    const on = st.sel.some(s => s.n === net), b = el('button', 'btn btn-sm', on ? 'Remove signal' : 'Follow signal')
     b.onclick = () => { toggle(net); hideTip() }; tip.append(b)
   }
   if (card && h) {
-    const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }), b = el('button', '', nt ? 'Edit note' : 'Add note')
+    const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }), b = el('button', 'btn btn-sm', nt ? 'Edit note' : 'Add note')
     b.onclick = () => { hideTip(); nui.edit(nt?.[0] ?? null, { kind: 'pin', part: h.part.ref, pin: h.n }, p) }; tip.append(b)
   }
   tip.classList.toggle('card', card); tip.style.display = 'block'
@@ -360,7 +361,7 @@ function showLineTip(p: [number, number], d: StarDest, card: boolean) {
   const names = d.nets.map(n => model!.data.nets[n]), more = names.length > 12 ? ` and ${names.length - 12} more` : ''
   tip.replaceChildren(el('b', '', part.ref + ' → ' + d.part.ref), el('div', 'm', d.part.val || 'value unknown'),
     el('div', '', `${names.length} signal${names.length === 1 ? '' : 's'}: ${names.slice(0, 12).join(', ')}${more}`))
-  if (card) { const b = el('button', '', 'Open ' + d.part.ref); b.onclick = () => openPart(d.part); tip.append(b) }
+  if (card) { const b = el('button', 'btn btn-sm', 'Open ' + d.part.ref); b.onclick = () => openPart(d.part); tip.append(b) }
   tip.classList.toggle('card', card); tip.style.display = 'block'
   tip.style.left = Math.max(6, Math.min(p[0] + 14, view.W - tip.offsetWidth - 6)) + 'px'
   tip.style.top = Math.max(6, Math.min(p[1] + 14, view.H - tip.offsetHeight - 6)) + 'px'
@@ -511,6 +512,7 @@ const side = $('side'), sbtog = $('sbtog'), phone = matchMedia('(max-width: 760p
 const railed = () => document.body.classList.contains('rail'), menuOpen = () => side.classList.contains('open')
 function setRail(r: boolean, keep = true) {
   document.body.classList.toggle('rail', r)
+  for (const j of side.querySelectorAll('.join')) j.classList.toggle('join-vertical', r && !phone.matches)   // stacked on the rail
   if (!phone.matches) sbtog.setAttribute('aria-expanded', String(!r))
   if (keep) try { localStorage.setItem('abv-sidebar', r ? 'rail' : 'open') } catch { /* private mode: not remembered */ }
 }

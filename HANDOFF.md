@@ -52,6 +52,12 @@ Bench notes (`web/src/notes.ts`, `notesui.ts`): an existing note opens to read (
 - A4000 pin nets were compared with scratje/a4000: 3408 the same. The other 516 are 513 `GROUND` / `GND` naming differences and 3 pins named `!ABOE1` there and `N$43099` here.
 - **Not checked:** nothing has been compared with a physical board.
 
+## Styling (since 16 December 2026)
+- The controls are a sidebar (`nav#side`). On a computer, ≡ folds it to an icon rail, remembered in localStorage as `abv-sidebar`; screens under 1100 px start with the rail. On a phone it is a top bar, and ≡ drops down the rest.
+- daisyUI 5 on Tailwind 4, compiled by `@tailwindcss/vite` and inlined; nothing is fetched at run time. Theme `abv` is in `web/src/app.css`. Preflight is left out.
+- Cascade layers: the page's plain `button`/`select`/`input` styles live in `@layer base` in `web/index.html`, below daisyUI. All other page CSS is unlayered, so it beats daisyUI wherever both set the same property; a `display:none` there still hides a `.btn`. Pressed buttons set `--btn-bg`/`--btn-fg` through `aria-pressed`.
+- Rows (`.r`), links (`.lnk`), note close (`.nx`) and the canvas cards keep their own look.
+
 ## Known issues
 - A4000 CN300 pin 26 (resolved 16 December 2026): the `N$652` track ends 3.19 mm from the centre of this 2.54 mm-radius round pad, in the corner of its square but not on it. `convert.check()` treated every pad as a square; it now tests round pads as circles, and the A4000 has no mismatches.
 - A500+ P1 pin 87 has no net, and tracks A13 to A16 end in it. Not investigated.
@@ -80,8 +86,6 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 
 ## Backlog (Stefan's ideas, in the order given)
 - 3D: ride along a trace through the board ("POV follow a trace").
-- The top menu as a sidebar that can be toggled, to leave room for the board.
-- Rebase the UI on daisyUI.
 - Parts lists pulled from the schematic PDFs.
 - Assembly / component locator mode: a button like Schematic that opens a categorised checklist of parts, saved as you go so a build over many sessions keeps its place. Repair mode stays the default (16 December 2026).
 

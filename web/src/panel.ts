@@ -29,7 +29,7 @@ export const sideOf = (d: PadM) => d.L === 2 ? 'through-hole' : d.L ? 'bottom' :
 const value = (p: PartM) => p.val || 'value unknown'
 const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many)
 const check = (id: string, text: string, on: boolean, f: (on: boolean) => void) => {
-  const l = el('label', 'c'), i = el('input'); i.type = 'checkbox'; i.id = id; i.checked = on; i.onchange = () => f(i.checked)
+  const l = el('label', 'c'), i = el('input', 'checkbox checkbox-xs checkbox-primary'); i.type = 'checkbox'; i.id = id; i.checked = on; i.onchange = () => f(i.checked)
   l.append(i, text); return l
 }
 
@@ -56,7 +56,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
     return ''
   }
   for (const s of sel) {
-    const n = m.nets[s.n], h = el('h2'), x = el('button', '', 'Remove')
+    const n = m.nets[s.n], h = el('h2'), x = el('button', 'btn btn-xs', 'Remove')
     x.onclick = () => act.toggle(s.n); x.setAttribute('aria-label', 'Remove ' + names[s.n])
     h.append(swatch(s.c), el('span', '', names[s.n] + ' (' + pinCount(m, n.pins.length) + ')'), x); out.append(h)
     const sh = act.sheets?.(s.n); if (sh) out.append(sh)
@@ -71,13 +71,13 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   out.replaceChildren()
   if (notice) out.append(el('p', 'm notice', notice))
   const h = el('h2', '', p.ref); h.tabIndex = -1
-  if (star?.prev) { const b = el('button', '', 'Back to ' + star.prev); b.onclick = act.back; h.append(b) }
+  if (star?.prev) { const b = el('button', 'btn btn-xs', 'Back to ' + star.prev); b.onclick = act.back; h.append(b) }
   const c = el('button', star?.prev ? 'cl' : '', 'Close'); c.onclick = act.close; h.append(c)
   out.append(h, el('p', 'm', (p.val || 'No value listed') + ', ' + (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ', ' + pinCount(m, p.pads.length)))
   if (sel.length) {
     const c = el('div', 'chips')
     for (const s of sel) {
-      const k = el('span', 'chip'), x = el('button', '', '×')
+      const k = el('span', 'chip badge badge-outline'), x = el('button', '', '×')
       x.setAttribute('aria-label', 'Remove ' + m.data.nets[s.n]); x.onclick = () => act.toggle(s.n)
       k.append(swatch(s.c), m.data.nets[s.n], x); c.append(k)
     }

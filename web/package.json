@@ -9,7 +9,10 @@
     "test": "tsc --noEmit && vitest run"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/three": "^0.187.0",
+    "daisyui": "^5.8.3",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4",

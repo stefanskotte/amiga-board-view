@@ -60,9 +60,9 @@ export function renderPort(port: Port, all: Pinouts, pads: { n: string; x: numbe
   box.append(el('h2', '', 'Port: ' + port.name), el('p', 'm', describe(port.connector) + (port.checked ? '. Checked against: ' + port.checked + '.' : '.')))
   const spots = faceLayout(port.connector, pads, view, port.pins.map(p => p[0])), pins = new Map(port.pins.map(p => [p[0], p]))
   if (spots) {
-    const sw = el('div', 'seg pv')
+    const sw = el('div', 'seg pv join')
     for (const [v, t] of [['face', port.connector.type === 'dsub' ? 'Looking in' : 'From above'], ['back', port.connector.type === 'dsub' ? 'From behind' : 'From below']] as const) {
-      const b = el('button', '', t); b.setAttribute('aria-pressed', String(v === view)); b.onclick = () => act.view(v); sw.append(b)
+      const b = el('button', 'btn btn-xs join-item', t); b.setAttribute('aria-pressed', String(v === view)); b.onclick = () => act.view(v); sw.append(b)
     }
     const wrap = el('div', 'facew'); wrap.append(drawing(port, spots, pins, cur, act))   // wide headers scroll sideways rather than shrink
     box.append(sw, el('p', 'pvl', viewLabel(port.connector, view)), wrap)
