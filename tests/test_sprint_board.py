@@ -6,7 +6,7 @@ import sprint_board
 from test_sprint import obj, lay6
 
 U = 10000   # .lay6 units per mm
-HEAD = '%FSLAX34Y34*%\n%MOMM*%\nG71*\nG01*\n%ADD10C,1.600*%\n%ADD11R,1.000X1.000*%\n%ADD12C,0.200*%\n'
+HEAD = '%FSLAX34Y34*%\n%MOMM*%\nG71*\nG01*\n%ADD10C,1.600*%\n%ADD11R,1.000X1.000*%\n%ADD12C,0.200*%\n%ADD13C,0.010*%\n'
 def g(x, y): return f'X{round(x * 10000)}Y{round(y * 10000)}'
 def gerber(body, dx=0, dy=0):
     """body: (kind, ...) items in mm; flash 'C'/'R' at (x, y), 'T' a track, 'PLANE' a region, 'CLEAR' a clear disc."""
@@ -15,6 +15,7 @@ def gerber(body, dx=0, dy=0):
         k = it[0]
         if k == 'C': out.append(f'G54D10*\n{g(it[1] + dx, it[2] + dy)}D03*\n')
         elif k == 'R': out.append(f'G54D11*\n{g(it[1] + dx, it[2] + dy)}D03*\n')
+        elif k == 'HAIR': out.append(f'G54D13*\n{g(it[1] + dx, it[2] + dy)}D02*\n{g(it[3] + dx, it[4] + dy)}D01*\n')
         elif k == 'T': out.append(f'G54D12*\n{g(it[1] + dx, it[2] + dy)}D02*\n{g(it[3] + dx, it[4] + dy)}D01*\n')
         elif k == 'PLANE':
             x0, y0, x1, y1 = it[1:]
@@ -117,3 +118,9 @@ def test_the_net_filling_an_inner_layer_is_a_plane_net(tmp_path):
     assert [d['nets'][i] for i in d['plane_nets']] == ['Net-(J1-Pad1)']
     d = smd_board(tmp_path)
     assert d['plane_nets'] == []
+
+def test_copper_joined_only_by_a_hairline_narrower_than_a_pixel_stops_the_build(tmp_path):
+    # Drawn into pixels, a sub-pixel sliver would join two signals: a connection that is not there.
+    objs = ref('R1', 1) + ref('R2', 2) + [smd(10, -10, 1), smd(30, -20, 2)] + outline()
+    with pytest.raises(sprint_board.BoardError, match='narrower than'):
+        board(tmp_path, objs, top=[('R', 10, -10), ('R', 30, -20), ('HAIR', 10, -10, 30, -20)])

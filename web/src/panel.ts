@@ -61,7 +61,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
     h.append(swatch(s.c), el('span', '', names[s.n] + ' (' + pinCount(m, n.pins.length) + ')'), x); out.append(h)
     const sh = act.sheets?.(s.n); if (sh) out.append(sh)
     for (const d of [...n.pins].sort((a, b) => natural(a.part.ref, b.part.ref) || natural(a.n, b.n)).slice(0, 400))
-      out.append(row([d.part.ref + ' pin ' + d.n + ' ', el('span', 'sd', sideOf(d))], value(d.part), () => act.go(d.part, d)))
+      out.append(row([d.part.ref + ' ' + m.pin + ' ' + d.n + ' ', el('span', 'sd', sideOf(d))], value(d.part), () => act.go(d.part, d)))
   }
   return ''
 }
@@ -120,7 +120,7 @@ function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions)
     out.append(r)
   }
   if (!t.allRows && s.dests.length > STAR_ROWS) { const b = el('button', 'lnk', 'Show all ' + s.dests.length); b.onclick = act.allRows; const q = el('p', 'm'); q.append(b); out.append(q) }
-  if (s.unconnected && !pin) out.append(el('p', 'm', plural(s.unconnected, 'pin') + (s.unconnected === 1 ? ' has' : ' have') + ' no known connection, so ' + (s.unconnected === 1 ? 'it draws' : 'they draw') + ' no line.'))
+  if (s.unconnected && !pin) out.append(el('p', 'm', plural(s.unconnected, m.pin) + (s.unconnected === 1 ? ' has' : ' have') + ' no known connection, so ' + (s.unconnected === 1 ? 'it draws' : 'they draw') + ' no line.'))
 }
 
 /** Where the board comes from and under what licence, with links. */

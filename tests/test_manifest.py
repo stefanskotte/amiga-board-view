@@ -132,6 +132,21 @@ def test_a_zip_source_is_unpacked_with_nested_zips_after_its_checksum_matches(tm
         fetch_sources.fetch({**ZIP, 'name': 'bad', 'sha256': 'c' * 64})
     assert not (tmp_path / 'sources/bad').exists()
 
+def test_an_unpack_that_stops_halfway_leaves_nothing_to_mistake_for_a_fetched_source(tmp_path, monkeypatch):
+    import hashlib, io, zipfile, fetch_sources
+    b = io.BytesIO(); zipfile.ZipFile(b, 'w').writestr('B/board.lay6', 'L'); data = b.getvalue()
+    monkeypatch.setattr(fetch_sources, 'download', lambda url: data); monkeypatch.setattr(fetch_sources, 'R', str(tmp_path))
+    real = fetch_sources.unpack
+    def stops(body, d):   # writes one file, then the disk fills up (or Ctrl-C)
+        os.makedirs(d, exist_ok=True); open(os.path.join(d, 'half'), 'w').write('x'); raise OSError('No space left on device')
+    monkeypatch.setattr(fetch_sources, 'unpack', stops)
+    src = {**ZIP, 'sha256': hashlib.sha256(data).hexdigest()}
+    with pytest.raises(OSError): fetch_sources.fetch(src)
+    assert not (tmp_path / 'sources/src').exists()
+    monkeypatch.setattr(fetch_sources, 'unpack', real)
+    fetch_sources.fetch(src)   # the next run fetches it again, not "already present"
+    assert (tmp_path / 'sources/src/B/board.lay6').read_text() == 'L' and not (tmp_path / 'sources/src/half').exists()
+
 def test_an_archive_cannot_write_outside_its_folder(tmp_path, monkeypatch):
     import hashlib, io, zipfile, fetch_sources
     b = io.BytesIO(); zipfile.ZipFile(b, 'w').writestr('../evil.txt', 'x'); data = b.getvalue()

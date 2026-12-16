@@ -20,8 +20,7 @@ sources:
   sha256: f1e15242abd3586328b6fd6041068e0f4c04f1b98a6b33be69f6aa5e7f4c6d14
   licence: ReAmiga terms
 note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. Author''s note fixed in Rev
-  1.4: pins 6 and 8 of the 74LS166 should be connected to ground. The author''s terms: "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." Companies are asked
-  to contact the authors first. No warranty.'
+  1.4: pins 6 and 8 of the 74LS166 should be connected to ground. The author''s terms in these files: "Free for you to do what you like with. please do not evolve and close."'
 known_track_mismatches: 0
 schematic:
   set: A1200_R1

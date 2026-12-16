@@ -20,8 +20,7 @@ sources:
   sha256: c5a93c739a35b593a0efb8b309edd246ed77166c376d2831f1b484e3eb102853
   licence: ReAmiga terms
 note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. Author''s note fixed in Rev
-  1.5: a signal (C0D) is shorted to VCC on Rev 1.4. The author''s terms: "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." Companies are asked to contact
-  the authors first. No warranty.'
+  1.5: a signal (C0D) is shorted to VCC on Rev 1.4. The author''s terms in these files: "Free for you to do what you like with. please do not evolve and close."'
 known_track_mismatches: 0
 schematic:
   set: A1200_R1

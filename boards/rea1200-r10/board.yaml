@@ -20,8 +20,7 @@ sources:
   sha256: d38f476a167568d504fbf990fa78f76f68a7364508e4ac2e6590efe92f3ce5e8
   licence: ReAmiga terms
 note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. Rev 1.0 has two faults the
-  author fixed in Rev 1.1: the extra +5V pin for the round power connector shorts on the original square connector, and the video part has no +5V. The author''s terms: "Feel free to use it. BUT if you change
-  it let it be open. It is ok to sell it at a hobby-basis." Companies are asked to contact the authors first. No warranty.'
+  author fixed in Rev 1.1: the extra +5V pin for the round power connector shorts on the original square connector, and the video part has no +5V. The author''s terms in these files: "Free for you to do what you like with. please do not evolve and close."'
 known_track_mismatches: 0
 schematic:
   set: A1200_R1

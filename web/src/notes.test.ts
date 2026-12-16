@@ -40,6 +40,7 @@ describe('bench notes', () => {
   })
   it('labels say where a note is', () => {
     expect(label(pinNote)).toBe('U1 pin 2')
+    expect(label(pinNote, 'pad')).toBe('U1 pad 2')   // a board whose pads are numbered in file order
     expect(label({ ...pinNote, at: { kind: 'part', part: 'U1' } })).toBe('U1')
     expect(label(boardNote)).toBe('On the board')
   })

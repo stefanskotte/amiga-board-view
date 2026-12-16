@@ -3,7 +3,7 @@ every pad resolves to its own signal (exact counts), search, links in the addres
 Usage: test_viewer.py           (opens the offline file dist/Amiga-Board-View.html from file://)
        test_viewer.py --serve   (serves dist/ over http on a free port, as the live site does)
        test_viewer.py URL       (for example a preview or the live site)"""
-import functools, http.server, os, sys, threading
+import functools, http.server, os, re, sys, threading, urllib.parse
 from playwright.sync_api import sync_playwright
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.makedirs(R + '/build/shots', exist_ok=True)
@@ -236,6 +236,12 @@ with sync_playwright() as p:
     check('Sprint board: the switch names inner-plane nets, not power and ground', 'Include inner-plane nets' in o and 'power and ground' not in o)
     g.click('#out .r:has-text("Pad 3") >> nth=0'); g.wait_for_timeout(100); o = g.inner_text('#out')
     check('Sprint board: choosing a pad says pad', 'Only pad 3' in o and 'pin=3' in g.evaluate('location.hash'))
+    g.close()
+    WORDS = """() => [document.body.innerText, ...[...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label'))].join('\\n').replace(/pin or pad|no pin numbers|not by pin/g, '')"""
+    g = open_page(b, '#board=rea1200-r17&part=U8&pin=3'); t1 = g.evaluate(WORDS)
+    net = g.evaluate("() => { const m = window.__abv.model(); return m.data.nets[m.parts.find(p => p.ref === 'U8').pads[2].net] }"); g.close()
+    g = open_page(b, '#board=rea1200-r17&signal=' + urllib.parse.quote(net)); t2 = g.evaluate(WORDS)
+    check('Sprint board: no "pin" with a pad chosen or its signal listed', 'pad 3' in t1 and 'U8 pad 3' in t2 and not re.search(r'\bpins?\b', t1 + t2, re.I))
     g.evaluate("id => window.__abv.load(id)", 'a4000'); g.wait_for_timeout(300)
     check('a KiCad board has no copper-only banner', not g.is_visible('#copper'))
     g.close()

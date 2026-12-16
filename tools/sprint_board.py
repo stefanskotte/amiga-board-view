@@ -125,7 +125,10 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
     for li, name in enumerate(LAYERS):
         if name not in L: continue
         img = gerber.raster(L[name], box, px)
-        lab, _ = nd.label(img, structure=np.ones((3, 3), bool)); del img
+        lab, _ = nd.label(img, structure=np.ones((3, 3), bool))
+        # Copper one pixel thinner: a sliver of up to two pixels between pads falls apart, real tracks don't.
+        thin, _ = nd.label(nd.binary_erosion(img, structure=np.ones((3, 3), bool)), structure=np.ones((3, 3), bool)); del img
+        apart = {}   # region -> {thinned region: first pad in it}
         if li >= 2:   # an inner layer's plane: the one copper region covering at least a fifth of the drawn area
             area = np.bincount(lab.ravel()); area[0] = 0
             if area.size > 1 and area.max() >= 0.2 * lab.size: planes.append((li, int(area.argmax())))
@@ -139,8 +142,15 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
                     win = lab[max(0, r - 2):r + 3, max(0, c - 2):c + 3].ravel(); win = win[win > 0]
                     v = int(np.bincount(win).argmax()) if win.size else 0
             if v: region_of.setdefault(key, []).append((li, v)); uf.find((li, v))
+            if v and key[0] == 'pad' and 0 <= r < H and 0 <= c < W and thin[r, c]:
+                apart.setdefault(v, {}).setdefault(int(thin[r, c]), key[1])
             elif key[0] == 'pad' and (not _through(pads[key[1]]) or li < 2): empty.append((key[1], li))
-        del lab
+        for v, ps in apart.items():
+            if len(ps) > 1:
+                a, b = list(ps.values())[:2]
+                raise BoardError(f'on {LAYERS[li]}, {_name(pads[a], refs, pads)} and {_name(pads[b], refs, pads)} are joined only by copper '
+                                 f'narrower than {2 * px:.3f} mm: too thin to be a real track at this resolution, so it may be two signals drawn together')
+        del lab, thin
     for i, o in enumerate(pads):   # plated holes join their copper on every layer
         if _through(o) and o.plated:
             rs = region_of.get(('pad', i), [])

@@ -45,3 +45,12 @@ def test_an_unknown_command_is_refused():
 def test_the_box_covers_flashes_strokes_and_regions():
     L = gerber.read(HEAD + 'G36*\nX0Y0D02*\nX100000Y0D01*\nX0Y20000D01*\nX0Y0D01*\nG37*\nG54D10*\nX-10000Y50000D03*\nM02*\n')
     assert L.box() == (-1.0, 0.0, 10.0, 5.0)
+
+def test_a_file_cut_short_is_refused():
+    # A cut-off inner layer loses the clearances drawn after its plane, joining every pad there to the plane.
+    with pytest.raises(gerber.GerberError, match='ends before M02'):
+        gerber.read(HEAD + 'G54D10*\nX10000Y10000D03*\n')
+    with pytest.raises(gerber.GerberError, match='ends before M02'):
+        gerber.read(HEAD + 'G54D10*\nX10000Y100')
+    with pytest.raises(gerber.GerberError, match='ends before M02'):
+        gerber.read(HEAD + '%ADD20C,0.5')

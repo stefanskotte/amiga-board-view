@@ -32,8 +32,12 @@ def fetch(s):
         data = download(s['url'])
         got = hashlib.sha256(data).hexdigest()
         if got != s['sha256']: sys.exit(f'{s["name"]}: {s["url"]} has sha256 {got}, the manifest pins {s["sha256"]}')
-        try: unpack(data, d)
-        except (ValueError, zipfile.BadZipFile) as e: shutil.rmtree(d, ignore_errors=True); sys.exit(f'{s["name"]}: {e}')
+        part = d + '.part'   # unpacked beside it and renamed when whole, so a stopped unpack never looks fetched
+        shutil.rmtree(part, ignore_errors=True)
+        try: unpack(data, part)
+        except (ValueError, zipfile.BadZipFile) as e: shutil.rmtree(part, ignore_errors=True); sys.exit(f'{s["name"]}: {e}')
+        except BaseException: shutil.rmtree(part, ignore_errors=True); raise
+        os.replace(part, d)
         print(s['name'], 'fetched'); return
     try:
         os.makedirs(d); git(d, 'init', '-q'); git(d, 'remote', 'add', 'origin', s['url'])

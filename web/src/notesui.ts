@@ -25,6 +25,8 @@ export class NotesUI {
   private err = ''
   private orig = ''
   constructor(private h: NotesHost) {}
+  /** What a pad is called on the open board. */
+  private get word() { return this.h.model()?.pin ?? 'pin' }
 
   open(board: string) { this.notes = new Notes(board, store()); this.editing = null; this.placing = false }
 
@@ -54,7 +56,7 @@ export class NotesUI {
     const o = isNew ? this.notes.active : this.overlayOf(note)
     const save = el('button', 'pri', 'Save'), cancel = el('button', '', 'Cancel'), row = el('div', 'nbtn')
     row.append(save, cancel)
-    if (!isNew) { const del = el('button', '', 'Delete'); del.onclick = () => { this.notes!.remove(note.id); this.close(`Note on ${label(note)} deleted.`) }; row.append(del) }
+    if (!isNew) { const del = el('button', '', 'Delete'); del.onclick = () => { this.notes!.remove(note.id); this.close(`Note on ${label(note, this.word)} deleted.`) }; row.append(del) }
     /** Cancel and Escape ask first when the text was changed. */
     const cancelAsk = () => {
       if (ta.value.trim() === this.orig.trim()) return this.close('')
@@ -64,9 +66,9 @@ export class NotesUI {
     }
     save.onclick = () => {
       const t = ta.value.trim()
-      if (!t) { if (!isNew) this.notes!.remove(note.id); this.close(isNew ? '' : `Note on ${label(note)} deleted.`); return }
+      if (!t) { if (!isNew) this.notes!.remove(note.id); this.close(isNew ? '' : `Note on ${label(note, this.word)} deleted.`); return }
       this.notes!.save({ ...note, text: t, t: Date.now() })
-      this.close(`Note on ${label(note)} saved${this.notes!.saved ? '' : ', but this browser is not keeping notes: export them before you close the page'}.`)
+      this.close(`Note on ${label(note, this.word)} saved${this.notes!.saved ? '' : ', but this browser is not keeping notes: export them before you close the page'}.`)
     }
     cancel.onclick = cancelAsk
     ta.oninput = () => { if (this.editing) this.draft = ta.value }
@@ -75,7 +77,7 @@ export class NotesUI {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelAsk() }
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click() }
     }
-    tip.replaceChildren(el('b', '', 'Note: ' + label(note)), el('div', 'm', (o?.title ?? '') + (isNew ? '' : ' · last edited ' + day(note.t))), ta, row)
+    tip.replaceChildren(el('b', '', 'Note: ' + label(note, this.word)), el('div', 'm', (o?.title ?? '') + (isNew ? '' : ' · last edited ' + day(note.t))), ta, row)
     tip.classList.add('card', 'note'); tip.style.display = 'block'
     const v = this.h.view
     tip.style.left = Math.max(6, Math.min(p[0] + 14, v.W - tip.offsetWidth - 6)) + 'px'
@@ -88,7 +90,7 @@ export class NotesUI {
   commit() {
     const n = this.editing; if (!n || !this.notes) return
     const t = this.draft.trim()
-    if (t && t !== this.orig.trim()) { this.notes.save({ ...n, text: t, t: Date.now() }); this.h.toast(`Note on ${label(n)} saved.`) }
+    if (t && t !== this.orig.trim()) { this.notes.save({ ...n, text: t, t: Date.now() }); this.h.toast(`Note on ${label(n, this.word)} saved.`) }
     this.editing = null; this.h.tip.classList.remove('note'); this.h.tip.replaceChildren(); this.h.hideTip()
   }
   close(msg: string) {
@@ -111,7 +113,7 @@ export class NotesUI {
   tipFor(n: Note): Node[] {
     const o = this.overlayOf(n), t = n.text.length > 300 ? n.text.slice(0, 299) + '…' : n.text
     const body = el('div', 'ntext', t)
-    return [el('b', '', 'Note: ' + label(n)), body, el('div', 'm', (o?.title ?? '') + ' · ' + day(n.t))]
+    return [el('b', '', 'Note: ' + label(n, this.word)), body, el('div', 'm', (o?.title ?? '') + ' · ' + day(n.t))]
   }
 
   /** The note section of the part view: the part's note and, with a chosen pin, the pin's note. */
@@ -129,18 +131,18 @@ export class NotesUI {
       box.append(r)
     }
     one({ kind: 'part', part: p.ref }, p.ref)
-    if (pin) one({ kind: 'pin', part: p.ref, pin: pin.n }, 'pin ' + pin.n)
+    if (pin) one({ kind: 'pin', part: p.ref, pin: pin.n }, this.word + ' ' + pin.n)
     return box
   }
 
   /** Notes whose text, place or overlay title matches a search, in every overlay. */
   searchSection(q: string): HTMLElement | null {
     const t = q.trim().toLowerCase(), m = this.h.model(); if (!t || !this.notes || !m) return null
-    const hits = this.notes.everything().filter(([n, o]) => (n.text + ' ' + label(n) + ' ' + o.title).toLowerCase().includes(t))
+    const hits = this.notes.everything().filter(([n, o]) => (n.text + ' ' + label(n, this.word) + ' ' + o.title).toLowerCase().includes(t))
     if (!hits.length) return null
     const box = el('div'); box.append(el('h2', '', 'Notes (' + hits.length + ')'))
     for (const [n, o] of hits.slice(0, 80)) {
-      const r = el('button', 'r nr'), l = el('span'); l.append(label(n) + ' ', el('span', 'sd', o.title))
+      const r = el('button', 'r nr'), l = el('span'); l.append(label(n, this.word) + ' ', el('span', 'sd', o.title))
       r.append(l, el('span', '', first(n.text))); r.onclick = () => this.goTo(n); r.disabled = !where(n, m); box.append(r)
     }
     return box
@@ -198,10 +200,10 @@ export class NotesUI {
     if (N.warning) box.append(el('p', 'm notice', N.warning))
     if (N.overlays().length > 1) box.append(el('p', 'm', 'On the board: yellow marks this overlay, blue the others.'))
     const list = [...act.notes].sort((a, b) => b.t - a.t), m = this.h.model()!
-    if (!list.length) box.append(el('p', 'm', 'No notes yet. Use the Note button on the board, right-click a spot or a pin, or open a part to add one.'))
+    if (!list.length) box.append(el('p', 'm', 'No notes yet. Use the Note button on the board, right-click a spot or a pin or pad, or open a part to add one.'))
     for (const n of list) {
       const r = el('button', 'r nr'), l = el('span'), here = where(n, m)
-      l.append(label(n) + ' ', el('span', 'sd', day(n.t)))
+      l.append(label(n, this.word) + ' ', el('span', 'sd', day(n.t)))
       r.append(l, el('span', '', here ? first(n.text) : first(n.text) + ' (not on this board)'))
       r.onclick = () => this.goTo(n); r.disabled = !here
       box.append(r)

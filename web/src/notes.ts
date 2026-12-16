@@ -203,7 +203,8 @@ export function where(n: Note, m: Model): [number, number] | null {
   const d = p.pads.find(q => q.n === a.pin); return d ? [d.x, d.y] : null
 }
 
-export const label = (n: Note) => n.at.kind === 'pin' ? n.at.part + ' pin ' + n.at.pin : n.at.kind === 'part' ? n.at.part : 'On the board'
+/** word: what a pad is called on the board, 'pad' where pads are numbered in file order (Model.pin). */
+export const label = (n: Note, word: 'pin' | 'pad' = 'pin') => n.at.kind === 'pin' ? n.at.part + ' ' + word + ' ' + n.at.pin : n.at.kind === 'part' ? n.at.part : 'On the board'
 
 /** Pin and part notes sit just above and to the right of their point, so they don't cover the pin. In screen pixels. */
 export const markerOffset = (n: Note): [number, number] => n.at.kind === 'board' ? [0, 0] : [8, -8]

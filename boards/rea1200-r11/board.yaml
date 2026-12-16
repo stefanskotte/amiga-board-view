@@ -20,8 +20,7 @@ sources:
   sha256: 38fd869bad1593d6723b5ec4c2a4f4634adb19b2a13d7a73891e5e662060ffe8
   licence: ReAmiga terms
 note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. Author''s note fixed in Rev
-  1.2: R62 (NTSC composite) goes to ground where it should go to pin 15 of the video port. The author''s terms: "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis."
-  Companies are asked to contact the authors first. No warranty.'
+  1.2: R62 (NTSC composite) goes to ground where it should go to pin 15 of the video port. The author''s terms in these files: "Free for you to do what you like with. please do not evolve and close."'
 known_track_mismatches: 0
 schematic:
   set: A1200_R1

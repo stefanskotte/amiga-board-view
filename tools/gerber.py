@@ -45,11 +45,15 @@ def read(text):
         nonlocal contour
         if len(contour) > 2: region.append(contour)
         contour = []
-    i = 0
+    i, ended = 0, False
+    def find(ch, at):
+        k = text.find(ch, at)
+        if k < 0: raise GerberError('the file ends before M02: it was cut short')
+        return k
     while i < len(text):
         if text[i] in ' \r\n\t': i += 1; continue
         if text[i] == '%':
-            j = text.index('%', i + 1)
+            j = find('%', i + 1)
             for cmd in filter(None, (c.strip() for c in text[i + 1:j].split('*'))):
                 if cmd.startswith('FS'):
                     m = re.fullmatch(r'FSLAX(\d)(\d)Y(\d)(\d)', cmd)
@@ -65,9 +69,9 @@ def read(text):
                     L.apertures[int(m.group(1))] = (m.group(2), p)
                 else: raise GerberError(f'unsupported command %{cmd}%')
             i = j + 1; continue
-        j = text.index('*', i); cmd = text[i:j].strip(); i = j + 1
+        j = find('*', i); cmd = text[i:j].strip(); i = j + 1
         if not cmd or cmd.startswith('G04'): continue
-        if cmd == 'M02': break
+        if cmd == 'M02': ended = True; break
         if cmd in ('G71', 'G70'): unit = unit or (1.0 if cmd == 'G71' else 25.4); continue
         if cmd in ('G74', 'G75'): quadrant = cmd; continue
         if cmd == 'G36': flush(); region = []; contour = []; continue
@@ -108,6 +112,7 @@ def read(text):
                 if not path: path = [(x, y)]
                 path += seg
         x, y = nx, ny
+    if not ended: raise GerberError('the file ends before M02: it was cut short')
     flush()
     if region is not None: raise GerberError('a region (G36) is never closed (G37)')
     return L
