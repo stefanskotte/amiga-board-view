@@ -1,4 +1,5 @@
 import { el, link } from './panel'
+import { pal } from './theme'
 import { bestHit, indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
 import { WheelZoom } from './view'
 
@@ -18,7 +19,6 @@ interface PdfPage { getViewport(o: { scale: number; offsetX?: number; offsetY?: 
 interface PdfLib { getDocument(o: object): { promise: Promise<PdfDoc> }; GlobalWorkerOptions: { workerSrc: string } }
 
 export const SITE = 'https://amiga-board-view.vercel.app/'
-const ACC = '#f0b35a'
 const url = (p: string) => new URL(p, document.baseURI).href
 let lib: Promise<PdfLib> | null = null
 /** pdf.js is fetched the first time a sheet is drawn, so the board view never waits for it. */
@@ -269,7 +269,7 @@ export class SchUI {
     this.raf = 0
     const z = this.wz.step(16); if (z) { this.zoomAt(...z); this.draw() }
     const c = this.cx, d = devicePixelRatio || 1
-    c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#2a2f37'; c.fillRect(0, 0, this.W, this.H)
+    c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = pal.sch; c.fillRect(0, 0, this.W, this.H)
     if (!this.set || !this.low || this.low.page !== this.page) return
     const p = this.set.pages[this.page], k = this.k
     c.imageSmoothingEnabled = true
@@ -291,15 +291,15 @@ export class SchUI {
     }
     if (ix) {
       for (const s of this.nets) mark(ix.nets.get(s.n), s.c)
-      if (this.part) mark(ix.parts.get(this.part), ACC)
+      if (this.part) mark(ix.parts.get(this.part), pal.hot)
     }
     c.setLineDash([])
-    if (this.keep && this.keep.page === this.page && words[this.keep.i]) { const [x, y, w, hh] = this.box(words[this.keep.i]); c.globalAlpha = 0.3; c.fillStyle = ACC; c.fillRect(x, y, w, hh); c.globalAlpha = 1; c.strokeStyle = ACC; c.lineWidth = 2; c.strokeRect(x, y, w, hh) }
-    if (this.hot != null && words[this.hot]) { const [x, y, w, hh] = this.box(words[this.hot]); c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.strokeRect(x - 1, y - 1, w + 2, hh + 2) }
+    if (this.keep && this.keep.page === this.page && words[this.keep.i]) { const [x, y, w, hh] = this.box(words[this.keep.i]); c.globalAlpha = 0.3; c.fillStyle = pal.hot; c.fillRect(x, y, w, hh); c.globalAlpha = 1; c.strokeStyle = pal.hot; c.lineWidth = 2; c.strokeRect(x, y, w, hh) }
+    if (this.hot != null && words[this.hot]) { const [x, y, w, hh] = this.box(words[this.hot]); c.strokeStyle = pal.text; c.lineWidth = 1.5; c.strokeRect(x - 1, y - 1, w + 2, hh + 2) }
     if (this.flash) {
       const a = 1 - (performance.now() - this.flash.t) / 1200
       if (a <= 0 || !words[this.flash.i]) this.flash = null
-      else { const [x, y, w, hh] = this.box(words[this.flash.i]); c.globalAlpha = a; c.strokeStyle = ACC; c.lineWidth = 3; c.strokeRect(x - 6, y - 6, w + 12, hh + 12); c.globalAlpha = 1; this.draw() }
+      else { const [x, y, w, hh] = this.box(words[this.flash.i]); c.globalAlpha = a; c.strokeStyle = pal.hot; c.lineWidth = 3; c.strokeRect(x - 6, y - 6, w + 12, hh + 12); c.globalAlpha = 1; this.draw() }
     }
   }
   /** A word's box on screen, a little larger than the text so it reads as a mark. */

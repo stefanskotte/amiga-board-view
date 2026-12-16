@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { pal } from './theme'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { arcControl, area, boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
 import { hitPad } from './hit'
@@ -25,7 +26,6 @@ export interface Host3D {
   lost(): void
 }
 
-const ACC = 0xf0b35a
 /** Body colours by class, roughly what the parts look like. */
 const CLS: Record<string, number> = {
   ic: 0x2a2d33, socket: 0x3b3f46, chip: 0x4a3c30, axial: 0xc8b38a, radial: 0x2f5fa6, film: 0xb5473a,
@@ -99,6 +99,7 @@ export class View3D {
 
   /** Build the board: the outline as a 1.6 mm slab, a copper picture on each face, a box per part. */
   useBoard(m: Model) {
+    this.r.setClearColor(pal.bg)   // the theme's background (a theme change calls useBoard again)
     if (!this.ok || m === this.model) return
     this.model = m; this.painted = ''
     for (const o of [...this.bg.children]) if (o !== this.arcs && o !== this.posts) { this.bg.remove(o); dispose(o) }
@@ -115,7 +116,7 @@ export class View3D {
     if (this.ring) for (const h of rs.slice(1)) if (inside(h, outer)) shape.holes.push(new THREE.Path(pts(h)))
     const T = this.T
     const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: 1 }),
-      [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshLambertMaterial({ color: 0x3a4a34 })])
+      [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshLambertMaterial({ color: pal.mask })])
     slab.position.z = -T / 2; this.bg.add(slab); this.slab = slab
     // the faces: paint() of each side into a texture
     const small = matchMedia('(pointer: coarse), (max-width: 760px)').matches   // phones: less graphics memory
@@ -161,7 +162,7 @@ export class View3D {
     if (this.boxes) {
       const c = new THREE.Color()
       this.boxParts.forEach((o, i) => {
-        c.set(o === part ? ACC : CLS[boxOf(o.body)!.cls] ?? CLS.other)
+        c.set(o === part ? pal.hot : CLS[boxOf(o.body)!.cls] ?? CLS.other)
         if (dests.has(o)) c.lerp(new THREE.Color(0xffffff), o === s.star?.hot ? 0.9 : 0.55)
         this.boxes!.setColorAt(i, c)
       })
@@ -248,7 +249,7 @@ export class View3D {
       const fb = face(d.part), [bx, by] = centre(d.part), bz = zOf(d.part), hot = d.part === s.hot, through = fa !== fb
       const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(ax, ay, az), new THREE.Vector3(...arcControl(ax, ay, az, bx, by, bz, fa, fb)), new THREE.Vector3(bx, by, bz))
       // to the other side: thinner and fainter, as 2D dashes it
-      this.arcs.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, (hot ? 1.8 : 1) * r * (through ? 0.6 : 1), 5), new THREE.MeshBasicMaterial({ color: hot ? ACC : 0xffffff, transparent: !hot, opacity: through ? 0.3 : 0.6 })))
+      this.arcs.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, (hot ? 1.8 : 1) * r * (through ? 0.6 : 1), 5), new THREE.MeshBasicMaterial({ color: hot ? pal.hot : pal.star, transparent: !hot, opacity: through ? 0.3 : 0.6 })))
     }
   }
 

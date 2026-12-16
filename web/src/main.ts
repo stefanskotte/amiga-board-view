@@ -5,11 +5,11 @@ import { hitPad, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, type Model, type PadM, type PartM } from './model'
 import { el, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, star, type StarDest } from './star'
-import { COLOURS, paint, type DrawState } from './render'
+import { COLOURS, noteAt, paint, type DrawState } from './render'
+import { applyTheme, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
 import type { BoardData, BoardMeta } from './types'
 import { formatHash, parseHash, type LinkState } from './url'
 import { Viewport, WheelZoom } from './view'
-import { hitNote } from './notes'
 import { NotesUI } from './notesui'
 import { SchUI } from './schemui'
 import type { Hit } from './schem'
@@ -46,7 +46,7 @@ const sch = new SchUI({
   onPart: ref => { const p = model?.parts.find(o => o.ref === ref); if (!p) return; boardTab(); openPart(p) },
   onNet: n => { if (!model) return; boardTab(); if (!st.sel.some(s => s.n === n)) toggle(n); else { render(); draw() } },
 }, offline)
-const nui = new NotesUI({ model: () => model, view, tip, draw: () => draw(), render: () => { render() }, say, toast, go: (o, d) => go(o, d), hideTip: () => hideTip() })
+const nui = new NotesUI({ model: () => model, view, tip, draw: () => draw(), render: () => { render() }, say, toast, go: (o, d) => go(o, d), hideTip: () => hideTip(), showNotes: () => showPane('n') })
 
 // ---- the 3D view: made the first time it is opened; it shares st, part and the side with 2D
 let d3: View3D | null = null, in3d = false, want3d = false, lib3: Promise<typeof import('./three3d')> | null = null
@@ -120,29 +120,63 @@ function render() {
   if (part) {
     const s = star(model, part, { power, withPower, pin: pinSel })
     st.star = starOn ? { from: part, s, hot: null } : null   // the next pointer move sets the hot line again
-    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows }, both(portSection(part), both(schPart(part), nui.partSection(part, pinSel))))
+    const port = model.data.pinouts?.ports.find(q => q.ref === part!.ref)
+    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows },
+      { note: nui.partSection(part, null), port: portSection(part), sheet: schPart(part), portPins: port ? new Set(port.pins.map(q => q[0])) : undefined })
   } else {
     st.star = null; found = renderList(out, model, search.value, st.sel, actions, notice)
     if (search.value.trim()) { const n = nui.searchSection(search.value); if (n) out.append(n) }
-    else if (nui.notes) { if (nui.any()) out.prepend(nui.panel()); else out.append(nui.panel()) }   // your notes first once there are some
     if (!search.value.trim() && !st.sel.length) { const pl = portList(model); if (pl) out.append(pl) }
   }
   clr.disabled = !st.sel.length
+  renderNotes()
   sch.highlight(part?.ref ?? null, st.sel)
   syncHash()
   return found
 }
+/** The Notes tab and the count on the Notes button. */
+function renderNotes() {
+  if (!nui.notes) { $('ncount').textContent = '0'; return }
+  const n = nui.count(); $('ncount').textContent = String(n); $('nbtn').title = `Your ${n} note${n === 1 ? '' : 's'} on this board`
+  if (!nui.editing) nui.renderTab($('notes'))
+}
+// ---- the panel: it slides over the board's right side when there is something to show, and closes again
+const pane = $('pane'), paneOpen = () => document.body.classList.contains('pane')
+/** What the open panel covers of the board, in screen pixels: its width at the right, or its height on a phone. */
+function covered(): [number, number] {
+  if (!paneOpen()) return [0, 0]
+  return matchMedia('(max-width: 760px)').matches ? [0, pane.offsetHeight] : [pane.offsetWidth, 0]
+}
+function showPane(tab?: 'd' | 'n') {
+  if (tab) setTab(tab)
+  if (paneOpen()) return
+  document.body.classList.add('pane'); $('pbtn').setAttribute('aria-pressed', 'true')
+}
+function hidePane() {
+  if (!paneOpen()) return
+  nui.commit(); document.body.classList.remove('pane'); $('pbtn').setAttribute('aria-pressed', 'false')
+  if (pane.contains(document.activeElement)) cv.focus({ preventScroll: true })
+}
+function setTab(t: 'd' | 'n') {
+  const d = t === 'd'; $('tabd').setAttribute('aria-selected', String(d)); $('tabn').setAttribute('aria-selected', String(!d))
+  out.hidden = !d; $('notes').hidden = d; $('nbtn').setAttribute('aria-pressed', String(!d && paneOpen()))
+}
+$('tabd').onclick = () => setTab('d'); $('tabn').onclick = () => setTab('n')
+$('px').onclick = hidePane
+$('pbtn').onclick = () => paneOpen() ? hidePane() : showPane()
+$('nbtn').onclick = () => paneOpen() && !$('notes').hidden ? hidePane() : (showPane('n'), $('nbtn').setAttribute('aria-pressed', 'true'))
 /** Add a signal without touching the panel; a ninth drops the oldest. */
 function select(n: number) {
   if (st.sel.some(s => s.n === n)) return
   if (st.sel.length === COLOURS.length) st.sel.pop()
-  st.sel.unshift({ n, c: COLOURS.find(c => !st.sel.some(s => s.c === c))! })
+  st.sel.unshift({ n, c: pal.sel.find(c => !st.sel.some(s => s.c === c))! })
 }
 function toggle(n: number) {
   if (!model || loading) return
   const i = st.sel.findIndex(s => s.n === n), name = model.data.nets[n]
   if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${pinCount(model, model.nets[n].pins.length)}.`); if (sch.open && !part) sch.revealNet(n) }
   notice = ''; search.value = ''; render(); draw()
+  if (i < 0) showPane('d')
 }
 /** Show a part in the panel. A new part starts with all its pins and without power and ground. */
 function showPart(p: PartM, focus = false) {
@@ -156,7 +190,7 @@ function openPart(p: PartM) {
   hideTip()
   if (part && p !== part) trail.push({ part, pin: pinSel, k: view.k, ox: view.ox, oy: view.oy, side: view.side })
   else if (!part) trail = []
-  go(p); showPart(p, true)
+  search.value = ''; showPane('d'); go(p); showPart(p, true)
   if (sch.open && sch.reveal(p.ref)) syncHash()
 }
 /** The board's ports, shown when nothing is chosen, each opening its connector with its pinout. */
@@ -197,7 +231,7 @@ function schPart(p: PartM) {
   const h = sch.ix?.parts.get(p.ref)
   return sheetLine(h, n => { openSch(true); const w = h!.find(x => x.page === n)!; sch.show(n, w.i); syncHash() }, p.ref)
 }
-function closePart() { part = pinSel = null; trail = []; notice = ''; search.value = ''; hideTip(); render(); draw() }
+function closePart() { part = pinSel = null; trail = []; notice = ''; search.value = ''; hideTip(); render(); draw() }   // the panel stays, with the board's overview
 function backPart() {
   const t = trail.pop(); if (!t) return closePart()
   showPart(t.part, true); pinSel = t.pin; render()
@@ -215,7 +249,7 @@ function go(o: PartM, d?: PadM) {
     const c = d ? t.pads[0] : null, [x, y] = c ? [c.x, c.y] : centre(t.part)
     b[0] = Math.min(b[0], x - m); b[1] = Math.min(b[1], y - m); b[2] = Math.max(b[2], x + m); b[3] = Math.max(b[3], y + m)
   }
-  wz.clear(); view.fit(b, 0.9, 0.6); if (in3d) d3!.focus(o)
+  wz.clear(); view.fit(b, 0.9, 0.6, covered()); if (in3d) d3!.focus(o)
   st.flash = { q: d ? [d.x - d.w / 2, d.y - d.h / 2, d.x + d.w / 2, d.y + d.h / 2] : q, t: performance.now() }; draw()
 }
 /** Narrow the star to a pin of the open part and follow its signal; choosing the same pin again undoes both. */
@@ -241,6 +275,8 @@ const actions: PanelActions = {
   allPins: () => { pinSel = null; render(); draw(); refocus('#stl') },
   allRows: () => { allRows = true; render(); refocus('#out .r.st:nth-of-type(13)') },
   hot: o => { if (st.star && st.star.hot !== o) { st.star.hot = o; draw() } },
+  noted: (ref, pin) => !!nui.on(pin == null ? { kind: 'part', part: ref } : { kind: 'pin', part: ref, pin }),
+  notePin: (o, d) => { const a = { kind: 'pin' as const, part: o.ref, pin: d.n }; nui.edit(nui.on(a)?.[0] ?? null, a, [0, 0]) },
   sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(h, k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
 }
 
@@ -277,6 +313,7 @@ function applyLink(l: LinkState, notes: string[] = [], replace = false) {
   notice = notes.join(' ')
   part = p ?? null
   trail = []
+  if (p || notice || st.sel.length) showPane('d')   // what the link points at is shown, not hidden behind a closed panel
   if (p) go(p, pinSel ?? undefined)
   if (l.side != null) setSide(l.side)
   if (l.view === '3d' && !in3d) use3d(true, true); else if (replace && !l.view && in3d) use3d(false, true)   // a board picked from the list keeps the view
@@ -311,6 +348,7 @@ async function open(id: string, l: LinkState = {}) {
     const why = `Could not load ${m.name} (${(e as Error).message}). Check your connection and try again.`
     if (meta && model) { pick.value = meta.id; notice = why; render() }   // keep the board that is on screen, under its own name
     else out.replaceChildren(el('p', 'm notice', why))
+    showPane('d')
     say(why); return
   }
   if (data === STALE) return
@@ -333,7 +371,7 @@ async function open(id: string, l: LinkState = {}) {
 
 // ---- the pin card (hover with a mouse; a tap on touch, with a button to follow the signal)
 /** Hide the tooltip or card. A note being written stays until it is saved or cancelled. */
-function hideTip() { if (nui.editing) return; tip.style.display = 'none'; tip.classList.remove('card', 'note') }
+function hideTip() { tip.style.display = 'none'; tip.classList.remove('card', 'note') }
 function showTip(p: [number, number], h: PadM | null, net: number, card: boolean) {
   if (!model) return
   const name = net < 0 ? 'not connected' : model.data.nets[net]
@@ -386,9 +424,9 @@ function placeTip(p: [number, number]) {
 }
 /** Right-click: a note on the pin under the pointer, on a note, or on the board at that spot. */
 cv.addEventListener('contextmenu', e => {
-  if (!model || loading || nui.editing) return
+  if (!model || loading) return
   e.preventDefault(); hideTip()
-  const p = pos(e as unknown as PointerEvent), nh = hitNote(st.notes, view, ...p), h = nh ? null : hitPad(model, view, ...p)
+  const p = pos(e as unknown as PointerEvent), nh = noteAt(...p), h = nh ? null : hitPad(model, view, ...p)
   if (nh) return nui.show(nh, p)
   if (h) { const a = { kind: 'pin' as const, part: h.part.ref, pin: h.n }, had = nui.on(a)?.[0]; return had ? nui.show(had, p) : nui.edit(null, a, p) }
   const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p)
@@ -407,8 +445,8 @@ cv.onpointermove = e => {
   if (!model || loading) return
   const p = pos(e), o = pt.get(e.pointerId)
   if (!o) {
-    if (tip.classList.contains('card') || nui.editing) return
-    const nh = hitNote(st.notes, view, ...p, 8)
+    if (tip.classList.contains('card')) return
+    const nh = noteAt(...p)
     if ((nh?.id ?? null) !== st.noteHot) { st.noteHot = nh?.id ?? null; draw() }
     if (nh) { if (st.hover) { st.hover = null; draw() } actions.hot(null); tip.replaceChildren(...nui.tipFor(nh)); placeTip(p); cv.style.cursor = 'pointer'; return }
     const { h, l } = under(p, false)
@@ -423,11 +461,11 @@ cv.onpointermove = e => {
   else { mv += Math.abs(p[0] - o[0]) + Math.abs(p[1] - o[1]); if (mv > 4) { view.ox += p[0] - o[0]; view.oy += p[1] - o[1]; hideTip(); draw() } }
 }
 cv.onpointerup = e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) { pt.delete(e.pointerId); return }   // right-click is the note menu, not a click
   if (pt.delete(e.pointerId) && mv <= 4 && !pt.size && model && !loading) {
     const p = pos(e), touch = e.pointerType === 'touch'
-    if (nui.editing) { pd = 0; return }
     if (nui.placing) { const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p); pd = 0; return }
-    const nh = hitNote(st.notes, view, ...p, 8)
+    const nh = noteAt(...p)
     if (nh && !(touch && hitPad(model, view, ...p, 12))) { hideTip(); nui.show(nh, p); pd = 0; return }   // on touch a pin wins: its card shows the note
     const { h, n, l } = under(p, touch)
     if (touch) {
@@ -471,7 +509,8 @@ addEventListener('keydown', e => {
   else if (e.key === '-' || e.key === '_') zoom(view.W / 2, view.H / 2, 1 / 1.4)
   else if (e.key === '/') { e.preventDefault(); search.focus() }
   else if (e.key === 'n') nui.togglePlace()
-  else if (e.key === 'Escape') { if (nui.placing) nui.togglePlace(false); else if (tip.classList.contains('card')) { hideTip(); actions.hot(null) } else if (part) backPart() }
+  else if (e.key === '[' || e.key === ']') nui.step(e.key === ']' ? 1 : -1)
+  else if (e.key === 'Escape') { if (nui.placing) nui.togglePlace(false); else if (tip.classList.contains('card')) { hideTip(); actions.hot(null) } else if (part) backPart(); else if (paneOpen()) hidePane() }
 })
 search.addEventListener('keydown', e => {
   const first = out.querySelector<HTMLButtonElement>('.r')
@@ -496,42 +535,51 @@ addEventListener('hashchange', () => {
 })
 
 // ---- header and buttons
-pick.onchange = () => { setMenu(false); open(pick.value) }
+pick.onchange = () => { closeMenus(); open(pick.value) }
 $('top').onclick = () => setSide(0); $('bot').onclick = () => setSide(1)
 $('zin').onclick = () => zoom(view.W / 2, view.H / 2, 1.4)
 $('zout').onclick = () => zoom(view.W / 2, view.H / 2, 1 / 1.4)
 $('zfit').onclick = fit
 clr.onclick = () => { st.sel = []; search.value = ''; notice = ''; render(); draw(); say('All signals cleared.') }
-search.oninput = () => { if (solo) { render(); return } if (loading) return; notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
+search.oninput = () => { if (search.value.trim()) showPane('d'); if (solo) { render(); return } if (loading) return; notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
 for (const i of ['oth', 'inn', 'pou', 'sil', 'lab']) $(i).onchange = readLayers
 $('not').onchange = () => { nui.shown = checked('not'); draw() }
 $('nadd').onclick = () => nui.togglePlace()
-/* The sidebar. On a computer the menu button folds it to an icon rail, remembered in this browser;
-   narrow screens start with the rail. On a phone it is a slim top bar, and the menu button drops down the rest. */
-const side = $('side'), sbtog = $('sbtog'), phone = matchMedia('(max-width: 760px)')
-const railed = () => document.body.classList.contains('rail'), menuOpen = () => side.classList.contains('open')
-function setRail(r: boolean, keep = true) {
-  document.body.classList.toggle('rail', r)
-  for (const j of side.querySelectorAll('.join')) j.classList.toggle('join-vertical', r && !phone.matches)   // stacked on the rail
-  if (!phone.matches) sbtog.setAttribute('aria-expanded', String(!r))
-  if (keep) try { localStorage.setItem('abv-sidebar', r ? 'rail' : 'open') } catch { /* private mode: not remembered */ }
+/* The top bar's menus (Layers, More) drop down below it; a click elsewhere or Escape closes them. On a phone the bar
+   keeps the board, the search and a menu button that drops down the rest. */
+const bar = $('bar'), menub = $('menub')
+function closeMenus(except?: Element) {
+  for (const m of bar.querySelectorAll('.menu.open')) if (m !== except) { m.classList.remove('open'); m.querySelector(':scope>button')!.setAttribute('aria-expanded', 'false') }
+  if (!except) { bar.classList.remove('open'); menub.setAttribute('aria-expanded', 'false') }
 }
-function setMenu(o: boolean) { side.classList.toggle('open', o); if (phone.matches) sbtog.setAttribute('aria-expanded', String(o)) }
-let kept: string | null = null
-try { kept = localStorage.getItem('abv-sidebar') } catch { /* private mode */ }
-setRail(kept ? kept === 'rail' : innerWidth < 1100, false); setMenu(false)
-phone.addEventListener('change', () => { setMenu(false); setRail(railed(), false) })
-sbtog.onclick = () => phone.matches ? setMenu(!menuOpen()) : setRail(!railed())
-$('bic').onclick = () => { setRail(false); pick.focus() }
-$('laybtn').onclick = () => { setRail(false); $('oth').focus() }
-addEventListener('pointerdown', e => { if (menuOpen() && !side.contains(e.target as Node)) setMenu(false) })   // a tap elsewhere closes the phone menu
-addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen()) { e.stopImmediatePropagation(); setMenu(false); sbtog.focus() } }, true)
+for (const m of bar.querySelectorAll('.menu')) {
+  const b = m.querySelector<HTMLButtonElement>(':scope>button')!
+  b.onclick = () => { const o = !m.classList.contains('open'); closeMenus(m); m.classList.toggle('open', o); b.setAttribute('aria-expanded', String(o)); if (o) m.querySelector<HTMLElement>('.mbody input,.mbody button,.mbody select')?.focus() }
+}
+menub.onclick = () => { const o = !bar.classList.contains('open'); closeMenus(); bar.classList.toggle('open', o); menub.setAttribute('aria-expanded', String(o)) }
+addEventListener('pointerdown', e => { if (!bar.contains(e.target as Node)) closeMenus() })
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return
+  const m = bar.querySelector('.menu.open') ?? (bar.classList.contains('open') ? bar : null)
+  if (m) { e.stopImmediatePropagation(); closeMenus(); (m === bar ? menub : m.querySelector<HTMLElement>(':scope>button'))?.focus() }
+}, true)
+for (const id of ['nadd', 'clr', 'about']) $(id).addEventListener('click', () => closeMenus())
+/* Themes: picked in More, remembered in this browser; "Match system" follows the system's light or dark setting. */
+const themeSel = $<HTMLSelectElement>('theme')
+for (const [id, name] of THEMES) themeSel.add(new Option(name, id))
+themeSel.value = chosen()
+function onTheme(old: Palette, now: Palette) {
+  for (const x of st.sel) x.c = recolour(x.c, old, now)
+  if (d3 && model) d3.useBoard(model)   // 3D repaints its board faces in the new colours
+  render(); draw()
+}
+themeSel.onchange = () => { applyTheme(themeSel.value as ThemeId, onTheme); say(`Theme: ${themeSel.selectedOptions[0].text}.`) }
+applyTheme(chosen(), onTheme, false); watchSystem(onTheme)
 $('copy').onclick = async () => {
-  const b = $('copy')
-  const t = b.querySelector('.tx')!
+  const t = $('copyt')
   try { await navigator.clipboard.writeText(location.href); t.textContent = 'Copied'; say('Link copied.') }
   catch { t.textContent = 'Copy from the address bar'; say('Could not copy; copy the link from the address bar.') }
-  setTimeout(() => { b.querySelector('.tx')!.textContent = 'Copy link' }, 1800)
+  setTimeout(() => { t.textContent = 'Copy link' }, 1800)
 }
 /** Open or close the schematic pane. On narrow screens it takes the board's place; Board and Schematic switch between them. */
 function openSch(on: boolean) {

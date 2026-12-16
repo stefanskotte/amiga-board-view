@@ -54,11 +54,14 @@ Bench notes (`web/src/notes.ts`, `notesui.ts`): an existing note opens to read (
 - A4000 pin nets were compared with scratje/a4000: 3408 the same. The other 516 are 513 `GROUND` / `GND` naming differences and 3 pins named `!ABOE1` there and `N$43099` here.
 - **Not checked:** nothing has been compared with a physical board.
 
-## Styling (since 16 December 2026)
-- The controls are a sidebar (`nav#side`). On a computer, ≡ folds it to an icon rail, remembered in localStorage as `abv-sidebar`; screens under 1100 px start with the rail. On a phone it is a top bar, and ≡ drops down the rest.
-- daisyUI 5 on Tailwind 4, compiled by `@tailwindcss/vite` and inlined; nothing is fetched at run time. Theme `abv` is in `web/src/app.css`. Preflight is left out.
+## Layout and themes (since 16 December 2026; design in `docs/superpowers/specs/2026-12-16-topbar-themes-design.md`)
+- Stefan's rule: nothing floats over the board. The controls are one slim bar (`header#bar`, 46 px; two rows on a phone, with search on its own row). Layers and More are menus that drop down below the bar and close on Escape or a click elsewhere. On a phone ☰ drops down everything that does not fit.
+- The panel (`aside#pane`) slides in over the right of the board (a bottom sheet on a phone) when there is something to show: a search, a chosen part or signal, a link, the Notes button or Details. × or Escape closes it. A part opened from anywhere is centred in the board area the panel leaves free (`Viewport.fit` takes an inset).
+- The panel has two tabs. Details: search results, or a part (header with ref and value, its note, its port, pins with where each goes, Connected parts grouped as chips, connectors and folded passives, then schematic sheets). Notes: the note being read or written, the overlays, and every note on the board, sortable by date or part.
+- Notes: a tag of constant size (✎ U152, a ring and ✎ 3 on a pin) in the theme's note colour; notes in other overlays are grey; tags that would overlap merge into a "+n" badge. Clicks use the drawn tags (`noteAt` in `render.ts`). `[` and `]` go to the previous and next note. Add note is under More, on `n`, right-click, or + Note in a part; a bar on the board says where to click.
+- Themes: auto (follows the system), dark, light, slate, contrast and greenboard, in `web/src/app.css`. Each sets daisyUI colours and the board's colours as `--b-*` variables; `theme.ts` reads them into `pal`, which `render.ts`, `schemui.ts` and `three3d.ts` draw with. Chosen in More, remembered as `abv-theme`; a script in the page head sets it before anything draws. Followed signals keep their place in the new theme's colours.
+- daisyUI 5 on Tailwind 4, compiled by `@tailwindcss/vite` and inlined; nothing is fetched at run time. Preflight is left out.
 - Cascade layers: the page's plain `button`/`select`/`input` styles live in `@layer base` in `web/index.html`, below daisyUI. All other page CSS is unlayered, so it beats daisyUI wherever both set the same property; a `display:none` there still hides a `.btn`. Pressed buttons set `--btn-bg`/`--btn-fg` through `aria-pressed`.
-- Rows (`.r`), links (`.lnk`), note close (`.nx`) and the canvas cards keep their own look.
 
 ## Known issues
 - A4000 CN300 pin 26 (resolved 16 December 2026): the `N$652` track ends 3.19 mm from the centre of this 2.54 mm-radius round pad, in the corner of its square but not on it. `convert.check()` treated every pad as a square; it now tests round pads as circles, and the A4000 has no mismatches.

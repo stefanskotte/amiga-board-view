@@ -9,11 +9,12 @@ export class Viewport {
   get sx() { return this.side ? -1 : 1 }
   toScreen(x: number, y: number): [number, number] { return [x * this.k * this.sx + this.ox, y * this.k + this.oy] }
   toBoard(X: number, Y: number): [number, number] { return [(X - this.ox) / this.k * this.sx, (Y - this.oy) / this.k] }
-  fit(q: Box, margin = 0.94, maxK = 1e9) {
-    const w = q[2] - q[0] || 1, h = q[3] - q[1] || 1
-    this.k = Math.min(this.W / w, this.H / h, maxK) * margin
-    this.ox = this.W / 2 - (q[0] + q[2]) / 2 * this.k * this.sx
-    this.oy = this.H / 2 - (q[1] + q[3]) / 2 * this.k
+  /** inset: screen pixels covered on the right and at the bottom (the open panel), which the box keeps clear of. */
+  fit(q: Box, margin = 0.94, maxK = 1e9, inset: [number, number] = [0, 0]) {
+    const w = q[2] - q[0] || 1, h = q[3] - q[1] || 1, W = Math.max(this.W - inset[0], this.W * 0.3), H = Math.max(this.H - inset[1], this.H * 0.3)
+    this.k = Math.min(W / w, H / h, maxK) * margin
+    this.ox = W / 2 - (q[0] + q[2]) / 2 * this.k * this.sx
+    this.oy = H / 2 - (q[1] + q[3]) / 2 * this.k
   }
   zoomAt(X: number, Y: number, f: number) {
     const n = Math.max(0.005, Math.min(MAX_ZOOM, this.k * f)); f = n / this.k

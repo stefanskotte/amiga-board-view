@@ -64,3 +64,18 @@ describe('wheel zoom', () => {
     const b = new WheelZoom(); b.add(10, 20, 1, 2, false, 600); expect(run(b)[0]).toBeCloseTo(Math.exp(-0.0016 * 600), 6)
   })
 })
+
+describe('fitting a box into the view', () => {
+  it('centres the box in the part of the view the panel leaves free', () => {
+    const v = new Viewport(); v.W = 1000; v.H = 600
+    v.fit([0, 0, 100, 100], 1, 1e9, [400, 0])
+    const [x, y] = v.toScreen(50, 50)
+    expect(x).toBeCloseTo(300); expect(y).toBeCloseTo(300)
+    expect(v.k).toBeCloseTo(6)
+  })
+  it('uses the whole view with no inset', () => {
+    const v = new Viewport(); v.W = 1000; v.H = 600
+    v.fit([0, 0, 100, 100], 1)
+    expect(v.toScreen(50, 50)[0]).toBeCloseTo(500)
+  })
+})

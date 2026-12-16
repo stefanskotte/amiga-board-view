@@ -1,12 +1,11 @@
 import type { Box, Model, PadM, PartM } from './model'
 import { centre, segments, weight, type Star } from './star'
-import { markerOffset } from './notes'
 import type { Placed } from './notesui'
 import type { Viewport } from './view'
+import { DARK, pal } from './theme'
 
-/** Highlight colours, in the order new signals take them. */
-export const COLOURS = ['#ffe14d', '#4dffb8', '#ff6fcf', '#62d0ff', '#ff9a3d', '#b69cff', '#a8f03c', '#ff6b6b']
-const COPPER = ['#b5633f', '#4470b8', '#7d6a3a', '#5d7a4a']
+/** Highlight colours, in the order new signals take them (the theme's own; these are the dark theme's). */
+export const COLOURS = DARK.sel
 
 export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean }
 export interface Selected { n: number; c: string }
@@ -14,7 +13,6 @@ export interface Selected { n: number; c: string }
 export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
 export interface DrawState { layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; notes: Placed[]; noteHot: string | null }
 
-const STAR = '#ffffff', HOT = '#f0b35a'
 function screenBox(v: Viewport, q: Box): Box {
   const a = v.toScreen(q[0], q[1]), b = v.toScreen(q[2], q[3])
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]
@@ -26,16 +24,16 @@ function drawStar(cx: CanvasRenderingContext2D, d: StarDraw, v: Viewport, dpr: n
   for (const [x1, y1, x2, y2, t] of segs) {
     const [ax, ay] = v.toScreen(x1, y1), [bx, by] = v.toScreen(x2, y2), hot = t.part === d.hot
     cx.setLineDash(!t.part.th && t.part.side !== v.side ? [7, 5] : [])
-    cx.strokeStyle = hot ? HOT : STAR; cx.globalAlpha = hot ? 1 : 0.55; cx.lineWidth = (d.s.pin ? 2 : weight(t.nets.length)) + (hot ? 1.5 : 0)
+    cx.strokeStyle = hot ? pal.hot : pal.star; cx.globalAlpha = hot ? 1 : 0.55; cx.lineWidth = (d.s.pin ? 2 : weight(t.nets.length)) + (hot ? 1.5 : 0)
     cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(bx, by); cx.stroke()
-    cx.setLineDash([]); cx.globalAlpha = 1; cx.fillStyle = hot ? HOT : STAR
+    cx.setLineDash([]); cx.globalAlpha = 1; cx.fillStyle = hot ? pal.hot : pal.star
     cx.beginPath(); cx.arc(bx, by, hot ? 5 : 3.5, 0, 7); cx.fill()
   }
-  if (d.hot) { const q = screenBox(v, d.hot.bb); cx.strokeStyle = HOT; cx.lineWidth = 2; cx.strokeRect(q[0] - 4, q[1] - 4, q[2] - q[0] + 8, q[3] - q[1] + 8) }
-  const q = screenBox(v, d.from.bb); cx.setLineDash([]); cx.strokeStyle = HOT; cx.lineWidth = 2.5; cx.globalAlpha = 1
+  if (d.hot) { const q = screenBox(v, d.hot.bb); cx.strokeStyle = pal.hot; cx.lineWidth = 2; cx.strokeRect(q[0] - 4, q[1] - 4, q[2] - q[0] + 8, q[3] - q[1] + 8) }
+  const q = screenBox(v, d.from.bb); cx.setLineDash([]); cx.strokeStyle = pal.hot; cx.lineWidth = 2.5; cx.globalAlpha = 1
   cx.strokeRect(q[0] - 4, q[1] - 4, q[2] - q[0] + 8, q[3] - q[1] + 8)
   const [ax, ay] = d.s.pin ? v.toScreen(d.s.pin.x, d.s.pin.y) : v.toScreen(...centre(d.from))
-  cx.fillStyle = HOT; cx.beginPath(); cx.arc(ax, ay, 5, 0, 7); cx.fill()
+  cx.fillStyle = pal.hot; cx.beginPath(); cx.arc(ax, ay, 5, 0, 7); cx.fill()
 }
 
 type ByWidth = Record<string, Path2D>
@@ -81,18 +79,18 @@ export function paths(m: Model): Paths {
 /** Draw the board. A port of the original viewer's paint(), with the same colours and alphas. */
 export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: DrawState, dpr: number): boolean {
   const P = paths(m), { W, H, k, side } = v, Ly = s.layers
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = '#14171c'; cx.fillRect(0, 0, W, H)
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = pal.bg; cx.fillRect(0, 0, W, H)
   cx.setTransform(dpr * k * v.sx, 0, 0, dpr * k, dpr * v.ox, dpr * v.oy); cx.lineCap = cx.lineJoin = 'round'
   const px = 1 / k, near = side, far = 1 - side, dim = s.sel.length ? 0.38 : 1
-  cx.strokeStyle = '#75829a'; cx.lineWidth = 1.5 * px; cx.stroke(P.edge)
+  cx.strokeStyle = pal.edge; cx.lineWidth = 1.5 * px; cx.stroke(P.edge)
   const tr = (o: ByWidth, c: string, al: number, mn = 0) => { cx.strokeStyle = c; cx.globalAlpha = al; for (const w in o) { cx.lineWidth = Math.max(+w, mn * px); cx.stroke(o[w]) } cx.globalAlpha = 1 }
-  const pour = (L: number, al: number) => { cx.fillStyle = COPPER[L]; cx.globalAlpha = al * dim; cx.fill(P.pour[L]); cx.globalAlpha = 1 }
-  if (Ly.other) { if (Ly.pour) pour(far, 0.12); tr(P.tracks[far], COPPER[far], 0.45 * dim, 0.5); cx.fillStyle = COPPER[far]; cx.globalAlpha = 0.5 * dim; cx.fill(P.pads[far]); cx.globalAlpha = 1 }
-  if (Ly.inner) { tr(P.tracks[2], COPPER[2], 0.7 * dim, 0.5); tr(P.tracks[3], COPPER[3], 0.7 * dim, 0.5) }
+  const pour = (L: number, al: number) => { cx.fillStyle = pal.copper[L]; cx.globalAlpha = al * dim; cx.fill(P.pour[L]); cx.globalAlpha = 1 }
+  if (Ly.other) { if (Ly.pour) pour(far, 0.12); tr(P.tracks[far], pal.copper[far], 0.45 * dim, 0.5); cx.fillStyle = pal.copper[far]; cx.globalAlpha = 0.5 * dim; cx.fill(P.pads[far]); cx.globalAlpha = 1 }
+  if (Ly.inner) { tr(P.tracks[2], pal.copper[2], 0.7 * dim, 0.5); tr(P.tracks[3], pal.copper[3], 0.7 * dim, 0.5) }
   if (Ly.pour) pour(near, 0.25)
-  tr(P.tracks[near], COPPER[near], 0.95 * dim, 0.5)
-  cx.globalAlpha = dim; cx.fillStyle = '#8b93a1'; cx.fill(P.via); cx.fillStyle = '#c9ced6'; cx.fill(P.pads[2]); cx.fillStyle = side ? '#9dbbec' : '#e6b08f'; cx.fill(P.pads[near]); cx.globalAlpha = 1
-  if (Ly.silk) { cx.strokeStyle = '#e9ecf1'; cx.lineWidth = px; if (Ly.other) { cx.globalAlpha = 0.15; cx.stroke(P.silk[far]) } cx.globalAlpha = 0.6; cx.stroke(P.silk[near]); cx.globalAlpha = 1 }
+  tr(P.tracks[near], pal.copper[near], 0.95 * dim, 0.5)
+  cx.globalAlpha = dim; cx.fillStyle = pal.via; cx.fill(P.via); cx.fillStyle = pal.padTh; cx.fill(P.pads[2]); cx.fillStyle = side ? pal.padBot : pal.padTop; cx.fill(P.pads[near]); cx.globalAlpha = 1
+  if (Ly.silk) { cx.strokeStyle = pal.silk; cx.lineWidth = px; if (Ly.other) { cx.globalAlpha = 0.15; cx.stroke(P.silk[far]) } cx.globalAlpha = 0.6; cx.stroke(P.silk[near]); cx.globalAlpha = 1 }
   for (const sel of s.sel) {
     const np = P.net[sel.n], n = m.nets[sel.n]
     for (const L of [far, 2, 3, near]) {
@@ -103,17 +101,17 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
     for (const q of n.vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 * px), 0, 7); cx.fill() }
     for (const d of n.pins) { cx.fill(P.pad.get(d)!); if (k * Math.min(d.w, d.h) < 5) { cx.beginPath(); cx.arc(d.x, d.y, 3 * px, 0, 7); cx.fill() } }
   }
-  if (s.hover) { cx.strokeStyle = '#fff'; cx.lineWidth = 2 * px; cx.stroke(P.pad.get(s.hover)!) }
+  if (s.hover) { cx.strokeStyle = pal.text; cx.lineWidth = 2 * px; cx.stroke(P.pad.get(s.hover)!) }
   let again = false
   if (s.flash) {
     const q = s.flash.q, e = 6 * px, age = performance.now() - s.flash.t
-    cx.strokeStyle = '#fff'; cx.lineWidth = 3 * px; cx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.cos(age / 220))
+    cx.strokeStyle = pal.text; cx.lineWidth = 3 * px; cx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.cos(age / 220))
     cx.strokeRect(q[0] - e, q[1] - e, q[2] - q[0] + 2 * e, q[3] - q[1] + 2 * e); cx.globalAlpha = 1
     if (age < 3500) again = true; else s.flash = null
   }
   if (s.star) drawStar(cx, s.star, v, dpr)
   if (Ly.labels) {
-    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 3; cx.strokeStyle = '#0b0d10'
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 3; cx.strokeStyle = pal.halo
     const taken: Box[] = []   // label boxes already drawn, in screen pixels: a label that would overlap one is skipped
     for (const o of P.bySize) {
       const q = o.bb, w = (q[2] - q[0]) * k, h = (q[3] - q[1]) * k
@@ -123,14 +121,14 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
       if (o.side === side || o.th) {
         const fs = Math.max(10, Math.min(15, Math.max(w, h) / 5)); cx.font = '600 ' + fs + 'px system-ui'
         const hw = cx.measureText(o.ref).width / 2 + 2, hh = fs / 2 + 1, r: Box = [x - hw, y - hh, x + hw, y + hh]
-        if (!taken.some(t => t[0] < r[2] && r[0] < t[2] && t[1] < r[3] && r[1] < t[3])) { taken.push(r); cx.fillStyle = '#fff'; cx.strokeText(o.ref, x, y); cx.fillText(o.ref, x, y) }
+        if (!taken.some(t => t[0] < r[2] && r[0] < t[2] && t[1] < r[3] && r[1] < t[3])) { taken.push(r); cx.fillStyle = pal.text; cx.strokeText(o.ref, x, y); cx.fillText(o.ref, x, y) }
       }
       for (const d of o.pads) {
         const z = Math.min(d.w, d.h) * k
         if (z < 13 || !(d.L === 2 || d.L === side)) continue
         const [a, b] = v.toScreen(d.x, d.y)
         if (a < 0 || b < 0 || a > W || b > H) continue
-        cx.font = Math.min(12, z * 0.6) + 'px system-ui'; cx.fillStyle = '#14171c'; cx.fillText(d.n, a, b)
+        cx.font = Math.min(12, z * 0.6) + 'px system-ui'; cx.fillStyle = pal.pin; cx.fillText(d.n, a, b)
       }
     }
   }
@@ -138,24 +136,48 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   return again
 }
 
-/** Bench notes on top of everything: a square for a note on the board, a dot for a pin or part note. Yellow: the overlay
- *  being edited; blue: other overlays. A note on the board shows its first line. */
+/** Where each note marker was drawn last, in screen pixels, for clicks: note, left, top, right, bottom. */
+export let noteBoxes: [Placed[0], number, number, number, number][] = []
+/** The note whose marker is under a screen point, if any. */
+export function noteAt(x: number, y: number, tol = 3) {
+  for (let i = noteBoxes.length - 1; i >= 0; i--) { const [n, l, t, r, b] = noteBoxes[i]; if (x >= l - tol && x <= r + tol && y >= t - tol && y <= b + tol) return n }
+  return null
+}
+/** Bench notes on top of everything, the same size at every zoom: a tag "✎ U400" at a part's corner, a ring round a pin
+ *  with a tag "✎ 12", a square with the first line for a note on the board. The theme's note colour marks the notes
+ *  being edited, a grey the other overlays; no signal uses either. Tags that would overlap merge into "+n". */
 function drawNotes(cx: CanvasRenderingContext2D, s: DrawState, v: Viewport, dpr: number) {
+  noteBoxes = []
   if (!s.notes.length) return
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.setLineDash([]); cx.globalAlpha = 1; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.font = '600 12px system-ui'
+  const drawn: [number, number, number, number, number][] = []   // tag boxes and how many notes each stands for
+  const tag = (X: number, Y: number, text: string, bg: string, hot: boolean, n: Placed[0]) => {
+    const w = cx.measureText(text).width + 10, h = 18, l = X, t = Y - h
+    const over = drawn.find(d => d[0] < l + w && l < d[2] && d[1] < t + h && t < d[3])
+    if (over) { over[4]++; noteBoxes.push([n, over[0], over[1], over[2], over[3]]); return }
+    drawn.push([l, t, l + w, t + h, 1]); noteBoxes.push([n, l, t, l + w, t + h])
+    cx.fillStyle = bg; cx.strokeStyle = hot ? pal.hot : pal.halo; cx.lineWidth = hot ? 2.5 : 1
+    cx.beginPath(); cx.roundRect(l, t, w, h, 4); cx.fill(); cx.stroke()
+    cx.fillStyle = pal.noteInk; cx.fillText(text, l + 5, t + h / 2 + 0.5)
+  }
   for (const [n, x, y, act] of s.notes) {
-    const [X0, Y0] = v.toScreen(x, y), [ox, oy] = markerOffset(n), X = X0 + ox, Y = Y0 + oy
-    if (X < -200 || Y < -20 || X > v.W + 20 || Y > v.H + 20) continue
-    const c = act ? '#ffd84d' : '#7fb2ff', hot = n.id === s.noteHot
-    cx.fillStyle = c; cx.strokeStyle = hot ? '#fff' : '#0b0d10'; cx.lineWidth = hot ? 2.5 : 1.5
-    cx.beginPath()
-    if (n.at.kind === 'board') cx.roundRect(X - 8, Y - 8, 16, 16, 3); else cx.arc(X, Y, 6, 0, 7)
-    cx.fill(); cx.stroke()
-    if (n.at.kind === 'board') {
-      cx.strokeStyle = '#0b0d10'; cx.lineWidth = 1.2; cx.beginPath(); for (const d of [-3, 0, 3]) { cx.moveTo(X - 4, Y + d); cx.lineTo(X + 4, Y + d) } cx.stroke()
-      const t = n.text.split('\n')[0], l = t.length > 32 ? t.slice(0, 31) + '…' : t
-      cx.lineWidth = 3; cx.strokeStyle = '#0b0d10'; cx.strokeText(l, X + 12, Y); cx.fillStyle = c; cx.fillText(l, X + 12, Y)
+    const [X, Y] = v.toScreen(x, y)
+    if (X < -200 || Y < -40 || X > v.W + 40 || Y > v.H + 40) continue
+    const bg = act ? pal.note : pal.noteOther, hot = n.id === s.noteHot
+    if (n.at.kind === 'pin') {
+      cx.strokeStyle = bg; cx.lineWidth = hot ? 3 : 2; cx.beginPath(); cx.arc(X, Y, 9, 0, 7); cx.stroke()
+      tag(X + 7, Y - 7, '✎ ' + n.at.pin, bg, hot, n)
+    } else if (n.at.kind === 'part') tag(X + 2, Y - 2, '✎ ' + n.at.part, bg, hot, n)
+    else {
+      const t0 = n.text.split('\n')[0], l = '✎ ' + (t0.length > 32 ? t0.slice(0, 31) + '…' : t0)
+      tag(X - 6, Y + 9, l, bg, hot, n)
     }
+  }
+  cx.font = '700 11px system-ui'
+  for (const [, t, r, , k] of drawn.map(d => [0, d[1], d[2], d[3], d[4]])) if (k > 1) {   // merged: a count badge
+    const txt = '+' + (k - 1), w = cx.measureText(txt).width + 8
+    cx.fillStyle = pal.hot; cx.beginPath(); cx.roundRect(r - 4, t - 8, w, 15, 7); cx.fill()
+    cx.fillStyle = pal.bg; cx.fillText(txt, r, t - 0.5)
   }
 }
 
@@ -165,17 +187,17 @@ export function paintLayer(cx: CanvasRenderingContext2D, m: Model, v: Viewport, 
   const P = paths(m), { W, H, k } = v
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H)
   cx.setTransform(k * v.sx, 0, 0, k, v.ox, v.oy); cx.lineCap = cx.lineJoin = 'round'
-  cx.fillStyle = 'rgba(40,52,40,0.35)'; cx.fill(P.edge); cx.strokeStyle = '#75829a'; cx.lineWidth = 2 / k; cx.stroke(P.edge)
-  cx.setTransform(1, 0, 0, 1, 0, 0); cx.font = `600 ${Math.round(W / 40)}px system-ui`; cx.textBaseline = 'top'; cx.lineWidth = W / 300; cx.strokeStyle = '#0b0d10'
-  cx.fillStyle = has ? '#e9ecf1' : '#f0b35a'; cx.strokeText(label, W / 60, W / 60); cx.fillText(label, W / 60, W / 60)
+  cx.fillStyle = pal.mask; cx.globalAlpha = 0.35; cx.fill(P.edge); cx.globalAlpha = 1; cx.strokeStyle = pal.edge; cx.lineWidth = 2 / k; cx.stroke(P.edge)
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.font = `600 ${Math.round(W / 40)}px system-ui`; cx.textBaseline = 'top'; cx.lineWidth = W / 300; cx.strokeStyle = pal.halo
+  cx.fillStyle = has ? pal.text : pal.noteOther; cx.strokeText(label, W / 60, W / 60); cx.fillText(label, W / 60, W / 60)
   if (!has) return   // nothing about this layer is in the data: its outline and its name only
   cx.setTransform(k * v.sx, 0, 0, k, v.ox, v.oy)
   const dim = sel.length ? 0.45 : 1
-  cx.fillStyle = COPPER[L]; cx.globalAlpha = 0.3 * dim; cx.fill(P.pour[L])
-  cx.strokeStyle = COPPER[L]; cx.globalAlpha = 0.95 * dim
+  cx.fillStyle = pal.copper[L]; cx.globalAlpha = 0.3 * dim; cx.fill(P.pour[L])
+  cx.strokeStyle = pal.copper[L]; cx.globalAlpha = 0.95 * dim
   for (const w in P.tracks[L]) { cx.lineWidth = Math.max(+w, 0.6 / k); cx.stroke(P.tracks[L][w]) }
-  cx.fillStyle = '#c9ced6'; cx.fill(P.pads[2]); cx.fill(P.via)
-  if (L < 2) { cx.fillStyle = L ? '#9dbbec' : '#e6b08f'; cx.fill(P.pads[L]) }
+  cx.fillStyle = pal.padTh; cx.fill(P.pads[2]); cx.fill(P.via)
+  if (L < 2) { cx.fillStyle = L ? pal.padBot : pal.padTop; cx.fill(P.pads[L]) }
   cx.globalAlpha = 1
   for (const s of sel) {
     const np = P.net[s.n]

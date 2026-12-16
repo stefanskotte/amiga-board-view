@@ -7,6 +7,8 @@ import type { Viewport } from './view'
 export interface NotesHost {
   model(): Model | null; view: Viewport; tip: HTMLElement
   draw(): void; render(): void; say(t: string): void; toast(t: string): void; go(o: PartM, d?: PadM): void; hideTip(): void
+  /** Open the panel on its Notes tab. */
+  showNotes(): void
 }
 /** A note marker to draw: note, board position, whether its overlay is the one being edited. */
 export type Placed = [Note, number, number, boolean]
@@ -24,6 +26,10 @@ export class NotesUI {
   shown = true
   private err = ''
   private orig = ''
+  /** Sort order of the notes list. */
+  private by: 'date' | 'ref' = 'date'
+  /** The note card (reading or writing a note), at the top of the Notes tab. */
+  readonly card = el('div', 'ncard')
   constructor(private h: NotesHost) {}
   /** What a pad is called on the open board. */
   private get word() { return this.h.model()?.pin ?? 'pin' }
@@ -48,7 +54,7 @@ export class NotesUI {
   edit(n: Note | null, at: Anchor, p: [number, number]) {
     if (!this.notes) return
     this.commit()   // a note being written is saved, never dropped, when another one is opened
-    const note = n ?? { id: newId(), at, text: '', t: Date.now() }, isNew = !n, tip = this.h.tip
+    const note = n ?? { id: newId(), at, text: '', t: Date.now() }, isNew = !n
     this.editing = note; this.orig = note.text; this.placing = false; this.syncPlace()
     if (!this.shown) { this.shown = true; const c = document.getElementById('not') as HTMLInputElement | null; if (c) c.checked = true }
     const ta = el('textarea', 'textarea'); ta.value = note.text; ta.rows = 5; ta.id = 'nte'; ta.setAttribute('aria-label', 'Note text')
@@ -77,15 +83,15 @@ export class NotesUI {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelAsk() }
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click() }
     }
-    tip.replaceChildren(this.head(note, cancelAsk), el('div', 'm', (o?.title ?? '') + (isNew ? '' : ' · last edited ' + day(note.t))), ta, row)
-    this.place(p); ta.focus(); this.h.draw()
+    this.card.replaceChildren(this.head(note, cancelAsk), el('div', 'm', (o?.title ?? '') + (isNew ? '' : ' · last edited ' + day(note.t))), ta, row)
+    this.h.showNotes(); this.h.render(); ta.focus(); this.h.draw()
   }
 
   /** An existing note, shown to read: an X closes it, Edit and Delete wait behind "…". */
   show(n: Note, p: [number, number]) {
     if (!this.notes) return
     this.commit()
-    const tip = this.h.tip, o = this.overlayOf(n)
+    const o = this.overlayOf(n)
     const more = el('button', 'nx', '…'), menu = el('div', 'nbtn')
     more.setAttribute('aria-label', 'More actions'); more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false')
     const ed = el('button', 'btn btn-sm', 'Edit'), del = el('button', 'btn btn-sm', 'Delete')
@@ -93,21 +99,17 @@ export class NotesUI {
     del.onclick = () => { this.notes!.remove(n.id); this.close(`Note on ${label(n, this.word)} deleted.`) }
     menu.append(ed, del); menu.hidden = true
     more.onclick = () => { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) ed.focus() }
-    tip.replaceChildren(this.head(n, () => this.close(''), more), el('div', 'ntext nfull', n.text), el('div', 'm', (o?.title ?? '') + ' · last edited ' + day(n.t)), menu)
-    tip.onkeydown = e => { if (e.key === 'Escape' && !this.editing) { e.preventDefault(); e.stopPropagation(); this.close('') } }
-    this.place(p); (tip.querySelector('[aria-label="Close note"]') as HTMLElement).focus(); this.h.draw()
+    this.card.replaceChildren(this.head(n, () => this.close(''), more), el('div', 'ntext nfull', n.text), el('div', 'm', (o?.title ?? '') + ' · last edited ' + day(n.t)), menu)
+    this.card.onkeydown = e => { if (e.key === 'Escape' && !this.editing) { e.preventDefault(); e.stopPropagation(); this.close('') } }
+    this.showing = n.id; this.h.showNotes(); this.h.render(); (this.card.querySelector('[aria-label="Close note"]') as HTMLElement | null)?.focus(); this.h.draw()
   }
   /** A note card's title with its X. */
   private head(n: Note, onX: () => void, ...extra: HTMLElement[]) {
     const x = el('button', 'nx', '×'); x.setAttribute('aria-label', 'Close note'); x.onclick = onX
     const h = el('div', 'nhead'); h.append(el('b', '', 'Note: ' + label(n, this.word)), ...extra, x); return h
   }
-  private place(p: [number, number]) {
-    const tip = this.h.tip, v = this.h.view
-    tip.classList.add('card', 'note'); tip.style.display = 'block'
-    tip.style.left = Math.max(6, Math.min(p[0] + 14, v.W - tip.offsetWidth - 6)) + 'px'
-    tip.style.top = Math.max(6, Math.min(p[1] + 14, v.H - tip.offsetHeight - 6)) + 'px'
-  }
+  /** The note shown in the card, if one is being read. */
+  showing: string | null = null
   /** The text in the open note box, kept so it can be saved if the box has to go. */
   private draft = ''
   /** Save the open note if its text changed (board switch, another note opened). */
@@ -115,12 +117,13 @@ export class NotesUI {
     const n = this.editing; if (!n || !this.notes) return
     const t = this.draft.trim()
     if (t && t !== this.orig.trim()) { this.notes.save({ ...n, text: t, t: Date.now() }); this.h.toast(`Note on ${label(n, this.word)} saved.`) }
-    this.editing = null; this.h.tip.classList.remove('note'); this.h.tip.replaceChildren(); this.h.hideTip()
+    this.editing = null; this.showing = null; this.card.replaceChildren()
   }
   close(msg: string) {
-    this.editing = null; this.h.tip.classList.remove('note')
-    this.h.tip.replaceChildren(); (document.getElementById('c') as HTMLElement | null)?.focus({ preventScroll: true })   // a hidden note box must not keep the keyboard
-    this.h.hideTip(); this.h.render(); this.h.draw(); if (msg) this.h.toast(msg) }
+    const had = this.card.contains(document.activeElement)
+    this.editing = null; this.showing = null; this.card.replaceChildren()
+    if (had) (document.getElementById('c') as HTMLElement | null)?.focus({ preventScroll: true })   // an emptied card must not keep the keyboard
+    this.h.render(); this.h.draw(); if (msg) this.h.toast(msg) }
 
   /** Bring an existing note into view and show it, or open it in the editor. */
   goTo(n: Note, mode: 'show' | 'edit' = 'show') {
@@ -131,8 +134,25 @@ export class NotesUI {
     const q = this.h.view.toScreen(p[0], p[1])
     mode === 'edit' ? this.edit(n, n.at, q) : this.show(n, q)
   }
-  togglePlace(on = !this.placing) { this.placing = on; this.syncPlace(); if (on) this.h.toast('Click where the note goes. Escape cancels.') }
-  private syncPlace() { const b = document.getElementById('nadd'); b?.setAttribute('aria-pressed', String(this.placing)); const c = document.getElementById('c'); if (c) c.style.cursor = this.placing ? 'copy' : '' }
+  togglePlace(on = !this.placing) { this.placing = on; this.syncPlace(); if (on) this.h.say('Click the board where the note goes. Escape cancels.') }
+  private syncPlace() {
+    document.getElementById('nadd')?.setAttribute('aria-pressed', String(this.placing))
+    const c = document.getElementById('c'); if (c) c.style.cursor = this.placing ? 'copy' : ''
+    const h = document.getElementById('placing'); if (h) h.hidden = !this.placing
+  }
+  /** Go to the next (1) or previous (-1) note on this board, in board order (parts and pins by reference). */
+  step(d: 1 | -1) {
+    const m = this.h.model(); if (!m || !this.notes) return
+    const key = (n: Note) => n.at.kind === 'board' ? '~' + n.id : n.at.part + (n.at.kind === 'pin' ? '.' + n.at.pin : '')
+    const list = this.notes.everything().map(([n]) => n).filter(n => where(n, m)).sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true }))
+    if (!list.length) { this.h.say('This board has no notes yet.'); return }
+    const i = list.findIndex(n => n.id === this.showing), n = list[(i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length)]
+    this.goTo(n)
+  }
+  /** How many notes this board has, in every overlay. */
+  count() { return this.notes?.everything().length ?? 0 }
+  /** The Notes tab: the note card, the overlays and every note. */
+  renderTab(box: HTMLElement) { box.replaceChildren(this.card, this.panel()) }
 
   /** A note's text for a hover tooltip. */
   tipFor(n: Note): Node[] {
@@ -147,10 +167,10 @@ export class NotesUI {
     const one = (a: Anchor, what: string) => {
       const hit = this.on(a), r = el('div', 'nrow')
       if (hit) {
-        const [n, o] = hit, b = el('button', 'lnk', 'Edit'); b.onclick = () => this.goTo(n, 'edit')
-        r.append(el('span', 'ntext', '✎ ' + what + ': ' + first(n.text, 120)), el('span', 'm', ' (' + o.title + ', ' + day(n.t) + ') '), b)
+        const [n, o] = hit, b = el('button', 'btn btn-xs', 'Edit'); b.onclick = () => this.edit(n, n.at, [0, 0])
+        r.classList.add('nbox'); r.append(el('div', 'ntext', '✎ ' + n.text), el('div', 'm', what + ' · ' + o.title + ' · ' + day(n.t) + ' '), b)
       } else {
-        const b = el('button', 'lnk', 'Add a note to ' + what); b.onclick = () => { const m = this.h.model()!, q = where({ id: '', at: a, text: '', t: 0 }, m)!; this.edit(null, a, this.h.view.toScreen(q[0], q[1])) }
+        const b = el('button', 'btn btn-xs', '+ Note on ' + what); b.onclick = () => this.edit(null, a, [0, 0])
         r.append(b)
       }
       box.append(r)
@@ -202,13 +222,13 @@ export class NotesUI {
       try {
         if (f.size > 2_000_000) throw new Error('This file is too large to be a notes file.')
         const r = N.import(await f.text())
-        this.h.render(); this.h.draw()
+        this.h.showNotes(); this.h.render(); this.h.draw()
         const parts = [`${r.added} new`, `${r.updated} updated`, `${r.kept} unchanged`]
         if (r.removed) parts.push(`${r.removed} deleted there`)
         if (r.conflicts) parts.push(`${r.conflicts} changed on both sides, both versions kept`)
         if (r.skipped) parts.push(`${r.skipped} unreadable skipped`)
         this.h.toast(`Imported "${r.overlay}": ${parts.join(', ')}.` + (N.saved ? '' : ' This browser could not keep them: export before closing.'))
-      } catch (e) { this.err = (e as Error).message; this.h.toast(this.err); this.h.render() }
+      } catch (e) { this.err = (e as Error).message; this.h.toast(this.err); this.h.showNotes(); this.h.render() }
     }
     const r3 = el('div', 'nbar'); r3.append(nw, ex, im, file)
     if (N.overlays().length > 1) {
@@ -223,16 +243,25 @@ export class NotesUI {
     box.append(r3)
     if (!N.saved) box.append(el('p', 'm notice', 'This browser is not keeping notes. Export them before you close the page.'))
     if (N.warning) box.append(el('p', 'm notice', N.warning))
-    if (N.overlays().length > 1) box.append(el('p', 'm', 'On the board: yellow marks this overlay, blue the others.'))
-    const list = [...act.notes].sort((a, b) => b.t - a.t), m = this.h.model()!
-    if (!list.length) box.append(el('p', 'm', 'No notes yet. Use the Note button on the board, right-click a spot or a pin or pad, or open a part to add one.'))
-    for (const n of list) {
-      const r = el('button', 'r nr'), l = el('span'), here = where(n, m)
-      l.append(label(n, this.word) + ' ', el('span', 'sd', day(n.t)))
+    if (N.overlays().length > 1) box.append(el('p', 'm', 'On the board, grey tags are notes in the other overlays.'))
+    const m = this.h.model()!, all = N.everything()
+    const key = (n: Note) => n.at.kind === 'board' ? '~' : n.at.part + (n.at.kind === 'pin' ? '.' + n.at.pin : '')
+    const list = [...all].sort(this.by === 'date' ? (a, b) => b[0].t - a[0].t : (a, b) => key(a[0]).localeCompare(key(b[0]), undefined, { numeric: true }))
+    const hd = el('h2', '', 'All notes (' + all.length + ')')
+    if (all.length > 1) {
+      const sb = el('button', 'btn btn-xs', this.by === 'date' ? 'Sort by part' : 'Sort by date')
+      sb.onclick = () => { this.by = this.by === 'date' ? 'ref' : 'date'; this.h.render() }; hd.append(sb)
+    }
+    box.append(hd)
+    if (!all.length) box.append(el('p', 'm', 'No notes yet. Choose ✎ Add note under More and click the board, right-click a pin, or use + Note on an open part.'))
+    for (const [n, o] of list) {
+      const r = el('button', 'r nr' + (n.id === this.showing ? ' cur' : '')), l = el('span'), here = where(n, m)
+      l.append('✎ ' + label(n, this.word) + ' ', el('span', 'sd', day(n.t) + (all.length > act.notes.length ? ' · ' + o.title : '')))
       r.append(l, el('span', '', here ? first(n.text) : first(n.text) + ' (not on this board)'))
       r.onclick = () => this.goTo(n); r.disabled = !here
       box.append(r)
     }
+    box.append(el('p', 'm', 'Keys: [ and ] go to the previous and next note.'))
     return box
   }
 }
