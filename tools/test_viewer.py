@@ -501,8 +501,8 @@ with sync_playwright() as p:
         check('A500+ against the A500 Rev 6 schematic: a banner says so', 'Rev 6' in g.inner_text('#spban') and 'possible' in g.inner_text('#spban'))
         check('...and no highlight is shown as a match', all(not m['exact'] for m in g.evaluate(SCH)['marks']))
         # a schematic without a board
-        g.select_option('#b', 'sch:A600_R2'); st_ = wait_drawn(g)
-        check('a schematic on its own opens from the board list', st_['set'] == 'A600_R2' and 'schematic=A600_R2' in g.evaluate('location.hash'))
+        g.select_option('#b', 'sch:A600_R1.5'); st_ = wait_drawn(g)   # a set no board links (the A600 Rev 2A board links A600_R2)
+        check('a schematic on its own opens from the board list', st_['set'] == 'A600_R1.5' and 'schematic=A600_R1.5' in g.evaluate('location.hash'))
         g.fill('#s', 'Gayle'); g.wait_for_timeout(200)
         check('...and its text can be searched', g.locator('#out .r').count() >= 1)
         g.click('#out .r >> nth=0'); g.wait_for_timeout(300)
