@@ -72,6 +72,8 @@ def estimate(ref, fp, pads, w, l):
             return ('ic', 1.75 if p >= 1.2 else 1.2)
         if pre in ('Y', 'X', 'XTAL'): return ('xtal', 1.5)
         return ('other', 2.0)
+    ys = {round(p[1], 1) for p in pads}; xs = {round(p[0], 1) for p in pads}
+    if n >= 20 and (len(ys) == 1 or len(xs) == 1 or max(w, l) >= 5 * min(w, l)): return ('socket', 9.0)   # a long thin row of pins: a module socket
     if pre in ('U', 'IC'): return ('ic', 4.5)
     if pre in ('R',) and n == 2: return ('axial', 2.5)
     if pre in ('D',) and n == 2: return ('axial', 2.0)

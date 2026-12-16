@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
+import { arcControl, boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
 import { fixture } from './fixture'
 import { Viewport } from './view'
 
@@ -50,14 +50,25 @@ describe('face textures', () => {
 
 describe('layer stack-up', () => {
   it('lists the copper layers top to bottom, inner ones only when the board has copper on them', () => {
-    expect(copperLayers(fixture)).toEqual([0, 1])
-    expect(copperLayers({ ...fixture, tracks: [[1, [], [], [10, 10, 20, 20, 5], []]] })).toEqual([0, 2, 1])
-    expect(copperLayers({ ...fixture, polys: [[3, 0, [0, 0, 1, 0, 1, 1]]] })).toEqual([0, 3, 1])
+    expect(copperLayers(fixture)).toEqual([[0, true], [1, true]])
+    // a four-layer board whose data has only one inner layer: the other is shown, marked as missing, never left out
+    expect(copperLayers({ ...fixture, tracks: [[1, [], [], [10, 10, 20, 20, 5], []]] })).toEqual([[0, true], [2, true], [3, false], [1, true]])
+    expect(copperLayers({ ...fixture, polys: [[3, 0, [0, 0, 1, 0, 1, 1]]] })).toEqual([[0, true], [2, false], [3, true], [1, true]])
   })
   it('spreads the sheets evenly about the middle, top first (up is negative)', () => {
     expect(stackZ(2, 0, 160)).toEqual([-80, 80])
     const z = stackZ(4, 1, 160)
     expect(z[0]).toBeLessThan(z[1]); expect(z[3] - z[2]).toBeCloseTo(z[1] - z[0]); expect(z[0] + z[3]).toBeCloseTo(0)
     expect(z[1] - z[0]).toBeGreaterThan(1000)
+  })
+})
+
+describe('star arcs', () => {
+  it('bow out from the face both parts are on: up from the top, down from the bottom', () => {
+    expect(arcControl(0, 0, -100, 1000, 0, -100, 0, 0)[2]).toBeLessThan(-100)
+    expect(arcControl(0, 0, 100, 1000, 0, 100, 1, 1)[2]).toBeGreaterThan(100)
+  })
+  it('between the two faces go straight through the board', () => {
+    expect(arcControl(0, 0, -100, 1000, 0, 100, 0, 1)).toEqual([500, 0, 0])
   })
 })

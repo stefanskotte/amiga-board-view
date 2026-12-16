@@ -38,14 +38,25 @@ export function faceUV(v: Viewport, x: number, y: number): [number, number] {
   return [X / v.W, 1 - Y / v.H]
 }
 
-/** The board's copper layers from top to bottom: top, inner 1 and inner 2 when they carry tracks or copper areas, bottom. */
-export function copperLayers(d: BoardData): number[] {
+/** The copper layers from top to bottom, each with whether the data has copper on it. A board with copper on one inner
+ *  layer has two (Amiga boards are two- or four-layer): the other is listed as missing rather than left out. */
+export function copperLayers(d: BoardData): [number, boolean][] {
   const has = (L: number) => d.tracks.some(t => (t[1 + L] as number[]).length > 0) || d.polys.some(p => p[0] === L)
-  return [0, ...[2, 3].filter(has), 1]
+  const inner: [number, boolean][] = has(2) || has(3) ? [[2, has(2)], [3, has(3)]] : []
+  return [[0, true], ...inner, [1, true]]
 }
 /** Heights (board units, up negative) of n copper sheets pulled apart by `spread` (0..1): together they are the board's
  *  thickness T; fully apart the sheets are 15 mm from each other. */
 export function stackZ(n: number, spread: number, T: number): number[] {
   const d = T / (n - 1) + spread * 1500
   return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * d)
+}
+
+/** The middle point of a star arc from a (on face fa: 0 top, 1 bottom; z up negative) to b. On one face the arc bows out
+ *  from that face; between the faces it goes straight through the board. */
+export function arcControl(ax: number, ay: number, az: number, bx: number, by: number, bz: number, fa: 0 | 1, fb: 0 | 1): [number, number, number] {
+  const mx = (ax + bx) / 2, my = (ay + by) / 2
+  if (fa !== fb) return [mx, my, (az + bz) / 2]
+  const lift = 0.3 * Math.hypot(bx - ax, by - ay) + 300
+  return fa ? [mx, my, Math.max(az, bz) + lift] : [mx, my, Math.min(az, bz) - lift]
 }

@@ -47,7 +47,7 @@ const sch = new SchUI({
 const nui = new NotesUI({ model: () => model, view, tip, draw: () => draw(), render: () => { render() }, say, toast, go: (o, d) => go(o, d), hideTip: () => hideTip() })
 
 // ---- the 3D view: made the first time it is opened; it shares st, part and the side with 2D
-let d3: View3D | null = null, in3d = false, lib3: Promise<typeof import('./three3d')> | null = null
+let d3: View3D | null = null, in3d = false, want3d = false, lib3: Promise<typeof import('./three3d')> | null = null
 /** three.js comes with the 3D view in 3d.js: inside the offline file, fetched on the site the first time 3D is opened. */
 function load3d() {
   lib3 ??= globalThis.ABV3D ? Promise.resolve(globalThis.ABV3D) : new Promise((ok, no) => {
@@ -58,24 +58,28 @@ function load3d() {
   lib3.catch(() => { lib3 = null })   // try again next time
   return lib3
 }
+/** The last choice wins: switching back to 2D while 3d.js is still loading stays in 2D. */
 async function use3d(on: boolean, quiet = false) {
+  want3d = on
   if (on && !d3) {
     $('v3d').setAttribute('aria-busy', 'true'); say('Loading the 3D view…')
     let L: typeof import('./three3d')
     try { L = await load3d() } catch (e) { toast(`Could not load the 3D view (${(e as Error).message}). Check your connection and try again.`); return }
     finally { $('v3d').removeAttribute('aria-busy') }
     if (!d3) d3 = make3d(L)
+    if (!want3d) return
   }
   set3d(on, quiet)
 }
 function make3d(L: typeof import('./three3d')) {
   return new L.View3D({
     state: () => st, part: () => part, say,
+    lost: () => { toast('The 3D view ran out of graphics memory and was closed. The 2D view works as before.'); want3d = false; set3d(false, true) },
     pad: (h, p, touch) => { if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
     openPart: o => openPart(o),
     hover: (h, p) => {
       if (!h) { if (!tip.classList.contains('card')) hideTip(); return }
-      if ('pads' in h) { tip.classList.remove('card', 'note'); tip.replaceChildren(el('b', '', h.ref), ` ${h.val || 'value unknown'} · ${h.pads.length} pins · ${h.th ? 'through-hole' : h.side ? 'bottom' : 'top'}`); placeTip(p) }
+      if ('pads' in h) { tip.classList.remove('card', 'note'); tip.replaceChildren(el('b', '', h.ref), ` ${h.val || 'value unknown'} · ${h.pads.length} pins · ${h.th ? 'through-hole' : h.side ? 'bottom' : 'top'}${h.body ? ` · about ${(h.body[6] / 100).toFixed(1)} mm tall (estimated)` : ''}`); placeTip(p) }
       else showTip(p, h, h.net, false)
     },
   }, $<HTMLCanvasElement>('c3'))
@@ -83,8 +87,9 @@ function make3d(L: typeof import('./three3d')) {
 function set3d(on: boolean, quiet: boolean) {
   if (on && !d3!.ok) { if (!quiet) toast('The 3D view needs WebGL, which this browser has turned off or does not offer. The 2D view works as before.'); on = false }
   in3d = on; document.body.classList.toggle('d3', on); hideTip()
+  for (const i of ['oth', 'inn', 'not', 'nadd']) { const x = $<HTMLInputElement>(i); x.disabled = on; x.closest('label')?.classList.toggle('off', on) }   // 2D only
   $('v2d').setAttribute('aria-pressed', String(!on)); $('v3d').setAttribute('aria-pressed', String(on))
-  if (on && model) { d3!.setOpen(true); d3!.useBoard(model); d3!.setSide(view.side, true); if (part) d3!.focus(part); say('3D view. Drag to turn, scroll or pinch to zoom. Click a part or a pin.') }
+  if (on && model) { d3!.setOpen(true); d3!.useBoard(model); d3!.setSide(view.side, true); if (part) d3!.focus(part); if (!d3!.ring) toast('This board\'s outline does not close in the data, so 3D shows its bounding box instead.'); say('3D view. Drag to turn, scroll or pinch to zoom. Click a part or a pin.') }
   else { d3?.setOpen(false); if (!quiet) say('2D view.') }
   syncHash(); draw()
 }
@@ -419,9 +424,12 @@ addEventListener('keydown', e => {
   if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open) return
   if (e.key === 'Escape' && $('stip').classList.contains('card')) { $('stip').style.display = 'none'; $('stip').classList.remove('card'); return }
   if ((e.target as HTMLElement).closest('#sp') || solo) { if (e.key === '/') { e.preventDefault(); search.focus() } else if (e.key === '0') sch.fit(); else if (e.key === '+' || e.key === '=') sch.zoomAt(sch.W / 2, sch.H / 2, 1.4); else if (e.key === '-') sch.zoomAt(sch.W / 2, sch.H / 2, 1 / 1.4); return }
-  if (in3d && (e.target as HTMLElement).closest('#v') !== null || in3d && e.target === document.body) {
+  if (in3d) {   // the 3D view has its own keys; the 2D ones that would act on the hidden flat view do nothing
     if (e.key === 'r') return d3!.rotate()
     if (e.key === 'l') return d3!.layFlat()
+    if (e.key === '+' || e.key === '=') return d3!.dolly(1 / 1.4)
+    if (e.key === '-' || e.key === '_') return d3!.dolly(1.4)
+    if (e.key === 'n') return
   }
   if (e.key === 'f') setSide(view.side ? 0 : 1)
   else if (e.key === '0') fit()

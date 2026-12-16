@@ -34,6 +34,10 @@ def test_anonymous_packages_by_reference_and_pads():
     assert estimate('U400', 'PACKAGE_0001', rows(28, 2.54, 15.24, True), 14, 36) == ('ic', 4.5)
     assert estimate('Q5', 'PACKAGE_0009', [(0, 0, False), (1.9, 0, False), (0.95, 2.2, False)], 1.3, 2.9) == ('ic', 1.1)
     assert estimate('TP1', 'PACKAGE_0099', [(0, 0, True)], 1, 1)[1] == 0
+    # a long single row of pins (A4000 U850-U853: memory module sockets) is a socket, not a 14 x 115 mm chip
+    assert estimate('U850', 'PACKAGE_0060', [(i * 1.27, 0, True) for i in range(72)], 8, 108) == ('socket', 9.0)
+    # ...also with its pins in two staggered rows: a long thin through-hole 'chip' is a socket
+    assert estimate('U851', 'PACKAGE_0060', [(i * 1.27, (i % 2) * 2.54, True) for i in range(75)], 14, 115) == ('socket', 9.0)
     assert estimate('ZZ9', 'PACKAGE_0123', [(0, 0, False), (3, 0, False), (6, 0, False), (9, 0, False)], 3, 9) == ('other', 2.0)
 
 BJ = os.path.join(ROOT, 'build', 'boards.json')

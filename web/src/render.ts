@@ -161,11 +161,15 @@ function drawNotes(cx: CanvasRenderingContext2D, s: DrawState, v: Viewport, dpr:
 
 /** One copper layer on its own, for the 3D stack-up: a see-through sheet with that layer's copper areas, tracks and pads,
  *  the through-hole pads and vias that pass through it, and the chosen signals in their colours. */
-export function paintLayer(cx: CanvasRenderingContext2D, m: Model, v: Viewport, L: number, sel: Selected[]) {
+export function paintLayer(cx: CanvasRenderingContext2D, m: Model, v: Viewport, L: number, sel: Selected[], label: string, has = true) {
   const P = paths(m), { W, H, k } = v
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H)
   cx.setTransform(k * v.sx, 0, 0, k, v.ox, v.oy); cx.lineCap = cx.lineJoin = 'round'
   cx.fillStyle = 'rgba(40,52,40,0.35)'; cx.fill(P.edge); cx.strokeStyle = '#75829a'; cx.lineWidth = 2 / k; cx.stroke(P.edge)
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.font = `600 ${Math.round(W / 40)}px system-ui`; cx.textBaseline = 'top'; cx.lineWidth = W / 300; cx.strokeStyle = '#0b0d10'
+  cx.fillStyle = has ? '#e9ecf1' : '#f0b35a'; cx.strokeText(label, W / 60, W / 60); cx.fillText(label, W / 60, W / 60)
+  if (!has) return   // nothing about this layer is in the data: its outline and its name only
+  cx.setTransform(k * v.sx, 0, 0, k, v.ox, v.oy)
   const dim = sel.length ? 0.45 : 1
   cx.fillStyle = COPPER[L]; cx.globalAlpha = 0.3 * dim; cx.fill(P.pour[L])
   cx.strokeStyle = COPPER[L]; cx.globalAlpha = 0.95 * dim
