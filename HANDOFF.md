@@ -9,7 +9,9 @@ Chris's farewell notice says the raw board data was never meant to be public and
 - Site: https://amiga-board-view.vercel.app (Vercel team "Stefan Skotte's projects", project `amiga-board-view`).
 - Repo: https://github.com/stefanskotte/amiga-board-view (public, GPL-3.0-or-later code).
 - Deploys: GitHub Actions (`.github/workflows/ci.yml`) fetches the pinned sources, converts, builds and runs every check. Pushes to `main` go to production; pull requests from this repo get a preview link as a comment. Fork pull requests are checked but not deployed. Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
-- Milestone 1 (foundation) done on 15 December 2026. Next: milestone 2, the new viewer at parity (see `docs/superpowers/specs/2026-12-15-amiga-board-explorer-design.md`, section 10).
+- Milestone 1 (foundation) done on 15 December 2026.
+- Milestone 2 (the new viewer at parity, plus the UX review's fixes) done on 16 December 2026; pinch-zoom checked by hand on a real device.
+- Next: milestone 3, the star view. The order in the spec's section 10 stays (Stefan, 16 December 2026): star view, then schematics side by side, then the 3D view (milestone 5, which is required, with the FlexBV stack-up idea in the backlog).
 
 ## State
 Working: the site (`dist/index.html`, which loads `dist/data/<id>.json` per board) and the offline file `dist/Amiga-Board-View.html` (every board embedded), with three boards. The viewer is a Vite + TypeScript app in `web/src/`: pure logic (`model`, `view`, `hit`, `search`, `url`, `data`) with unit tests, plus `render`, `panel` and `main`. Each board is described by `boards/<id>/board.yaml`.
