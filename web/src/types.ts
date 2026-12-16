@@ -14,6 +14,8 @@ export interface BoardData {
   vias: Via[]
   polys: Poly[]
   parts: Part[]
+  /** Power and ground nets, named by hand in board.yaml. Missing in older files. */
+  power?: number[]
   outline: number[][]
 }
 

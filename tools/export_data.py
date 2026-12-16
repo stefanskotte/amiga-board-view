@@ -14,8 +14,11 @@ def export(root, out):
     for m in load_boards(root):
         b = B[m['id']]
         f = os.path.join(out, m['id'] + '.json')
+        missing = [n for n in m.get('power_nets', []) if n not in b['nets']]
+        if missing: raise ValueError(f"{m['id']}: power_nets {', '.join(missing)} not on the board")
+        power = [b['nets'].index(n) for n in m.get('power_nets', [])]   # named by hand in board.yaml; the star view leaves them out by default
         with open(f, 'w', encoding='utf8') as h:
-            json.dump({'format': 1, 'id': m['id'], **{k: v for k, v in b.items() if k not in META}}, h, separators=(',', ':'), ensure_ascii=False)
+            json.dump({'format': 1, 'id': m['id'], 'power': power, **{k: v for k, v in b.items() if k not in META}}, h, separators=(',', ':'), ensure_ascii=False)
         src = next(s for s in m['sources'] if s['name'] == m['layout']['source'])
         index.append(dict(id=m['id'], name=m['name'], kind=m['kind'], credit=m['credit'], licence=m['licence'],
                           licence_url=licence_url(m['licence']), source_url=src['url'],

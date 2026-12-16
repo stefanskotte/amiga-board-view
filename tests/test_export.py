@@ -33,6 +33,7 @@ def test_board_file_matches_boards_json(out):
     for b in json.load(open(BJ, encoding='utf8')):
         f = json.load(open(d / (b['id'] + '.json'), encoding='utf8'))
         assert f.pop('format') == 1 and f.pop('id') == b['id']
+        f.pop('power')
         assert f == {k: v for k, v in b.items() if k not in ('id', 'name', 'kind', 'src', 'lic')}
         assert next(x for x in idx if x['id'] == b['id'])['bytes'] == os.path.getsize(d / (b['id'] + '.json'))
 
@@ -45,3 +46,24 @@ def test_board_files_under_3mb_gzipped(out):
 def test_unknown_licence_fails():
     with pytest.raises(KeyError, match='Mystery 1.0'):
         licence_url('Mystery 1.0')
+
+POWER = {'a4000': ['GND', '+5V', '+12V', '-5V', '-12V', '+5V_USER', '+12V_USER', '-12V_USER'],
+         'a500p': ['GND', 'VCC', 'GNDA', '+12V', '-12V', 'VDDA'],
+         'a2000': ['GND', '+5V', '+12V', '-5V', '-12V', 'GND_AUDIO', '+5V_USER', '+12V_USER', '-12V_USER']}
+
+@need_build
+def test_power_nets_exported(out):
+    d, _ = out
+    for bid, names in POWER.items():
+        f = json.load(open(d / (bid + '.json'), encoding='utf8'))
+        assert [f['nets'][i] for i in f['power']] == names, bid
+
+@need_build
+def test_unknown_power_net_fails(tmp_path, monkeypatch):
+    import export_data, manifest
+    real = manifest.load_boards
+    def fake(root):
+        bs = real(root); bs[0]['power_nets'] = ['GND', 'NO_SUCH_NET']; return bs
+    monkeypatch.setattr(export_data, 'load_boards', fake)
+    with pytest.raises(ValueError, match='a4000.*NO_SUCH_NET'):
+        export_data.export(ROOT, str(tmp_path))

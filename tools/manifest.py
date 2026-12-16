@@ -7,7 +7,7 @@ class ManifestError(Exception):
 
 REQUIRED = {'id': str, 'order': int, 'name': str, 'kind': str, 'credit': str, 'licence': str,
             'visibility': str, 'layout': dict, 'sources': list, 'known_track_mismatches': int}
-OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str}
+OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list}
 SOURCE = ('name', 'url', 'commit', 'licence')
 LAYOUT = ('source', 'path', 'reader')
 FIX_ROLES = ('pads', 'values', 'crosscheck')
@@ -20,7 +20,7 @@ def _check(rel, folder, b):
         if k not in b: fail(f'missing field "{k}"')
         if not isinstance(b[k], t) or (t is int and isinstance(b[k], bool)): fail(f'field "{k}" must be {t.__name__}')
     for k, t in OPTIONAL.items():
-        if k in b and not isinstance(b[k], t): fail(f'field "{k}" must be {t.__name__}')
+        if k in b and not isinstance(b[k], t): fail(f'field "{k}" must be ' + ('a list of text' if k == 'power_nets' else t.__name__))
     unknown = set(b) - set(REQUIRED) - set(OPTIONAL)
     if unknown: fail(f'unknown field(s) {", ".join(sorted(unknown))}')
     if b['id'] != folder: fail(f'field "id" is "{b["id"]}" but the folder is "{folder}"')
@@ -36,6 +36,7 @@ def _check(rel, folder, b):
     for k in LAYOUT:
         if not b['layout'].get(k): fail(f'field "layout" is missing "{k}"')
         if not isinstance(b['layout'][k], str): fail(f'field "layout" entry "{k}" must be text')
+    if not all(isinstance(n, str) for n in b.get('power_nets', [])): fail('field "power_nets" must be a list of text')
     for role in b.get('fixes', {}):
         if role not in FIX_ROLES: fail(f'field "fixes" has unknown entry "{role}" (allowed: {", ".join(FIX_ROLES)})')
     if b['layout']['source'] not in {s['name'] for s in b['sources']}:

@@ -12,4 +12,5 @@ sources:
     commit: 6942ca4427a91b5769a3da3eabb28740eff7665f
     licence: CC0
 schematic_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+power_nets: ['GND', '+5V', '+12V', '-5V', '-12V', 'GND_AUDIO', '+5V_USER', '+12V_USER', '-12V_USER']   # left out of the star view by default; named by hand
 known_track_mismatches: 0

@@ -96,3 +96,11 @@ def test_layout_file_must_exist(tmp_path):
     assert 'boards/x/board.yaml' in str(e.value) and 'x.kicad_pcb' in str(e.value)
     (tmp_path / 'src').mkdir(); (tmp_path / 'src' / 'x.kicad_pcb').write_text('')
     assert layout_file(b, str(tmp_path)) == str(tmp_path / 'src' / 'x.kicad_pcb')
+
+def test_power_nets_must_be_list_of_text(tmp_path):
+    write(tmp_path, 'x', board(power_nets='GND'))
+    with pytest.raises(ManifestError, match='"power_nets" must be a list of text'):
+        load_boards(str(tmp_path))
+    write(tmp_path, 'y', board(id='y', order=2, power_nets=['GND', 5]))
+    with pytest.raises(ManifestError, match='"power_nets" must be a list of text'):
+        load_boards(str(tmp_path))
