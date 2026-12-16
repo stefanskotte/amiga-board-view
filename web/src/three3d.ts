@@ -1,0 +1,332 @@
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { area, boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
+import { hitPad } from './hit'
+import type { Model, PadM, PartM } from './model'
+import { paint, paintLayer, type DrawState } from './render'
+import { centre } from './star'
+import { Viewport } from './view'
+
+/** What the 3D view needs from the app. It shares the 2D view's state: the same signals, open part and star. */
+export interface Host3D {
+  state(): DrawState
+  part(): PartM | null
+  /** A click or tap on a pad, with the screen point for a card. */
+  pad(h: PadM, p: [number, number], touch: boolean): void
+  /** A click or tap on a part's body. */
+  openPart(o: PartM): void
+  /** The pointer is over a pad, a part or nothing (null): show or hide the tooltip. */
+  hover(h: PadM | PartM | null, p: [number, number]): void
+  say(t: string): void
+}
+
+const ACC = 0xf0b35a
+/** Body colours by class, roughly what the parts look like. */
+const CLS: Record<string, number> = {
+  ic: 0x2a2d33, socket: 0x3b3f46, chip: 0x4a3c30, axial: 0xc8b38a, radial: 0x2f5fa6, film: 0xb5473a,
+  conn: 0xd8d2c4, xtal: 0xb9bdc5, to92: 0x25272b, sip: 0xd9cfae, other: 0x7a8592,
+}
+const MM = 100   // board units (0.01 mm) per millimetre
+
+type Tween = { from: number; to: number; t0: number; set(v: number): void }
+
+export class View3D {
+  readonly ok: boolean
+  open = false
+  /** The side facing up: 0 top, 1 bottom (the board turned over, as in 2D). */
+  side: 0 | 1 = 0
+  /** Quarter turns about the vertical axis. */
+  turn = 0
+  showParts = true
+  /** How far the layers are pulled apart, 0..1 (Task 4). */
+  spread = 0
+  frames = 0
+  ring = false
+  private r!: THREE.WebGLRenderer
+  private scene = new THREE.Scene()
+  private cam = new THREE.PerspectiveCamera(40, 1, 1, 20000)
+  private ctl!: OrbitControls
+  private gTurn = new THREE.Group(); private gFlip = new THREE.Group(); private bg = new THREE.Group()
+  private model: Model | null = null
+  private T = 160   // thickness, board units
+  private faces: THREE.Mesh[] = []; private tex: { c: HTMLCanvasElement; v: Viewport; t: THREE.CanvasTexture }[] = []
+  private boxes: THREE.InstancedMesh | null = null; private boxParts: PartM[] = []
+  private arcs = new THREE.Group()
+  private slab: THREE.Mesh | null = null
+  /** The stack-up: one see-through sheet per copper layer, made the first time the layers are pulled apart. */
+  private sheets: { L: number; m: THREE.Mesh; c: HTMLCanvasElement; t: THREE.CanvasTexture }[] | null = null
+  private sheetsPainted = ''; private posts = new THREE.Group()
+  private painted = ''; private raf = 0; private tweens: Tween[] = []
+  private size = 0   // the board's longest side, mm
+  W = 0; H = 0
+
+  constructor(private h: Host3D, readonly canvas: HTMLCanvasElement) {
+    let r: THREE.WebGLRenderer | null = null
+    try { r = new THREE.WebGLRenderer({ canvas, antialias: true }) } catch { r = null }
+    this.ok = !!r
+    if (!r) return
+    this.r = r; r.setClearColor(0x14171c)
+    this.scene.add(this.gTurn); this.gTurn.add(this.gFlip); this.gFlip.add(this.bg)
+    this.bg.rotation.x = Math.PI / 2; this.bg.scale.setScalar(1 / MM)   // board units, z down from the top face
+    this.bg.add(this.arcs); this.bg.add(this.posts)
+    this.scene.add(new THREE.AmbientLight(0xffffff, 1.6))
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(0.3, 1, 0.6); this.cam.add(sun); this.scene.add(this.cam)   // light from the viewer, so either side is lit
+    this.ctl = new OrbitControls(this.cam, canvas)
+    this.ctl.enableDamping = true; this.ctl.dampingFactor = 0.15; this.ctl.screenSpacePanning = true
+    this.ctl.addEventListener('change', () => this.draw())
+    this.input()
+  }
+
+  setOpen(on: boolean) { this.open = on; this.canvas.hidden = !on; if (on) { this.resize(); this.update(); this.draw() } }
+  resize() {
+    if (!this.ok) return
+    const b = this.canvas.parentElement!.getBoundingClientRect(); if (!b.width) return
+    this.W = b.width; this.H = b.height
+    this.r.setPixelRatio(devicePixelRatio || 1); this.r.setSize(b.width, b.height, false)
+    this.cam.aspect = b.width / b.height; this.cam.updateProjectionMatrix(); this.draw()
+  }
+
+  /** Build the board: the outline as a 1.6 mm slab, a copper picture on each face, a box per part. */
+  useBoard(m: Model) {
+    if (!this.ok || m === this.model) return
+    this.model = m; this.painted = ''
+    for (const o of [...this.bg.children]) if (o !== this.arcs && o !== this.posts) { this.bg.remove(o); dispose(o) }
+    for (const t of this.tex) t.t.dispose()
+    for (const t of this.sheets ?? []) t.t.dispose()
+    this.sheets = null; this.sheetsPainted = ''
+    this.faces = []; this.tex = []; this.boxes = null
+    const q = m.box, mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2
+    this.size = Math.max(q[2] - q[0], q[3] - q[1]) / MM
+    this.bg.position.set(-mx / MM, 0, -my / MM)
+    // the outline: the largest closed ring, with the rings inside it as holes; the bounding box when nothing closes
+    const rs = loops(m.data.outline); this.ring = rs.length > 0 && area(rs[0]) > 0.5 * (q[2] - q[0]) * (q[3] - q[1])
+    const outer = this.ring ? rs[0] : [q[0], q[1], q[2], q[1], q[2], q[3], q[0], q[3], q[0], q[1]]
+    const shape = new THREE.Shape(pts(outer))
+    if (this.ring) for (const h of rs.slice(1)) if (inside(h, outer)) shape.holes.push(new THREE.Path(pts(h)))
+    const T = this.T
+    const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: 1 }),
+      [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshLambertMaterial({ color: 0x3a4a34 })])
+    slab.position.z = -T / 2; this.bg.add(slab); this.slab = slab
+    // the faces: paint() of each side into a texture
+    const maxT = Math.min(4096, this.r.capabilities.maxTextureSize), w = q[2] - q[0], hh = q[3] - q[1], k = maxT / Math.max(w, hh)
+    for (const side of [0, 1] as const) {
+      const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(hh * k)
+      const v = new Viewport(); v.W = c.width; v.H = c.height; v.setSide(side); v.fit(q, 1)
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.r.capabilities.getMaxAnisotropy()
+      const g = new THREE.ShapeGeometry(shape), p = g.attributes.position, uv = g.attributes.uv
+      for (let i = 0; i < p.count; i++) uv.setXY(i, ...faceUV(v, p.getX(i), p.getY(i)))
+      const f = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }))
+      f.position.z = side ? T / 2 + 2 : -T / 2 - 2; f.userData.side = side
+      this.bg.add(f); this.faces.push(f); this.tex.push({ c, v, t })
+    }
+    // the parts
+    const ps = m.parts.filter(o => boxOf(o.body) !== null)
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), ps.length)
+    const M = new THREE.Matrix4(), R = new THREE.Matrix4()
+    ps.forEach((o, i) => {
+      const b = boxOf(o.body)!, z = (T / 2 + b.h / 2) * (o.side ? 1 : -1)
+      M.makeTranslation(b.cx, b.cy, z).multiply(R.makeRotationZ(b.a)).multiply(new THREE.Matrix4().makeScale(Math.max(b.w, 10), Math.max(b.l, 10), b.h))
+      im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color(CLS[b.cls] ?? CLS.other))
+    })
+    im.visible = this.showParts; this.bg.add(im); this.boxes = im; this.boxParts = ps
+    this.reset(true); this.update()
+  }
+
+  /** The highlights changed: repaint the faces (only when what they show changed), recolour parts, redraw the star. */
+  update() { this.dirty = true; this.draw() }
+  private dirty = false
+  private refresh() {
+    if (!this.ok || !this.model || !this.open) return
+    const s = this.h.state(), key = JSON.stringify([s.sel, s.layers.pour, s.layers.silk])
+    if (key !== this.painted) {
+      this.painted = key
+      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false }, sel: s.sel, hover: null, flash: null, star: null, notes: [], noteHot: null }
+      for (const t of this.tex) { paint(t.c.getContext('2d')!, this.model, t.v, st, 1); t.t.needsUpdate = true }
+    }
+    const part = this.h.part(), dests = new Map((s.star?.s.dests ?? []).map(d => [d.part, d]))
+    if (this.boxes) {
+      const c = new THREE.Color()
+      this.boxParts.forEach((o, i) => {
+        c.set(o === part ? ACC : CLS[boxOf(o.body)!.cls] ?? CLS.other)
+        if (dests.has(o)) c.lerp(new THREE.Color(0xffffff), o === s.star?.hot ? 0.9 : 0.55)
+        this.boxes!.setColorAt(i, c)
+      })
+      this.boxes.instanceColor!.needsUpdate = true; this.boxes.visible = this.showParts
+    }
+    this.drawStar()
+    this.stack(s)
+  }
+  /** Pull the copper layers apart (0 together .. 1 fully apart). */
+  setSpread(v: number) { this.spread = Math.max(0, Math.min(1, v)); this.update() }
+  private stack(s: DrawState) {
+    const apart = this.spread > 0, m = this.model!
+    if (this.slab) this.slab.visible = !apart
+    for (const f of this.faces) f.visible = !apart
+    if (this.boxes) this.boxes.visible = this.showParts && !apart
+    this.arcs.visible = !apart; this.posts.visible = apart
+    if (!apart) { for (const x of this.sheets ?? []) x.m.visible = false; return }
+    if (!this.sheets) {
+      const top = this.tex[0], g = this.faces[0].geometry
+      this.sheets = copperLayers(m.data).map((L, i) => {
+        const c = document.createElement('canvas'); c.width = top.c.width; c.height = top.c.height
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.r.capabilities.getMaxAnisotropy()
+        const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, transparent: true, depthWrite: false }))
+        mesh.renderOrder = i; mesh.userData.side = L < 2 ? L : -1; this.bg.add(mesh)
+        return { L, m: mesh, c, t }
+      })
+    }
+    const key = JSON.stringify(s.sel)
+    if (key !== this.sheetsPainted) {
+      this.sheetsPainted = key
+      for (const x of this.sheets) { paintLayer(x.c.getContext('2d')!, m, this.tex[0].v, x.L, s.sel); x.t.needsUpdate = true }
+    }
+    const z = stackZ(this.sheets.length, this.spread, this.T)
+    this.sheets.forEach((x, i) => { x.m.visible = true; x.m.position.z = z[i] })
+    // the chosen signals' vias and through-hole pins, as posts through the stack
+    for (const o of [...this.posts.children]) { this.posts.remove(o); dispose(o) }
+    for (const sel of s.sel) {
+      const pts: number[] = [], add = (x: number, y: number) => pts.push(x, y, z[0], x, y, z[z.length - 1])
+      for (const v of m.nets[sel.n].vias) add(v[0], v[1])
+      for (const d of m.nets[sel.n].pins) if (d.L === 2) add(d.x, d.y)
+      if (!pts.length) continue
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+      this.posts.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: sel.c })))
+    }
+  }
+  private drawStar() {
+    for (const o of [...this.arcs.children]) { this.arcs.remove(o); dispose(o) }
+    const s = this.h.state().star; if (!s || !this.model) return
+    const T = this.T, top = (o: PartM) => -(T / 2 + (o.side ? 0 : (boxOf(o.body)?.h ?? 0)))
+    const [ax, ay] = s.s.pin ? [s.s.pin.x, s.s.pin.y] : centre(s.from), az = top(s.from), r = Math.max(12, this.size * MM * 0.0007)
+    for (const d of s.s.dests) {
+      const [bx, by] = centre(d.part), bz = d.part.side && !d.part.th ? T / 2 : top(d.part), len = Math.hypot(bx - ax, by - ay)
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(ax, ay, az), new THREE.Vector3((ax + bx) / 2, (ay + by) / 2, Math.min(az, bz) - 0.3 * len - 300), new THREE.Vector3(bx, by, bz))
+      const hot = d.part === s.hot
+      this.arcs.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, hot ? r * 1.8 : r, 5), new THREE.MeshBasicMaterial({ color: hot ? ACC : 0xffffff, transparent: !hot, opacity: 0.6 })))
+    }
+  }
+
+  // ---- the controls on the pane
+  setParts(on: boolean) { this.showParts = on; this.update() }
+  /** Turn the board so `side` faces up (as in 2D, the bottom is seen mirrored). */
+  setSide(side: 0 | 1, now = false) { this.side = side; this.anim(this.gFlip.rotation.z, side * Math.PI, v => { this.gFlip.rotation.z = v }, now) }
+  rotate() {
+    const from = this.gTurn.rotation.y % (2 * Math.PI); this.gTurn.rotation.y = from
+    this.turn = (this.turn + 1) % 4; this.anim(from, from - Math.PI / 2, v => { this.gTurn.rotation.y = v })
+  }
+  /** Look straight down at the board, keeping where it is. */
+  layFlat() {
+    const t = this.ctl.target, d = this.cam.position.distanceTo(t)
+    this.moveCam(new THREE.Vector3(t.x, t.y + d, t.z + 0.001), t.clone())
+  }
+  /** The starting view: the board a little tilted, top up, nothing turned. */
+  reset(now = false) {
+    const r = this.gTurn.rotation.y % (2 * Math.PI); this.turn = 0; this.anim(r, r < -Math.PI ? -2 * Math.PI : 0, v => { this.gTurn.rotation.y = v }, now)
+    const d = this.size * 1.75 * Math.max(1, (this.H || 1) / (this.W || 1))   // the whole board in view, tilted towards you
+    this.moveCam(new THREE.Vector3(0, d * 0.86, d * 0.5), new THREE.Vector3(0, 0, 0), now)
+  }
+  /** Bring a part to the middle of the view, on the side it is on. */
+  focus(o: PartM) {
+    if (!this.ok || !this.model) return
+    if (!o.th && o.side !== this.side) this.setSide(o.side)
+    const [x, y] = centre(o), p = this.world(x, y, o.side && !o.th ? 1 : 0, true)
+    const dir = this.cam.position.clone().sub(this.ctl.target).normalize(), d = Math.max(60, Math.min(this.size * 0.6, 8 * Math.hypot(o.bb[2] - o.bb[0], o.bb[3] - o.bb[1]) / MM))
+    this.moveCam(p.clone().add(dir.multiplyScalar(d)), p)
+  }
+  /** Where a board point is in the world, on the top (0) or bottom (1) face, after the board's turn and flip (`after`: once they finish). */
+  world(x: number, y: number, face: 0 | 1, after = false): THREE.Vector3 {
+    const p = new THREE.Vector3(x, y, face ? this.T / 2 : -this.T / 2)
+    if (!after) return this.bg.localToWorld(p)
+    const fz = this.gFlip.rotation.z, ty = this.gTurn.rotation.y
+    this.gFlip.rotation.z = this.side * Math.PI; this.gTurn.rotation.y = -this.turn * Math.PI / 2; this.scene.updateMatrixWorld(true)
+    this.bg.localToWorld(p); this.gFlip.rotation.z = fz; this.gTurn.rotation.y = ty; this.scene.updateMatrixWorld(true)
+    return p
+  }
+  /** Screen point of a board point on a face (for tests and placing cards). */
+  project(x: number, y: number, z = 0): [number, number] {
+    this.scene.updateMatrixWorld(true)
+    const p = this.bg.localToWorld(new THREE.Vector3(x, y, z)).project(this.cam)
+    return [(p.x + 1) / 2 * this.W, (1 - p.y) / 2 * this.H]
+  }
+  /** The part's top, on screen. */
+  projectPart(o: PartM): [number, number] {
+    const b = boxOf(o.body), [x, y] = b ? [b.cx, b.cy] : centre(o)
+    return this.project(x, y, (this.T / 2 + (b?.h ?? 0)) * (o.side ? 1 : -1))
+  }
+
+  private moveCam(to: THREE.Vector3, target: THREE.Vector3, now = false) {
+    const p0 = this.cam.position.clone(), t0 = this.ctl.target.clone()
+    this.anim(0, 1, a => { this.cam.position.lerpVectors(p0, to, a); this.ctl.target.lerpVectors(t0, target, a) }, now)
+  }
+  private anim(from: number, to: number, set: (v: number) => void, now = false) {
+    this.tweens = this.tweens.filter(t => t.set !== set)
+    if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) { set(to); this.draw(); return }
+    this.tweens.push({ from, to, t0: performance.now(), set }); this.draw()
+  }
+  draw() { if (this.ok && this.open && !this.raf) this.raf = requestAnimationFrame(() => this.frame()) }
+  private frame() {
+    this.raf = 0
+    if (this.dirty) { this.dirty = false; this.refresh() }
+    const now = performance.now()
+    for (const t of this.tweens) { const a = Math.min(1, (now - t.t0) / 350), e = a < 0.5 ? 2 * a * a : 1 - (-2 * a + 2) ** 2 / 2; t.set(t.from + (t.to - t.from) * e) }
+    const moving = this.tweens.length > 0
+    this.tweens = this.tweens.filter(t => now - t.t0 < 350)
+    const changed = this.ctl.update()
+    this.r.render(this.scene, this.cam); this.frames++
+    if (moving || changed) this.draw()
+  }
+
+  // ---- pointer: a click on a part opens it; on a face, the pad under it acts as in 2D
+  private pick(X: number, Y: number, touch: boolean): { pad: PadM | null; part: PartM | null } {
+    if (!this.model) return { pad: null, part: null }
+    const ray = new THREE.Raycaster(), n = new THREE.Vector2(X / this.W * 2 - 1, -(Y / this.H) * 2 + 1)
+    ray.setFromCamera(n, this.cam)
+    const faces = this.spread > 0 ? (this.sheets ?? []).map(x => x.m).filter(x => x.userData.side >= 0) : this.faces   // in the stack-up only the outer sheets have pads to click
+    const hits = ray.intersectObjects([...faces, ...(this.boxes?.visible ? [this.boxes] : [])], false)
+    const hit = hits[0]; if (!hit) return { pad: null, part: null }
+    if (hit.object === this.boxes && hit.instanceId != null) return { pad: null, part: this.boxParts[hit.instanceId] }
+    const p = this.bg.worldToLocal(hit.point.clone()), side = hit.object.userData.side as 0 | 1
+    const v = new Viewport(); v.side = side
+    v.k = 1 / (hit.distance * 2 * Math.tan(this.cam.fov * Math.PI / 360) / this.H * MM)   // screen pixels per board unit at that spot
+    const [sx, sy] = v.toScreen(p.x, p.y)
+    return { pad: hitPad(this.model, v, sx, sy, touch ? 12 : 4), part: null }
+  }
+  private input() {
+    const c = this.canvas; let down: [number, number] | null = null, moved = 0
+    const at = (e: PointerEvent): [number, number] => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
+    c.addEventListener('pointerdown', e => { down = at(e); moved = 0 })
+    c.addEventListener('pointermove', e => {
+      const p = at(e)
+      if (down) { moved = Math.max(moved, Math.hypot(p[0] - down[0], p[1] - down[1])); if (moved > 5) this.h.hover(null, p); return }
+      if (e.pointerType === 'touch') return
+      const { pad, part } = this.pick(...p, false)
+      this.h.hover(pad ?? part, p); c.style.cursor = pad || part ? 'pointer' : 'grab'
+    })
+    c.addEventListener('pointerup', e => {
+      const p = at(e), click = down && moved <= 5; down = null
+      if (!click) return
+      const touch = e.pointerType === 'touch', { pad, part } = this.pick(...p, touch)
+      if (pad) this.h.pad(pad, p, touch); else if (part) this.h.openPart(part); else this.h.hover(null, p)
+    })
+    c.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') this.h.hover(null, [0, 0]) })
+    c.addEventListener('contextmenu', e => e.preventDefault())
+  }
+  state() {
+    return { ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
+      tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
+      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0 }
+  }
+}
+
+const pts = (r: number[]) => { const a: THREE.Vector2[] = []; for (let i = 0; i < r.length - 2; i += 2) a.push(new THREE.Vector2(r[i], r[i + 1])); return a }
+function inside(h: number[], o: number[]) {
+  const bb = (r: number[]) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); b = Math.min(b, r[i + 1]); c = Math.max(c, r[i]); d = Math.max(d, r[i + 1]) } return [a, b, c, d] }
+  const x = bb(h), y = bb(o); return x[0] > y[0] && x[1] > y[1] && x[2] < y[2] && x[3] < y[3]
+}
+function dispose(o: THREE.Object3D) {
+  o.traverse(x => {
+    const m = x as THREE.Mesh
+    m.geometry?.dispose()
+    for (const t of ([] as THREE.Material[]).concat(m.material ?? [])) t.dispose()
+  })
+}

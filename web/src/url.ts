@@ -1,6 +1,6 @@
 /** What a shared link can point at. Kept in the # part so it also works from file://. */
 /** sheet: the schematic pane is open on this sheet (1-based). schematic: a schematic shown on its own, without a board. */
-export interface LinkState { board?: string; part?: string; signals?: string[]; side?: 0 | 1; pin?: string; sheet?: number; schematic?: string }
+export interface LinkState { board?: string; part?: string; signals?: string[]; side?: 0 | 1; pin?: string; sheet?: number; schematic?: string; view?: '3d' }
 
 export function parseHash(hash: string): LinkState {
   const q = new URLSearchParams(hash.replace(/^#/, ''))
@@ -14,6 +14,7 @@ export function parseHash(hash: string): LinkState {
   if (signals.length) s.signals = signals
   if (side === 'bottom') s.side = 1
   if (side === 'top') s.side = 0
+  if (q.get('view') === '3d') s.view = '3d'
   return s
 }
 
@@ -26,6 +27,7 @@ export function formatHash(s: LinkState): string {
   if (s.side === 1) q.set('side', 'bottom')
   if (s.schematic) q.set('schematic', s.schematic)
   if (s.sheet) q.set('sheet', String(s.sheet))
+  if (s.view) q.set('view', s.view)
   const t = q.toString()
   return t ? '#' + t : ''
 }

@@ -1,8 +1,8 @@
-import type { BoardData, Via } from './types'
+import type { BoardData, Body, Via } from './types'
 
 export type Box = [number, number, number, number]
 export interface PadM { part: PartM; n: string; x: number; y: number; w: number; h: number; a: number; round: boolean; L: 0 | 1 | 2; net: number }
-export interface PartM { ref: string; val: string; side: 0 | 1; bb: Box; pads: PadM[]; th: boolean; outlines: number[][] }
+export interface PartM { ref: string; val: string; side: 0 | 1; bb: Box; pads: PadM[]; th: boolean; outlines: number[][]; body?: Body }
 export interface NetM { pins: PadM[]; vias: Via[] }
 export interface Model { data: BoardData; parts: PartM[]; nets: NetM[]; grid: Map<string, PadM[]>; box: Box }
 
@@ -16,8 +16,8 @@ export function buildModel(data: BoardData): Model {
   const box: Box = [1e9, 1e9, -1e9, -1e9]
   const grow = (b: Box, x: number, y: number) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y) }
   for (const v of data.vias) if (v[3] >= 0) nets[v[3]].vias.push(v)
-  const parts = data.parts.map(([ref, val, side, pads, outlines]) => {
-    const o: PartM = { ref, val, side, bb: [1e9, 1e9, -1e9, -1e9], pads: [], th: false, outlines }
+  const parts = data.parts.map(([ref, val, side, pads, outlines, body]) => {
+    const o: PartM = { ref, val, side, bb: [1e9, 1e9, -1e9, -1e9], pads: [], th: false, outlines, body }
     o.pads = pads.map(([n, x, y, w, h, a, c, L, net]) => {
       const d: PadM = { part: o, n, x, y, w, h, a, round: !!c, L, net }
       const r = -a * Math.PI / 180, C = Math.abs(Math.cos(r)), S = Math.abs(Math.sin(r))

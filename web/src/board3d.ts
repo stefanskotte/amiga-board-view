@@ -1,4 +1,4 @@
-import type { Body } from './types'
+import type { BoardData, Body } from './types'
 import type { Viewport } from './view'
 
 /** Closed rings from the board's edge drawing (separate lines and arcs, in any direction), largest first.
@@ -36,4 +36,16 @@ export function boxOf(b: Body | undefined): Box3 | null {
 export function faceUV(v: Viewport, x: number, y: number): [number, number] {
   const [X, Y] = v.toScreen(x, y)
   return [X / v.W, 1 - Y / v.H]
+}
+
+/** The board's copper layers from top to bottom: top, inner 1 and inner 2 when they carry tracks or copper areas, bottom. */
+export function copperLayers(d: BoardData): number[] {
+  const has = (L: number) => d.tracks.some(t => (t[1 + L] as number[]).length > 0) || d.polys.some(p => p[0] === L)
+  return [0, ...[2, 3].filter(has), 1]
+}
+/** Heights (board units, up negative) of n copper sheets pulled apart by `spread` (0..1): together they are the board's
+ *  thickness T; fully apart the sheets are 15 mm from each other. */
+export function stackZ(n: number, spread: number, T: number): number[] {
+  const d = T / (n - 1) + spread * 1500
+  return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * d)
 }

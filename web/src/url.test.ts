@@ -39,4 +39,9 @@ describe('link state in the address', () => {
     expect(parseHash('#board=a4000&sheet=0')).toEqual({ board: 'a4000' })
     expect(parseHash('#board=a4000&sheet=x')).toEqual({ board: 'a4000' })
   })
+  it('keeps the 3D view, and nothing else turns it on', () => {
+    expect(formatHash({ board: 'a4000', part: 'U152', view: '3d' })).toBe('#board=a4000&part=U152&view=3d')
+    expect(parseHash('#board=a4000&view=3d')).toEqual({ board: 'a4000', view: '3d' })
+    expect(parseHash('#board=a4000&view=4d')).toEqual({ board: 'a4000' })
+  })
 })

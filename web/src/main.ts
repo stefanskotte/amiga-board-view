@@ -11,6 +11,8 @@ import { hitNote } from './notes'
 import { NotesUI } from './notesui'
 import { SchUI } from './schemui'
 import type { Hit } from './schem'
+import type { View3D } from './three3d'
+declare global { var ABV3D: typeof import('./three3d') | undefined }
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
 const cv = $<HTMLCanvasElement>('c'), cx = cv.getContext('2d')!, out = $('out'), search = $<HTMLInputElement>('s'), pick = $<HTMLSelectElement>('b')
@@ -44,8 +46,51 @@ const sch = new SchUI({
 }, offline)
 const nui = new NotesUI({ model: () => model, view, tip, draw: () => draw(), render: () => { render() }, say, toast, go: (o, d) => go(o, d), hideTip: () => hideTip() })
 
+// ---- the 3D view: made the first time it is opened; it shares st, part and the side with 2D
+let d3: View3D | null = null, in3d = false, lib3: Promise<typeof import('./three3d')> | null = null
+/** three.js comes with the 3D view in 3d.js: inside the offline file, fetched on the site the first time 3D is opened. */
+function load3d() {
+  lib3 ??= globalThis.ABV3D ? Promise.resolve(globalThis.ABV3D) : new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = new URL('3d.js', document.baseURI).href
+    sc.onload = () => globalThis.ABV3D ? ok(globalThis.ABV3D) : no(new Error('3d.js did not load'))
+    sc.onerror = () => no(new Error('could not fetch 3d.js')); document.head.append(sc)
+  })
+  lib3.catch(() => { lib3 = null })   // try again next time
+  return lib3
+}
+async function use3d(on: boolean, quiet = false) {
+  if (on && !d3) {
+    $('v3d').setAttribute('aria-busy', 'true'); say('Loading the 3D view…')
+    let L: typeof import('./three3d')
+    try { L = await load3d() } catch (e) { toast(`Could not load the 3D view (${(e as Error).message}). Check your connection and try again.`); return }
+    finally { $('v3d').removeAttribute('aria-busy') }
+    if (!d3) d3 = make3d(L)
+  }
+  set3d(on, quiet)
+}
+function make3d(L: typeof import('./three3d')) {
+  return new L.View3D({
+    state: () => st, part: () => part, say,
+    pad: (h, p, touch) => { if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
+    openPart: o => openPart(o),
+    hover: (h, p) => {
+      if (!h) { if (!tip.classList.contains('card')) hideTip(); return }
+      if ('pads' in h) { tip.classList.remove('card', 'note'); tip.replaceChildren(el('b', '', h.ref), ` ${h.val || 'value unknown'} · ${h.pads.length} pins · ${h.th ? 'through-hole' : h.side ? 'bottom' : 'top'}`); placeTip(p) }
+      else showTip(p, h, h.net, false)
+    },
+  }, $<HTMLCanvasElement>('c3'))
+}
+function set3d(on: boolean, quiet: boolean) {
+  if (on && !d3!.ok) { if (!quiet) toast('The 3D view needs WebGL, which this browser has turned off or does not offer. The 2D view works as before.'); on = false }
+  in3d = on; document.body.classList.toggle('d3', on); hideTip()
+  $('v2d').setAttribute('aria-pressed', String(!on)); $('v3d').setAttribute('aria-pressed', String(on))
+  if (on && model) { d3!.setOpen(true); d3!.useBoard(model); d3!.setSide(view.side, true); if (part) d3!.focus(part); say('3D view. Drag to turn, scroll or pinch to zoom. Click a part or a pin.') }
+  else { d3?.setOpen(false); if (!quiet) say('2D view.') }
+  syncHash(); draw()
+}
+
 // ---- drawing
-function draw() { if (!raf) raf = requestAnimationFrame(frame) }
+function draw() { if (in3d) { d3!.update(); return } if (!raf) raf = requestAnimationFrame(frame) }
 let last = 0
 const wz = new WheelZoom()
 function frame(t: number) {
@@ -127,9 +172,9 @@ function backPart() {
   wz.clear(); setSide(t.side); view.k = t.k; view.ox = t.ox; view.oy = t.oy; draw()
 }
 function setSide(s: 0 | 1) {
-  view.setSide(s); $('top').setAttribute('aria-pressed', String(!s)); $('bot').setAttribute('aria-pressed', String(!!s)); syncHash(); draw()
+  view.setSide(s); if (in3d) d3!.setSide(s); $('top').setAttribute('aria-pressed', String(!s)); $('bot').setAttribute('aria-pressed', String(!!s)); syncHash(); draw()
 }
-function fit() { if (model) { wz.clear(); view.fit(model.box); draw() } }
+function fit() { if (model) { wz.clear(); view.fit(model.box); if (in3d) d3!.reset(); draw() } }
 /** Bring a part (and a pin) into view. With star lines on, the view takes in its most connected parts too, so the lines can be seen. */
 function go(o: PartM, d?: PadM) {
   if (!o.th) setSide(o.side)
@@ -138,7 +183,7 @@ function go(o: PartM, d?: PadM) {
     const c = d ? t.pads[0] : null, [x, y] = c ? [c.x, c.y] : centre(t.part)
     b[0] = Math.min(b[0], x - m); b[1] = Math.min(b[1], y - m); b[2] = Math.max(b[2], x + m); b[3] = Math.max(b[3], y + m)
   }
-  wz.clear(); view.fit(b, 0.9, 0.6)
+  wz.clear(); view.fit(b, 0.9, 0.6); if (in3d) d3!.focus(o)
   st.flash = { q: d ? [d.x - d.w / 2, d.y - d.h / 2, d.x + d.w / 2, d.y + d.h / 2] : q, t: performance.now() }; draw()
 }
 /** Narrow the star to a pin of the open part and follow its signal; choosing the same pin again undoes both. */
@@ -174,7 +219,7 @@ function syncHash() {
   if (solo) { written = formatHash({ schematic: solo, sheet }); if (location.hash !== written) history.replaceState(null, '', written); return }
   if (!meta || !model || loading) return
   const names = model.data.nets
-  written = formatHash({ board: meta.id, part: part?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side, sheet })
+  written = formatHash({ board: meta.id, part: part?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side, sheet, view: in3d ? '3d' : undefined })
   if (location.hash !== written) history.replaceState(null, '', written)
 }
 const lower = (s: string) => s.toLowerCase()
@@ -198,6 +243,7 @@ function applyLink(l: LinkState, notes: string[] = [], replace = false) {
   trail = []
   if (p) go(p, pinSel ?? undefined)
   if (l.side != null) setSide(l.side)
+  if (l.view === '3d' && !in3d) use3d(true, true); else if (replace && !l.view && in3d) use3d(false, true)   // a board picked from the list keeps the view
   if (l.sheet && !offline) { openSch(true); sch.show(l.sheet - 1) } else if (p && sch.open) sch.reveal(p.ref)
   render(); draw()
   if (notice) say(notice)
@@ -244,6 +290,7 @@ async function open(id: string, l: LinkState = {}) {
     if (sch.open && part && !linked) sch.reveal(part.ref)
     render()
   })
+  if (in3d) d3!.useBoard(model)
   fit(); say(`${m.name} loaded.`)
   applyLink(l, notes)
 }
@@ -372,6 +419,10 @@ addEventListener('keydown', e => {
   if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open) return
   if (e.key === 'Escape' && $('stip').classList.contains('card')) { $('stip').style.display = 'none'; $('stip').classList.remove('card'); return }
   if ((e.target as HTMLElement).closest('#sp') || solo) { if (e.key === '/') { e.preventDefault(); search.focus() } else if (e.key === '0') sch.fit(); else if (e.key === '+' || e.key === '=') sch.zoomAt(sch.W / 2, sch.H / 2, 1.4); else if (e.key === '-') sch.zoomAt(sch.W / 2, sch.H / 2, 1 / 1.4); return }
+  if (in3d && (e.target as HTMLElement).closest('#v') !== null || in3d && e.target === document.body) {
+    if (e.key === 'r') return d3!.rotate()
+    if (e.key === 'l') return d3!.layFlat()
+  }
   if (e.key === 'f') setSide(view.side ? 0 : 1)
   else if (e.key === '0') fit()
   else if (e.key === '+' || e.key === '=') zoom(view.W / 2, view.H / 2, 1.4)
@@ -457,12 +508,16 @@ $('vsch').onclick = () => { document.body.classList.remove('boardtab'); syncView
 }
 const about = $<HTMLDialogElement>('aboutd')
 $('about').onclick = () => about.showModal()
+$('v2d').onclick = () => use3d(false); $('v3d').onclick = () => use3d(true)
+$('t3flat').onclick = () => d3?.layFlat(); $('t3turn').onclick = () => d3?.rotate(); $('t3flip').onclick = () => setSide(view.side ? 0 : 1); $('t3reset').onclick = () => d3?.reset()
+$<HTMLInputElement>('t3apart').oninput = e => d3?.setSpread(+(e.target as HTMLInputElement).value / 100)
+$<HTMLInputElement>('t3parts').onchange = e => d3?.setParts((e.target as HTMLInputElement).checked)
 if (offline) { $('offp').remove(); document.body.classList.add('offline') }   // the offline file is already the offline file
 info.open = matchMedia('(min-width: 761px)').matches
 
 function size() {
   const r = $('v').getBoundingClientRect(), d = devicePixelRatio || 1
-  view.W = r.width; view.H = r.height; cv.width = r.width * d; cv.height = r.height * d; draw()
+  view.W = r.width; view.H = r.height; cv.width = r.width * d; cv.height = r.height * d; d3?.resize(); draw()
 }
 new ResizeObserver(size).observe($('v')); size()
 
@@ -474,7 +529,9 @@ const hook = {
   hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y) : -1,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
   notes: () => nui.notes, notesShown: () => nui.placed().length,
-  sch: () => sch.state(), schClick: (x: number, y: number) => sch.click([x, y], false), schOpen: openSch,
+  sch: () => sch.state(), d3: () => d3?.state() ?? null, use3d,
+  d3part: (ref: string) => { const o = model?.parts.find(x => x.ref === ref); return o && d3 ? d3.projectPart(o) : null },
+  d3pad: (ref: string, pin: string) => { const o = model?.parts.find(x => x.ref === ref), q = o?.pads.find(x => x.n === pin); return q && d3 ? d3.project(q.x, q.y, (q.L === 1 ? 1 : -1) * 82) : null }, schClick: (x: number, y: number) => sch.click([x, y], false), schOpen: openSch,
   starAll: (all: boolean) => model && Object.fromEntries(model.parts.map(p => [p.ref, star(model!, p, { power, withPower: all }).dests.map(d => [d.part.ref, d.nets.map(n => model!.data.nets[n])])])),
   star: () => st.star && { from: st.star.from.ref, dests: st.star.s.dests.map(d => [d.part.ref, d.nets.length]), hot: st.star.hot?.ref ?? null },
 }

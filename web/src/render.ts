@@ -158,3 +158,27 @@ function drawNotes(cx: CanvasRenderingContext2D, s: DrawState, v: Viewport, dpr:
     }
   }
 }
+
+/** One copper layer on its own, for the 3D stack-up: a see-through sheet with that layer's copper areas, tracks and pads,
+ *  the through-hole pads and vias that pass through it, and the chosen signals in their colours. */
+export function paintLayer(cx: CanvasRenderingContext2D, m: Model, v: Viewport, L: number, sel: Selected[]) {
+  const P = paths(m), { W, H, k } = v
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H)
+  cx.setTransform(k * v.sx, 0, 0, k, v.ox, v.oy); cx.lineCap = cx.lineJoin = 'round'
+  cx.fillStyle = 'rgba(40,52,40,0.35)'; cx.fill(P.edge); cx.strokeStyle = '#75829a'; cx.lineWidth = 2 / k; cx.stroke(P.edge)
+  const dim = sel.length ? 0.45 : 1
+  cx.fillStyle = COPPER[L]; cx.globalAlpha = 0.3 * dim; cx.fill(P.pour[L])
+  cx.strokeStyle = COPPER[L]; cx.globalAlpha = 0.95 * dim
+  for (const w in P.tracks[L]) { cx.lineWidth = Math.max(+w, 0.6 / k); cx.stroke(P.tracks[L][w]) }
+  cx.fillStyle = '#c9ced6'; cx.fill(P.pads[2]); cx.fill(P.via)
+  if (L < 2) { cx.fillStyle = L ? '#9dbbec' : '#e6b08f'; cx.fill(P.pads[L]) }
+  cx.globalAlpha = 1
+  for (const s of sel) {
+    const np = P.net[s.n]
+    for (const [l, p] of np.poly) if (l === L) { cx.fillStyle = s.c; cx.globalAlpha = 0.3; cx.fill(p); cx.globalAlpha = 1 }
+    cx.strokeStyle = s.c; for (const w in np.t[L]) { cx.lineWidth = Math.max(+w, 2 / k); cx.stroke(np.t[L][w]) }
+    cx.fillStyle = s.c
+    for (const d of m.nets[s.n].pins) if (d.L === 2 || d.L === L) cx.fill(P.pad.get(d)!)
+    for (const q of m.nets[s.n].vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 / k), 0, 7); cx.fill() }
+  }
+}

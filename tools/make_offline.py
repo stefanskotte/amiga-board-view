@@ -8,5 +8,7 @@ def make_offline(dist, data):
     h = open(os.path.join(dist, 'index.html'), encoding='utf8').read()
     i = h.index('<script')
     out = os.path.join(dist, 'Amiga-Board-View.html')
-    with open(out, 'w', encoding='utf8') as f: f.write(h[:i] + '<script>window.ABV_DATA=' + blob + ';</script>' + h[i:])
+    d3 = open(os.path.join(dist, '3d.js'), encoding='utf8').read()   # the 3D view and three.js; the site fetches it, here it is inside
+    if '</script' in d3.lower(): raise ValueError('3d.js contains </script and cannot be put inside the page')
+    with open(out, 'w', encoding='utf8') as f: f.write(h[:i] + '<script>window.ABV_DATA=' + blob + ';</script><script>/* 3D */' + d3 + '</script>' + h[i:])
     return out

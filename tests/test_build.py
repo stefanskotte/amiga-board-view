@@ -36,3 +36,13 @@ def test_named_amiga_board_view():
 
 def test_vercel_config_pins_frankfurt():
     assert json.load(open(os.path.join(D, 'vercel.json'))) == {'regions': ['fra1']}
+
+def test_site_loads_3d_only_when_asked():
+    """three.js is about 600 kB: the site fetches it the first time 3D is opened, so the board view never waits for it."""
+    assert os.path.isfile(os.path.join(D, '3d.js')) and 'WebGLRenderer' in read('3d.js')
+    assert 'WebGLRenderer' not in read('index.html')
+
+def test_offline_file_has_3d_inside():
+    h = read('Amiga-Board-View.html')
+    head, _, rest = h.partition('<script>/* 3D */')
+    assert rest and 'WebGLRenderer' in rest.partition('</script>')[0], 'the offline file needs no 3d.js beside it'

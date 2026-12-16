@@ -30,4 +30,8 @@ describe('board model', () => {
   it('board box covers the outline', () => {
     expect(m.box).toEqual([0, 0, 5000, 4000])
   })
+  it('keeps the body for the 3D view, and none when the data has none', () => {
+    expect(m.parts.find(p => p.ref === 'R5')!.body).toEqual([3000, 2950, 3400, 2950, 3400, 3050, 60, 'chip'])
+    expect(u1.body).toBeUndefined()
+  })
 })

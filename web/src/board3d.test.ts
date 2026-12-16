@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { boxOf, faceUV, loops } from './board3d'
+import { boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
+import { fixture } from './fixture'
 import { Viewport } from './view'
 
 const area = (r: number[]) => { let a = 0; for (let i = 0; i < r.length - 2; i += 2) a += r[i] * r[i + 3] - r[i + 2] * r[i + 1]; return Math.abs(a / 2) }
@@ -44,5 +45,19 @@ describe('face textures', () => {
     expect(faceUV(v, 0, 0)).toEqual([0, 1]); expect(faceUV(v, 1000, 500)).toEqual([1, 0])
     v.setSide(1); v.fit([0, 0, 1000, 500], 1)
     expect(faceUV(v, 0, 0)).toEqual([1, 1])   // the bottom is drawn mirrored
+  })
+})
+
+describe('layer stack-up', () => {
+  it('lists the copper layers top to bottom, inner ones only when the board has copper on them', () => {
+    expect(copperLayers(fixture)).toEqual([0, 1])
+    expect(copperLayers({ ...fixture, tracks: [[1, [], [], [10, 10, 20, 20, 5], []]] })).toEqual([0, 2, 1])
+    expect(copperLayers({ ...fixture, polys: [[3, 0, [0, 0, 1, 0, 1, 1]]] })).toEqual([0, 3, 1])
+  })
+  it('spreads the sheets evenly about the middle, top first (up is negative)', () => {
+    expect(stackZ(2, 0, 160)).toEqual([-80, 80])
+    const z = stackZ(4, 1, 160)
+    expect(z[0]).toBeLessThan(z[1]); expect(z[3] - z[2]).toBeCloseTo(z[1] - z[0]); expect(z[0] + z[3]).toBeCloseTo(0)
+    expect(z[1] - z[0]).toBeGreaterThan(1000)
   })
 })
