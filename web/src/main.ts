@@ -7,6 +7,8 @@ import { COLOURS, paint, type DrawState } from './render'
 import type { BoardData, BoardMeta } from './types'
 import { formatHash, parseHash, type LinkState } from './url'
 import { Viewport, WheelZoom } from './view'
+import { hitNote } from './notes'
+import { NotesUI } from './notesui'
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
 const cv = $<HTMLCanvasElement>('c'), cx = cv.getContext('2d')!, out = $('out'), search = $<HTMLInputElement>('s'), pick = $<HTMLSelectElement>('b')
@@ -15,7 +17,7 @@ const checked = (i: string) => $<HTMLInputElement>(i).checked
 const offline = !!globalThis.ABV_DATA
 
 const view = new Viewport()
-const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true }, sel: [], hover: null, flash: null, star: null }
+const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true }, sel: [], hover: null, flash: null, star: null, notes: [], noteHot: null }
 let boards: BoardMeta[] = [], meta: BoardMeta | null = null, model: Model | null = null
 let part: PartM | null = null, notice = '', loading = true, raf = 0
 let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = false, power = new Set<number>()   // star view
@@ -23,6 +25,7 @@ let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = fals
 let trail: { part: PartM; pin: PadM | null; k: number; ox: number; oy: number; side: 0 | 1 }[] = []
 const latest = latestOnly<BoardData>(), models = new Map<string, Model>()
 const say = (t: string) => { statusLine.textContent = t }
+const nui = new NotesUI({ model: () => model, view, tip, draw: () => draw(), render: () => { render() }, say, go: (o, d) => go(o, d), hideTip: () => hideTip() })
 
 // ---- drawing
 function draw() { if (!raf) raf = requestAnimationFrame(frame) }
@@ -32,6 +35,7 @@ function frame(t: number) {
   raf = 0
   const z = wz.step(last ? Math.min(t - last, 100) : 16); last = z ? t : 0
   if (z) { const k = view.k; view.zoomAt(...z); if (view.k === k) wz.clear(); draw() }   // at a zoom limit, drop the rest
+  st.notes = nui.placed()
   if (model && paint(cx, model, view, st, devicePixelRatio || 1)) draw()
 }
 function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab') }; draw() }
@@ -43,8 +47,11 @@ function render() {
   if (part) {
     const s = star(model, part, { power, withPower, pin: pinSel })
     st.star = starOn ? { from: part, s, hot: null } : null   // the next pointer move sets the hot line again
-    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows })
-  } else { st.star = null; found = renderList(out, model, search.value, st.sel, actions, notice) }
+    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows }, nui.partSection(part, pinSel))
+  } else {
+    st.star = null; found = renderList(out, model, search.value, st.sel, actions, notice)
+    if (!search.value.trim() && nui.notes) out.append(nui.panel())
+  }
   clr.disabled = !st.sel.length
   syncHash()
   return found
@@ -159,7 +166,7 @@ async function open(id: string, l: LinkState = {}) {
   const notes: string[] = []
   let m = findBoard(id)
   if (!m) { m = boards[0]; notes.push(`Board ${id} not found; showing ${m.name}.`); l = {} }   // never apply another board's part or signals
-  pick.value = m.id; loading = true; hideTip(); clr.disabled = true
+  pick.value = m.id; loading = true; nui.editing = null; hideTip(); clr.disabled = true
   out.replaceChildren(el('p', 'm', `Loading ${m.name}…`)); say(`Loading ${m.name}.`)
   let data: BoardData | typeof STALE
   try { data = await latest(loadBoard(m.id)) }
@@ -174,21 +181,29 @@ async function open(id: string, l: LinkState = {}) {
   meta = m; renderInfo($('infob'), m); $('kind').textContent = m.kind
   model = models.get(m.id) ?? buildModel(data); models.set(m.id, model)
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = null; loading = false
-  power = new Set(data.power ?? [])
+  power = new Set(data.power ?? []); nui.open(m.id)
   fit(); say(`${m.name} loaded.`)
   applyLink(l, notes)
 }
 
 // ---- the pin card (hover with a mouse; a tap on touch, with a button to follow the signal)
-function hideTip() { tip.style.display = 'none'; tip.classList.remove('card') }
+/** Hide the tooltip or card. A note being written stays until it is saved or cancelled. */
+function hideTip() { if (nui.editing) return; tip.style.display = 'none'; tip.classList.remove('card', 'note') }
 function showTip(p: [number, number], h: PadM | null, net: number, card: boolean) {
   if (!model) return
   const name = net < 0 ? 'not connected' : model.data.nets[net]
-  if (h) { tip.replaceChildren(el('b', '', h.part.ref + ' pin ' + h.n), el('div', '', name)); if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h))) }
+  if (h) {
+    tip.replaceChildren(el('b', '', h.part.ref + ' pin ' + h.n), el('div', '', name)); if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h)))
+    const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }); if (nt) tip.append(el('div', 'ntext', '✎ ' + nt[0].text.slice(0, 200)))
+  }
   else tip.replaceChildren(el('b', '', name))
   if (card && net >= 0) {
     const on = st.sel.some(s => s.n === net), b = el('button', '', on ? 'Remove signal' : 'Follow signal')
     b.onclick = () => { toggle(net); hideTip() }; tip.append(b)
+  }
+  if (card && h) {
+    const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }), b = el('button', '', nt ? 'Edit note' : 'Add note')
+    b.onclick = () => { hideTip(); nui.edit(nt?.[0] ?? null, { kind: 'pin', part: h.part.ref, pin: h.n }, p) }; tip.append(b)
   }
   tip.classList.toggle('card', card); tip.style.display = 'block'
   tip.style.left = Math.max(6, Math.min(p[0] + 14, view.W - tip.offsetWidth - 6)) + 'px'
@@ -219,6 +234,21 @@ function under(p: [number, number], touch: boolean) {
   return { h, n, l: h || (n >= 0 && !touch) ? null : l }
 }
 
+function placeTip(p: [number, number]) {
+  tip.style.display = 'block'
+  tip.style.left = Math.max(6, Math.min(p[0] + 14, view.W - tip.offsetWidth - 6)) + 'px'
+  tip.style.top = Math.max(6, Math.min(p[1] + 14, view.H - tip.offsetHeight - 6)) + 'px'
+}
+/** Right-click: a note on the pin under the pointer, on a note, or on the board at that spot. */
+cv.addEventListener('contextmenu', e => {
+  if (!model || loading || nui.editing) return
+  e.preventDefault(); hideTip()
+  const p = pos(e as unknown as PointerEvent), nh = hitNote(st.notes, view, ...p), h = nh ? null : hitPad(model, view, ...p)
+  if (nh) return nui.edit(nh, nh.at, p)
+  if (h) { const a = { kind: 'pin' as const, part: h.part.ref, pin: h.n }; return nui.edit(nui.on(a)?.[0] ?? null, a, p) }
+  const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p)
+})
+
 // ---- input on the board
 const pt = new Map<number, [number, number]>(); let mv = 0, pd = 0
 const pos = (e: PointerEvent | WheelEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
@@ -228,12 +258,15 @@ cv.onpointermove = e => {
   if (!model || loading) return
   const p = pos(e), o = pt.get(e.pointerId)
   if (!o) {
-    if (tip.classList.contains('card')) return
+    if (tip.classList.contains('card') || nui.editing) return
+    const nh = hitNote(st.notes, view, ...p)
+    if ((nh?.id ?? null) !== st.noteHot) { st.noteHot = nh?.id ?? null; draw() }
+    if (nh) { if (st.hover) { st.hover = null; draw() } actions.hot(null); tip.replaceChildren(...nui.tipFor(nh)); placeTip(p); cv.style.cursor = 'pointer'; return }
     const { h, l } = under(p, false)
     if (h !== st.hover) { st.hover = h; draw() }
     actions.hot(l?.part ?? null)
     h ? showTip(p, h, h.net, false) : l ? showLineTip(p, l, false) : hideTip()
-    cv.style.cursor = l ? 'pointer' : ''
+    cv.style.cursor = nui.placing ? 'copy' : l ? 'pointer' : ''
     return
   }
   pt.set(e.pointerId, p)
@@ -243,6 +276,10 @@ cv.onpointermove = e => {
 cv.onpointerup = e => {
   if (pt.delete(e.pointerId) && mv <= 4 && !pt.size && model && !loading) {
     const p = pos(e), touch = e.pointerType === 'touch'
+    if (nui.editing) { pd = 0; return }
+    if (nui.placing) { const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p); pd = 0; return }
+    const nh = hitNote(st.notes, view, ...p, touch ? 16 : 10)
+    if (nh) { hideTip(); nui.edit(nh, nh.at, p); pd = 0; return }
     const { h, n, l } = under(p, touch)
     if (touch) {
       if (l) { actions.hot(l.part); showLineTip(p, l, true) }
@@ -272,7 +309,8 @@ addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') zoom(view.W / 2, view.H / 2, 1.4)
   else if (e.key === '-' || e.key === '_') zoom(view.W / 2, view.H / 2, 1 / 1.4)
   else if (e.key === '/') { e.preventDefault(); search.focus() }
-  else if (e.key === 'Escape') { if (tip.classList.contains('card')) { hideTip(); actions.hot(null) } else if (part) backPart() }
+  else if (e.key === 'n') nui.togglePlace()
+  else if (e.key === 'Escape') { if (nui.placing) nui.togglePlace(false); else if (tip.classList.contains('card')) { hideTip(); actions.hot(null) } else if (part) backPart() }
 })
 search.addEventListener('keydown', e => {
   const first = out.querySelector<HTMLButtonElement>('.r')
@@ -303,6 +341,8 @@ $('zfit').onclick = fit
 clr.onclick = () => { st.sel = []; search.value = ''; notice = ''; render(); draw(); say('All signals cleared.') }
 search.oninput = () => { if (loading) return; notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
 for (const i of ['oth', 'inn', 'pou', 'sil', 'lab']) $(i).onchange = readLayers
+$('not').onchange = () => { nui.shown = checked('not'); draw() }
+$('nadd').onclick = () => nui.togglePlace()
 const lay = $('lay'), laybtn = $('laybtn')
 laybtn.onclick = () => { const o = lay.classList.toggle('open'); laybtn.setAttribute('aria-expanded', String(o)) }
 addEventListener('pointerdown', e => {   // a click anywhere else closes the Layers menu
@@ -332,6 +372,7 @@ const hook = {
   setSide, fit, redraw: draw, hitPad: (X: number, Y: number, tol?: number) => model && hitPad(model, view, X, Y, tol),
   hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y) : -1,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
+  notes: () => nui.notes, notesShown: () => nui.placed().length,
   starAll: (all: boolean) => model && Object.fromEntries(model.parts.map(p => [p.ref, star(model!, p, { power, withPower: all }).dests.map(d => [d.part.ref, d.nets.map(n => model!.data.nets[n])])])),
   star: () => st.star && { from: st.star.from.ref, dests: st.star.s.dests.map(d => [d.part.ref, d.nets.length]), hot: st.star.hot?.ref ?? null },
 }

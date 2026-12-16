@@ -63,7 +63,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
 }
 
 /** One part and its pins, with the signals already shown, so following a pin keeps the part open. */
-export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[], act: PanelActions, notice = '', star: StarPanel | null = null) {
+export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[], act: PanelActions, notice = '', star: StarPanel | null = null, extra: Node | null = null) {
   out.replaceChildren()
   if (notice) out.append(el('p', 'm notice', notice))
   const h = el('h2', '', p.ref); h.tabIndex = -1
@@ -79,6 +79,7 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
     }
     out.append(c)
   }
+  if (extra) out.append(extra)
   if (star) renderStar(out, m, star, act)
   out.append(el('h2', '', 'Pins (' + p.pads.length + ')'))
   const colour = new Map(sel.map(s => [s.n, s.c]))

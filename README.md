@@ -1,6 +1,6 @@
 # Amiga Board View
 
-An open explorer for Amiga motherboards, for people who repair them and people who make new ones. Pick a board, find a part, follow a signal from pin to pin, and see where it goes. Open a part and lines go to every other part it shares a signal with (the star view), so you can see at a glance which chips are involved.
+An open explorer for Amiga motherboards, for people who repair them and people who make new ones. Pick a board, find a part, follow a signal from pin to pin, and see where it goes. Open a part and lines go to every other part it shares a signal with (the star view), so you can see at a glance which chips are involved. Bench notes let you write down what you measured, tried or replaced, on a pin, a part or anywhere on the board. They stay in your browser, and a set of notes (an overlay, for example one repair) can be exported to a file, sent with a board to someone else, added to and sent back.
 
 amigapcb.org, which many of us relied on for this, was retired in December 2026. Its board data was never open. Amiga Board View is built only from openly licensed board designs, so anyone may use, copy, fix and host it.
 

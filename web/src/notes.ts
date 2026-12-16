@@ -114,9 +114,12 @@ export function where(n: Note, m: Model): [number, number] | null {
 
 export const label = (n: Note) => n.at.kind === 'pin' ? n.at.part + ' pin ' + n.at.pin : n.at.kind === 'part' ? n.at.part : 'On the board'
 
+/** Pin and part notes sit just above and to the right of their point, so they don't cover the pin. In screen pixels. */
+export const markerOffset = (n: Note): [number, number] => n.at.kind === 'board' ? [0, 0] : [8, -8]
+
 /** The note whose marker is within tol pixels of (x, y). */
-export function hitNote(placed: [Note, number, number][], v: Viewport, x: number, y: number, tol = 10): Note | null {
+export function hitNote(placed: [Note, number, number, ...unknown[]][], v: Viewport, x: number, y: number, tol = 10): Note | null {
   let best: Note | null = null, bd = tol
-  for (const [n, bx, by] of placed) { const [X, Y] = v.toScreen(bx, by), e = Math.hypot(X - x, Y - y); if (e <= bd) { bd = e; best = n } }
+  for (const [n, bx, by] of placed) { const [X, Y] = v.toScreen(bx, by), [ox, oy] = markerOffset(n), e = Math.hypot(X + ox - x, Y + oy - y); if (e <= bd) { bd = e; best = n } }
   return best
 }

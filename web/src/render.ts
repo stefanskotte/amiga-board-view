@@ -1,5 +1,7 @@
 import type { Box, Model, PadM, PartM } from './model'
 import { centre, segments, weight, type Star } from './star'
+import { markerOffset } from './notes'
+import type { Placed } from './notesui'
 import type { Viewport } from './view'
 
 /** Highlight colours, in the order new signals take them. */
@@ -10,7 +12,7 @@ export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: b
 export interface Selected { n: number; c: string }
 /** The star view of the open part: lines to every part it shares a signal with. hot: the line under the cursor or list row. */
 export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
-export interface DrawState { layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null }
+export interface DrawState { layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; notes: Placed[]; noteHot: string | null }
 
 const STAR = '#ffffff', HOT = '#f0b35a'
 function screenBox(v: Viewport, q: Box): Box {
@@ -132,5 +134,27 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
       }
     }
   }
+  drawNotes(cx, s, v, dpr)
   return again
+}
+
+/** Bench notes on top of everything: a square for a note on the board, a dot for a pin or part note. Yellow: the overlay
+ *  being edited; blue: other overlays. A note on the board shows its first line. */
+function drawNotes(cx: CanvasRenderingContext2D, s: DrawState, v: Viewport, dpr: number) {
+  if (!s.notes.length) return
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.setLineDash([]); cx.globalAlpha = 1; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.font = '600 12px system-ui'
+  for (const [n, x, y, act] of s.notes) {
+    const [X0, Y0] = v.toScreen(x, y), [ox, oy] = markerOffset(n), X = X0 + ox, Y = Y0 + oy
+    if (X < -200 || Y < -20 || X > v.W + 20 || Y > v.H + 20) continue
+    const c = act ? '#ffd84d' : '#7fb2ff', hot = n.id === s.noteHot
+    cx.fillStyle = c; cx.strokeStyle = hot ? '#fff' : '#0b0d10'; cx.lineWidth = hot ? 2.5 : 1.5
+    cx.beginPath()
+    if (n.at.kind === 'board') cx.roundRect(X - 8, Y - 8, 16, 16, 3); else cx.arc(X, Y, 6, 0, 7)
+    cx.fill(); cx.stroke()
+    if (n.at.kind === 'board') {
+      cx.strokeStyle = '#0b0d10'; cx.lineWidth = 1.2; cx.beginPath(); for (const d of [-3, 0, 3]) { cx.moveTo(X - 4, Y + d); cx.lineTo(X + 4, Y + d) } cx.stroke()
+      const t = n.text.split('\n')[0], l = t.length > 32 ? t.slice(0, 31) + '…' : t
+      cx.lineWidth = 3; cx.strokeStyle = '#0b0d10'; cx.strokeText(l, X + 12, Y); cx.fillStyle = c; cx.fillText(l, X + 12, Y)
+    }
+  }
 }

@@ -26,6 +26,10 @@ dialog{max-width:680px;width:calc(100% - 24px);background:var(--panel);color:var
 dialog h2{font-size:17px;margin:0 0 8px}dialog table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}dialog td,dialog th{text-align:left;padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}dialog th{color:var(--dim);font-weight:500}dialog form{text-align:right}
 kbd{background:#262c36;border:1px solid var(--line);border-radius:3px;padding:0 4px;font:12px ui-monospace,monospace}
 h2 button.cl{margin-left:0}.sw2{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 6px}.lnk{background:none;border:0;padding:0;min-height:0;color:var(--acc);text-decoration:underline}.r.st span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}.r.st span:last-child{white-space:nowrap;flex:none}.r.cur{background:#3a3220;outline:1px solid var(--acc)}
+#tip.note{width:300px;max-width:calc(100% - 12px)}#tip textarea{width:100%;margin:6px 0 2px;font:inherit;color:var(--ink);background:#262c36;border:1px solid var(--line);border-radius:5px;padding:6px;resize:vertical}
+.nbtn{display:flex;gap:6px}#tip .nbtn button{width:auto;flex:1;margin-top:4px}.pri{background:var(--acc);border-color:var(--acc);color:#1b1408;font-weight:600}.ntext{white-space:pre-wrap;overflow-wrap:anywhere}
+.nbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.nbar input{flex:1;min-width:120px}.nbar select{max-width:100%}.nsec{margin:6px 0}.nrow{margin:3px 0}
+#nadd[aria-pressed=true]{background:#ffd84d;border-color:#ffd84d;color:#1b1408}
 #kind{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:1599px){.tag{display:none}}
 @media(max-width:1199px){#kind{display:none}}
@@ -36,10 +40,10 @@ h2 button.cl{margin-left:0}.sw2{display:flex;flex-wrap:wrap;gap:4px 14px;margin:
 <header><h1>Amiga Board View</h1><span class="tag">Open Amiga motherboard explorer</span><select id="b" aria-label="Board"></select><span id="kind"></span>
 <div class="seg" role="group" aria-label="Side"><button id="top" aria-pressed="true">Top</button><button id="bot" aria-pressed="false">Bottom</button></div>
 <button id="laybtn" aria-expanded="false" aria-controls="lay">Layers</button>
-<div id="lay"><label class="c"><input type="checkbox" id="oth" checked>Other side</label><label class="c"><input type="checkbox" id="inn">Inner tracks</label><label class="c"><input type="checkbox" id="pou" checked>Copper areas</label><label class="c"><input type="checkbox" id="sil" checked>Outlines</label><label class="c"><input type="checkbox" id="lab" checked>Labels</label></div>
+<div id="lay"><label class="c"><input type="checkbox" id="oth" checked>Other side</label><label class="c"><input type="checkbox" id="inn">Inner tracks</label><label class="c"><input type="checkbox" id="pou" checked>Copper areas</label><label class="c"><input type="checkbox" id="sil" checked>Outlines</label><label class="c"><input type="checkbox" id="lab" checked>Labels</label><label class="c"><input type="checkbox" id="not" checked>Notes</label></div>
 <button id="clr" disabled>Clear signals</button><button id="copy">Copy link</button><button id="about" aria-haspopup="dialog">About</button></header>
 <div id="v"><canvas id="c" tabindex="0" role="application" aria-label="Board. Click a pin to follow its signal. Arrow keys pan, plus and minus zoom, 0 fits, f flips."></canvas><div id="tip"></div>
-<div class="zoom"><button id="zin" aria-label="Zoom in" title="Zoom in (+)">+</button><button id="zout" aria-label="Zoom out" title="Zoom out (−)">−</button><button id="zfit" title="Fit board (0)">Fit</button></div></div>
+<div class="zoom"><button id="nadd" aria-pressed="false" title="Add a note on the board (n). Right-click also adds one.">Note</button><button id="zin" aria-label="Zoom in" title="Zoom in (+)">+</button><button id="zout" aria-label="Zoom out" title="Zoom out (−)">−</button><button id="zfit" title="Fit board (0)">Fit</button></div></div>
 <aside><div id="sb"><input id="s" type="search" placeholder="Part, value or signal" aria-label="Search part, value or signal" autocomplete="off" aria-controls="out"></div><div id="status" class="sr" role="status" aria-live="polite"></div><div id="out"></div><details id="info"><summary>Source and licence</summary><div id="infob"></div></details></aside>
 <dialog id="aboutd" aria-labelledby="abh"><h2 id="abh">About Amiga Board View</h2>
 <p>A free, open viewer for Amiga motherboards, for repair work and for people making new boards. Search a part, value or signal, or click a pin, and every place that signal goes is highlighted on both sides of the board.</p>
@@ -48,7 +52,8 @@ h2 button.cl{margin-left:0}.sw2{display:flex;flex-wrap:wrap;gap:4px 14px;margin:
 <p id="offp"><a href="Amiga-Board-View.html" download>Download the offline file</a>: every board in one HTML file that works with no network, for the bench.</p>
 <p>Found a wrong connection or a missing board? <a href="https://github.com/stefanskotte/amiga-board-view/issues" target="_blank" rel="noopener">Report it on GitHub</a>, with the board, part and pin. The code is open (GPL-3.0) at <a href="https://github.com/stefanskotte/amiga-board-view" target="_blank" rel="noopener">github.com/stefanskotte/amiga-board-view</a>.</p>
 <p>Open a part to see lines to every other part it shares a signal with: thicker lines share more signals, dashed lines go to parts on the other side. Power and ground are left out unless you include them. Click a pin in the part's list to follow just that signal.</p>
-<p>Keys: <kbd>/</kbd> search, <kbd>Enter</kbd> open the top result, <kbd>f</kbd> flip, <kbd>0</kbd> fit, <kbd>+</kbd> <kbd>−</kbd> zoom, arrow keys pan the board, <kbd>Esc</kbd> clear or go back.</p>
+<p>Notes: press <kbd>n</kbd> or the Note button and click the board, or right-click a pin or a spot, to note what you measured, tried or replaced. Notes stay in this browser and never leave it unless you export them. Each set of notes is an overlay with a title, for example one repair: export it to a file to keep it or send it with a board, and the other person imports it, adds to it and can send it back.</p>
+<p>Keys: <kbd>/</kbd> search, <kbd>Enter</kbd> open the top result, <kbd>f</kbd> flip, <kbd>0</kbd> fit, <kbd>+</kbd> <kbd>−</kbd> zoom, arrow keys pan the board, <kbd>n</kbd> add a note, <kbd>Esc</kbd> clear or go back.</p>
 <form method="dialog"><button>Close</button></form></dialog>
 <script type="module" src="./src/main.ts"></script>
 </body></html>
