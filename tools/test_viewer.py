@@ -327,11 +327,66 @@ with sync_playwright() as p:
     ph.wait_for_timeout(100); ph.touchscreen.tap(*q); ph.wait_for_timeout(150)
     check('on a phone, tapping a noted pin shows the pin card with its note', ph.is_visible('#tip button:has-text("Edit note")') and 'tested' in ph.inner_text('#tip'))
     ph.click('#tip button:has-text("Edit note")'); ph.wait_for_timeout(100)
-    ed, zb = ph.locator('#tip').bounding_box(), ph.locator('.zoom').bounding_box()
+    ed, zb = ph.locator('#tip').bounding_box(), ph.locator('#v .zoom').bounding_box()
     check('on a phone the note editor is not under the zoom buttons', ed['y'] > zb['y'] + zb['height'] or ed['x'] + ed['width'] < zb['x'] or ph.evaluate("getComputedStyle(document.getElementById('tip')).zIndex") == '20')
     ph.context.close()
     if not g.is_visible('#not'): g.click('#laybtn')
     g.uncheck('#not'); g.wait_for_timeout(100); check('the Notes layer switch hides the markers', g.evaluate('window.__abv.notesShown()') == 0)
+
+    # ---- schematics (site only; the offline file says where they are)
+    SCH = "() => window.__abv.sch()"
+    def wait_drawn(pg):
+        pg.wait_for_function("() => { const s = window.__abv.sch(); return s.drawn || s.error }", timeout=30000); return pg.evaluate(SCH)
+    if URL.startswith('file:'):
+        g = open_page(b, '#board=a4000')
+        g.click('#schb'); g.wait_for_timeout(200)
+        check('offline: the Schematic button says the schematics are on the website', 'on the website' in g.inner_text('#spban') and g.locator('#spban a[href^="https://amiga-board-view.vercel.app/"]').count() == 1)
+    else:
+        g = open_page(b, '#board=a4000&part=U152')
+        check('the part panel says which sheet U152 is on', 'On the schematic: sheet 3' in g.inner_text('#out'))
+        g.click('#schb'); st_ = wait_drawn(g)
+        check('opening the schematic shows the sheet with U152, marked as a match', st_['page'] == 2 and not st_['error'] and any(m['kind'] == 'part' and m['text'] == 'U152' and m['exact'] for m in st_['marks']))
+        check('the link keeps the sheet', 'sheet=3' in g.evaluate('location.hash'))
+        check('every sheet carries the credit and licence', 'amigawiki.org' in g.inner_text('#spc') and g.locator('#spc a[href="https://creativecommons.org/licenses/by-nc-nd/3.0/"]').count() == 1)
+        g.click('#out h2 button:has-text("Close")'); g.fill('#s', '_DTACK'); g.click('#out h2:has-text("Signals") ~ .r >> text="_DTACK"'); g.wait_for_timeout(300)
+        st_ = wait_drawn(g); n = g.evaluate("() => window.__abv.model().data.nets.indexOf('_DTACK')")
+        check('a followed signal is marked on the sheet in its colour', any(m['kind'] == f'net:{n}' and m['text'] == '_DTACK' for m in st_['marks']))
+        check('the signal row says where it is on the schematic', 'On the schematic' in g.inner_text('#out'))
+        # reverse: a click on a part reference on the sheet opens it on the board
+        g.evaluate("() => window.__abv.load('a4000')"); g.wait_for_timeout(300)
+        g.evaluate("() => { location.hash = '#board=a4000&part=U150&sheet=1' }"); g.wait_for_timeout(500)
+        g.evaluate("() => window.__abv.schOpen(true)"); g.fill('#s', ''); 
+        g.evaluate("() => { location.hash = '#board=a4000&part=U150' }"); g.wait_for_timeout(300)
+        st_ = wait_drawn(g); u = [m for m in st_['marks'] if m['text'] == 'U150' and m['exact']]
+        check('U150 is marked on its sheet', bool(u))
+        if u:
+            g.evaluate("() => window.__abv.load('a4000')"); g.wait_for_timeout(300)
+            box = u[0]['box']; g.evaluate("() => window.__abv.schOpen(true)")
+            r = g.evaluate("() => { const r = document.getElementById('sc').getBoundingClientRect(); return [r.left, r.top] }")
+            g.evaluate("() => { location.hash = '#board=a4000&sheet=%d' }" % (st_['page'] + 1)); g.wait_for_timeout(300); wait_drawn(g)
+            st2 = g.evaluate(SCH)
+            g.evaluate("([x, y]) => window.__abv.schClick(x, y)", [box[0] + box[2] / 2, box[1] + box[3] / 2]); g.wait_for_timeout(300)
+            check('clicking U150 on the sheet opens U150 on the board', g.inner_text('#out').startswith('U150'))
+        # another revision: a banner, and nothing shown as a match
+        g.evaluate("() => { location.hash = '#board=a500p&part=U1&sheet=1' }"); g.wait_for_timeout(1500); st_ = wait_drawn(g)
+        check('A500+ against the A500 Rev 6 schematic: a banner says so', 'Rev 6' in g.inner_text('#spban') and 'possible' in g.inner_text('#spban'))
+        check('...and no highlight is shown as a match', all(not m['exact'] for m in g.evaluate(SCH)['marks']))
+        # a schematic without a board
+        g.select_option('#b', 'sch:A600_R2'); st_ = wait_drawn(g)
+        check('a schematic on its own opens from the board list', st_['set'] == 'A600_R2' and 'schematic=A600_R2' in g.evaluate('location.hash'))
+        g.fill('#s', 'Gayle'); g.wait_for_timeout(200)
+        check('...and its text can be searched', g.locator('#out .r').count() >= 1)
+        g.click('#out .r >> nth=0'); g.wait_for_timeout(300)
+        check('...a result shows its sheet', g.evaluate(SCH)['drawn'])
+        g.select_option('#b', 'a4000'); g.wait_for_timeout(800)
+        check('back to a board from a schematic on its own', not g.evaluate("document.body.classList.contains('solo')") and g.evaluate("() => window.__abv.model().data.id") == 'a4000')
+        # phone: the schematic takes the board's place, with Board | Schematic
+        ph = open_page(b, '#board=a4000&part=U152&sheet=3', size=(390, 844), has_touch=True, is_mobile=True)
+        wait_drawn(ph)
+        check('phone: the schematic replaces the board, with a switch back', ph.is_visible('#sp') and not ph.is_visible('#v') and ph.is_visible('#vboard'))
+        ph.click('#vboard'); ph.wait_for_timeout(200)
+        check('phone: Board shows the board again', ph.is_visible('#v') and not ph.is_visible('#sp'))
+        ph.close()
 
     # ---- smooth wheel zoom
     g = open_page(b, '#board=a4000')

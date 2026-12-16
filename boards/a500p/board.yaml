@@ -13,3 +13,4 @@ sources:
     licence: CC BY-NC-SA 4.0
 power_nets: ['GND', 'VCC', 'GNDA', '+12V', '-12V', 'VDDA']   # left out of the star view by default; named by hand
 known_track_mismatches: 4   # includes P1 pin 87, see HANDOFF.md
+schematic: {set: A500_R6, same_revision: false, note: "This schematic is the A500 Rev 6. This board is an A500+ (Rev 8A.1) remake, so parts and signals with the same name may be different circuits."}

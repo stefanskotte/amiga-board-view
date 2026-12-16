@@ -14,3 +14,4 @@ sources:
 schematic_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
 power_nets: ['GND', '+5V', '+12V', '-5V', '-12V', 'GND_AUDIO', '+5V_USER', '+12V_USER', '-12V_USER']   # left out of the star view by default; named by hand
 known_track_mismatches: 0
+schematic: {set: A2000_R6, same_revision: false, note: "This schematic is the A2000 Rev 6. This board is a Rev 6.2 remake, and some parts differ from the original."}

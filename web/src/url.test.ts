@@ -30,4 +30,13 @@ describe('link state in the address', () => {
     expect(formatHash({ board: 'a4000', pin: '12' })).toBe('#board=a4000')
     expect(parseHash('#board=a4000&pin=12')).toEqual({ board: 'a4000' })
   })
+  it('keeps the schematic sheet, and a schematic on its own', () => {
+    expect(parseHash(formatHash({ board: 'a4000', part: 'U152', sheet: 3 }))).toEqual({ board: 'a4000', part: 'U152', sheet: 3 })
+    expect(formatHash({ schematic: 'A600_R2', sheet: 2 })).toBe('#schematic=A600_R2&sheet=2')
+    expect(parseHash('#schematic=A600_R2&sheet=2')).toEqual({ schematic: 'A600_R2', sheet: 2 })
+  })
+  it('ignores a sheet that is not a positive number', () => {
+    expect(parseHash('#board=a4000&sheet=0')).toEqual({ board: 'a4000' })
+    expect(parseHash('#board=a4000&sheet=x')).toEqual({ board: 'a4000' })
+  })
 })

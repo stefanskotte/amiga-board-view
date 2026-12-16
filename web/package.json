@@ -13,5 +13,8 @@
     "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
   }
 }

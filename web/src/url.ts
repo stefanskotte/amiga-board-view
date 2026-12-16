@@ -1,11 +1,14 @@
 /** What a shared link can point at. Kept in the # part so it also works from file://. */
-export interface LinkState { board?: string; part?: string; signals?: string[]; side?: 0 | 1; pin?: string }
+/** sheet: the schematic pane is open on this sheet (1-based). schematic: a schematic shown on its own, without a board. */
+export interface LinkState { board?: string; part?: string; signals?: string[]; side?: 0 | 1; pin?: string; sheet?: number; schematic?: string }
 
 export function parseHash(hash: string): LinkState {
   const q = new URLSearchParams(hash.replace(/^#/, ''))
   const s: LinkState = {}
   const board = q.get('board'), part = q.get('part'), signals = q.getAll('signal'), side = q.get('side')
   if (board) s.board = board
+  const sc = q.get('schematic'); if (sc) s.schematic = sc
+  const sh = q.get('sheet'); if (sh && /^[1-9]\d{0,3}$/.test(sh)) s.sheet = +sh
   if (part) s.part = part
   const pin = q.get('pin'); if (part && pin) s.pin = pin
   if (signals.length) s.signals = signals
@@ -21,6 +24,8 @@ export function formatHash(s: LinkState): string {
   if (s.part && s.pin) q.set('pin', s.pin)
   for (const n of s.signals ?? []) q.append('signal', n)
   if (s.side === 1) q.set('side', 'bottom')
+  if (s.schematic) q.set('schematic', s.schematic)
+  if (s.sheet) q.set('sheet', String(s.sheet))
   const t = q.toString()
   return t ? '#' + t : ''
 }

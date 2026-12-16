@@ -25,7 +25,9 @@ def test_index_links(out):
     assert idx['a4000']['licence_url'] == GPL
     assert idx['a4000']['source_url'] == 'https://github.com/Acill/A4000RevB'
     assert idx['a500p']['schematic_url'] is None and idx['a500p']['note'] is None
-    assert set(idx['a2000']) == {'id', 'name', 'kind', 'credit', 'licence', 'licence_url', 'source_url', 'schematic_url', 'note', 'bytes'}
+    assert set(idx['a2000']) == {'id', 'name', 'kind', 'credit', 'licence', 'licence_url', 'source_url', 'schematic_url', 'note', 'bytes', 'schematic'}
+    assert idx['a4000']['schematic'] == {'set': 'A4000_Rb', 'same_revision': True}
+    assert idx['a500p']['schematic']['same_revision'] is False and 'Rev 6' in idx['a500p']['schematic']['note']
 
 @need_build
 def test_board_file_matches_boards_json(out):

@@ -1,0 +1,379 @@
+import { el, link } from './panel'
+import { indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
+import { WheelZoom } from './view'
+
+/** What the schematic pane needs from the rest of the app. */
+export interface SchHost {
+  netName(n: number): string
+  onPart(ref: string): void
+  onNet(n: number): void
+  say(t: string): void
+}
+/** How a board relates to its schematic (from board.yaml). */
+export interface SchLink { set: string; same_revision: boolean; note?: string }
+interface PdfDoc { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> }
+interface PdfPage { getViewport(o: { scale: number; offsetX?: number; offsetY?: number }): { width: number; height: number }; render(o: { canvas: HTMLCanvasElement; viewport: unknown }): { promise: Promise<void>; cancel(): void } }
+interface PdfLib { getDocument(o: object): { promise: Promise<PdfDoc> }; GlobalWorkerOptions: { workerSrc: string } }
+
+export const SITE = 'https://amiga-board-view.vercel.app/'
+const ACC = '#f0b35a'
+const url = (p: string) => new URL(p, document.baseURI).href
+let lib: Promise<PdfLib> | null = null
+/** pdf.js is fetched the first time a sheet is drawn, so the board view never waits for it. */
+function pdfjs(): Promise<PdfLib> {
+  lib ??= (import(/* @vite-ignore */ url('pdfjs/pdf.min.mjs')) as Promise<PdfLib>).then(l => { l.GlobalWorkerOptions.workerSrc = url('pdfjs/pdf.worker.min.mjs'); return l })
+  return lib
+}
+async function json<T>(p: string): Promise<T> { const r = await fetch(p); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<T> }
+
+export class SchUI {
+  readonly pane: HTMLElement
+  open = false
+  sets: SchMeta[] = []
+  meta: SchMeta | null = null
+  set: SchSet | null = null
+  ix: SchIndex | null = null
+  link: SchLink | null = null
+  page = 0
+  part: string | null = null
+  nets: { n: number; c: string }[] = []
+  /** Screen = PDF point * k + offset, in CSS pixels. */
+  k = 1; ox = 0; oy = 0; W = 0; H = 0
+  private cv: HTMLCanvasElement; private cx: CanvasRenderingContext2D; private tip: HTMLElement
+  private doc: Promise<PdfDoc> | null = null; private docFor = ''; private pg: PdfPage | null = null
+  private low: { c: HTMLCanvasElement; page: number } | null = null
+  private hi: { c: HTMLCanvasElement; k: number; ox: number; oy: number; page: number } | null = null
+  private gen = 0; private hiT = 0; private raf = 0; private hot: number | null = null
+  private flash: { i: number; t: number } | null = null
+  private wz = new WheelZoom()
+  private board: { nets: string[]; refs: string[] } | null = null
+  error = ''
+
+  constructor(private h: SchHost, readonly offline: boolean) {
+    const $ = (i: string) => document.getElementById(i)!
+    this.pane = $('sp'); this.cv = $('sc') as HTMLCanvasElement; this.cx = this.cv.getContext('2d')!; this.tip = $('stip')
+    ;($('shs') as HTMLSelectElement).onchange = e => this.show(+(e.target as HTMLSelectElement).value)
+    $('spprev').onclick = () => this.show(this.page - 1); $('spnext').onclick = () => this.show(this.page + 1)
+    $('szin').onclick = () => this.zoomAt(this.W / 2, this.H / 2, 1.4); $('szout').onclick = () => this.zoomAt(this.W / 2, this.H / 2, 1 / 1.4)
+    $('szfit').onclick = () => this.fit()
+    this.input()
+    new ResizeObserver(() => this.size()).observe($('spv'))
+  }
+
+  async loadIndex() {
+    if (this.offline || this.sets.length) return
+    try { this.sets = await json<SchMeta[]>('data/sch/index.json') } catch { this.sets = [] }
+  }
+  /** The board on screen, or none for a schematic on its own. Loads the set's word index (not the drawing) so the panel can list sheets. */
+  async useBoard(link: SchLink | null, nets: string[] | null, refs: string[] | null) {
+    this.link = link; this.board = nets && refs ? { nets, refs } : null
+    this.part = null; this.nets = []; this.ix = null
+    const id = link?.set
+    if (!id || this.offline) { this.meta = this.set = null; this.paint(); return }
+    await this.loadSet(id)
+  }
+  async useSet(id: string) { this.link = null; this.board = null; this.ix = null; await this.loadSet(id) }
+  private async loadSet(id: string) {
+    this.error = ''
+    await this.loadIndex()
+    this.meta = this.sets.find(s => s.id === id) ?? null
+    if (!this.meta) { this.set = null; this.error = `The schematic ${id} is not on this site.`; this.paint(); return }
+    if (this.set?.id !== id) {
+      try { this.set = await json<SchSet>(`data/sch/${encodeURIComponent(id)}.json`) }
+      catch (e) { this.set = null; this.error = `Could not load the schematic ${this.meta.title} (${(e as Error).message}).`; this.paint(); return }
+      this.page = 0; this.low = this.hi = null; this.hot = null; this.flash = null
+    }
+    if (this.board && this.link) this.ix = indexSet(this.set, this.board.nets, this.board.refs, this.link.same_revision)
+    this.paint()
+  }
+
+  /** Sheets (0-based) holding a part, or a signal's labels. */
+  partSheets(ref: string) { return this.ix ? this.ix.sheetsOf(this.ix.parts.get(ref)) : [] }
+  netSheets(n: number) { return this.ix ? this.ix.sheetsOf(this.ix.nets.get(n)) : [] }
+  exactOn(hits: Hit[] | undefined, page: number) { return (hits ?? []).some(h => h.page === page && h.exact) }
+
+  setOpen(on: boolean) {
+    this.open = on; this.pane.hidden = !on
+    document.body.classList.toggle('schon', on)
+    if (on) { this.size(); this.paint() } else this.tip.style.display = 'none'
+  }
+  /** What to highlight: the open part's reference and the shown signals' labels. */
+  highlight(part: string | null, nets: { n: number; c: string }[]) {
+    this.part = part; this.nets = nets.map(s => ({ ...s })); this.syncPicker(); this.draw()
+  }
+  /** Go to the first sheet with the part and centre its reference. */
+  reveal(ref: string) {
+    const h = this.ix?.parts.get(ref); if (!h?.length) return false
+    const on = h.find(x => x.page === this.page) ?? h[0]
+    this.show(on.page, on.i); return true
+  }
+  revealNet(n: number) {
+    const h = this.ix?.nets.get(n); if (!h?.length) return false
+    const on = h.find(x => x.page === this.page) ?? h[0]
+    this.show(on.page, on.i); return true
+  }
+
+  /** Show a sheet (0-based); with a word, centre it and flash it. */
+  show(page: number, word?: number) {
+    if (!this.set) return
+    page = Math.max(0, Math.min(this.set.pages.length - 1, page))
+    const changed = page !== this.page || !this.low || this.low.page !== page
+    this.page = page; this.hi = null; this.tip.style.display = 'none'; this.hot = null; this.flash = null
+    if (changed || word == null) this.fit()
+    if (word != null) {
+      const w = this.set.pages[page].words[word], cx = (w[1] + w[3]) / 2, cy = (w[2] + w[4]) / 2
+      this.k = Math.max(this.k, this.fitK() * 3); this.ox = this.W / 2 - cx * this.k; this.oy = this.H / 2 - cy * this.k
+      this.flash = { i: word, t: performance.now() }
+    }
+    this.syncPicker(); this.h.say(`${this.set.title}, sheet ${page + 1} of ${this.set.pages.length}.`)
+    if (changed) this.renderLow(); else this.schedule()
+    this.draw()
+  }
+  private fitK() { const p = this.set!.pages[this.page]; return Math.min(this.W / p.w, this.H / p.h) * 0.96 }
+  fit() {
+    if (!this.set || !this.W) return
+    const p = this.set.pages[this.page]; this.wz.clear()
+    this.k = this.fitK(); this.ox = (this.W - p.w * this.k) / 2; this.oy = (this.H - p.h * this.k) / 2
+    this.schedule(); this.draw()
+  }
+  zoomAt(x: number, y: number, f: number) {
+    if (!this.set) return
+    const n = Math.max(this.fitK() * 0.5, Math.min(40, this.k * f)); f = n / this.k
+    this.ox = x - (x - this.ox) * f; this.oy = y - (y - this.oy) * f; this.k = n
+    this.schedule(); this.draw()
+  }
+
+  // ---- the pane's chrome: title, sheet picker, banner, credit
+  paint() {
+    const $ = (i: string) => document.getElementById(i)!, ban = $('spban'), cr = $('spc'), t = $('spt')
+    const sel = $('shs') as HTMLSelectElement
+    ban.replaceChildren(); cr.replaceChildren(); sel.replaceChildren()
+    if (this.offline) {
+      t.textContent = 'Schematics'
+      const p = el('p', 'm'); p.append('The schematics are too large for this offline file. They are on the website: ', link('Amiga Board View', SITE + location.hash), '.')
+      ban.append(p); this.blank(); return
+    }
+    if (!this.meta || !this.set) {
+      t.textContent = 'Schematic'
+      ban.append(el('p', 'm' + (this.error ? ' notice' : ''), this.error || (this.link === null && this.board ? 'No schematic is linked to this board yet.' : 'Loading…')))
+      this.blank(); return
+    }
+    t.textContent = this.meta.title
+    if (this.link && !this.link.same_revision) ban.append(el('p', 'notice', (this.link.note ?? 'This schematic is another revision of the board.') + ' Every highlight is only a possible match.'))
+    cr.append('Schematic ', this.meta.title, ' from ', link(this.meta.credit, this.meta.credit_url), ', ', link(this.meta.licence, this.meta.licence_url), ', shown unchanged. ', link('Original PDF', this.meta.pdf_url))
+    this.syncPicker(); this.size()
+    if (this.open && (!this.low || this.low.page !== this.page)) this.renderLow()
+  }
+  private blank() { this.low = this.hi = null; this.draw() }
+  private syncPicker() {
+    const sel = document.getElementById('shs') as HTMLSelectElement
+    if (!this.set) return
+    const marks = new Set<number>()
+    if (this.ix) {
+      for (const p of this.partSheets(this.part ?? '')) marks.add(p)
+      for (const s of this.nets) for (const p of this.netSheets(s.n)) marks.add(p)
+    }
+    if (sel.options.length !== this.set.pages.length) sel.replaceChildren(...this.set.pages.map((_, i) => new Option('', String(i))))
+    this.set.pages.forEach((_, i) => { sel.options[i].text = `Sheet ${i + 1} of ${this.set!.pages.length}${marks.has(i) ? '  ●' : ''}` })
+    sel.value = String(this.page)
+    ;(document.getElementById('spprev') as HTMLButtonElement).disabled = this.page === 0
+    ;(document.getElementById('spnext') as HTMLButtonElement).disabled = this.page === this.set.pages.length - 1
+  }
+
+  // ---- drawing: a whole-page picture for moving around, and a sharp one of what is on screen once the view settles
+  private size() {
+    const r = document.getElementById('spv')!.getBoundingClientRect(), d = devicePixelRatio || 1
+    if (!r.width) return
+    const first = !this.W
+    this.W = r.width; this.H = r.height; this.cv.width = r.width * d; this.cv.height = r.height * d
+    if (first && this.set) this.fit()
+    this.schedule(); this.draw()
+  }
+  private async getPage(): Promise<PdfPage | null> {
+    if (!this.meta || this.offline) return null
+    const id = this.meta.id
+    if (this.docFor !== id) {   // one load per set, shared by every draw that asks while it is under way
+      const old = this.doc; this.docFor = id
+      this.doc = pdfjs().then(L => L.getDocument({ url: url(`data/sch/${encodeURIComponent(id)}.pdf`), standardFontDataUrl: url('pdfjs/standard_fonts/') }).promise)
+      old?.then(d => { if (typeof d?.destroy === 'function') d.destroy() }, () => {})   // the old set's document is no longer needed
+    }
+    const mine = this.doc!
+    try { const d = await mine; return this.doc === mine ? d.getPage(this.page + 1) : null }
+    catch (e) { if (this.doc === mine) { this.docFor = ''; this.doc = null; this.error = `Could not draw the schematic (${(e as Error).message}).`; this.paint() } return null }
+  }
+  private async renderLow() {
+    const g = ++this.gen, page = this.page
+    const pg = await this.getPage(); if (!pg || g !== this.gen) return
+    this.pg = pg
+    const v1 = pg.getViewport({ scale: 1 }), s = Math.min(3, 2400 / Math.max(v1.width, v1.height))
+    const vp = pg.getViewport({ scale: s }), c = document.createElement('canvas')
+    c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height)
+    try { await pg.render({ canvas: c, viewport: vp }).promise } catch { return }
+    if (g !== this.gen) return
+    this.low = { c, page }; this.draw(); this.schedule()
+  }
+  private schedule() { clearTimeout(this.hiT); this.hiT = window.setTimeout(() => this.renderHi(), 160) }
+  private task: { cancel(): void } | null = null
+  private async renderHi() {
+    const pg = this.pg, low = this.low, d = devicePixelRatio || 1
+    if (!pg || !low || low.page !== this.page || !this.open) return
+    const p = this.set!.pages[this.page]
+    if (this.k * d <= low.c.width / p.w * 1.05) { this.hi = null; this.draw(); return }   // the page picture is sharp enough
+    const k = this.k, ox = this.ox, oy = this.oy, page = this.page
+    const vp = pg.getViewport({ scale: k * d, offsetX: ox * d, offsetY: oy * d }), c = document.createElement('canvas')
+    c.width = Math.ceil(this.W * d); c.height = Math.ceil(this.H * d)
+    this.task?.cancel()
+    const t = pg.render({ canvas: c, viewport: vp }); this.task = t
+    try { await t.promise } catch { return }
+    if (this.task !== t) return
+    this.task = null
+    if (this.page === page) { this.hi = { c, k, ox, oy, page }; this.draw() }
+  }
+  draw() { if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()) }
+  private frame() {
+    this.raf = 0
+    const z = this.wz.step(16); if (z) { this.zoomAt(...z); this.draw() }
+    const c = this.cx, d = devicePixelRatio || 1
+    c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#2a2f37'; c.fillRect(0, 0, this.W, this.H)
+    if (!this.set || !this.low || this.low.page !== this.page) return
+    const p = this.set.pages[this.page], k = this.k
+    c.imageSmoothingEnabled = true
+    c.drawImage(this.low.c, this.ox, this.oy, p.w * k, p.h * k)
+    const hi = this.hi
+    if (hi && hi.page === this.page) { const f = k / hi.k; c.drawImage(hi.c, this.ox - hi.ox * f, this.oy - hi.oy * f, hi.c.width / d * f, hi.c.height / d * f) }
+    this.drawMarks()
+  }
+  /** Highlights over the sheet, never in it: the part in the accent colour, each signal in its colour; possible ones dashed. */
+  private drawMarks() {
+    const c = this.cx, ix = this.ix, words = this.set!.pages[this.page].words
+    const mark = (hs: Hit[] | undefined, col: string) => {
+      for (const h of hs ?? []) {
+        if (h.page !== this.page || !words[h.i]) continue
+        const [x, y, w, hh] = this.box(words[h.i])
+        c.globalAlpha = h.exact ? 0.33 : 0.16; c.fillStyle = col; c.fillRect(x, y, w, hh)
+        c.globalAlpha = 1; c.strokeStyle = col; c.lineWidth = 2; c.setLineDash(h.exact ? [] : [4, 3]); c.strokeRect(x, y, w, hh)
+      }
+    }
+    if (ix) {
+      for (const s of this.nets) mark(ix.nets.get(s.n), s.c)
+      if (this.part) mark(ix.parts.get(this.part), ACC)
+    }
+    c.setLineDash([])
+    if (this.hot != null && words[this.hot]) { const [x, y, w, hh] = this.box(words[this.hot]); c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.strokeRect(x - 1, y - 1, w + 2, hh + 2) }
+    if (this.flash) {
+      const a = 1 - (performance.now() - this.flash.t) / 1200
+      if (a <= 0 || !words[this.flash.i]) this.flash = null
+      else { const [x, y, w, hh] = this.box(words[this.flash.i]); c.globalAlpha = a; c.strokeStyle = ACC; c.lineWidth = 3; c.strokeRect(x - 6, y - 6, w + 12, hh + 12); c.globalAlpha = 1; this.draw() }
+    }
+  }
+  /** A word's box on screen, a little larger than the text so it reads as a mark. */
+  box(w: Word): [number, number, number, number] {
+    const m = 1.5, k = this.k
+    return [(w[1] - m) * k + this.ox, (w[2] - m) * k + this.oy, (w[3] - w[1] + 2 * m) * k, (w[4] - w[2] + 2 * m) * k]
+  }
+  /** The linked word under a point, if any. */
+  wordAt(x: number, y: number): number | null {
+    if (!this.set || !this.ix) return null
+    const words = this.set.pages[this.page].words, tol = 3
+    for (let i = 0; i < words.length; i++) {
+      const [bx, by, bw, bh] = this.box(words[i])
+      if (x >= bx - tol && x <= bx + bw + tol && y >= by - tol && y <= by + bh + tol) {
+        const l = this.ix.links(this.page, i); if (l.parts.length || l.nets.length) return i
+      }
+    }
+    return null
+  }
+
+  // ---- pointer: drag pans, wheel and pinch zoom, a click on a linked word goes to the board
+  private input() {
+    const cv = this.cv, pt = new Map<number, [number, number]>(); let mv = 0, pd = 0
+    const pos = (e: PointerEvent | WheelEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
+    cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); pt.set(e.pointerId, pos(e)); if (pt.size === 1) mv = 0; pd = 0 }
+    cv.onpointermove = e => {
+      const p = pos(e), o = pt.get(e.pointerId)
+      if (!o) { if (!this.tip.classList.contains('card')) this.hover(p, false); return }
+      pt.set(e.pointerId, p)
+      if (pt.size === 2) { const [a, b] = [...pt.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) { this.wz.clear(); this.zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, dd / pd) } pd = dd; mv = 99 }
+      else { mv += Math.abs(p[0] - o[0]) + Math.abs(p[1] - o[1]); if (mv > 4) { this.ox += p[0] - o[0]; this.oy += p[1] - o[1]; this.tip.style.display = 'none'; this.schedule(); this.draw() } }
+    }
+    cv.onpointerup = e => {
+      if (pt.delete(e.pointerId) && mv <= 4 && !pt.size) this.click(pos(e), e.pointerType === 'touch')
+      pd = 0
+    }
+    cv.onpointercancel = e => { pt.delete(e.pointerId) }
+    cv.onpointerleave = e => { if (e.pointerType !== 'touch' && !this.tip.classList.contains('card')) { this.tip.style.display = 'none'; if (this.hot != null) { this.hot = null; this.draw() } } }
+    cv.addEventListener('wheel', e => { e.preventDefault(); const f = this.wz.add(...pos(e), e.deltaY, e.deltaMode, e.ctrlKey, this.H); if (f) this.zoomAt(...pos(e), f); else this.draw() }, { passive: false })
+    cv.addEventListener('keydown', e => {
+      const m: Record<string, [number, number]> = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }
+      if (m[e.key]) { e.preventDefault(); this.ox += m[e.key][0]; this.oy += m[e.key][1]; this.schedule(); this.draw() }
+      else if (e.key === 'PageDown') { e.preventDefault(); this.show(this.page + 1) }
+      else if (e.key === 'PageUp') { e.preventDefault(); this.show(this.page - 1) }
+    })
+  }
+  /** What a word links to, in words: part references, then signals, possible ones marked. */
+  private describe(i: number, card: boolean) {
+    const l = this.ix!.links(this.page, i), w = this.set!.pages[this.page].words[i][0]
+    const items: (HTMLElement)[] = [el('b', '', w)]
+    const pr = (exact: boolean) => exact ? '' : ' (possible)'
+    const partHits = (ref: string) => this.ix!.parts.get(ref)?.find(h => h.page === this.page && h.i === i)
+    for (const r of l.parts) {
+      const ex = !!partHits(r)?.exact
+      if (card) { const b = el('button', '', `Open part ${r}${pr(ex)}`); b.onclick = () => { this.tip.style.display = 'none'; this.h.onPart(r) }; items.push(b) }
+      else items.push(el('div', '', `Part ${r} on the board${pr(ex)}`))
+    }
+    for (const [n, ex] of l.nets.slice(0, card ? 12 : 6)) {
+      if (card) { const b = el('button', '', `Follow signal ${this.h.netName(n)}${pr(ex)}`); b.onclick = () => { this.tip.style.display = 'none'; this.h.onNet(n) }; items.push(b) }
+      else items.push(el('div', '', `Signal ${this.h.netName(n)}${pr(ex)}`))
+    }
+    if (l.nets.length > (card ? 12 : 6)) items.push(el('div', 'm', `and ${l.nets.length - (card ? 12 : 6)} more`))
+    if (!card) items.push(el('div', 'm', 'Click to go there on the board.'))
+    return items
+  }
+  private place(p: [number, number], card: boolean) {
+    const t = this.tip
+    t.classList.toggle('card', card); t.style.display = 'block'
+    t.style.left = Math.max(6, Math.min(p[0] + 14, this.W - t.offsetWidth - 6)) + 'px'
+    t.style.top = Math.max(6, Math.min(p[1] + 14, this.H - t.offsetHeight - 6)) + 'px'
+  }
+  private hover(p: [number, number], _touch: boolean) {
+    const i = this.wordAt(...p)
+    if (i !== this.hot) { this.hot = i; this.draw() }
+    this.cv.style.cursor = i != null ? 'pointer' : ''
+    if (i == null) { this.tip.style.display = 'none'; return }
+    this.tip.replaceChildren(...this.describe(i, false)); this.place(p, false)
+  }
+  /** One exact target: go. Anything else (several, or only possible): a card to choose from, so nothing is picked for you. */
+  click(p: [number, number], touch: boolean) {
+    const i = this.wordAt(...p)
+    if (i == null) { this.tip.style.display = 'none'; this.tip.classList.remove('card'); return }
+    const l = this.ix!.links(this.page, i), one = l.parts.length + l.nets.length === 1
+    const exact = one && (l.parts.length ? !!this.ix!.parts.get(l.parts[0])?.find(h => h.page === this.page && h.i === i)?.exact : l.nets[0][1])
+    if (one && exact && !touch) { this.tip.style.display = 'none'; return l.parts.length ? this.h.onPart(l.parts[0]) : this.h.onNet(l.nets[0][0]) }
+    this.tip.replaceChildren(...this.describe(i, true)); this.place(p, true)
+    this.tip.querySelector('button')?.focus()
+  }
+
+  /** For a schematic on its own: search its text, every hit a row that shows the word on its sheet. */
+  renderSearch(out: HTMLElement, q: string) {
+    out.replaceChildren()
+    if (!this.set || !this.meta) { out.append(el('p', 'm' + (this.error ? ' notice' : ''), this.error || 'Loading…')); return }
+    out.append(el('h2', '', this.meta.title), el('p', 'm', `${this.set.pages.length} sheets. No board layout is open for this machine yet, so this is the schematic on its own. Search finds any text on the sheets: a part (U152), a chip (Gary), a signal (_KBRST).`))
+    const t = q.trim().toLowerCase(); if (!t) return
+    const hits: [number, number][] = []
+    this.set.pages.forEach((pg, p) => pg.words.forEach((w, i) => { if (w[0].toLowerCase().includes(t)) hits.push([p, i]) }))
+    out.append(el('h2', '', `Found (${hits.length})`))
+    for (const [p, i] of hits.slice(0, 200)) {
+      const r = el('button', 'r'); r.append(el('span', '', this.set.pages[p].words[i][0]), el('span', '', 'sheet ' + (p + 1)))
+      r.onclick = () => this.show(p, i); out.append(r)
+    }
+    if (hits.length > 200) out.append(el('p', 'm', 'Showing the first 200. Type more to narrow it down.'))
+  }
+  /** The test hook: where things are. */
+  state() {
+    const words = this.set?.pages[this.page]?.words ?? []
+    const marks: { text: string; exact: boolean; box: number[]; kind: string }[] = []
+    const add = (hs: Hit[] | undefined, kind: string) => { for (const h of hs ?? []) if (h.page === this.page) marks.push({ text: words[h.i][0], exact: h.exact, box: this.box(words[h.i]), kind }) }
+    if (this.ix) { if (this.part) add(this.ix.parts.get(this.part), 'part'); for (const s of this.nets) add(this.ix.nets.get(s.n), 'net:' + s.n) }
+    return { open: this.open, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, sharp: !!this.hi, marks, error: this.error }
+  }
+}

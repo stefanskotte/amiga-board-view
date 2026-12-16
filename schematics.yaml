@@ -1,0 +1,119 @@
+# Schematic sets. The PDFs are not in the repo: tools/fetch_schematics.py downloads each one and checks its SHA-256.
+# AmigaWiki schematics are CC BY-NC-ND 3.0: shown unchanged, with credit, on a non-commercial site (spec section 9).
+- id: A500_R6
+  title: A500 Rev 6
+  revision: "Rev 6"
+  url: https://www.amigawiki.org/dnl/schematics/A500_R6.pdf
+  sha256: 1b08d16e6aa08b9730a6a8641dd67e70cd324a5bee6efcb2803779195631e2e1
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: A600_R1.5
+  title: A600 Rev 1.5
+  revision: "Rev 1.5"
+  url: https://www.amigawiki.org/dnl/schematics/A600_R1.5.pdf
+  sha256: aad373926cb3185e39f8e0a2c8750dbbf48796e6e8f172a04e7836b59fdfa0d8
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: A600_R2
+  title: A600 Rev 2
+  revision: "Rev 2"
+  url: https://www.amigawiki.org/dnl/schematics/A600_R2.pdf
+  sha256: 0a012188084ae4013ead47955df5aea2fac4eb770c44d0a483a9c7c65000c27b
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: A1200_R1
+  title: A1200 Rev 1
+  revision: "Rev 1"
+  url: https://www.amigawiki.org/dnl/schematics/A1200_R1.pdf
+  sha256: 467a3e1fa622fbd8e3d55fc913d02d96d0f4d1e3410d6a6d3ba834dcbfe0099c
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: A1200_R2
+  title: A1200 Rev 2
+  revision: "Rev 2"
+  url: https://www.amigawiki.org/dnl/schematics/A1200_R2.pdf
+  sha256: 6e518bbec5877802b587d4cc242f076f1999d1341468a84b20b173c1bf8e14fd
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: A2000_R6
+  title: A2000 Rev 6
+  revision: "Rev 6"
+  url: https://www.amigawiki.org/dnl/schematics/A2000_R6.pdf
+  sha256: 0393dafacf1594cc7a0f337254cec60fb9c84079df307ec7b5ecc353c1dcc001
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: A3000
+  title: A3000
+  revision: ""
+  url: https://www.amigawiki.org/dnl/schematics/A3000.pdf
+  sha256: 1a98232bb169001becf8966cdae2f38a74c2ad8083862f3d6cb2048b1a45562c
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: A3000T
+  title: A3000T
+  revision: ""
+  url: https://www.amigawiki.org/dnl/schematics/A3000T.pdf
+  sha256: e95d48f006c7b9b9e8700ee985fa8adba2fe017263bb22f837795d05e941bdb6
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: A4000_Rb
+  title: A4000 Rev B
+  revision: "Rev B"
+  url: https://www.amigawiki.org/dnl/schematics/A4000_Rb.pdf
+  sha256: cc7e123a89d228a7efd537ff5aed9194b592192a93e7b7a78a3dd6d2ec0fd613
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: A4000CR_Rd
+  title: A4000CR Rev D
+  revision: "Rev D"
+  url: https://www.amigawiki.org/dnl/schematics/A4000CR_Rd.pdf
+  sha256: 2138cc2875ea99d4073cebb681a0fd487e3b1dd6dfe3bae8816bb392a4432201
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: A4000T_R4
+  title: A4000T Rev 4
+  revision: "Rev 4"
+  url: https://www.amigawiki.org/dnl/schematics/A4000T_R4.pdf
+  sha256: 98d028f965384a98f391f2b45b5dcbd745d71d58481d6823f51c71035673fdc6
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: CD32_R3
+  title: CD32 Rev 3
+  revision: "Rev 3"
+  url: https://www.amigawiki.org/dnl/schematics/CD32_R3.pdf
+  sha256: 6deba74c0a73c9b7fc3a934881f4cf31aa9326c6c324f66678f2e304f57850a2
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public
+- id: CD32_R4
+  title: CD32 Rev 4
+  revision: "Rev 4"
+  url: https://www.amigawiki.org/dnl/schematics/CD32_R4.pdf
+  sha256: 69119f53466b0e25e6cbf34b1d7ea028d3a0393c642350b29ded803055b40c4b
+  licence: CC BY-NC-ND 3.0
+  credit: amigawiki.org
+  credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
+  visibility: public

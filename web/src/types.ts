@@ -30,6 +30,8 @@ export interface BoardMeta {
   schematic_url: string | null
   note: string | null
   bytes: number
+  /** The schematic set this board is linked to, from board.yaml. */
+  schematic?: { set: string; same_revision: boolean; note?: string } | null
 }
 
 /** Present only in the offline file: every board embedded, so nothing is fetched. */

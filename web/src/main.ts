@@ -9,6 +9,7 @@ import { formatHash, parseHash, type LinkState } from './url'
 import { Viewport, WheelZoom } from './view'
 import { hitNote } from './notes'
 import { NotesUI } from './notesui'
+import { SchUI } from './schemui'
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
 const cv = $<HTMLCanvasElement>('c'), cx = cv.getContext('2d')!, out = $('out'), search = $<HTMLInputElement>('s'), pick = $<HTMLSelectElement>('b')
@@ -31,6 +32,15 @@ function toast(t: string) {
   const b = $('toast'); b.textContent = t; b.hidden = false; say(t)
   clearTimeout(toastT); toastT = window.setTimeout(() => { b.hidden = true }, 5000)
 }
+/** The schematic pane. solo: a schematic shown on its own, with no board. */
+let solo: string | null = null
+const narrow = matchMedia('(max-width: 1099px)')
+const sch = new SchUI({
+  netName: n => model?.data.nets[n] ?? '',
+  say,
+  onPart: ref => { const p = model?.parts.find(o => o.ref === ref); if (!p) return; boardTab(); openPart(p) },
+  onNet: n => { if (!model) return; boardTab(); if (!st.sel.some(s => s.n === n)) toggle(n); else { render(); draw() } },
+}, offline)
 const nui = new NotesUI({ model: () => model, view, tip, draw: () => draw(), render: () => { render() }, say, toast, go: (o, d) => go(o, d), hideTip: () => hideTip() })
 
 // ---- drawing
@@ -48,18 +58,20 @@ function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn
 
 // ---- panel: the part view when a part is open, else search results or the chosen signals
 function render() {
+  if (solo) { sch.renderSearch(out, search.value); syncHash(); return '' }
   if (!model || loading) return ''
   let found = ''
   if (part) {
     const s = star(model, part, { power, withPower, pin: pinSel })
     st.star = starOn ? { from: part, s, hot: null } : null   // the next pointer move sets the hot line again
-    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows }, nui.partSection(part, pinSel))
+    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows }, both(schPart(part), nui.partSection(part, pinSel)))
   } else {
     st.star = null; found = renderList(out, model, search.value, st.sel, actions, notice)
     if (search.value.trim()) { const n = nui.searchSection(search.value); if (n) out.append(n) }
     else if (nui.notes) { if (nui.any()) out.prepend(nui.panel()); else out.append(nui.panel()) }   // your notes first once there are some
   }
   clr.disabled = !st.sel.length
+  sch.highlight(part?.ref ?? null, st.sel)
   syncHash()
   return found
 }
@@ -72,7 +84,7 @@ function select(n: number) {
 function toggle(n: number) {
   if (!model || loading) return
   const i = st.sel.findIndex(s => s.n === n), name = model.data.nets[n]
-  if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${model.nets[n].pins.length} pins.`) }
+  if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${model.nets[n].pins.length} pins.`); if (sch.open && !part) sch.revealNet(n) }
   notice = ''; search.value = ''; render(); draw()
 }
 /** Show a part in the panel. A new part starts with all its pins and without power and ground. */
@@ -88,6 +100,21 @@ function openPart(p: PartM) {
   if (part && p !== part) trail.push({ part, pin: pinSel, k: view.k, ox: view.ox, oy: view.oy, side: view.side })
   else if (!part) trail = []
   go(p); showPart(p, true)
+  if (sch.open && sch.reveal(p.ref)) syncHash()
+}
+const both = (a: Node | null, b: Node | null) => { if (!a) return b; if (!b) return a; const d = el('div'); d.append(a, b); return d }
+/** "On the schematic: sheet 3, 7" for a part or a signal, each sheet a button that opens it there. */
+function sheetLine(sheets: number[], exact: boolean, go: (sheet: number) => void, what: string) {
+  if (!sch.ix || !sch.meta) return null
+  const p = el('p', 'shl')
+  if (!sheets.length) { p.textContent = `Not found on the ${sch.meta.title} schematic.`; return p }
+  p.append(exact ? 'On the schematic: ' : 'Possibly on the schematic: ')
+  for (const n of sheets.slice(0, 12)) { const b = el('button', 'lnk', 'sheet ' + (n + 1)); b.setAttribute('aria-label', `Show ${what} on sheet ${n + 1}`); b.onclick = () => go(n); p.append(b) }
+  return p
+}
+function schPart(p: PartM) {
+  const h = sch.ix?.parts.get(p.ref)
+  return sheetLine(sch.partSheets(p.ref), !!h?.some(x => x.exact), n => { openSch(true); const w = h!.find(x => x.page === n)!; sch.show(n, w.i); syncHash() }, p.ref)
 }
 function closePart() { part = pinSel = null; trail = []; notice = ''; search.value = ''; hideTip(); render(); draw() }
 function backPart() {
@@ -133,14 +160,17 @@ const actions: PanelActions = {
   allPins: () => { pinSel = null; render(); draw(); refocus('#stl') },
   allRows: () => { allRows = true; render(); refocus('#out .r.st:nth-of-type(13)') },
   hot: o => { if (st.star && st.star.hot !== o) { st.star.hot = o; draw() } },
+  sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(sch.netSheets(n), !!h?.some(x => x.exact), k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
 }
 
 // ---- links in the address (#board=a4000&part=U152&signal=_KBRST&side=bottom)
 let written = ''
 function syncHash() {
+  const sheet = sch.open && sch.set ? sch.page + 1 : undefined
+  if (solo) { written = formatHash({ schematic: solo, sheet }); if (location.hash !== written) history.replaceState(null, '', written); return }
   if (!meta || !model || loading) return
   const names = model.data.nets
-  written = formatHash({ board: meta.id, part: part?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side })
+  written = formatHash({ board: meta.id, part: part?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side, sheet })
   if (location.hash !== written) history.replaceState(null, '', written)
 }
 const lower = (s: string) => s.toLowerCase()
@@ -164,12 +194,25 @@ function applyLink(l: LinkState, notes: string[] = [], replace = false) {
   trail = []
   if (p) go(p, pinSel ?? undefined)
   if (l.side != null) setSide(l.side)
+  if (l.sheet && !offline) { openSch(true); sch.show(l.sheet - 1) } else if (p && sch.open) sch.reveal(p.ref)
   render(); draw()
   if (notice) say(notice)
 }
 
 // ---- loading a board
+async function openSolo(id: string, l: LinkState) {
+  nui.commit(); hideTip(); solo = id; meta = null; model = null; part = pinSel = null; st.sel = []; loading = false
+  document.body.classList.add('solo'); pick.value = 'sch:' + id; $('kind').textContent = 'Schematic only'
+  $('infob').replaceChildren(el('div', '', 'Schematic only: no open board layout for this machine yet.'))
+  openSch(true); search.value = ''; render()
+  await sch.useSet(id)
+  if (solo !== id) return
+  if (l.sheet) sch.show(l.sheet - 1); else sch.fit()
+  render(); say(`${sch.meta?.title ?? id} schematic loaded.`)
+}
 async function open(id: string, l: LinkState = {}) {
+  if (l.schematic || id.startsWith('sch:')) return openSolo(l.schematic ?? id.slice(4), l)
+  if (solo) { solo = null; document.body.classList.remove('solo'); openSch(false) }
   const notes: string[] = []
   let m = findBoard(id)
   if (!m) { m = boards[0]; notes.push(`Board ${id} not found; showing ${m.name}.`); l = {} }   // never apply another board's part or signals
@@ -189,6 +232,8 @@ async function open(id: string, l: LinkState = {}) {
   model = models.get(m.id) ?? buildModel(data); models.set(m.id, model)
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = null; loading = false
   power = new Set(data.power ?? []); nui.open(m.id)
+  const forBoard = m.id
+  sch.useBoard(m.schematic ?? null, data.nets, model.parts.map(p => p.ref)).then(() => { if (meta?.id === forBoard && !loading) { render(); if (sch.open && part) sch.reveal(part.ref) } })
   fit(); say(`${m.name} loaded.`)
   applyLink(l, notes)
 }
@@ -315,6 +360,8 @@ cv.addEventListener('keydown', e => {
 addEventListener('keydown', e => {
   const t = (e.target as HTMLElement).tagName
   if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open) return
+  if (e.key === 'Escape' && $('stip').classList.contains('card')) { $('stip').style.display = 'none'; $('stip').classList.remove('card'); return }
+  if ((e.target as HTMLElement).id === 'sc' || solo) { if (e.key === '/') { e.preventDefault(); search.focus() } else if (e.key === '0') sch.fit(); else if (e.key === '+' || e.key === '=') sch.zoomAt(sch.W / 2, sch.H / 2, 1.4); else if (e.key === '-') sch.zoomAt(sch.W / 2, sch.H / 2, 1 / 1.4); return }
   if (e.key === 'f') setSide(view.side ? 0 : 1)
   else if (e.key === '0') fit()
   else if (e.key === '+' || e.key === '=') zoom(view.W / 2, view.H / 2, 1.4)
@@ -339,7 +386,8 @@ out.addEventListener('keydown', e => {
 addEventListener('hashchange', () => {
   if (location.hash === written) return
   const l = parseHash(location.hash)
-  if (loading || (l.board && findBoard(l.board)?.id !== meta?.id)) open(l.board ?? pick.value, l)
+  if (l.schematic) { if (l.schematic !== solo) open('sch:' + l.schematic, l); else if (l.sheet) sch.show(l.sheet - 1); return }
+  if (loading || solo || (l.board && findBoard(l.board)?.id !== meta?.id)) open(l.board ?? boards[0].id, l)
   else applyLink(l, [], true)
 })
 
@@ -350,7 +398,7 @@ $('zin').onclick = () => zoom(view.W / 2, view.H / 2, 1.4)
 $('zout').onclick = () => zoom(view.W / 2, view.H / 2, 1 / 1.4)
 $('zfit').onclick = fit
 clr.onclick = () => { st.sel = []; search.value = ''; notice = ''; render(); draw(); say('All signals cleared.') }
-search.oninput = () => { if (loading) return; notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
+search.oninput = () => { if (solo) { render(); return } if (loading) return; notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
 for (const i of ['oth', 'inn', 'pou', 'sil', 'lab']) $(i).onchange = readLayers
 $('not').onchange = () => { nui.shown = checked('not'); draw() }
 $('nadd').onclick = () => nui.togglePlace()
@@ -363,7 +411,38 @@ $('copy').onclick = async () => {
   const b = $('copy')
   try { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; say('Link copied.') }
   catch { b.textContent = 'Copy from the address bar'; say('Could not copy; copy the link from the address bar.') }
-  setTimeout(() => { b.textContent = 'Copy link' }, 1800)
+  setTimeout(() => { b.replaceChildren(el('span', 'lg', 'Copy '), 'link') }, 1800)
+}
+/** Open or close the schematic pane. On narrow screens it takes the board's place; Board and Schematic switch between them. */
+function openSch(on: boolean) {
+  if (on === sch.open) return
+  sch.setOpen(on); $('schb').setAttribute('aria-pressed', String(on))
+  if (on) { document.body.classList.remove('boardtab'); syncViews(); if (part && !sch.reveal(part.ref)) sch.fit() }
+  size(); syncHash()
+}
+function syncViews() { const b = document.body.classList.contains('boardtab'); $('vboard').setAttribute('aria-pressed', String(b)); $('vsch').setAttribute('aria-pressed', String(!b)) }
+/** After a click on the schematic, a narrow screen shows the board, where the click went. */
+function boardTab() { if (narrow.matches && sch.open) { document.body.classList.add('boardtab'); syncViews(); size() } }
+$('schb').onclick = () => {
+  if (offline) { openSch(!sch.open); return }
+  openSch(!sch.open); if (sch.open) $('sc').focus({ preventScroll: true })
+}
+$('spx').onclick = () => openSch(false)
+$('vboard').onclick = () => { document.body.classList.add('boardtab'); syncViews(); size() }
+$('vsch').onclick = () => { document.body.classList.remove('boardtab'); syncViews() }
+{ // the divider between board and schematic: drag, or arrow keys
+  const d = $('spd'), set = (f: number) => { f = Math.max(0.25, Math.min(4, f)); document.body.style.setProperty('--spw', f + 'fr'); try { localStorage.setItem('abv-spw', String(f)) } catch { /* not kept */ } size() }
+  try { const f = +(localStorage.getItem('abv-spw') ?? ''); if (f) document.body.style.setProperty('--spw', f + 'fr') } catch { /* defaults */ }
+  d.onpointerdown = e => {
+    d.setPointerCapture(e.pointerId)
+    const a = $('v').getBoundingClientRect(), b = $('sp').getBoundingClientRect(), left = a.left, total = b.right - a.left
+    d.onpointermove = m => { const x = Math.max(120, Math.min(total - 160, m.clientX - left)); set((total - x) / x) }
+    d.onpointerup = () => { d.onpointermove = null }
+  }
+  d.onkeydown = e => {
+    const a = $('v').getBoundingClientRect().width, b = $('sp').getBoundingClientRect().width
+    if (e.key === 'ArrowLeft') set((b + 40) / (a - 40)); else if (e.key === 'ArrowRight') set((b - 40) / (a + 40))
+  }
 }
 const about = $<HTMLDialogElement>('aboutd')
 $('about').onclick = () => about.showModal()
@@ -384,6 +463,7 @@ const hook = {
   hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y) : -1,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
   notes: () => nui.notes, notesShown: () => nui.placed().length,
+  sch: () => sch.state(), schClick: (x: number, y: number) => sch.click([x, y], false), schOpen: openSch,
   starAll: (all: boolean) => model && Object.fromEntries(model.parts.map(p => [p.ref, star(model!, p, { power, withPower: all }).dests.map(d => [d.part.ref, d.nets.map(n => model!.data.nets[n])])])),
   star: () => st.star && { from: st.star.from.ref, dests: st.star.s.dests.map(d => [d.part.ref, d.nets.length]), hot: st.star.hot?.ref ?? null },
 }
@@ -391,10 +471,16 @@ const hook = {
 
 loadIndex().then(async list => {
   boards = list
-  for (const b of boards) pick.add(new Option(b.name, b.id))
+  const gb = document.createElement('optgroup'); gb.label = 'Boards'; pick.append(gb)
+  for (const b of boards) gb.append(new Option(b.name, b.id))
+  if (!offline) {
+    await sch.loadIndex()
+    const linked = new Set(boards.map(b => b.schematic?.set)), only = sch.sets.filter(x => !linked.has(x.id))
+    if (only.length) { const g = document.createElement('optgroup'); g.label = 'Schematics only'; for (const x of only) g.append(new Option(x.title + ' (schematic)', 'sch:' + x.id)); pick.append(g) }
+  }
   renderAbout($('abb'), boards)
   const l = parseHash(location.hash)
-  await open(l.board ?? boards[0].id, l)
+  await open(l.schematic ? 'sch:' + l.schematic : l.board ?? boards[0].id, l)
 }).catch(e => {
   const hint = location.protocol === 'file:' ? ' This page needs a web server. To use the viewer from disk, open Amiga-Board-View.html instead.' : ' Check your connection and reload the page.'
   out.replaceChildren(el('p', 'm notice', `Could not load the board list (${(e as Error).message}).${hint}`))

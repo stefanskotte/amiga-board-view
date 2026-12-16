@@ -7,7 +7,7 @@ class ManifestError(Exception):
 
 REQUIRED = {'id': str, 'order': int, 'name': str, 'kind': str, 'credit': str, 'licence': str,
             'visibility': str, 'layout': dict, 'sources': list, 'known_track_mismatches': int}
-OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list}
+OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict}
 SOURCE = ('name', 'url', 'commit', 'licence')
 LAYOUT = ('source', 'path', 'reader')
 FIX_ROLES = ('pads', 'values', 'crosscheck')
@@ -39,6 +39,12 @@ def _check(rel, folder, b):
     if not all(isinstance(n, str) for n in b.get('power_nets', [])): fail('field "power_nets" must be a list of text')
     for role in b.get('fixes', {}):
         if role not in FIX_ROLES: fail(f'field "fixes" has unknown entry "{role}" (allowed: {", ".join(FIX_ROLES)})')
+    if 'schematic' in b:
+        sc = b['schematic']
+        if not isinstance(sc.get('set'), str) or not isinstance(sc.get('same_revision'), bool):
+            fail('field "schematic" needs "set" (text) and "same_revision" (true or false)')
+        if not sc['same_revision'] and not isinstance(sc.get('note'), str): fail('field "schematic" needs a "note" saying how the revisions differ')
+        if set(sc) - {'set', 'same_revision', 'note'}: fail('field "schematic" has unknown entries')
     if b['layout']['source'] not in {s['name'] for s in b['sources']}:
         fail(f'field "layout" names source "{b["layout"]["source"]}", which is not in "sources"')
 
@@ -53,6 +59,10 @@ def load_boards(root, include_private=False):
         _check(rel, os.path.basename(os.path.dirname(path)), b)
         b['_file'] = rel
         boards.append(b)
+    sets = {x['id'] for x in load_sets(root, include_private=True)}
+    for b in boards:
+        if 'schematic' in b and b['schematic']['set'] not in sets:
+            raise ManifestError(f'{b["_file"]}: field "schematic" names set "{b["schematic"]["set"]}", which is not in schematics.yaml')
     seen = {}
     for b in boards:
         if b['order'] in seen: raise ManifestError(f'{seen[b["order"]]} and {b["_file"]}: both use "order: {b["order"]}"')
@@ -65,3 +75,31 @@ def layout_file(b, src):
     if not os.path.isfile(p):
         raise ManifestError(f'{b.get("_file", "boards/" + b["id"] + "/board.yaml")}: layout file {b["layout"]["source"]}/{b["layout"]["path"]} not found (run tools/fetch_sources.py?)')
     return p
+
+SET_REQUIRED = ('id', 'title', 'revision', 'url', 'sha256', 'licence', 'credit', 'credit_url', 'visibility')
+SET_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]*')
+SHA256 = re.compile(r'[0-9a-f]{64}')
+
+def load_sets(root, include_private=False):
+    """The schematic sets in schematics.yaml (none when the file is missing)."""
+    path = os.path.join(root, 'schematics.yaml')
+    if not os.path.exists(path): return []
+    try:
+        with open(path, encoding='utf8') as f: sets = yaml.safe_load(f) or []
+    except yaml.YAMLError as e:
+        raise ManifestError(f'schematics.yaml: not valid YAML: {e}')
+    if not isinstance(sets, list): raise ManifestError('schematics.yaml: must be a list of sets')
+    seen = set()
+    for i, s in enumerate(sets):
+        def fail(msg): raise ManifestError(f'schematics.yaml set {i + 1}: {msg}')
+        if not isinstance(s, dict): fail('not a mapping')
+        for k in SET_REQUIRED:
+            if k not in s or not isinstance(s[k], str) or (not s[k] and k != 'revision'): fail(f'field "{k}" is missing or not text')
+        if set(s) - set(SET_REQUIRED): fail(f'unknown field(s) {", ".join(sorted(set(s) - set(SET_REQUIRED)))}')
+        if not SET_ID.fullmatch(s['id']): fail('field "id" may only hold letters, digits, _ . and -')
+        if not SHA256.fullmatch(s['sha256']): fail('field "sha256" must be 64 hex digits')
+        if not s['url'].startswith('https://') or not s['credit_url'].startswith('https://'): fail('field "url" and "credit_url" must start with https://')
+        if s['visibility'] not in ('public', 'private'): fail('field "visibility" must be public or private')
+        if s['id'] in seen: fail(f'id "{s["id"]}" is used twice')
+        seen.add(s['id'])
+    return [s for s in sets if include_private or s['visibility'] == 'public']

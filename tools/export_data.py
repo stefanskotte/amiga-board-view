@@ -22,7 +22,8 @@ def export(root, out):
         src = next(s for s in m['sources'] if s['name'] == m['layout']['source'])
         index.append(dict(id=m['id'], name=m['name'], kind=m['kind'], credit=m['credit'], licence=m['licence'],
                           licence_url=licence_url(m['licence']), source_url=src['url'],
-                          schematic_url=m.get('schematic_url'), note=m.get('note'), bytes=os.path.getsize(f)))
+                          schematic_url=m.get('schematic_url'), note=m.get('note'), bytes=os.path.getsize(f),
+                          schematic=m.get('schematic')))
     with open(os.path.join(out, 'index.json'), 'w', encoding='utf8') as h:
         json.dump(index, h, separators=(',', ':'), ensure_ascii=False)
     return index

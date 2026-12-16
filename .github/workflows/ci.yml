@@ -27,13 +27,17 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
         with:
           path: sources
-          key: sources-${{ hashFiles('boards/*/board.yaml') }}
+          key: sources-${{ hashFiles('boards/*/board.yaml', 'schematics.yaml') }}
+      - name: Poppler, to read the schematic PDFs' text
+        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
       - run: pip install -r requirements.txt
       - run: npm --prefix web ci
       - name: Viewer unit tests (TypeScript)
         run: npm --prefix web test
       - name: Fetch board sources at their pinned commits
         run: python tools/fetch_sources.py
+      - name: Fetch the schematic PDFs and check their SHA-256
+        run: python tools/fetch_schematics.py
       - name: No private details in tracked files
         run: python tools/check_public.py
       - name: Convert boards and check tracks against nets

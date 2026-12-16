@@ -8,6 +8,8 @@ export interface PanelActions {
   go(o: PartM, d?: PadM): void; openPart(o: PartM): void; toggle(n: number): void; pin(o: PartM, d: PadM): void; back(): void
   starLines(on: boolean): void; starPower(on: boolean): void; allPins(): void; hot(o: PartM | null): void
   close(): void; allRows(): void
+  /** Where a signal is on the schematic, if one is linked. */
+  sheets?(n: number): Node | null
 }
 /** What the part view shows of the star: the result, and the switches that made it. */
 export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null; prev: string | null; allRows: boolean }
@@ -56,6 +58,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
     const n = m.nets[s.n], h = el('h2'), x = el('button', '', 'Remove')
     x.onclick = () => act.toggle(s.n); x.setAttribute('aria-label', 'Remove ' + names[s.n])
     h.append(swatch(s.c), el('span', '', names[s.n] + ' (' + n.pins.length + ' pins)'), x); out.append(h)
+    const sh = act.sheets?.(s.n); if (sh) out.append(sh)
     for (const d of [...n.pins].sort((a, b) => natural(a.part.ref, b.part.ref) || natural(a.n, b.n)).slice(0, 400))
       out.append(row([d.part.ref + ' pin ' + d.n + ' ', el('span', 'sd', sideOf(d))], value(d.part), () => act.go(d.part, d)))
   }
