@@ -1,0 +1,15 @@
+# Which reference is which port. `checked`: what the pins were compared with by hand. `known`: why a pin differs.
+model: a2000
+ports:
+  CN201: {port: game-db9, name: "Game port 0 (LEFT)"}
+  CN200: {port: game-db9, name: "Game port 1 (RIGHT)"}
+  CN202: {port: video-db23, checked: "A2000 Rev 6 schematic, CN202"}
+  CN302: {port: floppy-db23}
+  CN305: {port: serial-db25, checked: "A2000 Rev 6 schematic, CN305 (external serial)"}
+  CN301: {port: parallel-db25, checked: "A2000 Rev 6 schematic, CN301 (Centronics)"}
+  CN300: {port: keyboard-din5, checked: "A2000 Rev 6 schematic, CN300"}
+  CN303: {port: floppy-34}
+  CN400: {port: power-a2000, checked: "A2000 Rev 6 schematic, CN400"}
+known:
+  CN303.6: "This board has _INUSE0 on pin 6; the manual's table lists it as not connected."
+  CN303.12: "This board brings a second drive select (_SEL1) to pin 12; the manual's table, for one internal drive, lists it as not connected."

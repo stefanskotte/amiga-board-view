@@ -1,0 +1,10 @@
+name: Power in (A4000, 6-pin)
+connector: {type: pads}
+src: [a4000-sch]
+pins:
+  1: {signal: _FAIL, desc: "power fail, pulled up by R175", nets: [FAIL]}
+  2: {signal: -12V, nets: [-12V]}
+  3: {signal: +12V, nets: [+12V]}
+  4: {signal: GND, nets: [GND]}
+  5: {signal: GND, nets: [GND]}
+  6: {signal: +5V, nets: [+5V]}

@@ -1,0 +1,10 @@
+name: Keyboard (6-pin mini-DIN)
+connector: {type: table, why: "no source for the face numbering of this socket yet, so it is not drawn"}
+src: [a4000-sch]
+pins:
+  1: {signal: _KBDATA, desc: "keyboard data", nets: [KBDATA]}
+  2: {signal: NC}
+  3: {signal: GND, nets: [GND]}
+  4: {signal: +5V, desc: "through ferrite FB177", nets: [+5V]}
+  5: {signal: _KBCLK, desc: "keyboard clock", nets: [KBCLK]}
+  6: {signal: NC}

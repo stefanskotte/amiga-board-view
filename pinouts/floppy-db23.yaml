@@ -1,0 +1,28 @@
+name: External floppy drive
+connector: {type: dsub, pins: 23, gender: female}
+src: [hrm]
+note: "The select lines differ by model: the A500 uses pins 21, 9 and 20 for the 1st, 2nd and 3rd external drive; the A2000, A3000 and A4000 use 21 and 9 only. On the A4000 pin 21 goes through jumper J352."
+pins:
+  1: {signal: _RDY, nets: [RDY]}
+  2: {signal: _DKRD, nets: [DKRD]}
+  3: {signal: GND, nets: [GND]}
+  4: {signal: GND, nets: [GND]}
+  5: {signal: GND, nets: [GND]}
+  6: {signal: GND, nets: [GND]}
+  7: {signal: GND, nets: [GND]}
+  8: {signal: _MTRX, nets: [MTRX, MTRXD]}
+  9: {signal: _SEL2B, desc: "select, 2nd external drive", nets: [SEL2B, SEL2], models: {a2000: {signal: _SEL3B, desc: "select, drive 3 (2nd external)", nets: [SEL3B, SEL3]}, a4000: {signal: _SEL3B, desc: "select, drive 3 (2nd external)", src: [hrm, a4000-sch], nets: [SEL3B, SEL3]}}}
+  10: {signal: _DKRST, nets: [DKRST, DRESB]}
+  11: {signal: _CHNG, nets: [CHNG]}
+  12: {signal: +5V, nets: [+5V, VCC]}
+  13: {signal: _SIDE, nets: [SIDE, SIDEB]}
+  14: {signal: _WPROT, nets: [WPROT, WPRO]}
+  15: {signal: _TRK0, nets: [TRK0, TKO]}
+  16: {signal: _DKWEB, nets: [DKWEB]}
+  17: {signal: _DKWDB, nets: [DKWDB]}
+  18: {signal: _STEP, nets: [STEP, STEPB]}
+  19: {signal: DIR, nets: [DIR, DIRB]}
+  20: {signal: _SEL3B, desc: "select, 3rd external drive", nets: [SEL3B, SEL3], models: {a2000: {signal: NC, desc: "not used on the A2000 and A3000 (manual)"}, a4000: {signal: NC, desc: "no connection on the A4000 sheet", src: [hrm, a4000-sch]}}}
+  21: {signal: _SEL1B, desc: "select, 1st external drive", nets: [SEL1B, SEL1], models: {a2000: {signal: _SEL2B, desc: "select, drive 2 (1st external)", nets: [SEL2B, SEL2]}, a4000: {signal: _SEL2B, desc: "select, drive 2 (1st external), through jumper J352", src: [hrm, a4000-sch], nets: [SEL2B, SEL2]}}}
+  22: {signal: _INDEX, nets: [INDEX]}
+  23: {signal: +12V, nets: [+12V]}

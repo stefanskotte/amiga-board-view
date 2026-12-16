@@ -1,0 +1,10 @@
+name: Keyboard (5-pin DIN)
+connector: {type: table, why: "no source for the face numbering of this socket yet, so it is not drawn"}
+src: [a2000-sch]
+note: "Pins 6 and 7 on the board are the socket's shell, tied to ground."
+pins:
+  1: {signal: NC}
+  2: {signal: _KBDATA, desc: "keyboard data", nets: [KBDATA]}
+  3: {signal: _KBCLK, desc: "keyboard clock", nets: [KBCLK]}
+  4: {signal: +5V, desc: "through R914 (1 ohm) and FB301", nets: [+5V]}
+  5: {signal: GND, nets: [GND]}

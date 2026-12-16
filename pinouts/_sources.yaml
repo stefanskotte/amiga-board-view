@@ -1,0 +1,6 @@
+# Sources cited by the port definitions. Each pin of a port names the sources it was read from.
+hrm: {cite: "Amiga Hardware Reference Manual, 3rd edition (Addison-Wesley 1991), Appendix E", url: "https://archive.org/details/amiga-hardware-reference-manual-3rd-edition"}
+a500-sch: {cite: "Commodore A500 Rev 6a/7 schematic (AmigaWiki)", url: "https://www.amigawiki.org/doku.php?id=en:service:schematics"}
+a2000-sch: {cite: "Commodore A2000 Rev 6 schematic (AmigaWiki)", url: "https://www.amigawiki.org/doku.php?id=en:service:schematics"}
+a4000-sch: {cite: "Commodore A4000 Rev B schematic (AmigaWiki)", url: "https://www.amigawiki.org/doku.php?id=en:service:schematics"}
+raemixx: {cite: "Raemixx500 (A500+ remake) KiCad design, net names", url: "https://github.com/SukkoPera/Raemixx500"}

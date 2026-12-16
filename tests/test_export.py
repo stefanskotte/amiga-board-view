@@ -35,7 +35,7 @@ def test_board_file_matches_boards_json(out):
     for b in json.load(open(BJ, encoding='utf8')):
         f = json.load(open(d / (b['id'] + '.json'), encoding='utf8'))
         assert f.pop('format') == 1 and f.pop('id') == b['id']
-        f.pop('power')
+        f.pop('power'); f.pop('pinouts', None)
         assert f == {k: v for k, v in b.items() if k not in ('id', 'name', 'kind', 'src', 'lic')}
         assert next(x for x in idx if x['id'] == b['id'])['bytes'] == os.path.getsize(d / (b['id'] + '.json'))
 
@@ -68,4 +68,20 @@ def test_unknown_power_net_fails(tmp_path, monkeypatch):
         bs = real(root); bs[0]['power_nets'] = ['GND', 'NO_SUCH_NET']; return bs
     monkeypatch.setattr(export_data, 'load_boards', fake)
     with pytest.raises(ValueError, match='a4000.*NO_SUCH_NET'):
+        export_data.export(ROOT, str(tmp_path))
+
+@need_build
+def test_pinouts_exported_with_their_sources(out):
+    d, _ = out
+    f = json.load(open(d / 'a4000.json', encoding='utf8'))['pinouts']
+    cn300 = next(p for p in f['ports'] if p['ref'] == 'CN300')
+    assert cn300['port'] == 'serial-db25' and cn300['connector'] == {'type': 'dsub', 'pins': 25, 'gender': 'male'}
+    assert cn300['pins'][1][:2] == ['2', 'TXD'] and cn300['pins'][1][6] == 'agree'
+    assert all(s in f['sources'] for p in f['ports'] for pin in p['pins'] for s in pin[4])
+
+def test_an_unexplained_pinout_mismatch_stops_the_export(tmp_path, monkeypatch):
+    import pinouts, export_data
+    real = pinouts.load_board
+    monkeypatch.setattr(pinouts, 'load_board', lambda r, i: {**real(r, i), 'known': {}} if i == 'a4000' else real(r, i))
+    with pytest.raises(ValueError, match='CN300 pin 9'):
         export_data.export(ROOT, str(tmp_path))

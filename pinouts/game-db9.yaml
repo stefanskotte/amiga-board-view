@@ -1,0 +1,14 @@
+name: Game port (joystick, mouse)
+connector: {type: dsub, pins: 9, gender: male}
+src: [hrm, raemixx]
+note: "Pin use depends on the device: a joystick uses the direction names; a mouse sends V, H, VQ, HQ on pins 1-4 and its buttons on 6, 9 and 5."
+pins:
+  1: {signal: FORWARD*, desc: "joystick up; mouse V pulses", nets: ["UP?", FORWARD]}
+  2: {signal: BACK*, desc: "joystick down; mouse H pulses", nets: ["DOWN?", BACK]}
+  3: {signal: LEFT*, desc: "joystick left; mouse VQ pulses", nets: ["LEFT?"]}
+  4: {signal: RIGHT*, desc: "joystick right; mouse HQ pulses", nets: ["RIGHT?"]}
+  5: {signal: POTX, desc: "analogue X in; middle mouse button", nets: ["POTX?"]}
+  6: {signal: FIRE*, desc: "fire; left mouse button", nets: ["FIRE?"]}
+  7: {signal: +5V, desc: "current limited, shared by both ports", nets: ["VCC?", +5JOY, +5V]}
+  8: {signal: GND, nets: [GND]}
+  9: {signal: POTY, desc: "analogue Y in; right mouse button", nets: ["POTY?"]}

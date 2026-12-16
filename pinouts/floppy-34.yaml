@@ -1,0 +1,39 @@
+name: Internal floppy drive (34-pin)
+connector: {type: pads}
+src: [hrm]
+note: "From the manual's internal disk table, which describes one internal drive."
+pins:
+  1: {signal: GND, nets: [GND]}
+  2: {signal: _CHNG, nets: [CHNG]}
+  3: {signal: GND, nets: [GND]}
+  4: {signal: _MTR0D, nets: [MTR0, MTR0D, MTROD]}
+  5: {signal: GND, nets: [GND]}
+  6: {signal: NC}
+  7: {signal: GND, nets: [GND]}
+  8: {signal: _INDEX, nets: [INDEX]}
+  9: {signal: GND, nets: [GND]}
+  10: {signal: _SEL0B, nets: [SEL0, SEL0B]}
+  11: {signal: GND, nets: [GND]}
+  12: {signal: NC}
+  13: {signal: GND, nets: [GND]}
+  14: {signal: NC}
+  15: {signal: GND, nets: [GND]}
+  16: {signal: _MTR0D, nets: [MTR0, MTR0D, MTROD]}
+  17: {signal: GND, nets: [GND]}
+  18: {signal: DIRB, nets: [DIR, DIRB]}
+  19: {signal: GND, nets: [GND]}
+  20: {signal: _STEPB, nets: [STEP, STEPB]}
+  21: {signal: GND, nets: [GND]}
+  22: {signal: _DKWDB, nets: [DKWDB]}
+  23: {signal: GND, nets: [GND]}
+  24: {signal: _DKWEB, nets: [DKWEB]}
+  25: {signal: GND, nets: [GND]}
+  26: {signal: _TKO, nets: [TRK0, TKO]}
+  27: {signal: GND, nets: [GND]}
+  28: {signal: _WPRO, nets: [WPROT, WPRO]}
+  29: {signal: GND, nets: [GND]}
+  30: {signal: _DKRD, nets: [DKRD]}
+  31: {signal: GND, nets: [GND]}
+  32: {signal: _SIDEB, nets: [SIDE, SIDEB]}
+  33: {signal: GND, nets: [GND]}
+  34: {signal: _RDY, nets: [RDY]}

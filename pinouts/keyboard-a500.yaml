@@ -1,0 +1,12 @@
+name: Keyboard (internal 8-pin header)
+connector: {type: pads}
+src: [a500-sch, raemixx]
+pins:
+  1: {signal: KCLK, desc: "keyboard clock", nets: [CLOCK, KCLK, KBCLK]}
+  2: {signal: KDAT, desc: "keyboard data", nets: [DATA, KDAT, KBDATA]}
+  3: {signal: _KBRESET, desc: "reset from the keyboard", nets: [KBRESET, RESET]}
+  4: {signal: +5V, nets: [VCC, +5V]}
+  5: {signal: NC, desc: "key: no pin"}
+  6: {signal: GND, nets: [GND]}
+  7: {signal: STATUS, desc: "power LED", nets: [STATUS]}
+  8: {signal: INUSE, desc: "drive LED", nets: [INUSE]}

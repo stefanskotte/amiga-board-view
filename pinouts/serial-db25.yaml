@@ -1,0 +1,30 @@
+name: Serial (RS-232)
+connector: {type: dsub, pins: 25, gender: male}
+src: [a500-sch, a2000-sch, a4000-sch]
+note: "Not every pin is RS-232: 9 and 10 carry power and 11 and 18 carry audio. The three schematics agree; the manual's table is too garbled in the scan to cite pin by pin."
+pins:
+  1: {signal: FG, desc: "FG on the sheets", nets: [GND, FG]}
+  2: {signal: TXD, desc: "transmit data (out)", nets: [TXD]}
+  3: {signal: RXD, desc: "receive data (in)", nets: [RXD]}
+  4: {signal: RTS, desc: "request to send (out)", nets: [RTS]}
+  5: {signal: CTS, desc: "clear to send (in)", nets: [CTS]}
+  6: {signal: DSR, desc: "data set ready (in)", nets: [DSR]}
+  7: {signal: GND, desc: "SG or DG on the sheets", nets: [GND, SG, DG]}
+  8: {signal: CD, desc: "carrier detect (in)", nets: [CD]}
+  9: {signal: +12V, desc: "power out (+V on the A500 and A2000 sheets)", nets: [+12V, +V, +12V_USER]}
+  10: {signal: -12V, desc: "power out (-V on the A500 and A2000 sheets)", nets: [-12V, -V, -12V_USER]}
+  11: {signal: AUDIO OUT, desc: "AO: audio out", nets: [AO, AUDOUT]}
+  12: {signal: NC}
+  13: {signal: NC}
+  14: {signal: NC}
+  15: {signal: NC}
+  16: {signal: NC}
+  17: {signal: NC}
+  18: {signal: AUDIO IN, desc: "AI: audio in", nets: [AI, AUDIN]}
+  19: {signal: NC}
+  20: {signal: DTR, desc: "data terminal ready (out)", nets: [DTR]}
+  21: {signal: NC}
+  22: {signal: RI, desc: "ring indicator (in)", nets: [RI]}
+  23: {signal: NC}
+  24: {signal: NC}
+  25: {signal: NC}

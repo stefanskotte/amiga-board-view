@@ -1,0 +1,45 @@
+name: IDE hard disk (A4000, 40-pin)
+connector: {type: pads}
+src: [a4000-sch]
+note: "As drawn on the A4000 sheet. The data lines are named from the Amiga side: bus bit 15 goes to pin 3, bit 0 to pin 4, and so on, which is the A4000's byte-swapped wiring."
+pins:
+  1: {signal: _RESET, nets: [RESET]}
+  2: {signal: GND, nets: [GND]}
+  3: {signal: D15, desc: "Amiga data bus bit 15", nets: [IDE_D_15, D15]}
+  4: {signal: D0, desc: "Amiga data bus bit 0", nets: [IDE_D_0, D0]}
+  5: {signal: D14, desc: "Amiga data bus bit 14", nets: [IDE_D_14, D14]}
+  6: {signal: D1, desc: "Amiga data bus bit 1", nets: [IDE_D_1, D1]}
+  7: {signal: D13, desc: "Amiga data bus bit 13", nets: [IDE_D_13, D13]}
+  8: {signal: D2, desc: "Amiga data bus bit 2", nets: [IDE_D_2, D2]}
+  9: {signal: D12, desc: "Amiga data bus bit 12", nets: [IDE_D_12, D12]}
+  10: {signal: D3, desc: "Amiga data bus bit 3", nets: [IDE_D_3, D3]}
+  11: {signal: D11, desc: "Amiga data bus bit 11", nets: [IDE_D_11, D11]}
+  12: {signal: D4, desc: "Amiga data bus bit 4", nets: [IDE_D_4, D4]}
+  13: {signal: D10, desc: "Amiga data bus bit 10", nets: [IDE_D_10, D10]}
+  14: {signal: D5, desc: "Amiga data bus bit 5", nets: [IDE_D_5, D5]}
+  15: {signal: D9, desc: "Amiga data bus bit 9", nets: [IDE_D_9, D9]}
+  16: {signal: D6, desc: "Amiga data bus bit 6", nets: [IDE_D_6, D6]}
+  17: {signal: D8, desc: "Amiga data bus bit 8", nets: [IDE_D_8, D8]}
+  18: {signal: D7, desc: "Amiga data bus bit 7", nets: [IDE_D_7, D7]}
+  19: {signal: GND, nets: [GND]}
+  20: {signal: NC}
+  21: {signal: NC}
+  22: {signal: GND, nets: [GND]}
+  23: {signal: _IOW, nets: [IOW]}
+  24: {signal: GND, nets: [GND]}
+  25: {signal: _IOR, nets: [IOR]}
+  26: {signal: GND, nets: [GND]}
+  27: {signal: IO_CH_RDY, nets: [IO_CH_RDY, IORDY]}
+  28: {signal: NC}
+  29: {signal: NC}
+  30: {signal: GND, nets: [GND]}
+  31: {signal: null, why: "goes through R902 to transistor Q901; the sheet gives no signal name"}
+  32: {signal: NC}
+  33: {signal: null, why: "an output of address latch U907, which holds A2-A4; which address line reaches which of pins 33, 35 and 36 is not read from the sheet yet"}
+  34: {signal: NC}
+  35: {signal: null, why: "an output of address latch U907, which holds A2-A4; which address line reaches which of pins 33, 35 and 36 is not read from the sheet yet"}
+  36: {signal: null, why: "an output of address latch U907, which holds A2-A4; which address line reaches which of pins 33, 35 and 36 is not read from the sheet yet"}
+  37: {signal: _IDE_CS1, nets: [IDE_CS1]}
+  38: {signal: _IDE_CS2, nets: [IDE_CS2]}
+  39: {signal: _IDE_LED, desc: "pulled up to +5V by R905", nets: [IDE_LED]}
+  40: {signal: GND, nets: [GND]}

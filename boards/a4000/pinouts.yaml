@@ -1,0 +1,25 @@
+# Which reference is which port. `checked`: what the pins were compared with by hand. `known`: why a pin differs.
+model: a4000
+ports:
+  CN975: {port: game-db9}
+  CN976: {port: game-db9}
+  CN450: {port: video-db23, checked: "A4000 Rev B schematic, sheet 10 (labels the connector DB23F; the board part and the manual say male)"}
+  CN352: {port: floppy-db23, checked: "A4000 Rev B schematic, sheet 8"}
+  CN300: {port: serial-db25, checked: "A4000 Rev B schematic, sheet 7"}
+  CN350: {port: parallel-db25, checked: "A4000 Rev B schematic, sheet 8"}
+  CN175: {port: keyboard-minidin6, checked: "A4000 Rev B schematic, sheet 4"}
+  CN351: {port: floppy-34}
+  CN900: {port: ide-40-a4000, checked: "A4000 Rev B schematic, sheet 15"}
+  CN160: {port: power-a4000, checked: "A4000 Rev B schematic, sheet 4"}
+known:
+  CN450.21-23: "The board names these nets -M450, +M451 and +M452: the supplies on their way to the port. The sheet labels the pins -5, +12 and +5."
+  CN352.12: "+W352 is +5V_USER after ferrite FB365 (sheet 8)."
+  CN352.23: "+W351 is +12V_USER after ferrite FB366 (sheet 8)."
+  CN300.9: "+M300 is +12V_USER after ferrite FB309 (sheet 7)."
+  CN300.10: "-M301 is -12V_USER after ferrite FB308 (sheet 7)."
+  CN350.14: "+M350 is +5V_USER through R383 (47 ohm) and ferrite FB364: the pull-up (sheet 8)."
+  CN175.4: "+W182 is the user +5V after ferrite FB177 (sheet 4)."
+  CN351.3: "Not connected on this board; the manual's table lists GND."
+  CN351.12: "This board brings a second drive select (_SEL1) to pin 12; the manual's table, for one internal drive, lists it as not connected."
+  CN351.16: "The board's net here is named _MTRI; the manual lists _MTR0D (motor)."
+  CN900.27: "The A4000 sheet connects IO_CH_RDY to pin 27, but this replica board has no net on pin 27. Check the board before relying on it."

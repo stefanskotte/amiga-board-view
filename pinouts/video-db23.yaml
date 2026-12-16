@@ -1,0 +1,28 @@
+name: RGB video
+connector: {type: dsub, pins: 23, gender: male}
+src: [a500-sch, a2000-sch, a4000-sch]
+note: "Pins 1-12 also match the Hardware Reference Manual table; its OCR is too garbled for 13-23, so those are from the three schematics, which agree."
+pins:
+  1: {signal: XCLK, src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [XCLK]}
+  2: {signal: _XCLKEN, src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [XCLKEN]}
+  3: {signal: RED, src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [RED, R]}
+  4: {signal: GREEN, src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [GREEN, G]}
+  5: {signal: BLUE, src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [BLUE, B]}
+  6: {signal: DI, desc: "(B0) on the sheets", src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [DI]}
+  7: {signal: DB, desc: "(B3) on the sheets", src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [DB]}
+  8: {signal: DG, desc: "(G3) on the sheets", src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [DG]}
+  9: {signal: DR, desc: "(R3) on the sheets", src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [DR]}
+  10: {signal: _CSYNC, desc: "COMPSYNC on the A2000 sheet", src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [CSYNC, COMPSYNC]}
+  11: {signal: _HSYNC, src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [HSYNC]}
+  12: {signal: _VSYNC, src: [hrm, a500-sch, a2000-sch, a4000-sch], nets: [VSYNC]}
+  13: {signal: GND, desc: "DGND on the A500 and A2000 sheets; the manual: return for XCLKEN*", nets: [GND, DGND]}
+  14: {signal: PIXELSW, desc: "ZD* in the manual", nets: [PIXELSW, PIXLSW, ZD]}
+  15: {signal: _C1, desc: "CCK on the A500 sheet, C1* in the manual", nets: [C1, CCK, CCK_C]}
+  16: {signal: GND, nets: [GND]}
+  17: {signal: GND, nets: [GND]}
+  18: {signal: GND, nets: [GND]}
+  19: {signal: GND, nets: [GND]}
+  20: {signal: GND, nets: [GND]}
+  21: {signal: -5V, nets: [-5V], models: {a500: {signal: -12V, desc: "labelled -5v on the A500 sheet but wired to -12V, as the manual says for the A500", src: [hrm, a500-sch], nets: [-12V]}}}
+  22: {signal: +12V, nets: [+12V]}
+  23: {signal: +5V, nets: [+5V, VCC]}

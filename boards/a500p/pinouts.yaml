@@ -1,0 +1,15 @@
+# Which reference is which port. `checked`: what the pins were compared with by hand. `known`: why a pin differs.
+model: a500
+ports:
+  CN1: {port: game-db9, name: "Game port 1 (LEFT_JOY)", checked: "board net names (up1, down1, ...)"}
+  CN2: {port: game-db9, name: "Game port 2 (RIGHT_JOY)", checked: "board net names (up2, down2, ...)"}
+  CN9: {port: video-db23, checked: "A500 Rev 6a/7 schematic, CN9"}
+  CN5: {port: floppy-db23}
+  CN6: {port: serial-db25, checked: "A500 Rev 6a/7 schematic, sheet 6 (RS232), CN6"}
+  CN7: {port: parallel-db25}
+  CN13: {port: keyboard-a500, checked: "A500 Rev 6a/7 schematic, sheet 6, CN13"}
+  CN11: {port: floppy-34}
+known:
+  CN6.1: "FG (frame ground) on the A500 sheet; this board has no net on pin 1. The connector's shell pads are on GND."
+  CN11.3: "Not connected on this board; the manual's table lists GND."
+  CN11.12: "This board brings a second drive select (~SEL1) to pin 12; the manual's table, for one internal drive, lists it as not connected."

@@ -1,0 +1,18 @@
+name: Power in (A2000, 14-pin)
+connector: {type: pads}
+src: [a2000-sch]
+pins:
+  1: {signal: +5V, nets: [+5V]}
+  2: {signal: +5V, nets: [+5V]}
+  3: {signal: +5V, nets: [+5V]}
+  4: {signal: +5V, nets: [+5V]}
+  5: {signal: GND, nets: [GND]}
+  6: {signal: GND, nets: [GND]}
+  7: {signal: GND, nets: [GND]}
+  8: {signal: GND, nets: [GND]}
+  9: {signal: +12V, nets: [+12V]}
+  10: {signal: NC, desc: "key"}
+  11: {signal: -12V, nets: [-12V]}
+  12: {signal: +5V_USER, nets: [+5V_USER]}
+  13: {signal: -5V, nets: [-5V]}
+  14: {signal: TICK, nets: [TICK]}
