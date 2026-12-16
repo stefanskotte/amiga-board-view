@@ -1,6 +1,6 @@
 # Amiga Board View
 
-An open explorer for Amiga motherboards, for people who repair them and people who make new ones. Pick a board, find a part, follow a signal from pin to pin, and see where it goes. Open a part and lines go to every other part it shares a signal with (the star view), so you can see at a glance which chips are involved. The 3D switch on the board shows it as a slab you can turn, tilt and flip to match a board on the bench, with the same part, signals and star lines as the flat view. Parts are boxes whose heights are estimated from the package type, not measured. Layers apart pulls the copper layers away from each other, so inner layers and the vias of a followed signal can be seen. The flat 2D view stays the tool for close tracing. The Schematic button shows the board's Commodore schematic from amigawiki.org beside it: opening a part finds its reference on the sheets, followed signals are marked in their colours, and a click on a marked name goes to it on the board. A dashed mark is only a possible match (a similar name, a bus label, or another revision). Machines with a schematic but no open board yet (A600, A1200, A3000, A4000T, CD32 and others) can be opened on their own and searched. Bench notes let you write down what you measured, tried or replaced, on a pin, a part or anywhere on the board. They stay in your browser, and a set of notes (an overlay, for example one repair) can be exported to a file, sent with a board to someone else, added to and sent back.
+An open explorer for Amiga motherboards, for people who repair them and people who make new ones. Pick a board, find a part, follow a signal from pin to pin, and see where it goes. Open a part and lines go to every other part it shares a signal with (the star view), so you can see at a glance which chips are involved. The 3D switch on the board shows it as a slab you can turn, tilt and flip to match a board on the bench, with the same part, signals and star lines as the flat view. Parts are boxes whose heights are estimated from the package type, not measured. Layers apart pulls the copper layers away from each other, so inner layers and the vias of a followed signal can be seen. The flat 2D view stays the tool for close tracing. The Schematic button shows the board's Commodore schematic from amigawiki.org beside it: opening a part finds its reference on the sheets, followed signals are marked in their colours, and a click on a marked name goes to it on the board. A dashed mark is only a possible match (a similar name, a bus label, or another revision). Machines with a schematic but no open board yet (A600, A3000T, A4000T and others) can be opened on their own and searched. Bench notes let you write down what you measured, tried or replaced, on a pin, a part or anywhere on the board. They stay in your browser, and a set of notes (an overlay, for example one repair) can be exported to a file, sent with a board to someone else, added to and sent back.
 
 Opening a port (serial, parallel, video, floppy, game ports, keyboard, internal floppy, IDE, power) shows its pinout: a drawing of the connector with each pin's signal, and a switch between looking into the port and looking from behind at the solder side. The drawing always says which way it is seen. Next to each pin is the net the board has on it, and any difference from the pinout is marked and explained. Pins whose signal no source confirms say "not confirmed". Search finds ports by name.
 
@@ -15,6 +15,13 @@ amigapcb.org, which many of us relied on for this, was retired in December 2026.
 | A4000 Rev B | Replica of the original board | [Acill/A4000RevB](https://github.com/Acill/A4000RevB), pad sizes and sides from [scratje/a4000](https://github.com/scratje/a4000) | GPL-3.0 (scratje: GPL-3.0-or-later) |
 | A500+ (Rämixx500) | Open remake of Rev 8A.1; some parts and traces differ | [SukkoPera/Raemixx500](https://github.com/SukkoPera/Raemixx500) | CC BY-NC-SA 4.0 |
 | A2000 Rev 6.2 | Open remake; some parts differ | [rhaamo/kicad-amiga2000](https://github.com/rhaamo/kicad-amiga2000) | CC0 |
+| ReAmiga 1200 Rev 1.0, 1.1, 1.2, 1.4, 1.4.1, 1.5 and 1.7 | Open remakes of the A1200 Rev 1D.4 with fixes and additions, each revision on its own | John Hertell, [reamiga.info](https://www.reamiga.info/) | The author's terms (below) |
+| A1200 Rev 1D.4 clone | Clone of the Commodore board; the author says it is untested | John Hertell, reamiga.info | The author's terms |
+| A3000 Rev 9.4 (ReAmiga) | Open remake of the A3000 | John Hertell, reamiga.info | The author's terms |
+| ReAmiga 4000CR | Open remake of the A4000 CR Rev D | John Hertell and Róbert Tihanyi, reamiga.info | The author's terms |
+| ReCD32 | Open remake of the CD32 | John Hertell and Róbert Tihanyi, reamiga.info | The author's terms |
+
+The ReAmiga boards are read from their Sprint-Layout files and Gerbers. The Gerbers are the copper the boards were made from, so connections come from copper that touches, and nets have generated names such as `Net-(U8-Pad1)`. Sprint files have no pin numbers, so pads are numbered in the order the file lists them, never called pins. These boards carry a banner: a missing line is not proof that there is no connection. The star view leaves out the nets that fill an inner plane layer unless asked. The author's terms: "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." Companies are asked to contact the authors first.
 
 About the A4000 pad data: scratje's board file started out on amigapcb.org, and its author later released it under GPL-3.0-or-later. That release is what makes it usable here. Nothing else on this site comes from amigapcb.org.
 
@@ -30,7 +37,7 @@ Each port type is one file in `pinouts/`, with every pin's signal and the source
 - **Board data** keeps the licence of the source it comes from, listed per board above and in each `board.yaml`. The site and the offline file combine boards side by side. No board's data is relicensed.
 - The site is free and non-commercial, as some of the sources require.
 
-Thanks to Acill, scratje, SukkoPera, rhaamo and amigawiki.org for opening up their work.
+Thanks to Acill, scratje, SukkoPera, rhaamo, John Hertell, Róbert Tihanyi and amigawiki.org for opening up their work.
 
 ## Use it offline
 
@@ -52,6 +59,6 @@ npm --prefix web ci                        # once; needs Node 24
 
 ## Add a board
 
-Boards come in through pull requests. Every pull request is converted and checked automatically. Pull requests from branches of this repo also get a preview link. A step-by-step guide, written for people and for coding agents, is on the way. Until then, open an issue with a link to the board's open design files and their licence.
+Boards come in through pull requests. Every pull request is converted and checked automatically. Pull requests from branches of this repo also get a preview link. The steps are in [`CONTRIBUTING.md`](CONTRIBUTING.md), and for coding agents in [`AGENTS.md`](AGENTS.md).
 
 Board data must come from openly licensed designs, schematics, scans or your own measurements. Please don't submit data taken from amigapcb.org or other PCB Explorer sites: it was never released openly.

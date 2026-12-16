@@ -11,16 +11,21 @@ Chris's farewell notice says the raw board data was never meant to be public and
 - Deploys: GitHub Actions (`.github/workflows/ci.yml`) fetches the pinned sources, converts, builds and runs every check. Pushes to `main` go to production; pull requests from this repo get a preview link as a comment. Fork pull requests are checked but not deployed. Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
 - Milestone 1 (foundation) done on 15 December 2026.
 - Milestone 2 (the new viewer at parity, plus the UX review's fixes) done on 16 December 2026; pinch-zoom checked by hand on a real device.
-- Next: milestone 3, the star view. The order in the spec's section 10 stays (Stefan, 16 December 2026): star view, then schematics side by side, then the 3D view (milestone 5, which is required, with the FlexBV stack-up idea in the backlog).
+- Milestones 3 to 6 (star view, schematics, 3D, port pinouts) done on 16 December 2026. Milestone 7 (the ReAmiga boards, from Sprint-Layout and Gerbers) on 16 December 2026; plan in `docs/superpowers/plans/2026-12-16-milestone-7-sprint-boards.md`.
 
 ## State
-Working: the site (`dist/index.html`, which loads `dist/data/<id>.json` per board) and the offline file `dist/Amiga-Board-View.html` (every board embedded), with three boards. The viewer is a Vite + TypeScript app in `web/src/`: pure logic (`model`, `view`, `hit`, `search`, `url`, `data`) with unit tests, plus `render`, `panel` and `main`. Each board is described by `boards/<id>/board.yaml`.
+Working: the site (`dist/index.html`, which loads `dist/data/<id>.json` per board) and the offline file `dist/Amiga-Board-View.html` (every board embedded), with fourteen boards. The viewer is a Vite + TypeScript app in `web/src/`: pure logic (`model`, `view`, `hit`, `search`, `url`, `data`) with unit tests, plus `render`, `panel` and `main`. Each board is described by `boards/<id>/board.yaml`.
 
 | id | Board | Source in `sources/` | Licence |
 |---|---|---|---|
 | a4000 | A4000 Rev B | Acill_A4000RevB (layout, parts list), scratje_a4000 (pad sizes and sides) | GPL-3.0 |
 | a500p | A500+, remake of Rev 8A.1 | SukkoPera_Raemixx500 | CC BY-NC-SA 4.0 |
 | a2000 | A2000 Rev 6.2, remake | rhaamo_a2000 | CC0 |
+| rea1200-r10, -r11, -r12, -r14, -r141, -r15, -r17 | ReAmiga 1200 Rev 1.0 to 1.7, one per revision | reamiga_<zip name> (zips from reamiga.info, pinned by sha256) | ReAmiga terms |
+| a1200-clone | A1200 Rev 1D.4 clone (untested, says its author) | reamiga_a1200-clone | ReAmiga terms |
+| rea3000 | A3000 Rev 9.4 remake | reamiga_a3000rev94 | ReAmiga terms |
+| rea4000cr | ReAmiga 4000CR, from A4000 CR Rev D | reamiga_reamiga4000cr | ReAmiga terms |
+| recd32 | ReCD32 | reamiga_recd32 | ReAmiga terms |
 
 Licences differ per board. The site and the offline file are aggregates: each board keeps its own licence and notice, and no board's data is relicensed. The code is GPL-3.0-or-later.
 
@@ -28,11 +33,20 @@ Viewer: pan, zoom (a mouse-wheel notch is eased; trackpads pass straight through
 
 Schematics (`schematics.yaml`, `tools/fetch_schematics.py`, `tools/schematics.py`, `web/src/schem.ts`, `schemui.ts`): the AmigaWiki PDFs are downloaded at a pinned SHA-256 (a copy in the ignored `schematics/` folder is used when it matches), published unchanged as `data/sch/<id>.pdf` and drawn in the browser with pdf.js (copied from `node_modules` into `pdfjs/` at build, loaded only when a sheet is opened). `pdftotext -bbox` (Poppler) gives the word index `data/sch/<id>.json`. SVG conversion was tried first and dropped: about 270 MB, over Vercel's 100 MB CLI upload limit on Hobby. A board links its set with `schematic: {set, same_revision, note}`; another revision makes every highlight possible and shows the note. Matching rules are in `schem.ts` and its tests. Not done yet from spec 8.4: parts lists with values from every PDF, scans (OCR), a reference mapping for renumbered boards. The offline file has no schematics (size) and says so.
 
+Sprint-Layout boards (milestone 7; `tools/sprint.py`, `tools/gerber.py`, `tools/sprint_board.py`). Stefan, 16 December 2026: "sprint is actually terrible, so go with gerbers". So:
+- the `.lay6` (read by `sprint.py`, a port of KiCad's GPL Sprint-Layout parser, v6 files only) gives parts, values, pads and which pads are drilled through-hole pads;
+- the Gerbers (`gerber.py`: apertures C and R, strokes, arcs, regions, LPC/LPD polarity) give all copper. Each copper layer is drawn into a raster at 0.025 mm and labelled with `scipy.ndimage.label`; drilled through-hole pads join the layers; a net is a group of joined copper that reaches a part's pad, named `Net-(REF-PadN)` after its first pad. CD32 gives the same nets at 0.0125 mm;
+- the `.lay6` and the Gerbers are lined up by voting on pad and flash offsets (some ReAmiga 1200 files are shifted by up to 224 mm); fewer than half the pads within 0.05 mm stops the build;
+- each track drawn in the `.lay6` must join pads the Gerbers also join (`_vector_check`), or the build stops ("not the same revision");
+- a pad with no copper under it stops the build. A bare hole (outer ring no bigger than its drill) is left out; a through-hole pad with no drill is a single-layer pad (Rev 1.7's U13-OPT centre pad);
+- an empty reference becomes `(unnamed k)`, a repeated one `REF (2)`, in component order;
+- these boards carry `pin_names: 'file-order'` (the viewer says "pad", never "pin", and explains it once on each part) and `copper_only: true` (a banner: a missing line is not proof of no connection). `plane_nets` are the nets whose copper covers at least a fifth of an inner layer; with no `power_nets` named, the star view leaves those out ("Include inner-plane nets").
+
 Bench notes (`web/src/notes.ts`, `notesui.ts`): notes on a pin, a part or a board spot, in named overlays kept in localStorage per board (`abv-notes:<id>`); export and import as `.notes.json` (an overlay coming back merges, newer edit wins; another board's file is refused); never in links, never mixed with board data. Keys: `f` flips, `0` fits, `/` searches, `n` adds a note. Links: `#board=…&part=…&pin=…&signal=…`, kept up to date in the address. Licence and source are links.
 
 ## What was checked
-- `convert.py` checks that track ends lying inside a pad carry that pad's net. Matches / mismatches: a4000 8968 / 2, a500p 3747 / 4, a2000 6052 / 0. It fails if mismatches rise above these.
-- `test_viewer.py` checks that clicking the centre of each pad finds that pad's signal, on each side where it is visible: 5458, 4268 and 7674 checks, no failures.
+- `convert.py` checks that track ends lying inside a pad carry that pad's net. Mismatches: a4000 0, a500p 4, a2000 0, and 0 on every ReAmiga board. It fails if mismatches rise above these.
+- `test_viewer.py` checks that clicking the centre of each pad finds that pad's signal, on each side where it is visible, on every board (counts in its `EXPECT`), with no failures.
 - A4000 pin nets were compared with scratje/a4000: 3408 the same. The other 516 are 513 `GROUND` / `GND` naming differences and 3 pins named `!ABOE1` there and `N$43099` here.
 - **Not checked:** nothing has been compared with a physical board.
 
@@ -44,6 +58,8 @@ Bench notes (`web/src/notes.ts`, `notesui.ts`): notes on a pin, a part or a boar
 - 19 A4000 parts have no value. R465 is in the parts list twice (1 Ohm and 10K), so both are shown; U154 differs by PAL/NTSC.
 - The A4000 KiCad file has 744 pads of size 0.001 mm and puts every SMD pad on the top side. `fix` in `convert.py` corrects size and side from scratje_a4000.
 - Footprints without pads are dropped (7, 3 and 0).
+- ReAmiga boards: copper planes that the Gerbers cut with clearances are not drawn as polygons (the connections through them are still found). Nets have generated names, and no power or ground net is named. Pads are numbered in file order, so no port pinouts. `tests/test_schematics.py` allows fewer parts found on the sheets for the A1200 and CD32 remakes (added parts, and E-numbered filters that the sheets don't label).
+- The Rev 1.5 and 1.7 files also hold the mouse and S-Video boards; only the main board is shown. The A3000 file's LED board is not shown.
 
 ## Data format (`build/boards.json`; per board in `dist/data/<id>.json`, typed in `web/src/types.ts`)
 An array of boards. Coordinates are integers in 0.01 mm with y pointing down. Layers: 0 top, 1 bottom, 2 and 3 inner.
@@ -53,6 +69,8 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 - `polys`: `[layer, net, [x,y,...]]`, filled copper
 - `parts`: `[ref, value, side, pads, outlines]`; pad = `[pin, x, y, w, h, angle, shape (0 rect, 1 round/oval), layer (0, 1, or 2 = through-hole), net]`. Note that layer 2 means through-hole for pads but inner 1 for tracks.
 - `outline`: board edge, lists of `x,y,...`
+- `power`: net indexes the star view leaves out by default (from `power_nets`, or a Sprint board's `plane_nets`)
+- Sprint boards only: `pin_names: 'file-order'`, `copper_only: true`, `plane_nets`
 - `pinouts` (in `data/<id>.json` only, when the board has `pinouts.yaml`): `{sources: {key: {cite, url}}, ports: [{ref, port, name, connector, note, checked, pins: [[n, signal, desc, why, src[], board net, status, note]]}]}`
 
 `tools/export_data.py` splits it into `data/<id>.json` (`format: 1`) and `data/index.json` (name, kind, credit, licence with link, source link, schematic link, note), in the manifest's `order`. `tools/make_offline.py` embeds both in the offline file as `window.ABV_DATA`. A new licence needs a link in `tools/licences.py`.
@@ -69,11 +87,7 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 - 3D minors: Esc does not move the camera, arrow keys do not pan, Turn goes one way only, notes are not shown in 3D.
 
 ## Next steps
-1. **A1200**, through the ReAmiga 1200 layout (Sprint-Layout file, needs the `.lay6` reader planned in milestone 7).
-   - Files: https://www.reamiga.info/webfiles/R1200/ (Stefan, 16 December 2026). They differ slightly from the Commodore board, so the board's note must say how. Check their licence before using them.
-   - Schematics: https://www.amigawiki.org/doku.php?id=en:service:schematics lists searchable PDFs for A1200 Rev 1 and Rev 2, and for A500 Rev 6, A600, A2000, A3000, A3000T, A4000, A4000CR, A4000T and CD32. They are CC BY-NC-ND 3.0: shown unchanged with credit, on a non-commercial site (decided 15 December 2026).
-   - A schematic gives parts and connections, not positions. Start with a searchable part and signal list, then add positions from scans. The viewer currently needs pad positions, so a list-only board needs a small change.
+1. Name the ReAmiga boards' power and ground nets, from the schematics or by measuring, and map their pad numbers to pins where a datasheet makes it certain.
+2. Schematics: https://www.amigawiki.org/doku.php?id=en:service:schematics lists searchable PDFs for A1200 Rev 1 and Rev 2, and for A500 Rev 6, A600, A2000, A3000, A3000T, A4000, A4000CR, A4000T and CD32. They are CC BY-NC-ND 3.0: shown unchanged with credit, on a non-commercial site (decided 15 December 2026).
    - Extracting nets from a schematic PDF has not been tried. Check results by hand.
-2. **A3000**, from the ReAmiga 3000 Rev 9.4 files: http://www.reamiga.info/webfiles/R3000/A3000Rev94.zip (Stefan, 16 December 2026). Check the format and licence first; the schematic set A3000 is already linked.
-3. **A4000CR** (ReAmiga 4000CR): https://www.reamiga.info/webfiles/Re4000CR/ReAmiga4000CR.zip, and **CD32** (ReCD32): https://www.reamiga.info/webfiles/ReCD32/ReCD32.zip (Stefan, 16 December 2026). Same checks: format, licence, and how each differs from the Commodore board.
-4. Replace `N$...` names. `sources/Acill_A4000RevB/ASCII/A4000-Replica-Schematics-Acill.txt` (PADS Logic export) has named signals and may help. Untried.
+3. Replace `N$...` names. `sources/Acill_A4000RevB/ASCII/A4000-Replica-Schematics-Acill.txt` (PADS Logic export) has named signals and may help. Untried.
