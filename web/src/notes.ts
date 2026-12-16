@@ -5,12 +5,15 @@ import type { Viewport } from './view'
 export type Anchor = { kind: 'pin'; part: string; pin: string } | { kind: 'part'; part: string } | { kind: 'board'; x: number; y: number }
 /** A bench note: the person's own record, never part of the board data. t: last edit, ms since 1970. */
 export interface Note { id: string; at: Anchor; text: string; t: number }
-export interface NoteFile { app: 'amiga-board-view'; kind: 'notes'; version: 1; board: string; notes: Note[] }
+/** A named set of notes, for example one repair. It can be exported, sent to someone, worked on there and sent back. */
+export interface Overlay { id: string; title: string; created: number; notes: Note[] }
+export interface NoteFile { app: 'amiga-board-view'; kind: 'notes'; version: 1; board: string; overlay: { id: string; title: string; created: number }; notes: Note[] }
 export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void }
-export interface ImportResult { added: number; updated: number; kept: number; skipped?: number }
+export interface ImportResult { overlay: string; added: number; updated: number; kept: number; skipped?: number }
 
 export const MAX_TEXT = 4000
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+const NOT_NOTES = 'This is not a notes file from Amiga Board View.'
 
 function valid(n: unknown): n is Note {
   const o = n as Note, a = o?.at as Record<string, unknown> | undefined
@@ -22,49 +25,80 @@ function valid(n: unknown): n is Note {
 }
 const same = (a: Anchor, b: Anchor) => a.kind === b.kind && (a.kind === 'board' ? false
   : a.part === (b as { part: string }).part && (a.kind === 'part' || a.pin === (b as { pin: string }).pin))
+const clip = (n: Note): Note => ({ id: n.id, at: n.at, text: n.text.slice(0, MAX_TEXT), t: n.t })
 
-/** The notes of one board, kept in the browser (localStorage). Without storage they live until the page closes. */
+/** The note overlays of one board, kept in the browser (localStorage). Without storage they live until the page closes.
+ *  New notes go into the active overlay. */
 export class Notes {
-  private list: Note[] = []
+  private sets: Overlay[] = []
+  private act = ''
   saved: boolean
   constructor(readonly board: string, private kv: KV | null) {
     this.saved = !!kv
-    try { const t = kv?.getItem(this.key); if (t) this.list = (JSON.parse(t) as unknown[]).filter(valid) } catch { this.list = [] }
+    try {
+      const t = kv?.getItem(this.key)
+      if (t) {
+        const d = JSON.parse(t) as { active: string; overlays: Overlay[] }
+        this.sets = d.overlays.filter(o => o && typeof o.id === 'string' && typeof o.title === 'string' && Array.isArray(o.notes))
+          .map(o => ({ id: o.id, title: o.title, created: +o.created || 0, notes: o.notes.filter(valid).map(clip) }))
+        this.act = d.active
+      }
+    } catch { this.sets = [] }
+    if (!this.sets.length) this.sets = [{ id: newId(), title: 'My notes', created: Date.now(), notes: [] }]
+    if (!this.sets.some(o => o.id === this.act)) this.act = this.sets[0].id
   }
   private get key() { return 'abv-notes:' + this.board }
   private persist() {
     if (!this.kv) return
-    try { this.kv.setItem(this.key, JSON.stringify(this.list)); this.saved = true } catch { this.saved = false }
+    try { this.kv.setItem(this.key, JSON.stringify({ active: this.act, overlays: this.sets })); this.saved = true } catch { this.saved = false }
   }
-  all(): Note[] { return [...this.list] }
-  find(a: Anchor): Note | undefined { return this.list.find(n => same(n.at, a)) }
+  overlays(): Overlay[] { return this.sets }
+  get active(): Overlay { return this.sets.find(o => o.id === this.act)! }
+  setActive(id: string) { if (this.sets.some(o => o.id === id)) { this.act = id; this.persist() } }
+  create(title: string): Overlay { const o = { id: newId(), title, created: Date.now(), notes: [] }; this.sets.push(o); this.act = o.id; this.persist(); return o }
+  rename(id: string, title: string) { const o = this.sets.find(x => x.id === id); if (o && title.trim()) { o.title = title.trim(); this.persist() } }
+  removeOverlay(id: string) {
+    if (this.sets.length < 2) return
+    this.sets = this.sets.filter(o => o.id !== id); if (this.act === id) this.act = this.sets[0].id; this.persist()
+  }
+  /** Notes of the active overlay. */
+  all(): Note[] { return [...this.active.notes] }
+  /** Every note of every overlay, with its overlay. */
+  everything(): [Note, Overlay][] { return this.sets.flatMap(o => o.notes.map((n): [Note, Overlay] => [n, o])) }
+  find(a: Anchor): Note | undefined { return this.active.notes.find(n => same(n.at, a)) }
+  /** Save into the overlay that holds the note already, else into the active one. */
   save(n: Note) {
-    const i = this.list.findIndex(x => x.id === n.id), v = { ...n, text: n.text.slice(0, MAX_TEXT) }
-    if (i >= 0) this.list[i] = v; else this.list.push(v)
+    const o = this.sets.find(x => x.notes.some(y => y.id === n.id)) ?? this.active
+    const i = o.notes.findIndex(x => x.id === n.id)
+    if (i >= 0) o.notes[i] = clip(n); else o.notes.push(clip(n))
     this.persist()
   }
-  remove(id: string) { this.list = this.list.filter(n => n.id !== id); this.persist() }
-  exportFile(): string {
-    const f: NoteFile = { app: 'amiga-board-view', kind: 'notes', version: 1, board: this.board, notes: this.list }
+  remove(id: string) { for (const o of this.sets) o.notes = o.notes.filter(n => n.id !== id); this.persist() }
+  exportFile(id: string): string {
+    const o = this.sets.find(x => x.id === id) ?? this.active
+    const f: NoteFile = { app: 'amiga-board-view', kind: 'notes', version: 1, board: this.board, overlay: { id: o.id, title: o.title, created: o.created }, notes: o.notes }
     return JSON.stringify(f, null, 1)
   }
-  /** Merge a file from exportFile(). The same note in both keeps the newer edit; malformed notes are skipped, not repaired. */
+  /** Bring in an exported overlay. A new one is added under its own title; the same overlay coming back is merged,
+   *  keeping the newer edit of each note. Malformed notes are skipped, never repaired. The imported overlay becomes active. */
   import(text: string): ImportResult {
     let f: NoteFile
-    try { f = JSON.parse(text) } catch { throw new Error('This is not a notes file from Amiga Board View.') }
-    if (!f || f.app !== 'amiga-board-view' || f.kind !== 'notes' || !Array.isArray(f.notes)) throw new Error('This is not a notes file from Amiga Board View.')
+    try { f = JSON.parse(text) } catch { throw new Error(NOT_NOTES) }
+    if (!f || f.app !== 'amiga-board-view' || f.kind !== 'notes' || !Array.isArray(f.notes) || typeof f.overlay?.id !== 'string') throw new Error(NOT_NOTES)
     if (f.board !== this.board) throw new Error(`These notes are for board ${f.board}. Open that board to import them.`)
-    const r: ImportResult = { added: 0, updated: 0, kept: 0 }
+    let o = this.sets.find(x => x.id === f.overlay.id)
+    if (!o) { o = { id: f.overlay.id, title: String(f.overlay.title || 'Imported notes'), created: +f.overlay.created || Date.now(), notes: [] }; this.sets.push(o) }
+    const r: ImportResult = { overlay: o.title, added: 0, updated: 0, kept: 0 }
     let skipped = 0
     for (const n of f.notes) {
       if (!valid(n)) { skipped++; continue }
-      const i = this.list.findIndex(x => x.id === n.id)
-      if (i < 0) { this.list.push({ ...n, text: n.text.slice(0, MAX_TEXT) }); r.added++ }
-      else if (n.t > this.list[i].t) { this.list[i] = { ...n, text: n.text.slice(0, MAX_TEXT) }; r.updated++ }
+      const i = o.notes.findIndex(x => x.id === n.id)
+      if (i < 0) { o.notes.push(clip(n)); r.added++ }
+      else if (n.t > o.notes[i].t) { o.notes[i] = clip(n); r.updated++ }
       else r.kept++
     }
     if (skipped) r.skipped = skipped
-    this.persist()
+    this.act = o.id; this.persist()
     return r
   }
 }
