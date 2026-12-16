@@ -44,4 +44,10 @@ describe('link state in the address', () => {
     expect(parseHash('#board=a4000&view=3d')).toEqual({ board: 'a4000', view: '3d' })
     expect(parseHash('#board=a4000&view=4d')).toEqual({ board: 'a4000' })
   })
+  it('keeps build mode and its open group; repair writes neither', () => {
+    expect(formatHash({ board: 'a4000', mode: 'build', group: '100nF' })).toBe('#board=a4000&mode=build&group=100nF')
+    expect(parseHash('#board=a4000&mode=build&group=100nF&part=C1')).toEqual({ board: 'a4000', mode: 'build', group: '100nF', part: 'C1' })
+    expect(parseHash('#board=a4000&mode=repair&group=100nF')).toEqual({ board: 'a4000' })
+    expect(formatHash({ board: 'a4000', group: '100nF' })).toBe('#board=a4000')
+  })
 })
