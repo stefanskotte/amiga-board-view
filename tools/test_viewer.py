@@ -658,6 +658,58 @@ with sync_playwright() as p:
     check('no WebGL: 3D says so and the board stays in 2D', 'needs WebGL' in nw.inner_text('#toast') and nw.is_visible('#zin') and nw.get_attribute('#v2d', 'aria-pressed') == 'true')
     nw.close()
 
+    # ---- build mode: a checklist of value groups, ticks kept per board, a highlight that cannot be missed
+    G = 'Capacitor, SM, Ceramic, 0.1uF (1206)'
+    SPREAD = """() => { const c = document.getElementById('c'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data, bg = [d[0], d[1], d[2]]
+      let s = 0; for (let i = 0; i < d.length; i += 4 * 97) s += Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]); return s }"""
+    PLACE = """g => { const a = window.__abv, v = a.view(), m = a.model(), b = a.build(), grp = b.groups.find(x => x.key === g)
+      let inside = 0, vis = 0
+      for (const r of grp.refs) { const o = m.parts.find(p => p.ref === r); if (!(o.th || o.side === v.side)) continue; vis++
+        const [x, y] = v.toScreen((o.bb[0] + o.bb[2]) / 2, (o.bb[1] + o.bb[3]) / 2); if (x >= 0 && y >= 0 && x <= v.W && y <= v.H) inside++ }
+      return [vis, inside, b.arrows] }"""
+    g = open_page(b, '#board=a4000')
+    before = g.evaluate(SPREAD)
+    g.click('#mbld'); g.wait_for_timeout(200)
+    check('build: the switch turns build mode on and the link says so', 'mode=build' in g.evaluate('location.hash') and g.get_attribute('#mbld', 'aria-pressed') == 'true' and g.is_visible('#build') and 'Placed 0 of' in g.inner_text('#build'))
+    g.click(f'button.bgb[data-key="{G}"]'); g.wait_for_timeout(300)
+    after = g.evaluate(SPREAD)
+    check(f'build: opening a group fades the rest of the board ({after} vs {before})', 'group=' in g.evaluate('location.hash') and after < 0.6 * before)
+    vis, inside, arrows = g.evaluate(PLACE, G)
+    check(f'build: every part of the group on this side is in view ({inside} of {vis})', vis >= 5 and inside == vis and arrows == 0)
+    g.evaluate('window.__abv.view().zoomAt(300, 300, 5)'); g.evaluate('window.__abv.redraw()'); g.wait_for_timeout(200)
+    vis, inside, arrows = g.evaluate(PLACE, G)
+    check(f'build: zoomed in, the parts off screen get edge arrows ({inside} in view, {arrows} arrows, {vis} on this side)', inside < vis and inside + arrows == vis)
+    g.click('#zfit'); g.wait_for_timeout(200)
+    g.check('#build li[data-ref="C102"] input'); g.wait_for_timeout(100)
+    g.reload(); g.wait_for_function('window.__abv && window.__abv.ready'); g.wait_for_timeout(300)
+    check('build: a tick is kept after a reload, with the group still open', g.is_checked('#build li[data-ref="C102"] input') and 'Placed 1 of' in g.inner_text('#build'))
+    ref = g.evaluate("""g => { const a = window.__abv, v = a.view(), m = a.model(); return a.build().groups.find(x => x.key === g).refs.find(r => { const o = m.parts.find(p => p.ref === r); return r !== 'C102' && (o.th || o.side === v.side) }) }""", G)
+    pt = g.evaluate("""r => { const a = window.__abv, o = a.model().parts.find(p => p.ref === r), c = document.getElementById('c').getBoundingClientRect(); const [x, y] = a.view().toScreen((o.bb[0] + o.bb[2]) / 2, (o.bb[1] + o.bb[3]) / 2); return [x + c.left, y + c.top] }""", ref)
+    g.mouse.click(*pt); g.wait_for_timeout(150); first = g.evaluate('window.__abv.build()')
+    g.mouse.click(*pt); g.wait_for_timeout(150); second = g.evaluate('window.__abv.build()')
+    check(f'build: a click on {ref} chooses it, a second click ticks it', first['chosen'] == ref and first['placed'] == 1 and second['placed'] == 2)
+    g.focus('#c'); g.keyboard.press(' '); g.wait_for_timeout(100)
+    check('build: Space ticks or unticks the chosen part', g.evaluate('window.__abv.build().placed') == 1)
+    g.keyboard.press(']'); g.wait_for_timeout(150); nxt = g.evaluate('window.__abv.build().chosen')
+    check(f'build: ] goes to the next part still to place ({ref} -> {nxt})', nxt not in (None, ref, 'C102'))
+    side0 = g.evaluate('window.__abv.view().side'); bar = g.evaluate('window.__abv.build().bar'); c0 = g.locator('#c').bounding_box()
+    g.mouse.click(c0['x'] + (bar[0] + bar[2]) / 2, c0['y'] + (bar[1] + bar[3]) / 2); g.wait_for_timeout(200)
+    check('build: the "more on the other side" bar flips the board', bar is not None and g.evaluate('window.__abv.view().side') != side0)
+    g.click('#v3d'); s3 = d3_ready(g); g.wait_for_timeout(300); s3 = g.evaluate('window.__abv.d3()')
+    check(f'build: in 3D the group\'s boxes are coloured ({s3["built"]})', 0 < s3['built'] <= 64)
+    g.click('#v2d'); g.click('#mrep'); g.wait_for_timeout(200)
+    check('build: back in Repair the link has no build mode and the Details panel is back', 'mode=' not in g.evaluate('location.hash') and g.is_visible('#out') and not g.is_visible('#build'))
+    g.fill('#s', '_KBRST'); g.click('#out .r >> nth=0'); g.wait_for_timeout(200)
+    check('build: back in Repair, following a signal works as before', 'signal=_KBRST' in g.evaluate('location.hash'))
+    g.close()
+    g = open_page(b, '#board=a500-r8a&mode=build'); g.wait_for_timeout(200)
+    check('build: a board without values groups its parts by type and says so', 'value not in the data' in g.inner_text('#build') and 'grouped by type' in g.inner_text('#build'))
+    g.close()
+    ph = open_page(b, '#board=a4000&mode=build&group=' + G.replace(' ', '+').replace(',', '%2C').replace('(', '%28').replace(')', '%29'), size=(390, 844), has_touch=True, is_mobile=True); ph.wait_for_timeout(300)
+    bar = ph.evaluate('window.__abv.build().bar'); vb = ph.locator('#c').bounding_box(); pb = ph.locator('#pane').bounding_box()
+    check(f'phone: the build list fits, and the other-side bar sits above the sheet', ph.evaluate('document.documentElement.scrollWidth') <= 390 and ph.is_visible('#build') and bar is not None and vb['y'] + bar[3] <= pb['y'])
+    ph.close()
+
     # ---- smooth wheel zoom
     g = open_page(b, '#board=a4000')
     g.mouse.move(500, 400); k0 = g.evaluate('window.__abv.view().k'); g.mouse.wheel(0, 100)

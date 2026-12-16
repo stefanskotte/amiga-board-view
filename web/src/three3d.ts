@@ -151,6 +151,8 @@ export class View3D {
   private dirty = false
   /** Notes painted on the faces, for the tests. */
   private notes = 0
+  /** Boxes drawn in the build highlight colour, for the tests. */
+  private built = 0
   private refresh() {
     if (!this.ok || !this.model || !this.open) return
     const s = this.h.state(), key = JSON.stringify([s.sel, s.layers.pour, s.layers.silk, s.notes.map(([n, x, y, a]) => [n.id, n.text, x, y, a])])
@@ -162,10 +164,16 @@ export class View3D {
     }
     const part = this.h.part(), dests = new Map((s.star?.s.dests ?? []).map(d => [d.part, d]))
     if (this.boxes) {
-      const c = new THREE.Color()
+      const c = new THREE.Color(), b = s.build, bg = new THREE.Color(pal.bg)
+      this.built = 0
       this.boxParts.forEach((o, i) => {
         c.set(o === part ? pal.hot : CLS[boxOf(o.body)!.cls] ?? CLS.other)
         if (dests.has(o)) c.lerp(new THREE.Color(0xffffff), o === s.star?.hot ? 0.9 : 0.55)
+        if (b?.refs) {   // build mode: the open group in the highlight colour, placed parts grey, the rest faded
+          if (!b.refs.has(o.ref)) c.lerp(bg, 0.8)
+          else if (b.placed.has(o.ref)) c.set(pal.noteOther)
+          else { c.set(o.ref === b.chosen ? pal.hot : pal.sel[0]); this.built++ }
+        } else if (b?.placed.has(o.ref)) c.set(pal.noteOther)
         this.boxes!.setColorAt(i, c)
       })
       this.boxes.instanceColor!.needsUpdate = true; this.boxes.visible = this.showParts
@@ -389,7 +397,7 @@ export class View3D {
     c.addEventListener('contextmenu', e => e.preventDefault())
   }
   state() {
-    return { ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
+    return { built: this.built, ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
       sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0 }
   }

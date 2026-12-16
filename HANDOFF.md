@@ -54,6 +54,13 @@ Bench notes (`web/src/notes.ts`, `notesui.ts`): an existing note opens to read (
 - A4000 pin nets were compared with scratje/a4000: 3408 the same. The other 516 are 513 `GROUND` / `GND` naming differences and 3 pins named `!ABOE1` there and `N$43099` here.
 - **Not checked:** nothing has been compared with a physical board.
 
+## Build mode (since 16 December 2026; design in `docs/superpowers/specs/2026-12-16-build-mode-design.md`)
+- Repair | Build in the top bar. Repair is the default. Build turns the panel's first tab into a checklist and the board into a locator. The link carries `mode=build`, `group=<value>` and `part=<chosen part>`.
+- The checklist (`web/src/buildui.ts`): one group per value, or per type where the data has no value (Chris's boards, best effort until values turn up). Groups are sorted into stages, low parts first. The stage rules are in `web/src/build.ts`: value text first, then the reference prefix, then Other. They were checked against every board; what is left in Other is holes and parts no rule can name without guessing. Mounting holes, test points, fiducials and tooling holes are listed but not counted.
+- Progress (`web/src/progress.ts`) is kept per board in localStorage under `abv-build:<board>`, as `{ format: 1, board, at: { ref: [ticked 0|1, time] } }`. The latest tick or untick wins across tabs and on import, so a reset is never undone by an older export. Export and import go through a JSON file.
+- The highlight (`web/src/buildview.ts`): the board fades, the group is filled in the theme's first signal colour at least 16 px across, and placed parts are grey with a ✓, drawn first so they never hide one still to place. The chosen part gets crosshairs, a second ring and three pulses. Edge arrows point at parts off screen (nearby arrows merge with a count). A bar counts the parts on the other side and flips the board when clicked. In 3D the boxes are coloured the same way.
+- On the board: a click chooses a part of a group, a second click ticks it; Space ticks the chosen part, `[` `]` step through the parts still to place, Escape closes the group. In Repair, `[` `]` still step through notes.
+
 ## Layout and themes (since 16 December 2026; design in `docs/superpowers/specs/2026-12-16-topbar-themes-design.md`)
 - Stefan's rule: nothing floats over the board. The controls are one slim bar (`header#bar`, 46 px; two rows on a phone, with search on its own row). Layers and More are menus that drop down below the bar and close on Escape or a click elsewhere. On a phone ☰ drops down everything that does not fit.
 - The panel (`aside#pane`) slides in over the right of the board (a bottom sheet on a phone) when there is something to show: a search, a chosen part or signal, a link, the Notes button or Details. × or Escape closes it. A part opened from anywhere is centred in the board area the panel leaves free (`Viewport.fit` takes an inset).
@@ -93,7 +100,6 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 - 3D: ride along a trace through the board ("POV follow a trace").
 - Parts lists pulled from the schematic PDFs.
 - Schematic (PDF) pane: needs its own search and zoom (16 December 2026).
-- Assembly / component locator mode: a button like Schematic that opens a categorised checklist of parts, saved as you go so a build over many sessions keeps its place. Repair mode stays the default (16 December 2026).
 
 ## Next steps
 1. Name the ReAmiga boards' power and ground nets, from the schematics or by measuring, and map their pad numbers to pins where a datasheet makes it certain.

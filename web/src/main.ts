@@ -91,9 +91,9 @@ function make3d(L: typeof import('./three3d')) {
   return new L.View3D({
     state: () => st, part: () => part, say,
     lost: () => { toast('The 3D view ran out of graphics memory and was closed. The 2D view works as before.'); want3d = false; set3d(false, true) },
-    pad: (h, p, touch) => { if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
-    openPart: o => openPart(o),
-    net: (n, p, click) => { if (click) { hideTip(); toggle(n) } else if (!tip.classList.contains('card')) showTip(p, null, n, false) },
+    pad: (h, p, touch) => { if (mode === 'build') return build3d(h.part); if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
+    openPart: o => mode === 'build' ? build3d(o) : openPart(o),
+    net: (n, p, click) => { if (mode === 'build') return; if (click) { hideTip(); toggle(n) } else if (!tip.classList.contains('card')) showTip(p, null, n, false) },
     note: (n, p) => { hideTip(); nui.show(n, p) },
     hover: (h, p) => {
       if (!h) { if (!tip.classList.contains('card')) hideTip(); return }
@@ -103,6 +103,12 @@ function make3d(L: typeof import('./three3d')) {
       else showTip(p, h, h.net, false)
     },
   }, $<HTMLCanvasElement>('c3'))
+}
+/** Build mode in 3D: a click on a part of a group chooses it, a second click ticks it. */
+function build3d(o: PartM) {
+  if (!build.groupOf(o.ref)) return say(`${o.ref} is not a part to place.`)
+  if (o.ref === build.chosen) build.tick(o.ref); else build.choose(o.ref, false)
+  showPane('d')
 }
 function set3d(on: boolean, quiet: boolean) {
   if (on && !d3!.ok) { if (!quiet) toast('The 3D view needs WebGL, which this browser has turned off or does not offer. The 2D view works as before.'); on = false }
