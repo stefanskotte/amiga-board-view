@@ -104,3 +104,38 @@ def test_power_nets_must_be_list_of_text(tmp_path):
     write(tmp_path, 'y', board(id='y', order=2, power_nets=['GND', 5]))
     with pytest.raises(ManifestError, match='"power_nets" must be a list of text'):
         load_boards(str(tmp_path))
+
+ZIP = {'name': 'src', 'url': 'https://example.org/x.zip', 'sha256': 'b' * 64, 'licence': 'open'}
+
+def test_a_source_can_be_a_zip_pinned_by_sha256(tmp_path):
+    write(tmp_path, 'x', board(sources=[ZIP]))
+    assert load_boards(str(tmp_path))[0]['sources'][0]['sha256'] == 'b' * 64
+
+@pytest.mark.parametrize('src', [{**ZIP, 'commit': 'a' * 40}, {k: v for k, v in ZIP.items() if k != 'sha256'}, {**ZIP, 'sha256': 'xyz'}])
+def test_a_source_has_exactly_one_pin(tmp_path, src):
+    write(tmp_path, 'x', board(sources=[src]))
+    with pytest.raises(ManifestError, match='commit|sha256'):
+        load_boards(str(tmp_path))
+
+def test_a_zip_source_is_unpacked_with_nested_zips_after_its_checksum_matches(tmp_path, monkeypatch):
+    import hashlib, io, zipfile, fetch_sources
+    inner = io.BytesIO(); zipfile.ZipFile(inner, 'w').writestr('g/top.gtl', 'G04*')
+    outer = io.BytesIO()
+    with zipfile.ZipFile(outer, 'w') as z: z.writestr('B/board.lay6', 'L'); z.writestr('B/gerbers.zip', inner.getvalue())
+    data = outer.getvalue()
+    monkeypatch.setattr(fetch_sources, 'download', lambda url: data)
+    monkeypatch.setattr(fetch_sources, 'R', str(tmp_path))
+    fetch_sources.fetch({**ZIP, 'sha256': hashlib.sha256(data).hexdigest()})
+    assert (tmp_path / 'sources/src/B/board.lay6').read_text() == 'L'
+    assert (tmp_path / 'sources/src/B/gerbers/g/top.gtl').read_text() == 'G04*'
+    with pytest.raises(SystemExit, match='sha256'):
+        fetch_sources.fetch({**ZIP, 'name': 'bad', 'sha256': 'c' * 64})
+    assert not (tmp_path / 'sources/bad').exists()
+
+def test_an_archive_cannot_write_outside_its_folder(tmp_path, monkeypatch):
+    import hashlib, io, zipfile, fetch_sources
+    b = io.BytesIO(); zipfile.ZipFile(b, 'w').writestr('../evil.txt', 'x'); data = b.getvalue()
+    monkeypatch.setattr(fetch_sources, 'download', lambda url: data); monkeypatch.setattr(fetch_sources, 'R', str(tmp_path))
+    with pytest.raises(SystemExit, match='outside'):
+        fetch_sources.fetch({**ZIP, 'sha256': hashlib.sha256(data).hexdigest()})
+    assert not (tmp_path / 'sources/evil.txt').exists()

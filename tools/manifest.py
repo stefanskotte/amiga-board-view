@@ -8,10 +8,11 @@ class ManifestError(Exception):
 REQUIRED = {'id': str, 'order': int, 'name': str, 'kind': str, 'credit': str, 'licence': str,
             'visibility': str, 'layout': dict, 'sources': list, 'known_track_mismatches': int}
 OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict}
-SOURCE = ('name', 'url', 'commit', 'licence')
+SOURCE = ('name', 'url', 'licence')   # plus exactly one pin: a git 'commit', or the 'sha256' of a zip at the url
 LAYOUT = ('source', 'path', 'reader')
 FIX_ROLES = ('pads', 'values', 'crosscheck')
 SHA = re.compile(r'[0-9a-f]{40}')
+SHA256 = re.compile(r'[0-9a-f]{64}')
 
 def _check(rel, folder, b):
     def fail(msg): raise ManifestError(f'{rel}: {msg}')
@@ -30,8 +31,10 @@ def _check(rel, folder, b):
         for k in SOURCE:
             if not isinstance(s, dict) or not s.get(k): fail(f'sources[{i}] is missing "{k}"')
             if not isinstance(s[k], str): fail(f'sources[{i}] field "{k}" must be text')
-        # Both go to git on the machine that fetches: only full commit ids and https URLs.
-        if not SHA.fullmatch(s['commit']): fail(f'sources[{i}] field "commit" must be the full 40-character commit id')
+        # Both go to git or the downloader on the machine that fetches: only full commit ids or checksums, and https URLs.
+        if ('commit' in s) == ('sha256' in s): fail(f'sources[{i}] needs exactly one of "commit" (a git repository) or "sha256" (a zip file)')
+        if 'commit' in s and not (isinstance(s['commit'], str) and SHA.fullmatch(s['commit'])): fail(f'sources[{i}] field "commit" must be the full 40-character commit id')
+        if 'sha256' in s and not (isinstance(s['sha256'], str) and SHA256.fullmatch(s['sha256'])): fail(f'sources[{i}] field "sha256" must be 64 hex digits')
         if not s['url'].startswith('https://'): fail(f'sources[{i}] field "url" must start with https://')
     for k in LAYOUT:
         if not b['layout'].get(k): fail(f'field "layout" is missing "{k}"')
