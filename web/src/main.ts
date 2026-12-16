@@ -495,7 +495,7 @@ addEventListener('hashchange', () => {
 })
 
 // ---- header and buttons
-pick.onchange = () => open(pick.value)
+pick.onchange = () => { setMenu(false); open(pick.value) }
 $('top').onclick = () => setSide(0); $('bot').onclick = () => setSide(1)
 $('zin').onclick = () => zoom(view.W / 2, view.H / 2, 1.4)
 $('zout').onclick = () => zoom(view.W / 2, view.H / 2, 1 / 1.4)
@@ -505,16 +505,31 @@ search.oninput = () => { if (solo) { render(); return } if (loading) return; not
 for (const i of ['oth', 'inn', 'pou', 'sil', 'lab']) $(i).onchange = readLayers
 $('not').onchange = () => { nui.shown = checked('not'); draw() }
 $('nadd').onclick = () => nui.togglePlace()
-const lay = $('lay'), laybtn = $('laybtn')
-laybtn.onclick = () => { const o = lay.classList.toggle('open'); laybtn.setAttribute('aria-expanded', String(o)) }
-addEventListener('pointerdown', e => {   // a click anywhere else closes the Layers menu
-  if (lay.classList.contains('open') && !lay.contains(e.target as Node) && e.target !== laybtn) { lay.classList.remove('open'); laybtn.setAttribute('aria-expanded', 'false') }
-})
+/* The sidebar. On a computer the menu button folds it to an icon rail, remembered in this browser;
+   narrow screens start with the rail. On a phone it is a slim top bar, and the menu button drops down the rest. */
+const side = $('side'), sbtog = $('sbtog'), phone = matchMedia('(max-width: 760px)')
+const railed = () => document.body.classList.contains('rail'), menuOpen = () => side.classList.contains('open')
+function setRail(r: boolean, keep = true) {
+  document.body.classList.toggle('rail', r)
+  if (!phone.matches) sbtog.setAttribute('aria-expanded', String(!r))
+  if (keep) try { localStorage.setItem('abv-sidebar', r ? 'rail' : 'open') } catch { /* private mode: not remembered */ }
+}
+function setMenu(o: boolean) { side.classList.toggle('open', o); if (phone.matches) sbtog.setAttribute('aria-expanded', String(o)) }
+let kept: string | null = null
+try { kept = localStorage.getItem('abv-sidebar') } catch { /* private mode */ }
+setRail(kept ? kept === 'rail' : innerWidth < 1100, false); setMenu(false)
+phone.addEventListener('change', () => { setMenu(false); setRail(railed(), false) })
+sbtog.onclick = () => phone.matches ? setMenu(!menuOpen()) : setRail(!railed())
+$('bic').onclick = () => { setRail(false); pick.focus() }
+$('laybtn').onclick = () => { setRail(false); $('oth').focus() }
+addEventListener('pointerdown', e => { if (menuOpen() && !side.contains(e.target as Node)) setMenu(false) })   // a tap elsewhere closes the phone menu
+addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen()) { e.stopImmediatePropagation(); setMenu(false); sbtog.focus() } }, true)
 $('copy').onclick = async () => {
   const b = $('copy')
-  try { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; say('Link copied.') }
-  catch { b.textContent = 'Copy from the address bar'; say('Could not copy; copy the link from the address bar.') }
-  setTimeout(() => { b.replaceChildren(el('span', 'lg', 'Copy '), 'link') }, 1800)
+  const t = b.querySelector('.tx')!
+  try { await navigator.clipboard.writeText(location.href); t.textContent = 'Copied'; say('Link copied.') }
+  catch { t.textContent = 'Copy from the address bar'; say('Could not copy; copy the link from the address bar.') }
+  setTimeout(() => { b.querySelector('.tx')!.textContent = 'Copy link' }, 1800)
 }
 /** Open or close the schematic pane. On narrow screens it takes the board's place; Board and Schematic switch between them. */
 function openSch(on: boolean) {
