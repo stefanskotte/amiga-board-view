@@ -77,12 +77,36 @@ export class NotesUI {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelAsk() }
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click() }
     }
-    tip.replaceChildren(el('b', '', 'Note: ' + label(note, this.word)), el('div', 'm', (o?.title ?? '') + (isNew ? '' : ' · last edited ' + day(note.t))), ta, row)
+    tip.replaceChildren(this.head(note, cancelAsk), el('div', 'm', (o?.title ?? '') + (isNew ? '' : ' · last edited ' + day(note.t))), ta, row)
+    this.place(p); ta.focus(); this.h.draw()
+  }
+
+  /** An existing note, shown to read: an X closes it, Edit and Delete wait behind "…". */
+  show(n: Note, p: [number, number]) {
+    if (!this.notes) return
+    this.commit()
+    const tip = this.h.tip, o = this.overlayOf(n)
+    const more = el('button', 'nx', '…'), menu = el('div', 'nbtn')
+    more.setAttribute('aria-label', 'More actions'); more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false')
+    const ed = el('button', '', 'Edit'), del = el('button', '', 'Delete')
+    ed.onclick = () => this.edit(n, n.at, p)
+    del.onclick = () => { this.notes!.remove(n.id); this.close(`Note on ${label(n, this.word)} deleted.`) }
+    menu.append(ed, del); menu.hidden = true
+    more.onclick = () => { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) ed.focus() }
+    tip.replaceChildren(this.head(n, () => this.close(''), more), el('div', 'ntext nfull', n.text), el('div', 'm', (o?.title ?? '') + ' · last edited ' + day(n.t)), menu)
+    tip.onkeydown = e => { if (e.key === 'Escape' && !this.editing) { e.preventDefault(); e.stopPropagation(); this.close('') } }
+    this.place(p); (tip.querySelector('[aria-label="Close note"]') as HTMLElement).focus(); this.h.draw()
+  }
+  /** A note card's title with its X. */
+  private head(n: Note, onX: () => void, ...extra: HTMLElement[]) {
+    const x = el('button', 'nx', '×'); x.setAttribute('aria-label', 'Close note'); x.onclick = onX
+    const h = el('div', 'nhead'); h.append(el('b', '', 'Note: ' + label(n, this.word)), ...extra, x); return h
+  }
+  private place(p: [number, number]) {
+    const tip = this.h.tip, v = this.h.view
     tip.classList.add('card', 'note'); tip.style.display = 'block'
-    const v = this.h.view
     tip.style.left = Math.max(6, Math.min(p[0] + 14, v.W - tip.offsetWidth - 6)) + 'px'
     tip.style.top = Math.max(6, Math.min(p[1] + 14, v.H - tip.offsetHeight - 6)) + 'px'
-    ta.focus(); this.h.draw()
   }
   /** The text in the open note box, kept so it can be saved if the box has to go. */
   private draft = ''
@@ -98,13 +122,14 @@ export class NotesUI {
     this.h.tip.replaceChildren(); (document.getElementById('c') as HTMLElement | null)?.focus({ preventScroll: true })   // a hidden note box must not keep the keyboard
     this.h.hideTip(); this.h.render(); this.h.draw(); if (msg) this.h.toast(msg) }
 
-  /** Open the editor for an existing note: bring it into view first. */
-  goTo(n: Note) {
+  /** Bring an existing note into view and show it, or open it in the editor. */
+  goTo(n: Note, mode: 'show' | 'edit' = 'show') {
     const m = this.h.model(); if (!m) return
     const p = where(n, m); if (!p) return
     if (n.at.kind !== 'board') { const o = m.parts.find(x => x.ref === (n.at as { part: string }).part)!; this.h.go(o, n.at.kind === 'pin' ? o.pads.find(d => d.n === (n.at as { pin: string }).pin) : undefined) }
     else { const v = this.h.view; v.ox += v.W / 2 - v.toScreen(p[0], p[1])[0]; v.oy += v.H / 2 - v.toScreen(p[0], p[1])[1]; this.h.draw() }
-    this.edit(n, n.at, this.h.view.toScreen(p[0], p[1]))
+    const q = this.h.view.toScreen(p[0], p[1])
+    mode === 'edit' ? this.edit(n, n.at, q) : this.show(n, q)
   }
   togglePlace(on = !this.placing) { this.placing = on; this.syncPlace(); if (on) this.h.toast('Click where the note goes. Escape cancels.') }
   private syncPlace() { const b = document.getElementById('nadd'); b?.setAttribute('aria-pressed', String(this.placing)); const c = document.getElementById('c'); if (c) c.style.cursor = this.placing ? 'copy' : '' }
@@ -122,7 +147,7 @@ export class NotesUI {
     const one = (a: Anchor, what: string) => {
       const hit = this.on(a), r = el('div', 'nrow')
       if (hit) {
-        const [n, o] = hit, b = el('button', 'lnk', 'Edit'); b.onclick = () => this.goTo(n)
+        const [n, o] = hit, b = el('button', 'lnk', 'Edit'); b.onclick = () => this.goTo(n, 'edit')
         r.append(el('span', 'ntext', '✎ ' + what + ': ' + first(n.text, 120)), el('span', 'm', ' (' + o.title + ', ' + day(n.t) + ') '), b)
       } else {
         const b = el('button', 'lnk', 'Add a note to ' + what); b.onclick = () => { const m = this.h.model()!, q = where({ id: '', at: a, text: '', t: 0 }, m)!; this.edit(null, a, this.h.view.toScreen(q[0], q[1])) }

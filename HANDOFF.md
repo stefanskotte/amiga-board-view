@@ -44,7 +44,7 @@ Sprint-Layout boards (milestone 7; `tools/sprint.py`, `tools/gerber.py`, `tools/
 - an empty reference becomes `(unnamed k)`, a repeated one `REF (2)`, in component order;
 - these boards carry `pin_names: 'file-order'` (the viewer says "pad", never "pin", and explains it once on each part) and `copper_only: true` (a banner: a missing line is not proof of no connection). `plane_nets` are the nets whose copper covers at least a fifth of an inner layer; with no `power_nets` named, the star view leaves those out ("Include inner-plane nets").
 
-Bench notes (`web/src/notes.ts`, `notesui.ts`): notes on a pin, a part or a board spot, in named overlays kept in localStorage per board (`abv-notes:<id>`); export and import as `.notes.json` (an overlay coming back merges, newer edit wins; another board's file is refused); never in links, never mixed with board data. Keys: `f` flips, `0` fits, `/` searches, `n` adds a note. Links: `#board=…&part=…&pin=…&signal=…`, kept up to date in the address. Licence and source are links.
+Bench notes (`web/src/notes.ts`, `notesui.ts`): an existing note opens to read (from the list, its marker or a right-click), with an X and Edit / Delete behind "…"; new notes and the Edit buttons open the editor, which also has an X. Notes on a pin, a part or a board spot, in named overlays kept in localStorage per board (`abv-notes:<id>`); export and import as `.notes.json` (an overlay coming back merges, newer edit wins; another board's file is refused); never in links, never mixed with board data. Keys: `f` flips, `0` fits, `/` searches, `n` adds a note. Links: `#board=…&part=…&pin=…&signal=…`, kept up to date in the address. Licence and source are links.
 
 ## What was checked
 - `convert.py` checks that track ends lying inside a pad carry that pad's net. Mismatches: a4000 0, a500p 4, a2000 0, and 0 on every ReAmiga board. It fails if mismatches rise above these.
@@ -81,10 +81,7 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 ## Backlog (Stefan's ideas, in the order given)
 - 3D: ride along a trace through the board ("POV follow a trace").
 - The top menu as a sidebar that can be toggled, to leave room for the board.
-- Notes in a list; clicking one goes to its spot on the board.
 - Rebase the UI on daisyUI.
-- Clicking an existing note shows it first; edit and delete sit behind a "..." menu.
-- An X to close an open note.
 - Parts lists pulled from the schematic PDFs.
 - Assembly / component locator mode: a button like Schematic that opens a categorised checklist of parts, saved as you go so a build over many sessions keeps its place. Repair mode stays the default (16 December 2026).
 - 3D minors: Esc does not move the camera, arrow keys do not pan, Turn goes one way only, notes are not shown in 3D.

@@ -385,8 +385,8 @@ cv.addEventListener('contextmenu', e => {
   if (!model || loading || nui.editing) return
   e.preventDefault(); hideTip()
   const p = pos(e as unknown as PointerEvent), nh = hitNote(st.notes, view, ...p), h = nh ? null : hitPad(model, view, ...p)
-  if (nh) return nui.edit(nh, nh.at, p)
-  if (h) { const a = { kind: 'pin' as const, part: h.part.ref, pin: h.n }; return nui.edit(nui.on(a)?.[0] ?? null, a, p) }
+  if (nh) return nui.show(nh, p)
+  if (h) { const a = { kind: 'pin' as const, part: h.part.ref, pin: h.n }, had = nui.on(a)?.[0]; return had ? nui.show(had, p) : nui.edit(null, a, p) }
   const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p)
 })
 
@@ -424,7 +424,7 @@ cv.onpointerup = e => {
     if (nui.editing) { pd = 0; return }
     if (nui.placing) { const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p); pd = 0; return }
     const nh = hitNote(st.notes, view, ...p, 8)
-    if (nh && !(touch && hitPad(model, view, ...p, 12))) { hideTip(); nui.edit(nh, nh.at, p); pd = 0; return }   // on touch a pin wins: its card shows the note
+    if (nh && !(touch && hitPad(model, view, ...p, 12))) { hideTip(); nui.show(nh, p); pd = 0; return }   // on touch a pin wins: its card shows the note
     const { h, n, l } = under(p, touch)
     if (touch) {
       if (l) { actions.hot(l.part); showLineTip(p, l, true) }
