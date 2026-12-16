@@ -49,7 +49,7 @@ def test_unknown_licence_fails():
     with pytest.raises(KeyError, match='Mystery 1.0'):
         licence_url('Mystery 1.0')
 
-POWER = {'a4000': ['GND', '+5V', '+12V', '-5V', '-12V', '+5V_USER', '+12V_USER', '-12V_USER'],
+POWER = {'a4000': ['GND', '+5V', '+12V', '-5V', '-12V', '+5V_USER', '+12V_USER', '-12V_USER', 'AUDIO', '+AVID'],
          'a500p': ['GND', 'VCC', 'GNDA', '+12V', '-12V', 'VDDA'],
          'a2000': ['GND', '+5V', '+12V', '-5V', '-12V', 'GND_AUDIO', '+5V_USER', '+12V_USER', '-12V_USER']}
 

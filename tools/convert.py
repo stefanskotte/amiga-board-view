@@ -1,5 +1,7 @@
 """Convert the open board files in sources/ to build/boards.json. See HANDOFF.md for the data format."""
 import re,json,math,collections,sys,os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from heights import estimate
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S=os.path.join(ROOT,'sources','')
 TOK=re.compile(r'"((?:[^"\\]|\\.)*)"|([()])|([^\s()"]+)')
@@ -41,6 +43,24 @@ def shape(g):
             dx,dy=rot(s[0]-c[0],s[1]-c[1],-a*i/n); P.append((c[0]+dx,c[1]+dy))
         return [P]
     return []
+def body(ref,fp,loc,sl,X,Y,A):
+    """The part's body for the 3D view: three corners of a box in board coordinates (0.01 mm), its estimated height
+    (0.01 mm) and a class. The box is the silkscreen outline in footprint coordinates, or the pads' extent when the
+    silkscreen is missing or much smaller than the pads; a two-pad chip sits between the centres of its pads."""
+    px=[c for x,y,w,h,_ in loc for c in (x-w/2,x+w/2)]; py=[c for x,y,w,h,_ in loc for c in (y-h/2,y+h/2)]
+    b=[min(px),min(py),max(px),max(py)]
+    if sl:
+        s=[min(p[0] for p in sl),min(p[1] for p in sl),max(p[0] for p in sl),max(p[1] for p in sl)]
+        if (s[2]-s[0])*(s[3]-s[1])>=0.2*(b[2]-b[0])*(b[3]-b[1]): b=s
+    w,l=b[2]-b[0],b[3]-b[1]
+    cls,h=estimate(ref,fp,[(x,y,t) for x,y,_,_,t in loc],min(w,l),max(w,l))
+    if cls=='chip' and len(loc)==2:   # between the pad centres, so the pads stay visible
+        (ax,ay,aw,ah,_),(bx,by,bw,bh,_)=loc; cx,cy=(ax+bx)/2,(ay+by)/2
+        if abs(bx-ax)>=abs(by-ay): hw,hh=abs(bx-ax)/2,min(ah,bh)*0.45
+        else: hw,hh=min(aw,bw)*0.45,abs(by-ay)/2
+        b=[cx-hw,cy-hh,cx+hw,cy+hh]
+    cs=[rot(x,y,A) for x,y in ((b[0],b[1]),(b[2],b[1]),(b[2],b[3]))]
+    return [c for x,y in cs for c in (q(X+x),q(Y+y))]+[q(h),cls]
 def convert(path,meta,fix=None,values=None):
     b=parse(open(path,encoding='utf8').read()); names={}
     for n in kids(b,'net'): names[n[1]]=n[2] if len(n)>2 else ''
@@ -74,7 +94,7 @@ def convert(path,meta,fix=None,values=None):
         ref=pr.get('Reference') or tx.get('reference') or ''; val=pr.get('Value') or tx.get('value') or ''
         side=1 if kid(f,'layer')[1]=='B.Cu' else 0
         if values is not None: val=values.get(ref,'')
-        pads=[]; sides=[]
+        pads=[]; sides=[]; loc=[]   # loc: pads in footprint coordinates (x, y, w, h, through-hole), for the body box
         for p in kids(f,'pad'):
             a=kid(p,'at'); dx,dy=rot(float(a[1]),float(a[2]),A); pa=float(a[3]) if len(a)>3 else 0
             w,h=map(float,kid(p,'size')[1:3]); ls=kid(p,'layers')[1:]; typ=p[2]; shp=p[3]
@@ -87,15 +107,16 @@ def convert(path,meta,fix=None,values=None):
                     L=r[2]
                 elif min(w,h)<.01: w=h=.8; st['unfixed']+=1
             sides.append(L)
+            lw,lh=(h,w) if round((pa-A)/90)%2 else (w,h); loc.append((float(a[1]),float(a[2]),lw,lh,th))
             pads.append([p[1],q(X+dx),q(Y+dy),q(w),q(h),round(pa%180,1),{'rect':0,'roundrect':0,'circle':1,'oval':1}.get(shp,0),L,net(p)])
         sm=[s for s in sides if s<2]
         if fix and sm: side=max(set(sm),key=sm.count)
-        silk=[]
+        silk=[]; sl=[]
         for g in f:
             if isinstance(g,list) and g and g[0] in('fp_line','fp_arc','fp_rect','fp_circle','fp_poly') and kid(g,'layer')[1] in('F.SilkS','B.SilkS'):
-                for P in shape(g): silk.append([q(c) for (x,y) in P for rx,ry in [rot(x,y,A)] for c in (X+rx,Y+ry)])
+                for P in shape(g): silk.append([q(c) for (x,y) in P for rx,ry in [rot(x,y,A)] for c in (X+rx,Y+ry)]); sl+=P
         if not pads: st['nopads']+=1; continue
-        parts.append([ref,val,side,pads,silk])
+        parts.append([ref,val,side,pads,silk,body(ref,f[1].split(':')[-1],loc,sl,X,Y,A)])
     d=dict(meta,nets=nets,tracks=[[k,*v] for k,v in tr.items()],vias=vias,polys=polys,parts=parts,outline=outline)
     st.update(parts=len(parts),nets=len(nets),vias=len(vias),polys=len(polys),outline=len(outline)); print(meta['id'],dict(st)); return d
 def check(d):
