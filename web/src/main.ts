@@ -287,8 +287,7 @@ async function openSolo(id: string, l: LinkState) {
   document.body.classList.add('solo'); pick.value = 'sch:' + id; $('kind').textContent = 'Schematic only'
   $('infob').replaceChildren(el('div', '', 'Schematic only: no open board layout for this machine yet.'))
   openSch(true); search.value = ''; render()
-  if (l.sheet) sch.show(l.sheet - 1)   // kept until the set has loaded
-  await sch.useSet(id)
+  await sch.useSet(id, l.sheet ? l.sheet - 1 : undefined)   // the sheet applies to this set, not the one on screen
   if (solo !== id) return
   if (!l.sheet) sch.fit()
   render(); say(`${sch.meta?.title ?? id} schematic loaded.`)

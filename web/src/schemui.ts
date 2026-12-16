@@ -44,7 +44,7 @@ export class SchUI {
   k = 1; ox = 0; oy = 0; W = 0; H = 0
   private cv: HTMLCanvasElement; private cx: CanvasRenderingContext2D; private tip: HTMLElement
   private doc: Promise<PdfDoc> | null = null; private docFor = ''; private pg: PdfPage | null = null
-  private low: { c: HTMLCanvasElement; page: number } | null = null
+  private low: { c: HTMLCanvasElement; page: number; set: string } | null = null
   private hi: { c: HTMLCanvasElement; k: number; ox: number; oy: number; page: number } | null = null
   private gen = 0; private hiT = 0; private raf = 0; private hot: number | null = null
   private flash: { i: number; t: number } | null = null
@@ -85,7 +85,12 @@ export class SchUI {
     if (!id || this.offline) { this.meta = this.set = null; this.pending = null; this.paint(); return false }
     return this.loadSet(id, my)
   }
-  async useSet(id: string): Promise<boolean> { const my = ++this.req; this.link = null; this.board = null; this.ix = null; this.keep = null; return this.loadSet(id, my) }
+  /** A schematic on its own; `sheet` (0-based) is shown once the set has loaded, never on the set being left. */
+  async useSet(id: string, sheet?: number): Promise<boolean> {
+    const my = ++this.req; this.link = null; this.board = null; this.ix = null; this.keep = null
+    this.pending = sheet ?? null   // a sheet asked for by an earlier switch that was overtaken does not carry over
+    return this.loadSet(id, my)
+  }
   private async loadSet(id: string, my: number): Promise<boolean> {
     this.error = ''
     await this.loadIndex()
@@ -94,6 +99,7 @@ export class SchUI {
     if (!this.meta) { this.set = null; this.error = `The schematic ${id} is not on this site.`; this.paint(); return false }
     if (this.set?.id !== id) {
       this.set = null; this.low = this.hi = null; this.hot = null; this.flash = null
+      ++this.gen; this.pg = null; this.task?.cancel(); this.task = null   // a sheet still being drawn for the set being left is dropped
       let got: SchSet
       try { got = await json<SchSet>(`data/sch/${encodeURIComponent(id)}.json`) }
       catch (e) { if (my === this.req) { this.error = `Could not load the schematic ${this.meta.title} (${(e as Error).message}).`; this.paint() } return false }
@@ -231,15 +237,15 @@ export class SchUI {
     catch (e) { if (this.doc === mine) { this.failed = id; this.docFor = ''; this.doc = null; this.error = `Could not draw the schematic (${(e as Error).message}).`; this.paint() } return null }
   }
   private async renderLow() {
-    const g = ++this.gen, page = this.page
-    const pg = await this.getPage(); if (!pg || g !== this.gen) return
+    const g = ++this.gen, page = this.page, set = this.meta?.id ?? ''
+    const pg = await this.getPage(); if (!pg || g !== this.gen || set !== this.meta?.id) return
     this.pg = pg
     const v1 = pg.getViewport({ scale: 1 }), s = Math.min(3, 2400 / Math.max(v1.width, v1.height))
     const vp = pg.getViewport({ scale: s }), c = document.createElement('canvas')
     c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height)
     try { await pg.render({ canvas: c, viewport: vp }).promise } catch { return }
-    if (g !== this.gen) return
-    this.low = { c, page }; this.draw(); this.schedule()
+    if (g !== this.gen || set !== this.meta?.id) return
+    this.low = { c, page, set }; this.draw(); this.schedule()
   }
   private schedule() { clearTimeout(this.hiT); this.hiT = window.setTimeout(() => this.renderHi(), 160) }
   private task: { cancel(): void } | null = null
@@ -404,6 +410,6 @@ export class SchUI {
     const marks: { text: string; exact: boolean; box: number[]; kind: string }[] = []
     const add = (hs: Hit[] | undefined, kind: string) => { for (const h of hs ?? []) if (h.page === this.page) marks.push({ text: words[h.i][0], exact: h.exact, box: this.box(words[h.i]), kind }) }
     if (this.ix) { if (this.part) add(this.ix.parts.get(this.part), 'part'); for (const s of this.nets) add(this.ix.nets.get(s.n), 'net:' + s.n) }
-    return { open: this.open, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, sharp: !!this.hi, marks, error: this.error }
+    return { open: this.open, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error }
   }
 }

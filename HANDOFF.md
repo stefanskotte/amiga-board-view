@@ -64,7 +64,6 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 - Rebase the UI on daisyUI.
 - Clicking an existing note shows it first; edit and delete sit behind a "..." menu.
 - An X to close an open note.
-- Switching between schematics sometimes does not take; possibly the browser cache (16 December 2026).
 - Parts lists pulled from the schematic PDFs.
 - 3D minors: Esc does not move the camera, arrow keys do not pan, Turn goes one way only, notes are not shown in 3D.
 

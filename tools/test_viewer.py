@@ -388,6 +388,16 @@ with sync_playwright() as p:
         check('the link keeps the sheet', 'sheet=3' in g.evaluate('location.hash'))
         g.focus('#sc'); g.keyboard.press('PageDown'); g.wait_for_timeout(300)
         check('changing sheet updates the link', 'sheet=4' in g.evaluate('location.hash'))
+        # switching schematic sets quickly: a sheet still being drawn for the last set must not stand in for the new one
+        g3 = open_page(b, '#schematic=A3000'); wait_drawn(g3); bad = []
+        for i, (x, y) in enumerate([('A600_R2', 'A3000'), ('A1200_R1', 'A600_R2'), ('A3000', 'A1200_R1')] * 2):
+            g3.evaluate(f"location.hash = '#schematic={x}'"); g3.wait_for_timeout(30 + 40 * i)
+            g3.evaluate(f"location.hash = '#schematic={y}&sheet=2'"); g3.wait_for_timeout(200)
+            g3.wait_for_function(f"() => {{ const s = window.__abv.sch(); return (s.set === '{y}' && s.drawn) || s.error }}", timeout=30000); g3.wait_for_timeout(400)
+            s3 = g3.evaluate(SCH)
+            if s3['drawnSet'] != y or s3['page'] != 1: bad.append((x, y, s3['drawnSet'], s3['page']))
+        check(f'switching schematics quickly shows the new set\'s sheet, and a link\'s sheet applies to it {bad}', not bad)
+        g3.close()
         g2 = open_page(b, '#board=a4000&sheet=5'); st2 = wait_drawn(g2)
         check('a link with a sheet opens that sheet', st2['page'] == 4 and st2['open'] and 'sheet=5' in g2.evaluate('location.hash'))
         g2.close()
