@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture'
 import { buildModel } from './model'
-import { centre, hitLine, star, weight } from './star'
+import { centre, hitLine, segments, star, weight } from './star'
 import type { BoardData, Pad } from './types'
 import { Viewport } from './view'
 
@@ -63,5 +63,19 @@ describe('star view', () => {
     const a = v.toScreen(...centre(P('U1'))), b = v.toScreen(...centre(P('U2')))
     expect(hitLine(s, P('U1'), v, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 3)?.part.ref).toBe('U2')
     expect(hitLine(s, P('U1'), v, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 40)).toBeNull()
+  })
+  it('lists the pins at the other end', () => {
+    const s = star(m, P('U1'), { power, withPower: false })
+    expect(s.dests[0].pads.map(d => d.n)).toEqual(['1', '2'])
+  })
+  it('narrowed to a pin, lines go from that pin to the matching pins', () => {
+    const pin = P('U1').pads[2], s = star(m, P('U1'), { power, withPower: false, pin })
+    expect(s.pin).toBe(pin)
+    expect(segments(s, P('U1')).map(g => [g[0], g[1], g[2], g[3], g[4].part.ref])).toEqual([[1400, 1000, 2000, 3000, 'C1'], [1400, 1000, 2200, 3000, 'C1'], [1400, 1000, 4000, 3000, 'R5']])
+  })
+  it('a point inside the open part is not on any of its lines', () => {
+    const v = new Viewport(); v.W = 800; v.H = 600; v.fit(m.box)
+    const s = star(m, P('U1'), { power, withPower: false })
+    expect(hitLine(s, P('U1'), v, ...v.toScreen(...centre(P('U1'))))).toBeNull()
   })
 })

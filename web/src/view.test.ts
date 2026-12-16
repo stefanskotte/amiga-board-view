@@ -53,6 +53,12 @@ describe('wheel zoom', () => {
     expect(w.add(0, 0, 3, 0, true, 600)).toBeCloseTo(Math.exp(-0.03))
     expect(w.step(16)).toBeNull()
   })
+  it('eases a ctrl+wheel mouse notch like a plain one', () => {
+    const w = new WheelZoom(); expect(w.add(10, 20, 100, 0, true, 600)).toBeNull(); expect(run(w)[0]).toBeCloseTo(Math.exp(-0.16), 6)
+  })
+  it('clear drops what is queued', () => {
+    const w = new WheelZoom(); w.add(10, 20, 100, 0, false, 600); w.clear(); expect(w.step(16)).toBeNull()
+  })
   it('scales line and page units to pixels', () => {
     const a = new WheelZoom(); a.add(10, 20, 3, 1, false, 600); expect(run(a)[0]).toBeCloseTo(Math.exp(-0.0016 * 99), 6)
     const b = new WheelZoom(); b.add(10, 20, 1, 2, false, 600); expect(run(b)[0]).toBeCloseTo(Math.exp(-0.0016 * 600), 6)

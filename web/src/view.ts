@@ -34,11 +34,12 @@ export class WheelZoom {
   /** Returns a factor to apply now, or null when the step was queued for step(). */
   add(x: number, y: number, dy: number, mode: number, ctrl: boolean, H: number): number | null {
     const px = dy * (mode === 1 ? 33 : mode === 2 ? H : 1)   // Firefox: 3 lines a notch, about 100 px as in Chrome
-    const l = -px * (ctrl ? 0.01 : 0.0016)
-    if (ctrl || (mode === 0 && Math.abs(dy) < 40)) return Math.exp(l)
-    this.q += l; this.x = x; this.y = y
+    if (mode === 0 && Math.abs(dy) < 40) return Math.exp(-px * (ctrl ? 0.01 : 0.0016))   // trackpad scroll or pinch (ctrl)
+    this.q += -px * 0.0016; this.x = x; this.y = y
     return null
   }
+  /** Drop what is queued: the view was moved some other way, or the zoom hit its limit. */
+  clear() { this.q = 0 }
   /** The part of the queued zoom due after dt ms, as [x, y, factor]; null when there is none left. */
   step(dt: number): [number, number, number] | null {
     if (!this.q) return null

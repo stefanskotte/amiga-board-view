@@ -201,7 +201,7 @@ with sync_playwright() as p:
             nets = {pad[8] for pad in o[3] if pad[8] >= 0 and (all_ or pad[8] not in power)}
             c = {}
             for n in nets:
-                for r in on[n] - {o[0]}: c[r] = c.get(r, 0) + 1
+                for r in on[n] - {o[0]}: c.setdefault(r, set()).add(d['nets'][n])
             out[o[0]] = c
         return out
     g = open_page(b)
@@ -209,7 +209,7 @@ with sync_playwright() as p:
         g.evaluate("id => window.__abv.load(id)", bid)
         d = g.evaluate("() => window.__abv.model().data")
         for all_ in (False, True):
-            got = {k: dict(v) for k, v in g.evaluate("a => window.__abv.starAll(a)", all_).items()}
+            got = {k: {r: set(ns) for r, ns in v} for k, v in g.evaluate("a => window.__abv.starAll(a)", all_).items()}
             check(f'{bid}: star of every part matches the data ({"with" if all_ else "without"} power)', got == star_py(d, all_))
         check(f'{bid}: power and ground are named for the board', len(d.get('power', [])) >= 6)
 
@@ -224,9 +224,10 @@ with sync_playwright() as p:
     pt = g.evaluate("""() => { const a = window.__abv, v = a.view(), m = a.model(), s = a.star(), P = r => m.parts.find(p => p.ref === r)
       const c = p => v.toScreen((p.bb[0] + p.bb[2]) / 2, (p.bb[1] + p.bb[3]) / 2), A = c(P(s.from))
       for (const [r] of s.dests) { const B = c(P(r)); for (let t = 0.35; t < 0.9; t += 0.05) { const x = A[0] + t * (B[0] - A[0]), y = A[1] + t * (B[1] - A[1])
-        if (x > 20 && y > 20 && x < v.W - 60 && y < v.H - 20 && !a.hitPad(x, y)) return [x, y] } } return null }""")
+        if (x > 20 && y > 20 && x < v.W - 60 && y < v.H - 20 && !a.hitPad(x, y, 4) && a.hitTrack(x, y) < 0) return [x, y] } } return null }""")
+    page = lambda q: (q[0] + g.evaluate("document.getElementById('c').getBoundingClientRect().left"), q[1] + g.evaluate("document.getElementById('c').getBoundingClientRect().top"))
     if pt:
-        g.mouse.move(*pt); g.wait_for_timeout(100); hot = g.evaluate('window.__abv.star().hot')
+        pt = page(pt); g.mouse.move(*pt); g.wait_for_timeout(100); hot = g.evaluate('window.__abv.star().hot')
         check('hovering a star line names both parts and the shared signals', g.is_visible('#tip') and 'U150 →' in g.inner_text('#tip') and 'signal' in g.inner_text('#tip') and hot)
         g.mouse.click(*pt); g.wait_for_timeout(100)
         check('clicking a star line opens the part at its end', g.inner_text('#out').startswith(hot))
@@ -239,14 +240,34 @@ with sync_playwright() as p:
     check('Show all pins brings the whole star back', len(g.evaluate('window.__abv.star()')['dests']) == len(s0['dests']) and 'pin=' not in g.evaluate('location.hash'))
     g = open_page(b, '#board=a4000&part=U150&pin=10')
     check('a link with a pin opens the narrowed star', 'Only pin 10 (' in g.inner_text('#out') and g.evaluate('window.__abv.star()')['dests'] == s1['dests'])
-    g.click('#out h2 button:has-text("Back")'); g.fill('#s', 'U150'); g.press('#s', 'Enter'); g.wait_for_timeout(100)
-    check('Back forgets the chosen pin', 'Only pin' not in g.inner_text('#out') and 'pin=' not in g.evaluate('location.hash'))
+    g.click('#out h2 button:has-text("Close")'); g.fill('#s', 'U150'); g.press('#s', 'Enter'); g.wait_for_timeout(100)
+    check('Close forgets the chosen pin', 'Only pin' not in g.inner_text('#out') and 'pin=' not in g.evaluate('location.hash'))
     g = open_page(b, '#board=a4000&part=U150&pin=999')
     check('an unknown pin is named, and the whole star is shown', 'Pin 999 not found on U150.' in g.inner_text('#out') and len(g.evaluate('window.__abv.star()')['dests']) == len(s0['dests']))
     cap = g.evaluate("""() => { const s = window.__abv.starAll(false), m = window.__abv.model(), P = new Set(m.data.power)
       return m.parts.find(p => !s[p.ref].length && p.pads.some(d => P.has(d.net)) && p.pads.every(d => d.net < 0 || P.has(d.net)))?.ref }""")
     g = open_page(b, '#board=a4000&part=' + cap)
-    check(f'{cap}, with only power pins, says why it has no lines', 'power or ground only' in g.inner_text('#out'))
+    check(f'{cap}, with only power pins, says why it has no lines', 'are power or ground' in g.inner_text('#out'))
+
+    g = open_page(b, '#board=a4000&part=U150')
+    on = g.evaluate("""() => { const a = window.__abv, v = a.view(), m = a.model(), P = r => m.parts.find(p => p.ref === r)
+      return a.star().dests.slice(0, 8).every(([r]) => { const p = P(r), [x, y] = v.toScreen((p.bb[0] + p.bb[2]) / 2, (p.bb[1] + p.bb[3]) / 2); return x >= 0 && y >= 0 && x <= v.W && y <= v.H }) }""")
+    check('a part opens with its most connected parts in view', on)
+    c = g.evaluate("() => { const a = window.__abv, v = a.view(), p = a.model().parts.find(p => p.ref === 'U150'); return v.toScreen((p.bb[0] + p.bb[2]) / 2, (p.bb[1] + p.bb[3]) / 2 + 300) }")
+    g.mouse.click(*page(c)); g.wait_for_timeout(100)
+    check('a click inside the open part does not open another part', g.inner_text('#out').startswith('U150'))
+    g.check('#stp'); first = g.evaluate('window.__abv.star().dests[0][0]')
+    g.click('#out .r.st >> nth=0'); g.wait_for_timeout(100)
+    check('opening a connected part from the list shows Back to the first part', g.inner_text('#out').startswith(first) and g.locator('#out h2 button:has-text("Back to U150")').count() == 1)
+    check('a newly opened part starts without power and ground', not g.is_checked('#stp'))
+    g.click('#out h2 button:has-text("Back to U150")'); g.wait_for_timeout(100)
+    check('Back returns to the part you came from', g.inner_text('#out').startswith('U150') and 'part=U150' in g.evaluate('location.hash'))
+    pin = g.evaluate("() => { const a = window.__abv, v = a.view(), d = a.model().parts.find(p => p.ref === 'U150').pads.find(d => d.n === '10'); return v.toScreen(d.x, d.y) }")
+    pin = page(pin); g.mouse.click(*pin); g.wait_for_timeout(100); h1 = g.evaluate('location.hash')
+    g.mouse.click(*pin); g.wait_for_timeout(100); h2 = g.evaluate('location.hash')
+    check('clicking a pin of the open part chooses it, and again lets it go', 'pin=10' in h1 and 'signal=' in h1 and 'pin=' not in h2 and 'signal=' not in h2)
+    g = open_page(b, '#board=a4000&part=U150', size=(390, 844), has_touch=True, is_mobile=True)
+    check('a part with many connections fits a phone screen', g.evaluate('document.documentElement.scrollWidth') <= 390)
 
     # ---- smooth wheel zoom
     g = open_page(b, '#board=a4000')

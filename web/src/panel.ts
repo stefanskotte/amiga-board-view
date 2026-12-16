@@ -7,10 +7,11 @@ import type { BoardMeta } from './types'
 export interface PanelActions {
   go(o: PartM, d?: PadM): void; openPart(o: PartM): void; toggle(n: number): void; pin(o: PartM, d: PadM): void; back(): void
   starLines(on: boolean): void; starPower(on: boolean): void; allPins(): void; hot(o: PartM | null): void
+  close(): void; allRows(): void
 }
 /** What the part view shows of the star: the result, and the switches that made it. */
-export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null }
-const STAR_ROWS = 200
+export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null; prev: string | null; allRows: boolean }
+const STAR_ROWS = 12
 
 export const el = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', x?: string) => {
   const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e
@@ -65,7 +66,9 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
 export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[], act: PanelActions, notice = '', star: StarPanel | null = null) {
   out.replaceChildren()
   if (notice) out.append(el('p', 'm notice', notice))
-  const h = el('h2', '', p.ref), b = el('button', '', 'Back'); b.onclick = act.back; h.append(b); h.tabIndex = -1
+  const h = el('h2', '', p.ref); h.tabIndex = -1
+  if (star?.prev) { const b = el('button', '', 'Back to ' + star.prev); b.onclick = act.back; h.append(b) }
+  const c = el('button', star?.prev ? 'cl' : '', 'Close'); c.onclick = act.close; h.append(c)
   out.append(h, el('p', 'm', (p.val || 'No value listed') + ', ' + (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ', ' + p.pads.length + ' pins'))
   if (sel.length) {
     const c = el('div', 'chips')
@@ -91,25 +94,27 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
 function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions) {
   const { s, pin } = t, names = (ns: number[]) => ns.map(n => m.data.nets[n]).join(', ')
   out.append(el('h2', '', 'Connected parts (' + s.dests.length + ')'))
-  const sw = el('div', 'sw2'); sw.append(check('stl', 'Show lines', t.on, act.starLines))
-  if (!pin) sw.append(check('stp', 'Include power and ground', t.withPower, act.starPower))
-  out.append(sw)
+  const sw = el('div', 'sw2'), pw = check('stp', 'Include power and ground', t.withPower, act.starPower)
+  if (pin) { pw.querySelector('input')!.disabled = true; pw.title = 'A chosen pin always shows its own signal' }
+  sw.append(check('stl', 'Show lines', t.on, act.starLines), pw); out.append(sw)
   if (pin) {
     const p = el('p', 'm'), b = el('button', 'lnk', 'Show all pins'); b.onclick = act.allPins
-    p.append('Only pin ' + pin.n + (pin.net < 0 ? '' : ' (' + m.data.nets[pin.net] + ')') + '. ', b); out.append(p)
+    p.append('Only pin ' + pin.n + (pin.net < 0 ? ', no known connection' : ' (' + m.data.nets[pin.net] + ')') + '. ', b); out.append(p)
   }
   if (s.left.length) out.append(el('p', 'm', 'Left out: ' + names(s.left) + '.'))
-  if (!s.dests.length) out.append(el('p', 'm', pin ? (pin.net < 0 ? 'This pin is not connected in the source design.' : 'No other part is on this signal.')
-    : s.left.length ? 'Its other pins are power or ground only. Tick Include power and ground to see those.' : 'No other part shares a signal with it.'))
-  for (const d of s.dests.slice(0, STAR_ROWS)) {
-    const r = row([d.part.ref + ' ', el('span', 'sd', d.part.val || 'value unknown')], plural(d.nets.length, 'signal'), () => { act.go(d.part); act.openPart(d.part) })
+  const onlyPower = s.unconnected ? 'Its connected pins are power or ground only.' : 'All its pins are power or ground.'
+  if (!s.dests.length) out.append(el('p', 'm', pin ? (pin.net < 0 ? 'This pin has no known connection.' : 'No other part is on this signal.')
+    : s.left.length ? onlyPower + ' Tick Include power and ground to see those.' : 'No other part shares a signal with it.'))
+  for (const d of t.allRows ? s.dests : s.dests.slice(0, STAR_ROWS)) {
+    const to = pin ? (d.pads.length === 1 ? 'pin ' : 'pins ') + d.pads.map(q => q.n).join(', ') : plural(d.nets.length, 'signal')
+    const r = row([d.part.ref + ' ', el('span', 'sd', d.part.val || 'value unknown')], to, () => act.openPart(d.part))
     r.classList.add('st')
     r.title = names(d.nets.slice(0, 40)) + (d.nets.length > 40 ? ' …' : '')
     r.onmouseenter = r.onfocus = () => act.hot(d.part); r.onmouseleave = r.onblur = () => act.hot(null)
     out.append(r)
   }
-  if (s.dests.length > STAR_ROWS) out.append(el('p', 'm', 'Showing the first ' + STAR_ROWS + ' of ' + s.dests.length + '.'))
-  if (s.unconnected) out.append(el('p', 'm', plural(s.unconnected, 'pin') + (s.unconnected === 1 ? ' is' : ' are') + ' not connected in the source design, so ' + (s.unconnected === 1 ? 'it draws' : 'they draw') + ' no line.'))
+  if (!t.allRows && s.dests.length > STAR_ROWS) { const b = el('button', 'lnk', 'Show all ' + s.dests.length); b.onclick = act.allRows; const q = el('p', 'm'); q.append(b); out.append(q) }
+  if (s.unconnected && !pin) out.append(el('p', 'm', plural(s.unconnected, 'pin') + (s.unconnected === 1 ? ' has' : ' have') + ' no known connection, so ' + (s.unconnected === 1 ? 'it draws' : 'they draw') + ' no line.'))
 }
 
 /** Where the board comes from and under what licence, with links. */

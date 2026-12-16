@@ -1,5 +1,5 @@
 import type { Box, Model, PadM, PartM } from './model'
-import { centre, weight, type Star } from './star'
+import { centre, segments, weight, type Star } from './star'
 import type { Viewport } from './view'
 
 /** Highlight colours, in the order new signals take them. */
@@ -20,19 +20,19 @@ function screenBox(v: Viewport, q: Box): Box {
 /** Drawn in screen pixels, so line weights read the same at every zoom. Dashed: the other part is on the far side. */
 function drawStar(cx: CanvasRenderingContext2D, d: StarDraw, v: Viewport, dpr: number) {
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.lineCap = 'round'
-  const [ax, ay] = v.toScreen(...centre(d.from))
-  const dests = [...d.s.dests].sort((a, b) => +(a.part === d.hot) - +(b.part === d.hot))   // the hot line on top
-  for (const t of dests) {
-    const [bx, by] = v.toScreen(...centre(t.part)), hot = t.part === d.hot
+  const segs = segments(d.s, d.from).sort((a, b) => +(a[4].part === d.hot) - +(b[4].part === d.hot))   // the hot line on top
+  for (const [x1, y1, x2, y2, t] of segs) {
+    const [ax, ay] = v.toScreen(x1, y1), [bx, by] = v.toScreen(x2, y2), hot = t.part === d.hot
     cx.setLineDash(!t.part.th && t.part.side !== v.side ? [7, 5] : [])
-    cx.strokeStyle = hot ? HOT : STAR; cx.globalAlpha = hot ? 1 : 0.55; cx.lineWidth = weight(t.nets.length) + (hot ? 1.5 : 0)
+    cx.strokeStyle = hot ? HOT : STAR; cx.globalAlpha = hot ? 1 : 0.55; cx.lineWidth = (d.s.pin ? 2 : weight(t.nets.length)) + (hot ? 1.5 : 0)
     cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(bx, by); cx.stroke()
     cx.setLineDash([]); cx.globalAlpha = 1; cx.fillStyle = hot ? HOT : STAR
     cx.beginPath(); cx.arc(bx, by, hot ? 5 : 3.5, 0, 7); cx.fill()
-    if (hot) { const q = screenBox(v, t.part.bb); cx.strokeStyle = HOT; cx.lineWidth = 2; cx.strokeRect(q[0] - 4, q[1] - 4, q[2] - q[0] + 8, q[3] - q[1] + 8) }
   }
+  if (d.hot) { const q = screenBox(v, d.hot.bb); cx.strokeStyle = HOT; cx.lineWidth = 2; cx.strokeRect(q[0] - 4, q[1] - 4, q[2] - q[0] + 8, q[3] - q[1] + 8) }
   const q = screenBox(v, d.from.bb); cx.setLineDash([]); cx.strokeStyle = HOT; cx.lineWidth = 2.5; cx.globalAlpha = 1
   cx.strokeRect(q[0] - 4, q[1] - 4, q[2] - q[0] + 8, q[3] - q[1] + 8)
+  const [ax, ay] = d.s.pin ? v.toScreen(d.s.pin.x, d.s.pin.y) : v.toScreen(...centre(d.from))
   cx.fillStyle = HOT; cx.beginPath(); cx.arc(ax, ay, 5, 0, 7); cx.fill()
 }
 
