@@ -45,6 +45,8 @@ export interface BoardMeta {
   bytes: number
   /** The schematic set this board is linked to, from board.yaml. */
   schematic?: { set: string; same_revision: boolean; note?: string } | null
+  /** The board has checked port pinouts. Missing in older files. */
+  ports?: boolean
 }
 
 /** Present only in the offline file: every board embedded, so nothing is fetched. */

@@ -539,6 +539,17 @@ with sync_playwright() as p:
         g.click('#szin'); g.click('#szin'); g.wait_for_timeout(200)
         g.select_option('#b', 'cd32-r41'); g.wait_for_function("() => window.__abv.sch().set === 'CD32_R4' && window.__abv.sch().drawn", timeout=30000); g.wait_for_timeout(300)
         check('switching board with the schematic open fits the new sheet in the middle', g.evaluate(SCH)['fitted'])
+        # ...and with it closed while the window changed size, it is still centred when it opens again
+        g.click('#schb'); g.wait_for_timeout(200); g.set_viewport_size({'width': 1680, 'height': 900}); g.wait_for_timeout(300)
+        g.select_option('#b', 'a4000'); g.wait_for_timeout(1500); g.click('#schb')
+        g.wait_for_function("() => window.__abv.sch().set !== 'CD32_R4' && window.__abv.sch().drawn", timeout=30000); g.wait_for_timeout(300)
+        check('a sheet loaded while the schematic was closed is centred when it opens', g.evaluate(SCH)['fitted'])
+        # the details panel beside board and schematic: three columns, none over another
+        g = open_page(b, '#board=a4000&sheet=1&part=U150', size=(1700, 900)); wait_drawn(g); g.wait_for_timeout(300)
+        bx = lambda q: g.evaluate(f"document.querySelector('{q}').getBoundingClientRect().toJSON()")
+        v, sp, pn = bx('#v'), bx('#sp'), bx('#pane')
+        check(f'board, schematic and details sit side by side ({v["right"]:.0f} <= {sp["left"]:.0f}, {sp["right"]:.0f} <= {pn["left"]:.0f})', v['right'] <= sp['left'] + 0.5 and sp['right'] <= pn['left'] + 0.5 and sp['width'] > 300)
+        check('...and the sheet is still drawn whole', g.evaluate(SCH)['drawn'])
         g.close()
         # find on the sheets, next to a board
         g = open_page(b, '#board=a4000&sheet=1'); wait_drawn(g)
@@ -684,7 +695,7 @@ with sync_playwright() as p:
     SPREAD = """() => { const c = document.getElementById('c'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data, bg = [d[0], d[1], d[2]]
       let s = 0; for (let i = 0; i < d.length; i += 4 * 97) s += Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]); return s }"""
     PLACE = """g => { const a = window.__abv, v = a.view(), m = a.model(), b = a.build(), grp = b.groups.find(x => x.key === g)
-      const pw = document.body.classList.contains('pane') && innerWidth > 760 ? document.getElementById('pane').offsetWidth : 0
+      const pw = document.body.classList.contains('pane') && innerWidth > 760 && innerWidth < 1100 ? document.getElementById('pane').offsetWidth : 0
       let inside = 0, vis = 0
       for (const r of grp.refs) { const o = m.parts.find(p => p.ref === r); if (!(o.th || o.side === v.side)) continue; vis++
         const [x, y] = v.toScreen((o.bb[0] + o.bb[2]) / 2, (o.bb[1] + o.bb[3]) / 2); if (x >= 0 && y >= 0 && x <= v.W - pw && y <= v.H) inside++ }
@@ -770,6 +781,40 @@ with sync_playwright() as p:
         g.mouse.move(*page(pt)); g.wait_for_timeout(200); tt = g.inner_text('#tip')
         check(f'a pad with no net reads "no known connection" ({tt.splitlines()[:2]})', 'no known connection' in tt and 'not connected' not in tt)
     else: check('an unknown pad on screen to test the wording', False)
+    g.close()
+    # ---- the start page: the bare address shows it; a card opens its board; Back and the title come back to it
+    g = open_page(b, '')
+    nb = g.evaluate("() => window.__abv.boards ? window.__abv.boards().length : document.querySelectorAll('#b optgroup:first-of-type option').length")
+    check('the bare address shows the start page, not a board', g.evaluate('window.__abv.home()') and g.is_visible('#home') and not g.is_visible('#c') and g.evaluate('location.hash') == '')
+    check(f'the start page lists every board as a card ({g.locator(".hcard").count()} of {nb})', g.locator('.hcard').count() == nb)
+    check('the start page explains the modes and labels', all(t in g.inner_text('#home') for t in ('Repair mode', 'Build mode', 'No known connection', 'No value listed', 'Keys')))
+    check('the offline download is offered on the site only', g.is_visible('#hoff a') != offline)
+    check('no "Continue" for a first visit', g.locator('.hcont').count() == 0)
+    g.click('.hcard:has-text("CD32 Rev 4.1")'); g.wait_for_function("() => window.__abv.model() && window.__abv.model().data.id === 'cd32-r41' && !window.__abv.home()", timeout=30000)
+    check('a card opens its board', 'board=cd32-r41' in g.evaluate('location.hash') and g.is_visible('#c'))
+    g.go_back(); g.wait_for_timeout(400)
+    check('Back returns to the start page', g.evaluate('window.__abv.home()') and g.is_visible('#home'))
+    check('a returning visitor can continue with the last board', 'CD32 Rev 4.1' in (g.text_content('.hcont') or ''))
+    g.click('.hcont'); g.wait_for_function("() => !window.__abv.home() && window.__abv.model().data.id === 'cd32-r41'", timeout=30000)
+    g.click('#bar h1'); g.wait_for_timeout(300)
+    check('the title goes back to the start page', g.evaluate('window.__abv.home()') and g.evaluate('location.hash') == '')
+    g.close()
+    g = open_page(b, '', size=(390, 844), has_touch=True, is_mobile=True)
+    check('the start page fits a phone', g.evaluate('document.documentElement.scrollWidth') <= 390 and g.evaluate("document.getElementById('home').scrollWidth") <= 390)
+    g.close()
+    # ---- the details panel is a column beside the board from 1100 px, with a width you drag and the browser keeps
+    g = open_page(b, '#board=a4000&part=U150', size=(1500, 900)); g.wait_for_timeout(300)
+    box = lambda q: g.evaluate(f"document.querySelector('{q}').getBoundingClientRect().toJSON()")
+    v, pn = box('#v'), box('#pane')
+    check(f'the details panel sits beside the board, not over it ({v["right"]:.0f} <= {pn["left"]:.0f})', v['right'] <= pn['left'] + 0.5 and pn['right'] >= 1499)
+    d = box('#pd'); g.mouse.move(d['x'] + 3, 450); g.mouse.down(); g.mouse.move(d['x'] - 117, 450, steps=5); g.mouse.up(); g.wait_for_timeout(300)
+    w2 = box('#pane')['width']
+    check(f'dragging its edge widens it ({pn["width"]:.0f} -> {w2:.0f})', w2 > pn['width'] + 100)
+    g.reload(); g.wait_for_function('window.__abv && window.__abv.ready'); g.wait_for_timeout(300)
+    check('the width is kept', abs(box('#pane')['width'] - w2) < 2)
+    g.close()
+    g = open_page(b, '#board=a4000&part=U150', size=(900, 860)); g.wait_for_timeout(300)
+    check('on a narrower screen the panel still slides over the board', box('#pane')['left'] < box('#v')['right'] - 50)
     g.close()
     # ---- visit counting: only on the public site, never offline or on a local server (so tests send nothing)
     g = open_page(b, '#board=a500-r8a'); g.wait_for_timeout(200)

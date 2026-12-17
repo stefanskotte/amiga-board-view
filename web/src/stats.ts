@@ -12,7 +12,7 @@ export function statsWanted(loc: { protocol: string; hostname: string }, offline
 
 const ls = () => { try { return localStorage } catch { return null } }
 
-/** Start counting and, the first time, say so once in a short note at the foot of the board, to dismiss or opt out. */
+/** Start counting and, the first time, say so once in a short note at the foot of the page, to dismiss or opt out. */
 export function startStats(offline: boolean) {
   const s = ls()
   if (!statsWanted(location, offline, s?.getItem(OFF) ?? null)) return
@@ -29,5 +29,5 @@ export function startStats(offline: boolean) {
   const close = () => { s?.setItem(SEEN, '1'); n.remove() }
   ok.onclick = close
   no.onclick = () => { s?.setItem(OFF, 'true'); close() }
-  n.append(ok, no); (document.getElementById('v') ?? document.body).append(n)   // once, at the board's foot, like its copper note
+  n.append(ok, no); document.body.append(n)   // once, at the foot of the page, on the start page or a board
 }

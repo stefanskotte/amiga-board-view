@@ -170,6 +170,7 @@ export class SchUI {
   private fitK() { const p = this.set!.pages[this.page]; return Math.min(this.W / p.w, this.H / p.h) * 0.96 }
   fit() {
     if (!this.set || !this.W) return
+    if (!this.open) { this.refit = true; return }   // the pane's width is not known while it is hidden: fit when it opens
     this.refit = false
     const p = this.set.pages[this.page]; this.wz.clear()
     this.k = this.fitK(); this.ox = (this.W - p.w * this.k) / 2; this.oy = (this.H - p.h * this.k) / 2

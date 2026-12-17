@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import { detailOf, groupBoards, machineOf, originOf } from './home'
+
+describe('machineOf', () => {
+  it('puts each board under the machine it is for', () => {
+    const cases: [string, string][] = [
+      ['A500 Rev 8A', 'A500'], ['A500+ (Rämixx500)', 'A500'], ['A600 Rev 2A', 'A600'], ['A1200 Rev 2B', 'A1200'],
+      ['ReAmiga 1200 Rev 1.7', 'A1200'], ['A1200 Rev 1D.4 clone (John Hertell)', 'A1200'], ['A2000 Rev 6.2', 'A2000'],
+      ['A3000 Rev 9.4 (ReAmiga)', 'A3000'], ['A4000 Rev B', 'A4000'], ['A4000D Rev 2', 'A4000'], ['ReAmiga 4000CR', 'A4000'],
+      ['A4000T Rev 4', 'A4000T'], ['CD32 Rev 4.1', 'CD32'], ['ReCD32', 'CD32'], ['A2386SX Rev 1.0', 'Cards'],
+    ]
+    for (const [n, m] of cases) expect(machineOf(n), n).toBe(m)
+  })
+})
+
+describe('originOf', () => {
+  it("says what a board is from its own description", () => {
+    expect(originOf('Original Commodore board')).toBe('Commodore original')
+    expect(originOf('Original Commodore board, marked beta by its author')).toBe('Commodore original')
+    expect(originOf('Open remake: some parts differ from the original')).toBe('Remake')
+    expect(originOf('Replica of the original board')).toBe('Remake')
+    expect(originOf('Clone of the Commodore A1200 Rev 1D.4: untested, may differ from the original')).toBe('Clone')
+    expect(originOf('Something else')).toBe('')
+  })
+})
+
+describe('groupBoards', () => {
+  it('lists machines in the usual order, Commodore originals first within each', () => {
+    const b = (id: string, name: string, kind: string) => ({ id, name, kind })
+    const g = groupBoards([b('x', 'ReCD32', 'Open remake'), b('a', 'A1200 Rev 2B', 'Original Commodore board'),
+      b('r', 'ReAmiga 1200 Rev 1.0', 'Open remake'), b('o', 'A500 Rev 8A', 'Original Commodore board'), b('c', 'CD32 Rev 3', 'Original Commodore board')])
+    expect(g.map(([m, l]) => [m, l.map(x => x.id)])).toEqual([['A500', ['o']], ['A1200', ['a', 'r']], ['CD32', ['c', 'x']]])
+  })
+})
+
+describe('detailOf', () => {
+  it('keeps only what the label does not already say', () => {
+    expect(detailOf('Original Commodore board')).toBe('')
+    expect(detailOf('Original Commodore board, marked beta by its author')).toBe('Marked beta by its author')
+    expect(detailOf('Open remake: some parts differ from the original')).toBe('Open remake: some parts differ from the original')
+  })
+})

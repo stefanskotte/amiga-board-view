@@ -17,6 +17,7 @@ import { SchUI } from './schemui'
 import type { Hit } from './schem'
 import type { View3D } from './three3d'
 import { startStats } from './stats'
+import { renderHome } from './home'
 declare global { var ABV3D: typeof import('./three3d') | undefined }
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
@@ -178,10 +179,10 @@ function renderNotes() {
   if (!nui.editing) nui.renderTab($('notes'))
 }
 // ---- the panel: it slides over the board's right side when there is something to show, and closes again
-const pane = $('pane'), paneOpen = () => document.body.classList.contains('pane')
+const pane = $('pane'), paneOpen = () => document.body.classList.contains('pane'), wide = matchMedia('(min-width: 1100px)')
 /** What the open panel covers of the board, in screen pixels: its width at the right, or its height on a phone. */
 function covered(): [number, number] {
-  if (!paneOpen()) return [0, 0]
+  if (!paneOpen() || wide.matches) return [0, 0]   // from 1100 px the panel is a column of its own, beside the board
   return matchMedia('(max-width: 760px)').matches ? [0, pane.offsetHeight] : [pane.offsetWidth, 0]
 }
 function showPane(tab?: 'd' | 'n') {
@@ -323,7 +324,7 @@ let written = ''
 /** Write the shown state into the address. If the address changed since the last write (a pasted link, back or
  *  forward) and its hashchange has not been handled yet, leave it: overwriting it would lose the link. */
 function syncHash() {
-  if (written && location.hash !== written) return
+  if (atHome() || (written && location.hash !== written)) return
   const sheet = sch.open && sch.set ? sch.page + 1 : undefined
   if (solo) { written = formatHash({ schematic: solo, sheet }); if (location.hash !== written) history.replaceState(null, '', written); written = location.hash; return }
   if (!meta || !model || loading) return
@@ -386,7 +387,9 @@ async function open(id: string, l: LinkState = {}, keep = false) {
   if (l.schematic || id.startsWith('sch:')) return openSolo(l.schematic ?? id.slice(4), l)
   if (solo) { solo = null; document.body.classList.remove('solo'); openSch(false) }
   const notes: string[] = []
+  leaveHome()
   let m = findBoard(id)
+  if (m) try { localStorage.setItem('abv-last', m.id) } catch { /* not kept */ }
   if (!m) { m = boards[0]; notes.push(`Board ${id} not found; showing ${m.name}.`); l = {} }   // never apply another board's part or signals
   pick.value = m.id; loading = true; nui.commit(); hideTip(); clr.disabled = true
   out.replaceChildren(el('p', 'm', `Loading ${m.name}…`)); say(`Loading ${m.name}.`)
@@ -568,7 +571,7 @@ cv.addEventListener('keydown', e => {
 })
 addEventListener('keydown', e => {
   const t = (e.target as HTMLElement).tagName
-  if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open) return
+  if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open || atHome()) return
   if (e.key === 'Escape' && $('stip').classList.contains('card')) { $('stip').style.display = 'none'; $('stip').classList.remove('card'); return }
   if ((e.target as HTMLElement).closest('#sp') || solo) { if (e.key === '/') { e.preventDefault(); (solo ? search : $('sfind')).focus() } else if (e.key === '0') sch.fit(); else if (e.key === '+' || e.key === '=') sch.zoomAt(sch.W / 2, sch.H / 2, 1.4); else if (e.key === '-') sch.zoomAt(sch.W / 2, sch.H / 2, 1 / 1.4); return }
   if (in3d) {   // the 3D view has its own keys; the 2D ones that would act on the hidden flat view do nothing
@@ -613,7 +616,8 @@ addEventListener('hashchange', () => {
   written = location.hash   // taken in: from here the app writes the address again
   const l = parseHash(location.hash)
   if (l.schematic) { if (l.schematic !== solo) open('sch:' + l.schematic, l); else if (l.sheet) sch.show(l.sheet - 1); return }
-  if (loading || solo || (l.board && findBoard(l.board)?.id !== meta?.id)) open(l.board ?? boards[0].id, l)
+  if (!l.board) { showHome(); return }
+  if (atHome() || loading || solo || (l.board && findBoard(l.board)?.id !== meta?.id)) open(l.board ?? boards[0].id, l)
   else applyLink(l, [], true)
 })
 
@@ -685,6 +689,35 @@ $('schb').onclick = () => {
 $('spx').onclick = () => openSch(false)
 $('vboard').onclick = () => { document.body.classList.add('boardtab'); syncViews(); size() }
 $('vsch').onclick = () => { document.body.classList.remove('boardtab'); syncViews() }
+// ---- the start page: shown at the bare address; a shared link opens its board directly
+const home = $('home'), atHome = () => document.body.classList.contains('home')
+function showHome() {
+  if (!boards.length) return
+  closeMenus(); nui.commit(); hideTip()
+  if (solo) { solo = null; document.body.classList.remove('solo'); openSch(false) }
+  let last: BoardMeta | null = null
+  try { const id = localStorage.getItem('abv-last'); last = id ? findBoard(id) ?? null : null } catch { /* none */ }
+  renderHome($('hboards'), boards, { last, offline, open: id => { history.pushState(null, '', formatHash({ board: id })); written = location.hash; open(id) } })
+  ;($('hoff') as HTMLElement).hidden = offline
+  home.hidden = false; document.body.classList.add('home'); pick.value = ''; written = location.hash
+  document.title = 'Amiga Board View'; say('Start page: choose a board.')
+}
+function leaveHome() { if (!atHome()) return; home.hidden = true; document.body.classList.remove('home'); size() }
+/** Go to the start page, as a new step the browser's Back button undoes. */
+function goHome() { if (atHome()) return; history.pushState(null, '', location.pathname + location.search); written = ''; showHome(); home.scrollTop = 0 }
+$('bar').querySelector('h1')!.onclick = goHome
+$('homeb').onclick = () => { closeMenus(); goHome() }
+$('abhelp').onclick = e => { e.preventDefault(); $<HTMLDialogElement>('aboutd').close(); goHome(); $('hw').scrollIntoView() }
+{ // the divider between the details panel and what is left of it, from 1100 px: drag, or arrow keys
+  const d = $('pd'), set = (w: number) => { w = Math.round(Math.max(260, Math.min(Math.max(320, innerWidth * 0.55), w))); document.body.style.setProperty('--pw', w + 'px'); try { localStorage.setItem('abv-pw', String(w)) } catch { /* not kept */ } }
+  try { const w = +(localStorage.getItem('abv-pw') ?? ''); if (w) document.body.style.setProperty('--pw', w + 'px') } catch { /* defaults */ }
+  d.onpointerdown = e => {
+    d.setPointerCapture(e.pointerId); const right = pane.getBoundingClientRect().right
+    d.onpointermove = m => set(right - m.clientX - 3)
+    d.onpointerup = () => { d.onpointermove = null }
+  }
+  d.onkeydown = e => { if (e.key === 'ArrowLeft') set(pane.offsetWidth + 40); else if (e.key === 'ArrowRight') set(pane.offsetWidth - 40) }
+}
 { // the divider between board and schematic: drag, or arrow keys
   const d = $('spd'), set = (f: number) => { f = Math.max(0.25, Math.min(4, f)); document.body.style.setProperty('--spw', f + 'fr'); try { localStorage.setItem('abv-spw', String(f)) } catch { /* not kept */ } size() }
   try { const f = +(localStorage.getItem('abv-spw') ?? ''); if (f) document.body.style.setProperty('--spw', f + 'fr') } catch { /* defaults */ }
@@ -741,12 +774,14 @@ const hook = {
   d3part: (ref: string) => { const o = model?.parts.find(x => x.ref === ref); return o && d3 ? d3.projectPart(o) : null },
   d3pad: (ref: string, pin: string) => { const o = model?.parts.find(x => x.ref === ref), q = o?.pads.find(x => x.n === pin); return q && d3 ? d3.project(q.x, q.y, (q.L === 1 ? 1 : -1) * 82) : null }, schClick: (x: number, y: number) => sch.click([x, y], false), schOpen: openSch,
   starAll: (all: boolean) => model && Object.fromEntries(model.parts.map(p => [p.ref, star(model!, p, { power, withPower: all }).dests.map(d => [d.part.ref, d.nets.map(n => model!.data.nets[n])])])),
+  home: () => atHome(),
   star: () => st.star && { from: st.star.from.ref, dests: st.star.s.dests.map(d => [d.part.ref, d.nets.length]), hot: st.star.hot?.ref ?? null },
 }
 ;(window as unknown as { __abv: typeof hook }).__abv = hook
 
 loadIndex().then(async list => {
   boards = list
+  const ph = new Option('Choose a board', ''); ph.disabled = ph.hidden = true; pick.append(ph)   // shown on the start page
   const gb = document.createElement('optgroup'); gb.label = 'Boards'; pick.append(gb)
   for (const b of boards) gb.append(new Option(b.name, b.id))
   if (!offline) {
@@ -756,6 +791,7 @@ loadIndex().then(async list => {
   }
   renderAbout($('abb'), boards)
   const l = parseHash(location.hash)
+  if (!l.schematic && !l.board) { showHome(); return }
   await open(l.schematic ? 'sch:' + l.schematic : l.board ?? boards[0].id, l)
 }).catch(e => {
   const hint = location.protocol === 'file:' ? ' This page needs a web server. To use the viewer from disk, open Amiga-Board-View.html instead.' : ' Check your connection and reload the page.'
