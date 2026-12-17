@@ -101,6 +101,9 @@ export class View3D {
     this.ctl = new TrackballControls(this.cam, canvas)
     this.ctl.rotateSpeed = 3; this.ctl.zoomSpeed = 1.2; this.ctl.panSpeed = 0.8; this.ctl.dynamicDampingFactor = 0.15
     this.ctl.keys = ['', '', '']   // A, S and D are the app's to use, not a hidden drag mode
+    // right and middle drags are ours (panBy), as the swipe: the trackball's pan slides along its own up, which on a tilted
+    // board runs toward it, so the board grew or shrank as it moved, and coasted on after the button came up
+    this.ctl.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: -1 as THREE.MOUSE, RIGHT: -1 as THREE.MOUSE }
     this.ctl.noZoom = true   // the wheel is ours (wheelGesture): on a trackpad two fingers move the board and a pinch zooms
     // the trackball moves the camera only in update(), so frames run while a drag lasts and while it coasts after
     this.ctl.addEventListener('change', () => { this.moved = true; this.draw() })
@@ -478,12 +481,25 @@ export class View3D {
     const net = hitTrack(this.model, v, sx, sy)   // a trace or via on the face that was hit, as in 2D
     return net >= 0 ? { pad: null, part: null, net } : { pad: null, part: null }
   }
+  /** Move the board on screen by (dx, dy) pixels at the target, square to the view: no nearer, no farther. */
+  private panBy(dx: number, dy: number) {
+    const cam = this.cam, t = this.ctl.target, d = cam.position.distanceTo(t)
+    const s = 2 * d * Math.tan((cam.fov * Math.PI) / 360) / (this.H || 1)   // mm per pixel at the target
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion)
+    const m = right.multiplyScalar(-dx * s).add(up.multiplyScalar(dy * s))
+    cam.position.add(m); t.add(m); this.moved = true; this.h.hover(null, [0, 0]); this.draw()
+  }
   private input() {
     const c = this.canvas; let down: [number, number] | null = null, moved = 0
     const at = (e: PointerEvent): [number, number] => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
-    c.addEventListener('pointerdown', e => { down = at(e); moved = 0; this.held = true; if (this.fly) this.fly.drag = down })
+    let pan: [number, number] | null = null   // a right or middle drag moves the board with the pointer, as a two-finger swipe does
+    c.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && (e.button === 1 || e.button === 2) && !this.fly && this.ctl.enabled) { pan = at(e); c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; return }
+      down = at(e); moved = 0; this.held = true; if (this.fly) this.fly.drag = down
+    })
     c.addEventListener('pointermove', e => {
       const p = at(e); this.rest = e.pointerType === 'touch' ? null : p
+      if (pan) { this.panBy(p[0] - pan[0], p[1] - pan[1]); pan = p; return }
       if (this.fly) { const f = this.fly; if (f.drag) f.pull = [Math.max(-1, Math.min(1, (p[0] - f.drag[0]) / 80)), Math.max(-1, Math.min(1, (f.drag[1] - p[1]) / 80))]; return }
       if (down) { moved = Math.max(moved, Math.hypot(p[0] - down[0], p[1] - down[1])); if (moved > 5) this.h.hover(null, p); return }
       if (e.pointerType === 'touch') return
@@ -492,6 +508,7 @@ export class View3D {
       c.style.cursor = note || pad || part || net != null ? 'pointer' : 'grab'
     })
     c.addEventListener('pointerup', e => {
+      if (pan) { pan = null; c.style.cursor = 'grab'; return }
       const p = at(e), click = down && moved <= 5; down = null; this.held = false
       if (this.fly) { this.fly.drag = null; this.fly.pull = [0, 0]; return }
       if (!click) return
@@ -506,12 +523,7 @@ export class View3D {
       const w = wheelGesture(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey, this.H), t = this.ctl.target, cam = this.cam
       const eye = cam.position.clone().sub(t), d = eye.length()
       if ('zoom' in w) eye.setLength(Math.max(5, Math.min(this.size * 8, d * w.zoom))), cam.position.copy(t).add(eye)
-      else {
-        const s = 2 * d * Math.tan((cam.fov * Math.PI) / 360) / (this.H || 1)   // mm per pixel at the target
-        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion)
-        const m = right.multiplyScalar(w.pan[0] * s).add(up.multiplyScalar(-w.pan[1] * s))   // the board goes the way the page would scroll
-        cam.position.add(m); t.add(m)
-      }
+      else { this.panBy(-w.pan[0], -w.pan[1]); return }   // the board goes the way the page would scroll
       this.moved = true; this.h.hover(null, [0, 0]); this.draw()
     }, { passive: false })
   }

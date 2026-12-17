@@ -747,6 +747,15 @@ with sync_playwright() as p:
     for _ in range(10): g.mouse.wheel(12, 8)
     g.wait_for_timeout(400); w1 = g.evaluate('window.__abv.d3()')
     check(f'3D: a two-finger swipe moves the board without zooming ({w0["target"]} -> {w1["target"]}, distance {w0["dist"]} -> {w1["dist"]})', w1['target'] != w0['target'] and abs(w1['dist'] - w0['dist']) <= 1)
+    # a right-drag does what the swipe does: the board follows the pointer, no zoom, and it stops when let go (Stefan, 18 December 2026)
+    cx, cy = r['x'] + r['width'] / 2, r['y'] + r['height'] / 2; ref = g.evaluate("(() => { const m = window.__abv.model(); return m.parts.find(o => o.ref.startsWith('U')).ref })()")
+    p0 = g.evaluate(f"window.__abv.d3part('{ref}')"); d0 = g.evaluate('window.__abv.d3()')['dist']
+    g.mouse.move(cx, cy); g.mouse.down(button='right'); g.mouse.move(cx + 120, cy + 60, steps=8); g.mouse.up(button='right')
+    g.wait_for_timeout(100); p1 = g.evaluate(f"window.__abv.d3part('{ref}')"); t1 = g.evaluate('window.__abv.d3()')
+    g.wait_for_timeout(900); t2 = g.evaluate('window.__abv.d3()')
+    check(f'3D: a right-drag moves the board with the pointer, without zooming or gliding on ({p0} -> {p1}, distance {d0} -> {t2["dist"]}, target {t1["target"]} -> {t2["target"]})',
+          abs(p1[0] - p0[0] - 120) <= 12 and abs(p1[1] - p0[1] - 60) <= 12 and abs(t2['dist'] - d0) <= 1 and t1['target'] == t2['target'])
+    w1 = t2   # the pinch below starts from here
     g.keyboard.down('Control')
     for _ in range(5): g.mouse.wheel(0, -10)
     g.keyboard.up('Control'); g.wait_for_timeout(400); w2 = g.evaluate('window.__abv.d3()')
