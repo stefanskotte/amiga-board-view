@@ -739,7 +739,9 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a4000&' + '&'.join('signal=' + x for x in sigs)); g.wait_for_timeout(300)
     names = g.evaluate("() => [...document.querySelectorAll('#out .pill .pb span:nth-child(2)')].map(e => e.textContent)")
     on = g.evaluate("() => [...document.querySelectorAll('#out .pill .pb[aria-pressed=true]')].map(e => e.parentElement.querySelector('.pb span:nth-child(2)').textContent)")
-    check(f'pills: one per chosen signal, one open ({len(names)} pills, open {on})', len(names) == 5 and len(on) == 1 and g.locator('#out h2.sigh').count() == 1)
+    check(f'pills: one per chosen signal, the last one in the link open ({len(names)} pills, open {on})', len(names) == 5 and on == [sigs[-1]] and g.locator('#out h2.sigh').count() == 1)
+    lab = g.get_attribute('#out .pill .pb >> nth=0', 'aria-label') or ''
+    check(f'pills: a screen reader hears the name and the pin count apart ({lab})', lab.startswith(names[0] + ', ') and 'pin' in lab)
     rows = g.locator('#out .r').count(); want = int(re.search(r'\((\d+) pins?\)', g.inner_text('#out h2.sigh')).group(1))
     check(f'pills: only the open signal lists its pins ({rows} rows, {want} pins)', rows == min(want, 400))
     other = [x for x in names if x not in on][0]
@@ -748,6 +750,7 @@ with sync_playwright() as p:
     check(f'pills: clicking a pill opens that signal ({now})', now.startswith(other) and g.locator('#out .pill .pb[aria-pressed=true]').count() == 1)
     g.click(f'#out .pill:has-text("{other}") .px'); g.wait_for_timeout(150)
     left = g.locator('#out .pill').count()
+    check('pills: after × the keyboard stays in the pills', g.evaluate("() => !!document.activeElement?.closest('#out .pill')"))
     check(f'pills: × removes it and another opens ({left} left)', left == 4 and g.locator('#out h2.sigh').count() == 1 and other not in g.inner_text('#out h2.sigh'))
     g.close()
     g = open_page(b, '#board=a4000&' + '&'.join('signal=' + x for x in sigs), size=(390, 844), has_touch=True, is_mobile=True); g.wait_for_timeout(300)
@@ -758,7 +761,7 @@ with sync_playwright() as p:
     nv = g.evaluate("() => { const m = window.__abv.model(); return m.parts.find(p => !p.val)?.ref ?? null }")
     if nv:
         g.fill('#s', nv); g.wait_for_timeout(300)
-        t = g.evaluate("() => { const e = document.querySelector('#out .novalue'); return e && [e.textContent, e.title] }")
+        t = g.evaluate("r => { const row = [...document.querySelectorAll('#out .r')].find(x => x.textContent.startsWith(r)); const e = row?.querySelector('.novalue'); return e && [e.textContent, e.title] }", nv)
         check(f'a part without a value reads "no value listed" and says why ({nv})', bool(t) and t[0] == 'no value listed' and 'gives no value' in t[1])
     else: check('a board without values to test the label on', False)
     g.close()

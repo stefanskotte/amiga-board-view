@@ -50,10 +50,15 @@ export function pills(m: Model, sel: Selected[], act: PanelActions, open: number
   for (const s of [...sel].reverse()) {
     const name = m.data.nets[s.n], on = s.n === open, p = el('span', 'pill' + (on ? ' on' : '')); p.dataset.n = String(s.n)
     p.style.setProperty('--pc', s.c)
-    const b = el('button', 'pb'); b.append(swatch(s.c), el('span', generated(name) ? 'sd' : '', name), el('span', 'pn', String(m.nets[s.n].pins.length)))
-    b.title = name + ', ' + pinCount(m, m.nets[s.n].pins.length)
-    if (open != null) { b.setAttribute('aria-pressed', String(on)); b.onclick = () => act.openSignal?.(s.n) } else b.tabIndex = -1
-    const x = el('button', 'px', '×'); x.setAttribute('aria-label', 'Remove ' + name); x.title = 'Remove ' + name; x.onclick = () => act.toggle(s.n)
+    const gen = generated(name), shown = gen ? name + ' (unnamed)' : name, count = pinCount(m, m.nets[s.n].pins.length)
+    const b = el('button', 'pb'); b.append(swatch(s.c), el('span', gen ? 'sd' : '', shown), el('span', 'pn', String(m.nets[s.n].pins.length)))
+    b.title = shown + ', ' + count; b.setAttribute('aria-label', shown + ', ' + count)
+    if (open != null) { b.setAttribute('aria-pressed', String(on)); b.onclick = () => act.openSignal?.(s.n) } else { b.tabIndex = -1; p.classList.add('still') }
+    const x = el('button', 'px', '×'); x.setAttribute('aria-label', 'Remove ' + name); x.title = 'Remove ' + name
+    x.onclick = () => {   // the list redraws; keep the keyboard in the pills
+      act.toggle(s.n)
+      ;(document.querySelector<HTMLElement>('#out .pill.on .pb') ?? document.querySelector<HTMLElement>('#out .pill .px'))?.focus()
+    }
     p.append(b, x); c.append(p)
   }
   return c
