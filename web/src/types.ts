@@ -22,6 +22,8 @@ export interface BoardData {
   /** Power and ground nets, named by hand in board.yaml. Missing in older files. */
   power?: number[]
   outline: number[][]
+  /** Silkscreen no part claims, as printed (board markings, pin-1 marks): [side, x, y, x, y, ...]. Chris's boards. */
+  silk?: number[][]
   /** 'file-order': the source has no pin numbers, so pads are numbered in the order its file lists them (Sprint-Layout). */
   pin_names?: 'file-order'
   /** Connections come only from touching copper in the board's Gerbers: a missing line is not proof of no connection. */

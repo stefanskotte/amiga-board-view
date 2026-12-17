@@ -11,13 +11,14 @@ def trace(a, b, w=2):
     return {'ap_w': w, 'ap_h': 0, 'start': {'x': ax, 'y': ay}, 'points': [{'x': bx, 'y': by}]}
 def wrap(d): return {'code': 'OK', 'message': '', 'data': d}
 
-def board(tmp_path, parts, top_paths, top_flashes, holes=()):
-    """Write a board folder; parts: {ref: (layer, {pin: (x, y, netname)})} with x, y in inches."""
+def board(tmp_path, parts, top_paths, top_flashes, holes=(), silk=()):
+    """Write a board folder; parts: {ref: (layer, {pin: (x, y, netname[, node])})} with x, y in inches."""
     d = tmp_path / 'b'; (d / 'layers').mkdir(parents=True)
-    comp = {r: {'comp': r, 'layer': L, 'pins': {n: {'pin': n, 'netname': nm, 'x': str(x), 'y': str(y)} for n, (x, y, nm) in ps.items()}}
-            for r, (L, ps) in parts.items()}
+    comp = {r: {'comp': r, 'layer': L, 'pins': {n: {'pin': n, 'netname': v[2], 'x': str(v[0]), 'y': str(v[1]), **({'node': v[3]} if len(v) > 3 else {})}
+                                                for n, v in ps.items()}} for r, (L, ps) in parts.items()}
     (d / 'parts.json').write_text(json.dumps(wrap({'comp': comp})))
-    (d / 'pcb-info.json').write_text(json.dumps(wrap({'layers': [{'layer': n} for n in ('TOP', 'BOT', 'DRL')]})))
+    (d / 'pcb-info.json').write_text(json.dumps(wrap({'layers': [{'layer': n} for n in ('TOP', 'BOT', 'DRL') + (('SST',) if silk else ())]})))
+    if silk: (d / 'layers' / 'SST.json').write_text(json.dumps(wrap({'layer': {'name': 'SST', 'paths': list(silk), 'flashes': []}})))
     (d / 'layers' / 'TOP.json').write_text(json.dumps(wrap({'layer': {'name': 'TOP', 'paths': top_paths, 'flashes': top_flashes}})))
     (d / 'layers' / 'BOT.json').write_text(json.dumps(wrap({'layer': {'name': 'BOT', 'paths': [], 'flashes': [flash(*h, 'via') for h in holes]}})))
     (d / 'layers' / 'DRL.json').write_text(json.dumps(wrap({'layer': {'name': 'DRL', 'paths': [], 'flashes': [
@@ -93,3 +94,82 @@ def test_registration_marks_do_not_widen_the_edge(tmp_path):
     d = amigapcb_board.convert(board(tmp_path, PARTS, WIRES, [flash(*p) for p in PINS] + marks), META)
     xs = d['outline'][0][0::2]
     assert min(xs) > 0 and max(xs) < 10000
+
+def test_pins_on_one_unnamed_netlist_node_are_connected_without_copper(tmp_path):
+    # CD32 U30 pin 12: the netlist puts it on node 420 with other pins but gives the node no name, and the copper
+    # does not reach (or was not traced). The netlist's node is a connection, so the pins share a generated name.
+    parts = {'U1': ('TOP', {'1': (1, 1, '', '420'), '2': (1, 2, 'B', '7')}), 'U2': ('TOP', {'1': (2, 1, '', '420'), '2': (2, 2, 'B', '7')})}
+    n = nets(amigapcb_board.convert(board(tmp_path, parts, [WIRES[2]], [flash(*p) for p in PINS[:4]]), META))
+    assert n['U1', '1'] == n['U2', '1'] == 'Net-(U1-1)' and n['U1', '2'] == 'B'
+
+def test_node_zero_is_no_connection(tmp_path):
+    parts = {'U1': ('TOP', {'1': (1, 1, '', '0'), '2': (1, 2, 'B', '7')}), 'U2': ('TOP', {'1': (2, 1, '', '0'), '2': (2, 2, 'B', '7')})}
+    n = nets(amigapcb_board.convert(board(tmp_path, parts, [WIRES[2]], [flash(*p) for p in PINS[:4]]), META))
+    assert n['U1', '1'] is None and n['U2', '1'] is None
+
+def test_an_unnamed_node_never_takes_a_net_from_pins_the_netlist_and_copper_agree_on(tmp_path):
+    # A1200 Rev 2B: VIDEO pins agree in netlist and copper; an unnamed node the copper also joins there must not
+    # make them unknown. The node's pins only ever gain a connection, and only where nothing contradicts it.
+    parts = {'U1': ('TOP', {'1': (1, 1, 'V', '1')}), 'U2': ('TOP', {'1': (1.2, 1, 'V', '1')}),
+             'U3': ('TOP', {'1': (1.4, 1, '', '5')}), 'U4': ('TOP', {'1': (1.6, 1, '', '5')})}
+    w = [trace((1, 1), (1.2, 1)), trace((1.2, 1), (1.4, 1)), trace((1.4, 1), (1.6, 1))]
+    n = nets(amigapcb_board.convert(board(tmp_path, parts, w, [flash(x, 1) for x in (1, 1.2, 1.4, 1.6)]), META))
+    assert n['U1', '1'] == n['U2', '1'] == 'V'
+
+def test_unknown_pins_of_a_node_join_the_one_net_its_other_pins_have(tmp_path):
+    # U3.1 has no copper of its own; its node's other pin U2.1 is on net A: netlist and copper together say A.
+    parts = {'U1': ('TOP', {'1': (1, 1, 'A', '9')}), 'U2': ('TOP', {'1': (1.2, 1, '', '5')}), 'U3': ('TOP', {'1': (1.5, 1, '', '5')})}
+    n = nets(amigapcb_board.convert(board(tmp_path, parts, [trace((1, 1), (1.2, 1))], [flash(x, 1) for x in (1, 1.2, 1.5)]), META))
+    assert n['U2', '1'] == n['U3', '1'] == 'A'
+
+def test_a_node_part_on_named_copper_brings_its_other_pins_along(tmp_path):
+    # Copper joins U1.1 (node 5, unnamed) to U2.1 and R1.1 (named A); U3.1, also node 5, has no copper: it joins A.
+    parts = {'U1': ('TOP', {'1': (1, 1, '', '5')}), 'U3': ('TOP', {'1': (1.6, 1, '', '5')}),
+             'U2': ('TOP', {'1': (1.2, 1, 'A', '9')}), 'R1': ('TOP', {'1': (1.4, 1, 'A', '9')})}
+    flashes = [flash(x, 1) for x in (1, 1.2, 1.4, 1.6)]
+    n = nets(amigapcb_board.convert(board(tmp_path, parts, [trace((1, 1), (1.2, 1)), trace((1.2, 1), (1.4, 1))], flashes), META))
+    assert n['U2', '1'] == n['R1', '1'] == 'A' and n['U1', '1'] == n['U3', '1'] == 'A'   # node 5 = U1.1 + U3.1; copper says A
+
+def test_copper_whose_pins_all_end_on_one_node_net_carries_it(tmp_path):
+    # Each pin of node 420 has its own stub of copper that reaches nothing else traced: the stubs take the node's net,
+    # so following the signal lights its copper too. Copper with pins on different nets stays without one.
+    parts = {'U1': ('TOP', {'1': (1, 1, '', '420')}), 'U2': ('TOP', {'1': (1.3, 1, '', '420')})}
+    w = [trace((1, 1), (1.1, 1)), trace((1.3, 1), (1.4, 1))]
+    d = amigapcb_board.convert(board(tmp_path, parts, w, [flash(1, 1), flash(1.3, 1)]), META)
+    assert nets(d)['U1', '1'] == 'Net-(U1-1)' and {d['nets'][t[0]] if t[0] >= 0 else None for t in d['tracks']} == {'Net-(U1-1)'}
+
+def box_path(x0, y0, x1, y1):   # a closed outline, as Chris's silkscreen draws an IC: ends where it starts
+    (ax, ay), (bx, by) = px(x0, y0), px(x1, y1)
+    pts = [(bx, ay), (bx, by), (ax, by), (ax, ay)]
+    return {'ap_w': 2, 'ap_h': 0, 'start': {'x': ax, 'y': ay}, 'points': [{'x': x, 'y': y} for x, y in pts]}
+
+def test_a_closed_outline_round_a_chip_belongs_to_it(tmp_path):
+    # A1200 U20: its outline is a square a little outside its pads; its ends meet at a corner, outside the pads.
+    d = amigapcb_board.convert(board(tmp_path, PARTS, WIRES, [flash(*p) for p in PINS], silk=[box_path(0.9, 0.9, 1.1, 2.1)]), META)
+    assert len(next(p for p in d['parts'] if p[0] == 'U1')[4]) == 1 and not d.get('silk')
+
+def test_silkscreen_near_no_part_is_still_drawn(tmp_path):
+    far = trace((2.5, 3), (3, 3))   # a board marking: no part's pads near it
+    d = amigapcb_board.convert(board(tmp_path, PARTS, WIRES, [flash(*p) for p in PINS], silk=[far]), META)
+    assert not any(p[4] for p in d['parts']) and len(d['silk']) == 1 and d['silk'][0][0] == 0 and len(d['silk'][0]) == 5
+
+def test_a_node_pin_whose_copper_reaches_other_nets_stays_unknown(tmp_path):
+    # A4000 Rev 2 ER303.2: node with U305.1, but its copper also joins pins named B and C (a conflict): unknown.
+    parts = {'U1': ('TOP', {'1': (1, 1, '', '5')}), 'U2': ('TOP', {'1': (1.2, 1, 'B', '8')}), 'U3': ('TOP', {'1': (1.4, 1, 'C', '9')}),
+             'U4': ('TOP', {'1': (1, 1.3, '', '5')})}
+    w = [trace((1, 1), (1.2, 1)), trace((1.2, 1), (1.4, 1))]
+    n = nets(amigapcb_board.convert(board(tmp_path, parts, w, [flash(1, 1), flash(1.2, 1), flash(1.4, 1), flash(1, 1.3)]), META))
+    assert n['U1', '1'] is None
+
+def test_a_board_whose_nodes_mix_net_names_is_not_a_netlist(tmp_path):
+    # A500 Rev 8A: node 2011 holds GROUND, VCC and +12V, so its node numbers say nothing about connections.
+    parts = {'U1': ('TOP', {'1': (1, 1, '', '420'), '2': (1, 2, 'B', '7')}), 'U2': ('TOP', {'1': (2, 1, '', '420'), '2': (2, 2, 'C', '7')})}
+    n = nets(amigapcb_board.convert(board(tmp_path, parts, [WIRES[2]], [flash(*p) for p in PINS[:4]]), META))
+    assert n['U1', '1'] is None and n['U2', '1'] is None
+
+def test_unnamed_pins_on_a_named_node_take_its_name(tmp_path):
+    # A1200 Rev 2B node 650: CC_A_7 on one pin, CN15.20 and U46.3 unnamed. One signal, not a new one beside it.
+    parts = {'U1': ('TOP', {'1': (1, 1, '', '650'), '2': (1, 2, 'B', '7')}), 'U2': ('TOP', {'1': (2, 1, '', '650'), '2': (2, 2, 'B', '7')}),
+             'U3': ('TOP', {'1': (2.5, 3, 'CC_A_7', '650')})}
+    n = nets(amigapcb_board.convert(board(tmp_path, parts, [WIRES[2]], [flash(*p) for p in PINS[:4]] + [flash(2.5, 3)]), META))
+    assert n['U1', '1'] == n['U2', '1'] == 'CC_A_7'

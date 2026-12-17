@@ -73,6 +73,7 @@ export function paths(m: Model): Paths {
     }
     for (const s of o.outlines) ring(P.silk[o.side], s)
   }
+  for (const s of d.silk ?? []) ring(P.silk[s[0] ? 1 : 0], s.slice(1))
   for (const a of d.outline) ring(P.edge, a)
   cache.set(m, P); return P
 }

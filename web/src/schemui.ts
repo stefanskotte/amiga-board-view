@@ -18,7 +18,7 @@ interface PdfDoc { numPages: number; getPage(n: number): Promise<PdfPage>; destr
 interface PdfPage { getViewport(o: { scale: number; offsetX?: number; offsetY?: number }): { width: number; height: number }; render(o: { canvas: HTMLCanvasElement; viewport: unknown }): { promise: Promise<void>; cancel(): void } }
 interface PdfLib { getDocument(o: object): { promise: Promise<PdfDoc> }; GlobalWorkerOptions: { workerSrc: string } }
 
-export const SITE = 'https://amiga-board-view.vercel.app/'
+export const SITE = 'https://amigainfo.com/'
 const url = (p: string) => new URL(p, document.baseURI).href
 let lib: Promise<PdfLib> | null = null
 /** pdf.js is fetched the first time a sheet is drawn, so the board view never waits for it. */
@@ -58,6 +58,7 @@ export class SchUI {
   private failed: string | null = null
   /** In a schematic on its own, the search hit last shown stays marked. */
   private keep: { page: number; i: number } | null = null
+  private refit = false
   /** Find on the sheets: what was asked, in which set, the matches and which one is shown. */
   private fq = ''
   private fset: SchSet | null = null
@@ -113,7 +114,7 @@ export class SchUI {
       try { got = await json<SchSet>(`data/sch/${encodeURIComponent(id)}.json`) }
       catch (e) { if (my === this.req) { this.error = `Could not load the schematic ${this.meta.title} (${(e as Error).message}).`; this.paint() } return false }
       if (my !== this.req) return false
-      this.set = got; this.page = 0
+      this.set = got; this.page = 0; this.refit = true   // the last set's zoom means nothing on this one's sheets
     }
     if (this.board && this.link) this.ix = indexSet(this.set!, this.board.nets, this.board.refs, this.board.netParts, this.link.same_revision)
     this.paint()
@@ -169,6 +170,7 @@ export class SchUI {
   private fitK() { const p = this.set!.pages[this.page]; return Math.min(this.W / p.w, this.H / p.h) * 0.96 }
   fit() {
     if (!this.set || !this.W) return
+    this.refit = false
     const p = this.set.pages[this.page]; this.wz.clear()
     this.k = this.fitK(); this.ox = (this.W - p.w * this.k) / 2; this.oy = (this.H - p.h * this.k) / 2
     this.schedule(); this.draw()
@@ -229,7 +231,7 @@ export class SchUI {
     if (!r.width) return
     const first = !this.W
     this.W = r.width; this.H = r.height; this.cv.width = r.width * d; this.cv.height = r.height * d
-    if (first && this.set) this.fit()
+    if ((first || this.refit) && this.set) { this.refit = false; this.fit() }
     this.schedule(); this.draw()
   }
   private async getPage(): Promise<PdfPage | null> {
@@ -443,6 +445,7 @@ export class SchUI {
     const marks: { text: string; exact: boolean; box: number[]; kind: string }[] = []
     const add = (hs: Hit[] | undefined, kind: string) => { for (const h of hs ?? []) if (h.page === this.page) marks.push({ text: words[h.i][0], exact: h.exact, box: this.box(words[h.i]), kind }) }
     if (this.ix) { if (this.part) add(this.ix.parts.get(this.part), 'part'); for (const s of this.nets) add(this.ix.nets.get(s.n), 'net:' + s.n) }
-    return { find: { n: this.finds.length, i: this.fi, here: this.finds.filter(([p]) => p === this.page).length }, open: this.open, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error }
+    const pg = this.set?.pages[this.page], fitted = !!pg && this.W > 0 && Math.abs(this.k - this.fitK()) < 1e-6 && Math.abs(this.ox - (this.W - pg.w * this.k) / 2) < 1 && Math.abs(this.oy - (this.H - pg.h * this.k) / 2) < 1
+    return { find: { n: this.finds.length, i: this.fi, here: this.finds.filter(([p]) => p === this.page).length }, open: this.open, fitted, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error }
   }
 }

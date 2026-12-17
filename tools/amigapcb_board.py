@@ -91,13 +91,14 @@ def convert(parts_path, meta, px=0.03175):
     holes = _Grid([(x, y, w) for _, x, y, w, _, _ in flashes.get('DRL', [])])
     pads_at = {n: _Grid([(x, y, (k, w, h, rnd)) for k, x, y, w, h, rnd in flashes[n]]) for n in ('TOP', 'BOT')}
     # Pins, in the order the file lists them; a pin on a drill hole goes through the board.
-    pins = []   # (ref, pin, x, y, through, side, netname)
+    pins, node = [], []   # (ref, pin, x, y, through, side, netname); the netlist node of each
     for ref, c in comps.items():
         side = 1 if c.get('layer') == 'BOT' else 0
         for pn, p in (c.get('pins') or {}).items():
             x, y = pin_mm(p['x'], p['y'])
             nm = str(p.get('netname') or '').strip()   # '0' is the data's placeholder for no name (the A2386 has only that)
             pins.append((ref, str(pn), x, y, holes.near(x, y, 0.2) is not None, side, '' if nm == '0' else nm))
+            node.append(str(p.get('node') or '').strip())
     on = sum(1 for _, _, x, y, t, s, _ in pins if pads_at['BOT' if s and not t else 'TOP'].near(x, y, 0.15))
     if on < 0.85 * len(pins):
         raise BoardError(f'only {on} of {len(pins)} pins lie on a pad in the copper: the parts and layers do not line up')
@@ -169,6 +170,38 @@ def convert(parts_path, meta, px=0.03175):
             return region_net[r] if region_net.get(r, -1) >= 0 and region_net[r] == nid(nm) else -1
         return region_net.get(r, -1)
     net = lambda key: region_net.get(root(key), -1)
+    # The netlist's unnamed nodes (CD32 U30 pin 12 is on node 420 with other pins, but the node has no name). They
+    # only ever fill in pins that are otherwise unknown, never change a pin that has a net: when none of a node's pins
+    # has a net, they share a generated one; when those that have one all agree, the rest join it; else nothing.
+    # Node 0 is no connection.
+    final = {i: pin_net(i) for i in range(len(pins))}
+    on_node, named = collections.defaultdict(list), collections.defaultdict(set)
+    for i, n_ in enumerate(node):
+        if n_ in ('', '0'): continue
+        if pins[i][6]: named[n_].add(pins[i][6])
+        else: on_node[n_].append(i)
+    # a board where one node carries several names (A500 Rev 8A: GROUND, VCC and +12V on node 2011) has no netlist
+    # in its node numbers: nothing is filled from them
+    if any(len(v) > 1 for v in named.values()): on_node = {}
+    by_node = 0
+    for n_, ms in on_node.items():
+        if (len(ms) < 2 and not named[n_]) or all(final[i] >= 0 for i in ms): continue
+        have = {final[i] for i in ms if final[i] >= 0}
+        if named[n_]: have |= {nid(next(iter(named[n_])))}   # the node's own name: its unnamed pins are that signal
+        if len(have) > 1: continue
+        mine = set(ms)
+        def clear(i, to):   # its copper joins only this node's pins, or pins already on the net it would take
+            r = root(('pin', i))
+            return r is None or all(o in mine or final[o] == to for o in members[r] if o != i)
+        to = have.pop() if have else -2   # -2: a new net, named below only if some pin takes it
+        fill = [i for i in ms if final[i] < 0 and clear(i, to)]
+        if not fill or (to == -2 and len(fill) + sum(1 for i in ms if final[i] >= 0) < 2): continue
+        if to == -2: to = nid(f'Net-({pins[fill[0]][0]}-{pins[fill[0]][1]})')
+        for i in fill: final[i] = to; by_node += 1
+    for r, ms in members.items():   # copper no name reached, whose pins now all share one net, carries it
+        if region_net.get(r, -1) < 0:
+            got = {final[i] for i in ms}
+            if len(got) == 1 and min(got) >= 0: region_net[r] = got.pop()
     # The board edge: the data has none, so a rectangle round the flashed pads and vias of the outer copper, plus 2 mm.
     # (Silk and stray artwork reach far outside the board on some of the boards.)
     fx = [x for n in ('TOP', 'BOT') for _, x, _, *_ in flashes[n]]; fy = [y for n in ('TOP', 'BOT') for _, _, y, *_ in flashes[n]]
@@ -197,7 +230,7 @@ def convert(parts_path, meta, px=0.03175):
             f = pads_at['BOT' if s and not t else 'TOP'].near(x, y, 0.15)
             if f: _, w, h, rnd = f[2]; x, y = f[0], f[1]
             else: w = h = 1.0; rnd = True
-            out.append([pn, q(x), q(-y), q(w), q(h), 0, int(rnd), 2 if t else s, pin_net(i)])
+            out.append([pn, q(x), q(-y), q(w), q(h), 0, int(rnd), 2 if t else s, final[i]])
             loc.append((x, -y, w, h, t))
         parts.append([ref, '', side, out, [], _body(ref, '', loc)])
     # Silk: each line goes to the part on its side whose pads, widened by 1.5 mm, hold its middle (the smallest such part).
@@ -209,16 +242,24 @@ def convert(parts_path, meta, px=0.03175):
     for b in boxes:
         for gx in range(b[0] // 1000, b[2] // 1000 + 1):
             for gy in range(b[1] // 1000, b[3] // 1000 + 1): cell[gx, gy].append(b)
+    silk = []   # silkscreen no part claims: [side, x, y, x, y, ...]
     for name, side in (('SST', 0), ('SSB', 1)):
         if name not in layers: continue
         for _, kind, d in layers[name].ops:
             if kind != 'stroke': continue
             pts = [(q(x), q(-y)) for x, y in d[1]]
-            mx, my = (pts[0][0] + pts[-1][0]) // 2, (pts[0][1] + pts[-1][1]) // 2
-            hit = [b for b in cell.get((mx // 1000, my // 1000), ()) if b[4] == side and b[0] <= mx <= b[2] and b[1] <= my <= b[3]]
+            xs_, ys_ = [x for x, _ in pts], [y for _, y in pts]
+            sx0, sy0, sx1, sy1 = min(xs_), min(ys_), max(xs_), max(ys_)
+            mx, my = (sx0 + sx1) // 2, (sy0 + sy1) // 2   # the middle of the whole stroke: a closed outline's ends sit on a corner
+            def fits(b):   # its middle on the part, and all of it close round the part (outlines sit a little outside the pads)
+                m = 300 + (max(b[2] - b[0], b[3] - b[1]) - 300) // 10
+                return b[4] == side and b[0] <= mx <= b[2] and b[1] <= my <= b[3] and sx0 >= b[0] - m and sx1 <= b[2] + m and sy0 >= b[1] - m and sy1 <= b[3] + m
+            hit = [b for b in cell.get((mx // 1000, my // 1000), ()) if fits(b)]
+            flat = [v for pt in pts for v in pt]
             if hit:
                 b = min(hit, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
-                parts[b[5]][4].append([v for pt in pts for v in pt])
+                parts[b[5]][4].append(flat)
+            else: silk.append([side, *flat])   # board markings and anything no part claims: still drawn, as printed
     # Copper for drawing
     tr = collections.defaultdict(lambda: [[], [], [], []])
     for li, name in enumerate(SIGNAL):
@@ -234,9 +275,10 @@ def convert(parts_path, meta, px=0.03175):
     for i, (x, y, w) in enumerate(vias):
         f = pads_at['TOP'].near(x, y, 0.15)
         vlist.append([q(x), q(-y), q(f[2][1] if f else w), net(('via', i))])
-    d = dict(meta, nets=nets, tracks=[[k, *v] for k, v in tr.items()], vias=vlist, polys=[], parts=parts, outline=outline)
+    d = dict(meta, nets=nets, tracks=[[k, *v] for k, v in tr.items()], vias=vlist, polys=[], parts=parts, outline=outline, **({'silk': silk} if silk else {}))
     if not netlist: d['copper_only'] = True
     print(meta['id'], f'{len(pins)} pins ({on} on a pad), {len(parts)} parts, {len(nets)} nets, {len(vlist)} vias;',
           f'{len(off_board)} parts and {len(stray)} pins off the board left out {stray[:8]}; {conflicts} copper regions whose pins carry different netlist names; {contradicted} pins whose netlist name the copper contradicts '
-          f'(shown as unknown); {from_copper} pins the netlist names nothing, named by their copper')
+          f'(shown as unknown); {from_copper} pins the netlist names nothing, named by their copper; '
+          f'{by_node} pins connected by an unnamed netlist node')
     return d

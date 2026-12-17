@@ -464,7 +464,7 @@ with sync_playwright() as p:
     if URL.startswith('file:'):
         g = open_page(b, '#board=a4000')
         g.click('#schb'); g.wait_for_timeout(200)
-        check('offline: the Schematic button says the schematics are on the website', 'on the website' in g.inner_text('#spban') and g.locator('#spban a[href^="https://amiga-board-view.vercel.app/"]').count() == 1)
+        check('offline: the Schematic button says the schematics are on the website', 'on the website' in g.inner_text('#spban') and g.locator('#spban a[href^="https://amigainfo.com/"]').count() == 1)
     else:
         g = open_page(b, '#board=a4000&part=U152')
         check('the part panel says which sheet U152 is on', 'On the schematic: sheet 3' in g.inner_text('#out'))
@@ -534,6 +534,12 @@ with sync_playwright() as p:
         check('...a result shows its sheet', g.evaluate(SCH)['drawn'])
         g.select_option('#b', 'a4000'); g.wait_for_timeout(800)
         check('back to a board from a schematic on its own', not g.evaluate("document.body.classList.contains('solo')") and g.evaluate("() => window.__abv.model().data.id") == 'a4000')
+        # switching board with the schematic open shows the new set's first sheet whole and centred (Stefan's bug)
+        g = open_page(b, '#board=a4000&sheet=1'); wait_drawn(g)
+        g.click('#szin'); g.click('#szin'); g.wait_for_timeout(200)
+        g.select_option('#b', 'cd32-r41'); g.wait_for_function("() => window.__abv.sch().set === 'CD32_R4' && window.__abv.sch().drawn", timeout=30000); g.wait_for_timeout(300)
+        check('switching board with the schematic open fits the new sheet in the middle', g.evaluate(SCH)['fitted'])
+        g.close()
         # find on the sheets, next to a board
         g = open_page(b, '#board=a4000&sheet=1'); wait_drawn(g)
         g.fill('#sfind', 'U152'); g.wait_for_timeout(400); f1 = g.evaluate(SCH)
@@ -755,6 +761,24 @@ with sync_playwright() as p:
     g.close()
     g = open_page(b, '#board=a4000&' + '&'.join('signal=' + x for x in sigs), size=(390, 844), has_touch=True, is_mobile=True); g.wait_for_timeout(300)
     check('pills: on a phone they wrap, nothing runs off sideways', g.evaluate("() => { const o = document.getElementById('out'); return o.scrollWidth <= o.clientWidth + 1 }"))
+    g.close()
+    # ---- a pad with no net in the data is unknown, never 'not connected'; a board without port pinouts says so
+    g = open_page(b, '#board=cd32-r41'); g.wait_for_timeout(300)
+    check('a board without port pinouts says so', 'No port pinouts for this board yet' in (g.text_content('#out') or ''))
+    pt = g.evaluate("() => { const a = window.__abv, v = a.view(); for (const p of a.model().parts) for (const d of p.pads) if (d.net < 0 && d.L === 0 && !p.th) { const [x, y] = v.toScreen(d.x, d.y); if (x > 20 && y > 20 && x < v.W - 20 && y < v.H - 20) return [x, y] } return null }")
+    if pt:
+        g.mouse.move(*page(pt)); g.wait_for_timeout(200); tt = g.inner_text('#tip')
+        check(f'a pad with no net reads "no known connection" ({tt.splitlines()[:2]})', 'no known connection' in tt and 'not connected' not in tt)
+    else: check('an unknown pad on screen to test the wording', False)
+    g.close()
+    # ---- visit counting: only on the public site, never offline or on a local server (so tests send nothing)
+    g = open_page(b, '#board=a500-r8a'); g.wait_for_timeout(200)
+    check('no visit counting here: no Plausible script and no notice', g.evaluate("!document.querySelector('script[src*=plausible]') && !document.getElementById('statsn')"))
+    g.close()
+    # ---- Chris's silkscreen: each chip keeps its outline, and what no part claims is still drawn
+    g = open_page(b, '#board=a1200-r1d1'); g.wait_for_timeout(300)
+    sk = g.evaluate("() => { const m = window.__abv.model(), u = m.parts.find(p => p.ref === 'U20'); return [u.outlines.length, (m.data.silk || []).length] }")
+    check(f'A1200: U20 has its outline and the board markings are drawn ({sk[0]} outline strokes, {sk[1]} other strokes)', sk[0] >= 1 and sk[1] > 0)
     g.close()
     # ---- a part without a value says so plainly
     g = open_page(b, '#board=cd32-r41'); g.wait_for_timeout(300)

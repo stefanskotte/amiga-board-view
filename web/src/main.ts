@@ -16,6 +16,7 @@ import { NotesUI } from './notesui'
 import { SchUI } from './schemui'
 import type { Hit } from './schem'
 import type { View3D } from './three3d'
+import { startStats } from './stats'
 declare global { var ABV3D: typeof import('./three3d') | undefined }
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
@@ -23,6 +24,7 @@ const cv = $<HTMLCanvasElement>('c'), cx = cv.getContext('2d')!, out = $('out'),
 const tip = $('tip'), clr = $<HTMLButtonElement>('clr'), statusLine = $('status'), info = $<HTMLDetailsElement>('info')
 const checked = (i: string) => $<HTMLInputElement>(i).checked
 const offline = !!globalThis.ABV_DATA
+startStats(offline)
 
 const view = new Viewport()
 const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true }, sel: [], hover: null, flash: null, star: null, notes: [], noteHot: null }
@@ -230,7 +232,7 @@ function openPart(p: PartM) {
 }
 /** The board's ports, shown when nothing is chosen, each opening its connector with its pinout. */
 function portList(m: Model): Node | null {
-  const ps = m.data.pinouts?.ports; if (!ps?.length) return null
+  const ps = m.data.pinouts?.ports; if (!ps?.length) return el('p', 'm', 'No port pinouts for this board yet.')
   const d = el('div', 'ports'); d.append(el('h2', '', 'Ports (' + ps.length + ')'))
   for (const p of ps) {
     const b = el('button', 'r'); b.append(el('span', '', p.ref), el('span', '', p.name))
@@ -421,7 +423,7 @@ async function open(id: string, l: LinkState = {}, keep = false) {
 function hideTip() { tip.style.display = 'none'; tip.classList.remove('card', 'note') }
 function showTip(p: [number, number], h: PadM | null, net: number, card: boolean) {
   if (!model) return
-  const name = net < 0 ? 'not connected' : model.data.nets[net]
+  const name = net < 0 ? 'no known connection' : model.data.nets[net]   // no net in the data is unknown, not proof of none
   if (h) {
     tip.replaceChildren(el('b', '', h.part.ref + ' ' + model!.pin + ' ' + h.n), el('div', '', name)); if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h)))
     const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }); if (nt) tip.append(el('div', 'ntext', '✎ ' + nt[0].text.slice(0, 200)))
