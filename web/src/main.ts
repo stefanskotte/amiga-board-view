@@ -148,6 +148,7 @@ function frame(t: number) {
   st.build = mode === 'build' && model ? { ...build.draw(), cover: covered() } : null
   if (model && paint(cx, model, view, st, devicePixelRatio || 1)) draw()
 }
+let hadScreen: boolean | null = null   // whether the last board opened had a silkscreen (null: none opened yet)
 function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab'), screen: checked('scr') }; draw() }
 
 // ---- panel: the part view when a part is open, else search results or the chosen signals
@@ -411,9 +412,11 @@ async function open(id: string, l: LinkState = {}, keep = false) {
   $('copper').hidden = !data.copper_only; $('copper').replaceChildren(...data.copper_only ? [el('span', 'lg', COPPER_ONLY), el('span', 'ph', COPPER_SHORT)] : [])   // never claim a missing line means no connection
   model = models.get(m.id) ?? buildModel(data); models.set(m.id, model)
   {   // the printed silkscreen, on when the board has one; then its footprint outlines are part of it and start off
+    // set only when this board differs from the last in having one, so a choice made in Layers stays from board to board
     const has = !!data.silkscreen && data.silkscreen[0].length + data.silkscreen[1].length > 0, scr = $('scr') as HTMLInputElement
-    scr.disabled = !has; scr.checked = has; scr.parentElement!.title = has ? 'The silkscreen as printed, from the board\'s Gerbers' : 'No silkscreen in the source data'
-    ;($('sil') as HTMLInputElement).checked = !has; readLayers()
+    scr.disabled = !has; scr.parentElement!.title = has ? 'The silkscreen as printed, from the board\'s Gerbers' : 'No silkscreen in the source data'
+    if (has !== hadScreen) { scr.checked = has; ($('sil') as HTMLInputElement).checked = !has; hadScreen = has }
+    readLayers()
   }
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = null; loading = false
   power = new Set(data.power ?? []); nui.open(m.id); build.open(m.id, model)

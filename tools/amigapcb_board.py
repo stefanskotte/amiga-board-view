@@ -92,12 +92,14 @@ def convert(parts_path, meta, px=0.03175):
     pads_at = {n: _Grid([(x, y, (k, w, h, rnd)) for k, x, y, w, h, rnd in flashes[n]]) for n in ('TOP', 'BOT')}
     # Pins, in the order the file lists them; a pin on a drill hole goes through the board.
     pins, node = [], []   # (ref, pin, x, y, through, side, netname); the netlist node of each
-    # On some boards (A500 Rev 8A, A2386) a pin on node 0, no connection, carries the name of the row listed before it:
+    # On some boards (the A500 Rev 8A) a pin on node 0, no connection, carries the name of the row listed before it:
     # the name was copied down, not given. Such a name is no evidence and is left out; a node-0 pin whose name differs
     # from the row before keeps it. Rows run in the file's 'id' order where it has one.
     rows = [p for c in comps.values() for p in (c.get('pins') or {}).values()]
     rows.sort(key=lambda p: int(p['id']) if str(p.get('id') or '').isdigit() else 0)
-    copied = {id(b) for a, b in zip(rows, rows[1:]) if str(b.get('node') or '').strip() == '0' and str(b.get('netname') or '').strip() == str(a.get('netname') or '').strip()}
+    named0 = [(a, b) for a, b in zip(rows, rows[1:]) if str(b.get('node') or '').strip() == '0' and str(b.get('netname') or '').strip() not in ('', '0')]
+    copies = {id(b) for a, b in named0 if str(b.get('netname')).strip() == str(a.get('netname') or '').strip()}
+    copied = copies if len(copies) > 0.8 * len(named0) else set()   # only where the board copies down its names (A500 Rev 8A: all 43)
     for ref, c in comps.items():
         side = 1 if c.get('layer') == 'BOT' else 0
         for pn, p in (c.get('pins') or {}).items():

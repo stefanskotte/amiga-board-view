@@ -37,6 +37,9 @@ def simplify(pts, tol):
 def items(layer, tf, tol=1):
     """The layer's ink and clear parts as items, in order; tf maps Gerber mm to board units."""
     out = []
+    def wind(flat):   # every filled ring one way round: neighbouring fills are drawn as one path, and opposite windings would cancel where they overlap
+        a = sum(flat[i] * flat[i + 3] - flat[i + 2] * flat[i + 1] for i in range(0, len(flat) - 2, 2)) + flat[-2] * flat[1] - flat[0] * flat[-1]
+        return flat if a >= 0 else [c for k in range(len(flat) - 2, -1, -2) for c in flat[k:k + 2]]
     def pts(seq): return [c for x, y in seq for c in (round(v) for v in tf(x, y))]
     def add(pol, w, flat):
         flat = simplify(flat, tol)
@@ -48,7 +51,7 @@ def items(layer, tf, tol=1):
         pol = 1 if dark else 0
         if kind == 'region':
             for ring in d:
-                if len(ring) > 2: add(pol, 0, pts(ring))
+                if len(ring) > 2: add(pol, 0, wind(pts(ring)))
             continue
         k, p = layer.apertures[d[0]]
         if kind == 'flash':
@@ -57,7 +60,7 @@ def items(layer, tf, tol=1):
                 if p[0] > 0: add(pol, max(1, round(p[0] * 100)), pts([(x, y), (x, y)]))
             elif k == 'R':
                 w, h = p[0] / 2, p[1] / 2
-                add(pol, 0, pts([(x - w, y - h), (x + w, y - h), (x + w, y + h), (x - w, y + h)]))
+                add(pol, 0, wind(pts([(x - w, y - h), (x + w, y - h), (x + w, y + h), (x - w, y + h)])))
             else:   # obround: a stroke as wide as its short side, between the centres of its round ends
                 w, h = p[0], p[1]; r = min(w, h); dx, dy = (w - r) / 2, (h - r) / 2
                 add(pol, max(1, round(r * 100)), pts([(x - dx, y - dy), (x + dx, y + dy)]))
@@ -69,7 +72,7 @@ def items(layer, tf, tol=1):
             w, h = p[0] / 2, p[1] / 2
             for (ax, ay), (bx, by) in zip(line, line[1:]):
                 c = [(ax + sx * w, ay + sy * h) for sx in (-1, 1) for sy in (-1, 1)] + [(bx + sx * w, by + sy * h) for sx in (-1, 1) for sy in (-1, 1)]
-                add(pol, 0, pts(gerber._hull(c)))
+                add(pol, 0, wind(pts(gerber._hull(c))))
     return out
 
 def check_box(its, box, grow=300):
@@ -96,13 +99,15 @@ def align(board, copper, need=0.9, near=5):
     S = P[np.random.default_rng(0).choice(len(P), min(300, len(P)), replace=False)]
     k = ((S[:, None, :] - F[None, :, :]).reshape(-1, 2) + near) // (2 * near)   # bins of the near distance
     vals, cnt = np.unique(k, axis=0, return_counts=True)
-    off = vals[cnt.argmax()] * 2 * near
-    T = cKDTree(F)
-    for _ in range(2):   # the vote's bin is 2*near wide: settle on the median shift of the pads near a flash, then count
-        d, j = T.query(P - off, distance_upper_bound=3 * near); m = d <= 3 * near
-        if m.any(): off = np.median(P[m] - F[j[m]], axis=0).round().astype(np.int64)
-    d, j = T.query(P - off, distance_upper_bound=2 * near)
-    ok = d <= near
+    T = cKDTree(F); best = None
+    for b in vals[np.argsort(-cnt)[:3]]:   # the three best bins: a true shift on a bin corner splits its votes
+        off = b * 2 * near
+        for _ in range(2):   # the vote's bin is 2*near wide: settle on the median shift of the pads near a flash
+            d, j = T.query(P - off, distance_upper_bound=3 * near); m = d <= 3 * near
+            if m.any(): off = np.median(P[m] - F[j[m]], axis=0).round().astype(np.int64)
+        d, j = T.query(P - off, distance_upper_bound=2 * near); ok = d <= near
+        if best is None or ok.sum() > best[0].sum(): best = (ok, j, off)
+    ok, j, off = best
     if ok.sum() < need * len(P):
         raise SilkError(f'the silkscreen set does not line up with the board: {int(ok.sum())} of {len(P)} pads land on a pad of its copper')
     D = P[ok] - F[j[ok]]

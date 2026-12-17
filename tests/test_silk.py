@@ -94,3 +94,19 @@ def test_chris_boards_have_silkscreen():
 
 def test_pack_stores_each_point_as_a_step_from_the_last():
     assert silk.pack([[1, 15, 1000, 2000, 1010, 2000, 1010, 1990], [0, 0, 5, 5, 6, 5, 6, 6]]) == [[1, 15, 1000, 2000, 10, 0, 0, -10], [0, 0, 5, 5, 1, 0, 0, 1]]
+
+def test_filled_rings_all_wind_one_way():
+    """KiCad's RoundRect macro mixes windings; filled together under the nonzero rule, opposite ones cancel where they
+    overlap and leave ink on the pads a clear part should erase (A4092, A4770). Every filled ring winds the same way."""
+    MM_ = '%FSLAX34Y34*%\n%MOMM*%\nG01*\n'
+    cw = 'G36*\nX0Y0D02*\nX0Y10000D01*\nX10000Y10000D01*\nX10000Y0D01*\nX0Y0D01*\nG37*\n'
+    ccw = 'G36*\nX0Y0D02*\nX10000Y0D01*\nX10000Y10000D01*\nX0Y10000D01*\nX0Y0D01*\nG37*\n'
+    its = silk.items(gerber.read(MM_ + cw + ccw + 'M02*\n'), flip)
+    area = lambda p: sum(p[i] * p[i + 3] - p[i + 2] * p[i + 1] for i in range(0, len(p) - 2, 2))
+    assert len(its) == 2 and area(its[0][2:]) > 0 and area(its[1][2:]) > 0
+
+def test_align_settles_on_the_shift_most_pads_hit_not_one_pin_pitch_off():
+    # a row of pads on a 2.54 mm pitch: a shift one pitch off lands most pads on a pad too; the true one lands them all
+    pads = [(1000 + 254 * i, 2000, 0) for i in range(40)] + [(1000, 5000 + 300 * i, 0) for i in range(5)]
+    DX, DY, hits, n = silk.align(_board(pads), _copper(pads, 3.333, 4.444))
+    assert hits == n and (DX, DY) == (-333, 444)

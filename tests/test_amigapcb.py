@@ -191,14 +191,21 @@ def test_unnamed_pins_on_a_named_node_take_its_name(tmp_path):
 
 def test_a_name_copied_down_from_the_row_above_onto_a_node_zero_pin_is_not_used(tmp_path):
     # A500 Rev 8A U39: pin 5 is on node 0 but carries pin 4's "-RXD", as the row before it; every node-0 pin there does.
-    # Taken at its word it joined pin 5 to pin 3's track. A node-0 pin with a name of its own (unlike the row before) keeps it.
-    parts = {'U1': ('TOP', {'1': (1, 1, 'A', '5'), '2': (1, 2, 'A', '0')}), 'U2': ('TOP', {'1': (2, 1, 'GND', '9'), '2': (2, 2, 'VCC', '0')})}
+    # Taken at its word it joined pin 5 to pin 3's track. Applied where most of a board's node-0 names are such copies.
+    parts = {'U1': ('TOP', {'1': (1, 1, 'A', '5'), '2': (1, 2, 'A', '0')}), 'U2': ('TOP', {'1': (2, 1, 'GND', '9'), '2': (2, 2, 'GND', '0')})}
     n = nets(amigapcb_board.convert(board(tmp_path, parts, [], [flash(*p) for p in PINS[:4]]), META))
-    assert n['U1', '2'] is None and n['U1', '1'] == 'A'
-    assert n['U2', '2'] == 'VCC'
+    assert n['U1', '2'] is None and n['U2', '2'] is None and n['U1', '1'] == 'A' and n['U2', '1'] == 'GND'
 
 def test_a_disputed_pin_records_what_the_netlist_and_the_copper_each_say(tmp_path):
     # A500 Rev 8A R503 pin 2 showed "no known connection" where copper plainly reaches it: the netlist and the copper
     # disagree. Both are kept, so the viewer can say so instead of claiming nothing is known.
     d = amigapcb_board.convert(board(tmp_path, PARTS, WIRES, [flash(*p) for p in PINS]), META)
     assert [[r, p, nm, d['nets'][c]] for r, p, nm, c in d['disputed']] == [['R1', '2', 'C', 'B']]
+
+def test_a_board_that_mostly_names_its_node_zero_pins_keeps_a_name_that_repeats_the_row_before(tmp_path):
+    # A1200 Rev 2B: R632 pin 1 is on node 0 as _IDE_LED, the same as the row before, but the board's other node-0
+    # names are its own: there the repeat is a real name, kept.
+    parts = {'U1': ('TOP', {'1': (1, 1, 'A', '5'), '2': (1, 2, 'A', '0')}), 'U2': ('TOP', {'1': (2, 1, 'B', '0'), '2': (2, 2, 'C', '0')}),
+             'U3': ('TOP', {'1': (3, 1, 'D', '0'), '2': (3, 2, 'E', '0')})}
+    n = nets(amigapcb_board.convert(board(tmp_path, parts, [], [flash(x, y) for x in (1, 2, 3) for y in (1, 2)]), META))
+    assert n['U1', '2'] == 'A'

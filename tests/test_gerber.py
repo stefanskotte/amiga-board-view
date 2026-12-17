@@ -75,3 +75,16 @@ def test_a_command_split_over_two_lines():
     """EasyEDA writes 'G01' and the coordinates of one command on two lines (the ReA4091's top silkscreen)."""
     L = gerber.read(HEAD + 'G54D12*\nG01\nX10000Y50000D02*\nX90000Y50000D01*\nM02*\n')
     assert [k for _, k, _ in L.ops] == ['stroke']
+
+def test_a_macro_part_with_too_few_numbers_is_a_gerber_error():
+    # '*' ends a Gerber block, so 9**9 arrives cut into pieces: '1,1,9' is a circle with no centre
+    with pytest.raises(gerber.GerberError):
+        gerber.read(HEAD + '%AMBig*\n1,1,9**9**9,0,0*%\n%ADD20Big*%\nD20*\nX50000Y50000D03*\nM02*\n')
+
+def test_a_macro_expression_dividing_by_zero_is_a_gerber_error():
+    with pytest.raises(gerber.GerberError):
+        gerber.read(HEAD + '%AMZ*\n1,1,1/0,0,0*%\n%ADD20Z*%\nD20*\nX50000Y50000D03*\nM02*\n')
+
+def test_a_macro_part_with_exposure_off_is_refused():
+    with pytest.raises(gerber.GerberError, match='exposure off'):
+        gerber.read(HEAD + '%AMH*\n1,1,1,0,0*\n1,0,0.5,0,0*%\n%ADD20H*%\nD20*\nX50000Y50000D03*\nM02*\n')

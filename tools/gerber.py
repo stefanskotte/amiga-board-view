@@ -28,10 +28,11 @@ AP = re.compile(r'ADD(\d+)([A-Za-z_.$][\w.$]*),?(.*)')
 def _expr(e, v):
     """A macro expression: numbers, $n variables, + - x / and brackets (as the Gerber standard allows)."""
     e = re.sub(r'\$(\d+)', lambda m: repr(v.get(int(m.group(1)), 0.0)), e).replace('x', '*').replace('X', '*')
-    if not re.fullmatch(r'[0-9.+\-*/() e]*', e): raise GerberError(f'unsupported macro expression {e}')
-    return float(eval(e, {'__builtins__': {}}, {})) if e.strip() else 0.0
+    if not re.fullmatch(r'[0-9.+\-*/() ]*', e) or '**' in e: raise GerberError(f'unsupported macro expression {e}')
+    try: return float(eval(e, {'__builtins__': {}}, {})) if e.strip() else 0.0
+    except (ArithmeticError, SyntaxError, ValueError) as x: raise GerberError(f'macro expression {e}: {x}')
 
-def _macro(body, params, unit):
+def _macro_parts(body, params, unit):
     """A macro aperture flashed at (0, 0): its primitives as (dark, rings) in mm. KiCad's primitives only:
     1 circle, 4 outline, 5 polygon, 20 vector line, 21 centre line."""
     v = {i + 1: p for i, p in enumerate(params)}; out = []
@@ -42,7 +43,10 @@ def _macro(body, params, unit):
         if line.startswith('0'): continue   # a comment
         if line.startswith('$'):
             k, e = line[1:].split('=', 1); v[int(k)] = _expr(e, v); continue
-        f = [_expr(t, v) for t in line.split(',')]; code = int(f[0]); on = f[1] >= 0.5; q = f[2:]
+        f = [_expr(t, v) for t in line.split(',')]
+        if len(f) < 2: raise GerberError(f'a macro part with too few numbers: {line}')
+        code = int(f[0]); on = f[1] >= 0.5; q = f[2:]
+        if not on: raise GerberError(f'a macro part with exposure off (primitive {code}) is not supported')
         if code == 1:
             d, cx, cy = q[0], q[1], q[2]; a = q[3] if len(q) > 3 else 0
             ring = [(cx + d / 2 * math.cos(2 * math.pi * k / 32), cy + d / 2 * math.sin(2 * math.pi * k / 32)) for k in range(32)]
@@ -61,6 +65,10 @@ def _macro(body, params, unit):
         else: raise GerberError(f'unsupported macro primitive {code}')
         out.append((on, [(x * unit, y * unit) for x, y in rot(ring, a)]))
     return out
+
+def _macro(body, params, unit):
+    try: return _macro_parts(body, params, unit)
+    except IndexError: raise GerberError('a macro part with too few numbers')
 
 def _arc(sx, sy, ex, ey, cx, cy, cw):
     r = math.hypot(sx - cx, sy - cy)
