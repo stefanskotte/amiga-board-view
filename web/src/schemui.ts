@@ -230,9 +230,9 @@ export class SchUI {
   private size() {
     const r = document.getElementById('spv')!.getBoundingClientRect(), d = devicePixelRatio || 1
     if (!r.width) return
-    const first = !this.W
+    const first = !this.W, wider = !first && Math.abs(r.width - this.W) >= 1   // the column was resized: fit the sheet to it again
     this.W = r.width; this.H = r.height; this.cv.width = r.width * d; this.cv.height = r.height * d
-    if ((first || this.refit) && this.set) { this.refit = false; this.fit() }
+    if ((first || this.refit || wider) && this.set) { this.refit = false; this.fit() }
     this.schedule(); this.draw()
   }
   private async getPage(): Promise<PdfPage | null> {

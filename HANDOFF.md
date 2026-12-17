@@ -98,6 +98,7 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 
 ## Backlog (Stefan's ideas, in the order given)
 - 3D: ride along a trace through the board ("POV follow a trace").
+- 3D, for fun: a trench-run fly-through, low over the board between the chips, along a signal's traces (17 December 2026, "because we can"). Our own ship, sounds and look: nothing taken from any film.
 - Parts lists pulled from the schematic PDFs.
 - A "project" per board that holds the notes overlays and the rest of the work state (followed signals, build ticks, view), saved and restored in one go: export/save to a file, import/load it back (17 December 2026).
 

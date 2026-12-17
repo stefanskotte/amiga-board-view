@@ -539,6 +539,11 @@ with sync_playwright() as p:
         g.click('#szin'); g.click('#szin'); g.wait_for_timeout(200)
         g.select_option('#b', 'cd32-r41'); g.wait_for_function("() => window.__abv.sch().set === 'CD32_R4' && window.__abv.sch().drawn", timeout=30000); g.wait_for_timeout(300)
         check('switching board with the schematic open fits the new sheet in the middle', g.evaluate(SCH)['fitted'])
+        # dragging the divider to make the schematic wider or narrower fits the sheet to its new width (Stefan's bug)
+        g.click('#szin'); g.click('#szin'); g.wait_for_timeout(200)
+        r = g.locator('#spd').bounding_box(); g.mouse.move(r['x'] + r['width'] / 2, r['y'] + 200); g.mouse.down()
+        g.mouse.move(r['x'] - 150, r['y'] + 200, steps=6); g.mouse.up(); g.wait_for_timeout(400)
+        check('resizing the schematic fits its sheet to the new width', g.evaluate(SCH)['fitted'])
         # ...and with it closed while the window changed size, it is still centred when it opens again
         g.click('#schb'); g.wait_for_timeout(200); g.set_viewport_size({'width': 1680, 'height': 900}); g.wait_for_timeout(300)
         g.select_option('#b', 'a4000'); g.wait_for_timeout(1500); g.click('#schb')
