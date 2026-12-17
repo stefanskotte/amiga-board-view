@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanValue, generated, kindOf, openSignal } from './panel'
+import { cleanValue, generated, kindOf, openSignal, valueText } from './panel'
 import { recolour, type Palette } from './theme'
 
 describe('part values', () => {
@@ -47,4 +47,17 @@ describe('which signal is open', () => {
     expect(openSignal(sel(3, 5), null)).toBe(3)
   })
   it('has none open when no signal is chosen', () => { expect(openSignal([], 4)).toBe(null) })
+})
+
+describe('a blank value', () => {
+  it('counts as no value', () => {
+    expect(cleanValue('   ')).toBe('')
+    expect(cleanValue(' , ')).toBe('')
+    expect(cleanValue(' 10K ')).toBe('10K')
+  })
+  it('reads "no value listed" in tips and spoken text', () => {
+    expect(valueText('  ')).toBe('no value listed')
+    expect(valueText('')).toBe('no value listed')
+    expect(valueText('IC, PAULA 8364R7')).toBe('PAULA 8364R7')
+  })
 })

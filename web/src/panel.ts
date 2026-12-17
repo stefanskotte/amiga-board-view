@@ -40,6 +40,8 @@ export function valueLabel(v: string): Node {
   const t = cleanValue(v); if (t) return document.createTextNode(t)
   const s = el('span', 'sd novalue', NO_VALUE); s.title = NO_VALUE_WHY; return s
 }
+/** A part's value as plain text (tips, spoken text): the value, or "no value listed" when there is none or it is blank. */
+export const valueText = (v: string) => cleanValue(v) || NO_VALUE
 /** The open signal: the one asked for while it is still chosen, else the most recently chosen. */
 export function openSignal(sel: Selected[], open: number | null): number | null {
   return open != null && sel.some(s => s.n === open) ? open : sel[0]?.n ?? null
@@ -105,7 +107,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
 /** A part's value without the catalogue prefixes ("IC, SM, LSI, CIA 8520A-1" -> "CIA 8520A-1"). */
 export function cleanValue(v: string) {
   const NOISE = new Set(['IC', 'SM', 'SMD', 'LSI', 'CSG', 'MOS', 'TH', 'DIP', 'PLCC', 'QFP', 'SOIC'])
-  const t = v.split(/\s*,\s*/).filter(Boolean)
+  const t = v.split(',').map(x => x.trim()).filter(Boolean)
   while (t.length > 1 && NOISE.has(t[0].toUpperCase())) t.shift()
   return t.join(' ')
 }
