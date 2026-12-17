@@ -12,6 +12,7 @@ import collections, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gerber, sprint
 from heights import estimate
+from packages import package as kind_of, HEIGHT
 
 class BoardError(Exception): pass
 
@@ -250,4 +251,5 @@ def _body(ref, package, loc):
     xs = [c for x, y, w, h, _ in loc for c in (x - w / 2, x + w / 2)]; ys = [c for x, y, w, h, _ in loc for c in (y - h / 2, y + h / 2)]
     b = [min(xs), min(ys), max(xs), max(ys)]
     cls, h = estimate(ref, package, [(x, y, t) for x, y, _, _, t in loc], min(b[2] - b[0], b[3] - b[1]), max(b[2] - b[0], b[3] - b[1]))
-    return [q(b[0]), q(b[1]), q(b[2]), q(b[1]), q(b[2]), q(b[3]), q(h), cls]
+    k = kind_of(ref, package, [(x, y, t, w, h) for x, y, w, h, t in loc]); h = HEIGHT.get(k, h)
+    return [q(b[0]), q(b[1]), q(b[2]), q(b[1]), q(b[2]), q(b[3]), q(h), cls] + ([k] if k else [])

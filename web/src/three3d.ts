@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { pal } from './theme'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { arcControl, area, boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
+import { shapeOf, type Prim } from './packages'
 import { hitPad, hitTrack } from './hit'
 import { hitNote, type Note } from './notes'
 import type { Model, PadM, PartM } from './model'
@@ -34,6 +35,16 @@ const CLS: Record<string, number> = {
   conn: 0xd8d2c4, xtal: 0xb9bdc5, to92: 0x25272b, sip: 0xd9cfae, other: 0x7a8592,
 }
 const MM = 100   // board units (0.01 mm) per millimetre
+const METAL = 0xc3c7cd, MARK = 0xe6e6e6
+/** Unit pieces the parts are built from (packages.ts): a box, a standing and a lying cylinder, a standing half. */
+function unit(s: Prim['s']): THREE.BufferGeometry {
+  if (s === 'box') return new THREE.BoxGeometry(1, 1, 1)
+  if (s === 'cyl') return new THREE.CylinderGeometry(0.5, 0.5, 1, 24).rotateX(Math.PI / 2)
+  if (s === 'rod') return new THREE.CylinderGeometry(0.5, 0.5, 1, 16).rotateZ(Math.PI / 2)
+  return new THREE.CylinderGeometry(0.5, 0.5, 1, 16, 1, false, 0, Math.PI).rotateX(Math.PI / 2)
+}
+/** One instanced mesh per kind of piece; each instance knows its part, its own colour and what it is. */
+interface Pieces { m: THREE.InstancedMesh; parts: PartM[]; base: THREE.Color[]; role: Prim['role'][] }
 
 type Tween = { key: string; from: number; to: number; t0: number; set(v: number): void }
 const LAYER: Record<number, string> = { 0: 'Top copper', 2: 'Inner layer 1', 3: 'Inner layer 2', 1: 'Bottom copper' }
@@ -58,7 +69,9 @@ export class View3D {
   private model: Model | null = null
   private T = 160   // thickness, board units
   private faces: THREE.Mesh[] = []; private tex: { c: HTMLCanvasElement; v: Viewport; t: THREE.CanvasTexture }[] = []
-  private boxes: THREE.InstancedMesh | null = null; private boxParts: PartM[] = []
+  private pieces: Pieces[] = []; private boxParts: PartM[] = []
+  /** Parts drawn as their package (packages.ts) rather than a box, by kind, for the tests. */
+  private shaped: Record<string, number> = {}
   private arcs = new THREE.Group()
   private slab: THREE.Mesh | null = null
   /** The stack-up: one see-through sheet per copper layer, made the first time the layers are pulled apart. */
@@ -107,7 +120,7 @@ export class View3D {
     for (const o of [...this.bg.children]) if (o !== this.arcs && o !== this.posts) { this.bg.remove(o); dispose(o) }
     for (const t of this.tex) t.t.dispose()
     this.dropSheets(); this.dropLabels()
-    this.faces = []; this.tex = []; this.boxes = null
+    this.faces = []; this.tex = []; this.pieces = []
     const q = m.box, mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2
     this.size = Math.max(q[2] - q[0], q[3] - q[1]) / MM
     this.bg.position.set(-mx / MM, 0, -my / MM)
@@ -134,15 +147,31 @@ export class View3D {
       this.bg.add(f); this.faces.push(f); this.tex.push({ c, v, t })
     }
     // the parts
-    const ps = m.parts.filter(o => boxOf(o.body) !== null)
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), ps.length)
-    const M = new THREE.Matrix4(), R = new THREE.Matrix4()
-    ps.forEach((o, i) => {
-      const b = boxOf(o.body)!, z = (T / 2 + b.h / 2) * (o.side ? 1 : -1)
-      M.makeTranslation(b.cx, b.cy, z).multiply(R.makeRotationZ(b.a)).multiply(new THREE.Matrix4().makeScale(Math.max(b.w, 10), Math.max(b.l, 10), b.h))
-      im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color(CLS[b.cls] ?? CLS.other))
-    })
-    im.visible = this.showParts; this.bg.add(im); this.boxes = im; this.boxParts = ps
+    // the parts: a package's shape where the package is certain, a box of the estimated height otherwise
+    const ps = m.parts.filter(o => boxOf(o.body) !== null), by = new Map<Prim['s'], { o: PartM; p: Prim }[]>()
+    this.shaped = {}
+    for (const o of ps) {
+      const b = boxOf(o.body)!, sh = b.kind ? shapeOf(b.kind, o.pads, b) : null
+      if (sh) this.shaped[b.kind!] = (this.shaped[b.kind!] ?? 0) + 1
+      for (const p of sh ?? [{ s: 'box', role: 'body', x: b.cx, y: b.cy, z0: 0, z1: b.h, w: Math.max(b.w, 10), l: Math.max(b.l, 10), a: b.a } as Prim]) {
+        if (!by.has(p.s)) by.set(p.s, []); by.get(p.s)!.push({ o, p })
+      }
+    }
+    const M = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4()
+    // leads and marks apart from bodies: a click on a lead goes through to the pad under it, as on the flat board
+    const split = new Map<string, { o: PartM; p: Prim }[]>()
+    for (const [s, list] of by) for (const x of list) { const k = s + (x.p.role === 'body' ? '' : ':leads'); if (!split.has(k)) split.set(k, []); split.get(k)!.push(x) }
+    for (const [key, list] of split) {
+      const s = key.split(':')[0] as Prim['s'], im = new THREE.InstancedMesh(unit(s), new THREE.MeshLambertMaterial(), list.length), pc: Pieces = { m: im, parts: [], base: [], role: [] }
+      list.forEach(({ o, p }, i) => {
+        const h = Math.max(p.z1 - p.z0, 1), z = (T / 2 + (p.z0 + p.z1) / 2) * (o.side ? 1 : -1)
+        M.makeTranslation(p.x, p.y, z).multiply(R.makeRotationZ(p.a)).multiply(S.makeScale(p.w, s === 'box' || s === 'rod' ? p.l : p.w, s === 'rod' ? p.l : h))
+        const c = new THREE.Color(p.role === 'metal' ? METAL : p.role === 'mark' ? MARK : p.c ?? CLS[boxOf(o.body)!.cls] ?? CLS.other)
+        im.setMatrixAt(i, M); im.setColorAt(i, c); pc.parts.push(o); pc.base.push(c); pc.role.push(p.role)
+      })
+      im.visible = this.showParts; im.userData.leads = key.endsWith(':leads'); this.bg.add(im); this.pieces.push(pc)
+    }
+    this.boxParts = ps
     this.reset(true); this.update()
   }
 
@@ -163,20 +192,26 @@ export class View3D {
       for (const t of this.tex) { paint(t.c.getContext('2d')!, this.model, t.v, st, 1); t.t.needsUpdate = true }
     }
     const part = this.h.part(), dests = new Map((s.star?.s.dests ?? []).map(d => [d.part, d]))
-    if (this.boxes) {
-      const c = new THREE.Color(), b = s.build, bg = new THREE.Color(pal.bg)
-      this.built = 0
-      this.boxParts.forEach((o, i) => {
-        c.set(o === part ? pal.hot : CLS[boxOf(o.body)!.cls] ?? CLS.other)
-        if (dests.has(o)) c.lerp(new THREE.Color(0xffffff), o === s.star?.hot ? 0.9 : 0.55)
-        if (b?.refs) {   // build mode: the open group in the highlight colour, placed parts grey, the rest faded
-          if (!b.refs.has(o.ref)) c.lerp(bg, 0.8)
-          else if (b.placed.has(o.ref)) c.set(pal.noteOther)
-          else { c.set(o.ref === b.chosen ? pal.hot : pal.sel[0]); this.built++ }
-        } else if (b?.placed.has(o.ref)) c.set(pal.noteOther)
-        this.boxes!.setColorAt(i, c)
-      })
-      this.boxes.instanceColor!.needsUpdate = true; this.boxes.visible = this.showParts
+    if (this.pieces.length) {
+      const c = new THREE.Color(), b = s.build, bg = new THREE.Color(pal.bg), white = new THREE.Color(0xffffff)
+      this.built = b?.refs ? this.boxParts.filter(o => b.refs!.has(o.ref) && !b.placed.has(o.ref)).length : 0
+      for (const pc of this.pieces) {
+        pc.parts.forEach((o, i) => {
+          c.copy(pc.base[i])
+          if (pc.role[i] !== 'body') { if (b?.refs && !b.refs.has(o.ref)) c.lerp(bg, 0.8) }   // leads and marks keep their colour, faded with their part
+          else {
+            if (o === part) c.set(pal.hot)
+            if (dests.has(o)) c.lerp(white, o === s.star?.hot ? 0.9 : 0.55)
+            if (b?.refs) {   // build mode: the open group in the highlight colour, placed parts grey, the rest faded
+              if (!b.refs.has(o.ref)) c.lerp(bg, 0.8)
+              else if (b.placed.has(o.ref)) c.set(pal.noteOther)
+              else c.set(o.ref === b.chosen ? pal.hot : pal.sel[0])
+            } else if (b?.placed.has(o.ref)) c.set(pal.noteOther)
+          }
+          pc.m.setColorAt(i, c)
+        })
+        pc.m.instanceColor!.needsUpdate = true; pc.m.visible = this.showParts && this.spread === 0
+      }
     }
     this.drawStar()
     this.stack(s)
@@ -189,7 +224,7 @@ export class View3D {
     const apart = this.spread > 0, m = this.model!
     if (this.slab) this.slab.visible = !apart
     for (const f of this.faces) f.visible = !apart
-    if (this.boxes) this.boxes.visible = this.showParts && !apart
+    for (const pc of this.pieces) pc.m.visible = this.showParts && !apart
     this.arcs.visible = !apart; this.posts.visible = apart
     if (!apart) { this.dropSheets(); return }
     if (!this.sheets) {
@@ -361,9 +396,10 @@ export class View3D {
     const ray = new THREE.Raycaster(), n = new THREE.Vector2(X / this.W * 2 - 1, -(Y / this.H) * 2 + 1)
     ray.setFromCamera(n, this.cam)
     const faces = this.spread > 0 ? (this.sheets ?? []).map(x => x.m).filter(x => x.userData.side >= 0) : this.faces   // in the stack-up only the outer sheets have pads to click
-    const hits = ray.intersectObjects([...faces, ...(this.boxes?.visible ? [this.boxes] : [])], false)
+    const hits = ray.intersectObjects([...faces, ...this.pieces.filter(pc => pc.m.visible && !pc.m.userData.leads).map(pc => pc.m)], false)
     const hit = hits[0]; if (!hit) return { pad: null, part: null }
-    if (hit.object === this.boxes && hit.instanceId != null) return { pad: null, part: this.boxParts[hit.instanceId] }
+    const pc = this.pieces.find(x => x.m === hit.object)
+    if (pc && hit.instanceId != null) return { pad: null, part: pc.parts[hit.instanceId] }
     const p = this.bg.worldToLocal(hit.point.clone()), side = hit.object.userData.side as 0 | 1
     const v = new Viewport(); v.side = side
     v.k = 1 / (hit.distance * 2 * Math.tan(this.cam.fov * Math.PI / 360) / this.H * MM)   // screen pixels per board unit at that spot
@@ -399,7 +435,7 @@ export class View3D {
   state() {
     return { built: this.built, ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
-      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0 }
+      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0, shaped: this.shaped, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
   }
 }
 

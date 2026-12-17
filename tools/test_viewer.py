@@ -594,6 +594,13 @@ with sync_playwright() as p:
     check(f'3D: the A4000 is drawn with its outline, faces and {s3["parts"]} part boxes', s3['ok'] and s3['ring'] and s3['parts'] > 600 and min(min(t) for t in s3['tex']) >= 1024)
     png = g.locator('#c3').screenshot()
     check(f'3D: the canvas shows a picture ({len(png)} bytes)', len(png) > 60000)
+    sh = s3['shaped']
+    check(f'3D: parts whose package is certain are drawn as it ({sh}), the rest stay boxes', sh.get('plcc', 0) >= 8 and sh.get('so', 0) >= 40 and sum(sh.values()) < s3['parts'] and s3['pieces'] > s3['parts'])
+    # a click on a package's body opens that part, as on a box
+    up = g.evaluate("() => { const a = window.__abv, o = a.model().parts.find(p => p.ref === 'U250'); return a.d3at((o.bb[0]+o.bb[2])/2, (o.bb[1]+o.bb[3])/2, o.side) }")
+    if up and 0 < up[0] < g.locator('#c3').bounding_box()['width']:
+        click3(g, up); check('3D: clicking a QFP\'s body opens it', g.inner_text('#out h2 >> nth=0').startswith('U250'))
+        g.evaluate("location.hash = '#board=a4000&part=U152&signal=_KBRST&view=3d'"); d3_ready(g)
     check('3D: the link says view=3d and keeps part and signal', all(x in g.evaluate('location.hash') for x in ('view=3d', 'part=U152', 'signal=_KBRST')))
     check('3D: the open part keeps its star lines', s3['arcs'] >= 10)
     g.click('#t3flat'); g.wait_for_timeout(700)   # from the tilted view the 4.5 mm PLCC hides its own pin 1

@@ -47,8 +47,8 @@ def test_built_boards_have_bodies_around_their_pads():
     for b in json.load(open(BJ, encoding='utf8')):
         good = total = 0
         for ref, val, side, pads, silk, body in b['parts']:
-            x0, y0, x1, y1, x2, y2, h, cls = body
-            assert h >= 0 and isinstance(cls, str)
+            x0, y0, x1, y1, x2, y2, h, cls = body[:8]
+            assert h >= 0 and isinstance(cls, str) and len(body) in (8, 9)   # a 9th element is the package kind (packages.py)
             if cls not in ('chip', 'ic', 'socket') or not pads: continue
             ux, uy, vx, vy = x1 - x0, y1 - y0, x2 - x1, y2 - y1
             lu, lv = math.hypot(ux, uy) or 1, math.hypot(vx, vy) or 1

@@ -2,6 +2,7 @@
 import re,json,math,collections,sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from heights import estimate
+from packages import package, HEIGHT
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S=os.path.join(ROOT,'sources','')
 TOK=re.compile(r'"((?:[^"\\]|\\.)*)"|([()])|([^\s()"]+)')
@@ -60,7 +61,8 @@ def body(ref,fp,loc,sl,X,Y,A):
         else: hw,hh=min(aw,bw)*0.45,abs(by-ay)/2
         b=[cx-hw,cy-hh,cx+hw,cy+hh]
     cs=[rot(x,y,A) for x,y in ((b[0],b[1]),(b[2],b[1]),(b[2],b[3]))]
-    return [c for x,y in cs for c in (q(X+x),q(Y+y))]+[q(h),cls]
+    k=package(ref,fp,[(x,y,t,w,h) for x,y,w,h,t in loc]); h=HEIGHT.get(k,h)
+    return [c for x,y in cs for c in (q(X+x),q(Y+y))]+[q(h),cls]+([k] if k else [])
 def convert(path,meta,fix=None,values=None):
     b=parse(open(path,encoding='utf8').read()); names={}
     for n in kids(b,'net'): names[n[1]]=n[2] if len(n)>2 else ''
