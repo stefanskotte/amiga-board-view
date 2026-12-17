@@ -1,4 +1,5 @@
-import { BUCKET, key, type Model, type PadM } from './model'
+import { boxOf } from './board3d'
+import { BUCKET, key, type Model, type PadM, type PartM } from './model'
 import type { Viewport } from './view'
 
 /** The pad under a screen point on the visible side, or null. `slop` is in screen pixels (4 mouse, 12 touch). */
@@ -33,6 +34,25 @@ export function hitTrack(m: Model, v: Viewport, X: number, Y: number): number {
       const d = Math.hypot(ax + u * dx - x, ay + u * dy - y) - s[i + 4] / 2
       if (d < e && d < bd) { bd = d; best = t[0] }
     }
+  }
+  return best
+}
+
+/** The part whose body is under a screen point on the visible side (its body box, or its pads' box when it has
+ *  none), the smallest when several overlap, or null. For a click between a part's pins. */
+export function hitPart(m: Model, v: Viewport, X: number, Y: number): PartM | null {
+  const [x, y] = v.toBoard(X, Y)
+  let best: PartM | null = null, ba = Infinity
+  for (const o of m.parts) {
+    if (!o.th && o.side !== v.side) continue
+    const b = boxOf(o.body); let inside: boolean, area: number
+    if (b) {
+      const dx = x - b.cx, dy = y - b.cy, c = Math.cos(b.a), s = Math.sin(b.a)
+      inside = Math.abs(dx * c + dy * s) <= b.w / 2 && Math.abs(-dx * s + dy * c) <= b.l / 2; area = b.w * b.l
+    } else {
+      const q = o.bb; inside = x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]; area = (q[2] - q[0]) * (q[3] - q[1])
+    }
+    if (inside && area < ba) { ba = area; best = o }
   }
   return best
 }

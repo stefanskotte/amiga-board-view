@@ -78,3 +78,15 @@ def test_fiducial_dots_beside_a_plcc_do_not_hide_it():
 def test_posts_beside_a_ring_keep_it_a_box():
     pads = [(x, y, t, 2.0, 0.6) for x, y, t in ring(21)] + [(1, 1, True, 1.9, 1.9), (27, 27, True, 1.9, 1.9)]
     assert package('U150', '', pads) is None
+
+def test_a_battery_on_a_pin_socket_footprint_stays_a_box():
+    assert package('BT800', 'PinSocket_2x01_P2.54mm_Vertical', dip(2, 2.54)) is None
+
+def test_lying_headers_and_standing_dsubs_are_not_drawn_the_other_way():
+    assert package('J1', 'PinHeader_1x04_P2.54mm_Horizontal', [(i * 2.54, 0, True) for i in range(4)]) is None
+    assert package('Q1', 'TO-92_Horizontal1', [(0, 0, True), (1.27, 0, True), (2.54, 0, True)]) is None
+    assert package('J1', 'DSUB-9_Male_Vertical_P2.77x2.84mm', dip(9, 2.84, p=2.77)[:9]) is None
+
+def test_only_round_dots_count_as_fiducials():
+    lead = [(x, y, t, 2.0, 0.6) for x, y, t in ring(21)] + [(1, 1, False, 0.9, 0.5)]   # small but not round: a pad
+    assert package('U2', '', lead) is None

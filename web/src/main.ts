@@ -1,7 +1,7 @@
 import './app.css'
 import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex } from './data'
-import { hitPad, hitTrack } from './hit'
+import { hitPad, hitPart, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, type Model, type PadM, type PartM } from './model'
 import { cleanValue, el, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, star, type StarDest } from './star'
@@ -466,8 +466,10 @@ function under(p: [number, number], touch: boolean) {
   const m = model!, l = lineAt(p, touch ? 12 : 4)
   let h = hitPad(m, view, ...p, touch ? 12 : 4)
   if (h && l && !inStar(h.part)) h = null
-  const n = h ? h.net : l && touch ? -1 : hitTrack(m, view, ...p)
-  return { h, n, l: h || (n >= 0 && !touch) ? null : l }
+  // between a part's pins its body wins over a track running under it: a click there opens the part, as in 3D
+  const o = h || l ? null : hitPart(m, view, ...p)
+  const n = h ? h.net : o || (l && touch) ? -1 : hitTrack(m, view, ...p)
+  return { h, n, l: h || (n >= 0 && !touch) ? null : l, o }
 }
 
 function placeTip(p: [number, number]) {
@@ -549,14 +551,15 @@ cv.onpointerup = e => {
       if (o) { if (o.ref === build.chosen) build.tick(o.ref); else build.choose(o.ref, false); showPane('d') }
       pd = 0; return
     }
-    const { h, n, l } = under(p, touch)
+    const { h, n, l, o } = under(p, touch)
     if (touch) {
       if (l) { actions.hot(l.part); showLineTip(p, l, true) }
-      else if (h || n >= 0) { st.hover = h; showTip(p, h, n, true); draw() } else { hideTip(); actions.hot(null); if (st.hover) { st.hover = null; draw() } }
+      else if (h || n >= 0) { st.hover = h; showTip(p, h, n, true); draw() } else if (o) { hideTip(); openPart(o) } else { hideTip(); actions.hot(null); if (st.hover) { st.hover = null; draw() } }
     }
     else if (h && h.part === part) choosePin(h, false)   // a pin of the open part narrows its star, as in the list
     else if (n >= 0) toggle(n)
     else if (l) openPart(l.part)
+    else if (o) openPart(o)   // opens it, and finds it in the schematic when that is open
   }
   pd = 0
 }

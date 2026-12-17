@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture'
-import { hitPad, hitTrack } from './hit'
+import { hitPad, hitPart, hitTrack } from './hit'
 import { buildModel } from './model'
 import { Viewport } from './view'
 
@@ -30,9 +30,15 @@ describe('clicking', () => {
     expect(hitTrack(m, at(0), ...at(0).toScreen(2000, 1000))).toBe(1)
     expect(hitTrack(m, at(1), ...at(1).toScreen(2000, 1000))).toBe(-1)
   })
+  it('a point on a part between its pads gives the part, on the side it is on', () => {
+    expect(hitPart(m, at(1), ...at(1).toScreen(3200, 3000))?.ref).toBe('R5')   // inside R5's body box, between its pads
+    expect(hitPart(m, at(0), ...at(0).toScreen(3200, 3000))).toBeNull()          // R5 is on the bottom
+    expect(hitPart(m, at(0), ...at(0).toScreen(1200, 1000))?.ref).toBe('U1')    // no body box: inside its pads
+  })
   it('empty board gives nothing', () => {
     const v = at(0)
     expect(hitPad(m, v, ...v.toScreen(4500, 3500))).toBeNull()
     expect(hitTrack(m, v, ...v.toScreen(4500, 3500))).toBe(-1)
+    expect(hitPart(m, v, ...v.toScreen(4500, 3500))).toBeNull()
   })
 })

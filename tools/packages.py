@@ -10,6 +10,7 @@ E = 0.08                                   # mm: how far pads may sit off a line
 DIP_WIDTHS = (7.62, 10.16, 15.24, 22.86)
 PLCC_PADS = (20, 28, 32, 44, 52, 68, 84)
 CHIPS = ('U', 'IC', 'RP', 'RN', 'Z')
+CONNECTORS = ('J', 'CN', 'P', 'CON', 'HY', 'JP', 'X')   # a header footprint elsewhere (a battery on BT800) is not a header
 # body heights (mm) of packages whose height is standard, for the 3D view and its tooltip; others keep the estimate
 HEIGHT = {'plcc': 4.4, 'qfp': 3.0}        # references that are integrated circuits or networks
 
@@ -70,7 +71,8 @@ def _family(f):
     if re.match(r'c[p]?_radial', f): return None if 'tantal' in f else 'radial'
     if re.match(r'(r_axial|c_axial|l_axial|ferrite_axial|d_do-)', f): return None if 'vertical' in f else 'axial'
     if re.fullmatch(r'([rcl]_)?(0402|0603|0805|1206|1210|1812|2010|2512)(_\d+metric)?', f): return 'chip'
-    if re.match(r'(dsub|d-sub|db_?\d)', f): return 'dsub'
+    if re.match(r'(dsub|d-sub|db_?\d)', f): return None if 'vertical' in f else 'dsub'
+    if 'horizontal' in f and f.startswith(('pinheader', 'pin_header', 'pinsocket', 'pin_socket', 'idc-header', 'to-92')): return None   # lying down
     if f.startswith(('pinheader', 'pin_header')): return 'header'
     if f.startswith(('pinsocket', 'pin_socket')): return 'socket'
     if f.startswith('idc-header'): return 'idc'
@@ -81,7 +83,7 @@ def package(ref, fp, pads):
     """pads may carry their size: (x, y, through_hole, w, h). Small round surface dots beside bigger pads are
     fiducials, alignment marks with no lead, and do not count."""
     if pads and all(len(p) >= 5 for p in pads):
-        big = [p for p in pads if p[2] or max(p[3], p[4]) > 1.0]
+        big = [p for p in pads if p[2] or max(p[3], p[4]) > 1.0 or abs(p[3] - p[4]) > 0.1 * max(p[3], p[4])]   # round dots only
         if big and len(pads) - len(big) <= 4 and all(max(p[3], p[4]) >= 1.4 for p in big): pads = big
     pads = [p[:3] for p in pads]
     f = (fp or '').lower(); pre = re.match(r'[A-Za-z]*', ref).group(0).upper()
@@ -105,5 +107,6 @@ def package(ref, fp, pads):
     if fam in ('radial', 'axial'): return fam if n == 2 and th else None
     if fam == 'chip': return 'chip' if n == 2 and smd and 0.5 <= math.dist(pads[0][:2], pads[1][:2]) <= 7 else None
     if fam == 'to92': return 'to92' if n == 3 and th else None
+    if fam in ('header', 'socket', 'idc') and pre not in CONNECTORS: return None
     if fam in ('dsub', 'header', 'socket', 'idc'): return fam if th and n >= 1 else None
     return None

@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { pal } from './theme'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { TrackballControls } from 'three/addons/controls/TrackballControls.js'
 import { arcControl, area, boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
 import { shapeOf, type Prim } from './packages'
+import { unit } from './pieces'
 import { hitPad, hitTrack } from './hit'
 import { hitNote, type Note } from './notes'
 import type { Model, PadM, PartM } from './model'
@@ -36,13 +37,6 @@ const CLS: Record<string, number> = {
 }
 const MM = 100   // board units (0.01 mm) per millimetre
 const METAL = 0xc3c7cd, MARK = 0xe6e6e6
-/** Unit pieces the parts are built from (packages.ts): a box, a standing and a lying cylinder, a standing half. */
-function unit(s: Prim['s']): THREE.BufferGeometry {
-  if (s === 'box') return new THREE.BoxGeometry(1, 1, 1)
-  if (s === 'cyl') return new THREE.CylinderGeometry(0.5, 0.5, 1, 24).rotateX(Math.PI / 2)
-  if (s === 'rod') return new THREE.CylinderGeometry(0.5, 0.5, 1, 16).rotateZ(Math.PI / 2)
-  return new THREE.CylinderGeometry(0.5, 0.5, 1, 16, 1, false, 0, Math.PI).rotateX(Math.PI / 2)
-}
 /** One instanced mesh per kind of piece; each instance knows its part, its own colour and what it is. */
 interface Pieces { m: THREE.InstancedMesh; parts: PartM[]; base: THREE.Color[]; role: Prim['role'][] }
 
@@ -64,7 +58,7 @@ export class View3D {
   private r!: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private cam = new THREE.PerspectiveCamera(40, 1, 1, 20000)
-  private ctl!: OrbitControls
+  private ctl!: TrackballControls; private moved = false; private dragging = false
   private gTurn = new THREE.Group(); private gFlip = new THREE.Group(); private bg = new THREE.Group()
   private model: Model | null = null
   private T = 160   // thickness, board units
@@ -96,9 +90,14 @@ export class View3D {
     this.bg.add(this.arcs); this.bg.add(this.posts)
     this.scene.add(new THREE.AmbientLight(0xffffff, 1.6))
     const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(0.3, 1, 0.6); this.cam.add(sun); this.scene.add(this.cam)   // light from the viewer, so either side is lit
-    this.ctl = new OrbitControls(this.cam, canvas)
-    this.ctl.enableDamping = true; this.ctl.dampingFactor = 0.15; this.ctl.screenSpacePanning = true
-    this.ctl.addEventListener('change', () => this.draw())
+    // a trackball, not an orbit: it turns on past straight above or below, round and round, with no stop at the poles
+    this.ctl = new TrackballControls(this.cam, canvas)
+    this.ctl.rotateSpeed = 3; this.ctl.zoomSpeed = 1.2; this.ctl.panSpeed = 0.8; this.ctl.dynamicDampingFactor = 0.15
+    this.ctl.keys = ['', '', '']   // A, S and D are the app's to use, not a hidden drag mode
+    // the trackball moves the camera only in update(), so frames run while a drag lasts and while it coasts after
+    this.ctl.addEventListener('change', () => { this.moved = true; this.draw() })
+    this.ctl.addEventListener('start', () => { this.dragging = true; this.draw() })
+    this.ctl.addEventListener('end', () => { this.dragging = false; this.draw() })
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.h.lost() })
     this.input()
   }
@@ -109,7 +108,7 @@ export class View3D {
     const b = this.canvas.parentElement!.getBoundingClientRect(); if (!b.width) return
     this.W = b.width; this.H = b.height
     this.r.setPixelRatio(devicePixelRatio || 1); this.r.setSize(b.width, b.height, false)
-    this.cam.aspect = b.width / b.height; this.cam.updateProjectionMatrix(); this.draw()
+    this.cam.aspect = b.width / b.height; this.cam.updateProjectionMatrix(); this.ctl.handleResize(); this.draw()
   }
 
   /** Build the board: the outline as a 1.6 mm slab, a copper picture on each face, a box per part. */
@@ -151,7 +150,7 @@ export class View3D {
     const ps = m.parts.filter(o => boxOf(o.body) !== null), by = new Map<Prim['s'], { o: PartM; p: Prim }[]>()
     this.shaped = {}
     for (const o of ps) {
-      const b = boxOf(o.body)!, sh = b.kind ? shapeOf(b.kind, o.pads, b) : null
+      const b = boxOf(o.body)!, sh = b.kind ? shapeOf(b.kind, o.pads, b, { pin1: m.pin === 'pin' }) : null
       if (sh) this.shaped[b.kind!] = (this.shaped[b.kind!] ?? 0) + 1
       for (const p of sh ?? [{ s: 'box', role: 'body', x: b.cx, y: b.cy, z0: 0, z1: b.h, w: Math.max(b.w, 10), l: Math.max(b.l, 10), a: b.a } as Prim]) {
         if (!by.has(p.s)) by.set(p.s, []); by.get(p.s)!.push({ o, p })
@@ -160,7 +159,7 @@ export class View3D {
     const M = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4()
     // leads and marks apart from bodies: a click on a lead goes through to the pad under it, as on the flat board
     const split = new Map<string, { o: PartM; p: Prim }[]>()
-    for (const [s, list] of by) for (const x of list) { const k = s + (x.p.role === 'body' ? '' : ':leads'); if (!split.has(k)) split.set(k, []); split.get(k)!.push(x) }
+    for (const [s, list] of by) for (const x of list) { const k = s + (x.p.role === 'body' || x.p.pick ? '' : ':leads'); if (!split.has(k)) split.set(k, []); split.get(k)!.push(x) }
     for (const [key, list] of split) {
       const s = key.split(':')[0] as Prim['s'], im = new THREE.InstancedMesh(unit(s), new THREE.MeshLambertMaterial(), list.length), pc: Pieces = { m: im, parts: [], base: [], role: [] }
       list.forEach(({ o, p }, i) => {
@@ -301,7 +300,18 @@ export class View3D {
   // ---- the controls on the pane
   setParts(on: boolean) { this.showParts = on; this.update() }
   /** Turn the board so `side` faces up (as in 2D, the bottom is seen mirrored). */
-  setSide(side: 0 | 1, now = false) { this.side = side; this.anim('flip', this.gFlip.rotation.z, side * Math.PI, v => { this.gFlip.rotation.z = v }, now); this.update() }
+  /** Turn the board over. The view stays on the same spot of the board, now seen from its other face. */
+  setSide(side: 0 | 1, now = false) {
+    this.side = side; this.scene.updateMatrixWorld(true)
+    const t = this.ctl.target, spot = this.bg.worldToLocal(t.clone()); spot.z = 0   // the board point looked at, in the board
+    const off = t.clone().sub(this.bg.localToWorld(spot.clone())), eye = this.cam.position.clone().sub(t)
+    this.anim('flip', this.gFlip.rotation.z, side * Math.PI, v => {
+      this.gFlip.rotation.z = v; this.gFlip.updateMatrixWorld(true)
+      const w = this.bg.localToWorld(spot.clone()).add(off)
+      this.ctl.target.copy(w); this.cam.position.copy(w).add(eye)
+    }, now)
+    this.update()
+  }
   /** A quarter turn, clockwise seen from above. Quick presses add up: each heads for the next quarter from the last target. */
   /** Turn a quarter: dir 1 clockwise seen from above, -1 the other way. */
   rotate(dir: 1 | -1 = 1) {
@@ -320,14 +330,14 @@ export class View3D {
   /** Look straight down at the board, keeping where it is. */
   layFlat() {
     const t = this.ctl.target, d = this.cam.position.distanceTo(t)
-    this.moveCam(new THREE.Vector3(t.x, t.y + d, t.z + 0.001), t.clone())
+    this.moveCam(new THREE.Vector3(t.x, t.y + d, t.z + 0.001), t.clone(), false, true)
   }
   /** The starting view: the board a little tilted, top up, nothing turned. */
   reset(now = false) {
     this.turn = 0; this.turnTo = Math.round(this.turnTo / (2 * Math.PI)) * 2 * Math.PI   // the nearest whole turn, so it never spins round
     this.anim('turn', this.gTurn.rotation.y, this.turnTo, v => { this.gTurn.rotation.y = v }, now)
     const d = this.size * 1.75 * Math.max(1, (this.H || 1) / (this.W || 1))   // the whole board in view, tilted towards you
-    this.moveCam(new THREE.Vector3(0, d * 0.86, d * 0.5), new THREE.Vector3(0, 0, 0), now)
+    this.moveCam(new THREE.Vector3(0, d * 0.86, d * 0.5), new THREE.Vector3(0, 0, 0), now, true)
   }
   /** Bring a part to the middle of the view. The side up is the app's to choose (it follows the side buttons). */
   focus(o: PartM) {
@@ -357,9 +367,13 @@ export class View3D {
     return this.project(x, y, (this.T / 2 + (b?.h ?? 0)) * (o.side ? 1 : -1))
   }
 
-  private moveCam(to: THREE.Vector3, target: THREE.Vector3, now = false) {
-    const p0 = this.cam.position.clone(), t0 = this.ctl.target.clone()
-    this.anim('cam', 0, 1, a => { this.cam.position.lerpVectors(p0, to, a); this.ctl.target.lerpVectors(t0, target, a) }, now)
+  private moveCam(to: THREE.Vector3, target: THREE.Vector3, now = false, upright = false) {
+    const p0 = this.cam.position.clone(), t0 = this.ctl.target.clone(), u0 = this.cam.up.clone(), U = new THREE.Vector3(0, 1, 0)
+    this.anim('cam', 0, 1, a => {
+      this.cam.position.lerpVectors(p0, to, a); this.ctl.target.lerpVectors(t0, target, a)
+      if (upright) this.cam.up.lerpVectors(u0, U, a).normalize()   // the trackball may have rolled the view: stand it up again
+      this.cam.lookAt(this.ctl.target)
+    }, now)
   }
   /** Move a value over 350 ms. A new move of the same key replaces the old one, starting from where it got to. */
   private anim(key: string, from: number, to: number, set: (v: number) => void, now = false) {
@@ -375,7 +389,7 @@ export class View3D {
     for (const t of this.tweens) { const a = Math.min(1, (now - t.t0) / 350), e = a < 0.5 ? 2 * a * a : 1 - (-2 * a + 2) ** 2 / 2; t.set(t.from + (t.to - t.from) * e) }
     const moving = this.tweens.length > 0
     this.tweens = this.tweens.filter(t => now - t.t0 < 350)
-    const changed = this.ctl.update()
+    this.moved = false; this.ctl.update(); const changed = this.moved || this.dragging
     this.r.render(this.scene, this.cam); this.frames++
     if (moving || changed) { if (!this.stale && this.rest && !this.held) this.h.hover(null, this.rest); this.draw(); this.stale = true }
     else if (this.stale) { this.stale = false; this.rehover() }   // the board moved under a still pointer: name what is there now
@@ -435,7 +449,7 @@ export class View3D {
   state() {
     return { built: this.built, ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
-      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0, shaped: this.shaped, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
+      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0, shaped: this.shaped, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
   }
 }
 
@@ -449,5 +463,6 @@ function dispose(o: THREE.Object3D) {
     const m = x as THREE.Mesh
     m.geometry?.dispose()
     for (const t of ([] as THREE.Material[]).concat(m.material ?? [])) t.dispose()
+    if (x instanceof THREE.InstancedMesh) x.dispose()   // its matrix and colour buffers
   })
 }

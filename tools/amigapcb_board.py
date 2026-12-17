@@ -204,9 +204,24 @@ def convert(parts_path, meta, px=0.03175):
             if len(got) == 1 and min(got) >= 0: region_net[r] = got.pop()
     # The board edge: the data has none, so a rectangle round the flashed pads and vias of the outer copper, plus 2 mm.
     # (Silk and stray artwork reach far outside the board on some of the boards.)
-    fx = [x for n in ('TOP', 'BOT') for _, x, _, *_ in flashes[n]]; fy = [y for n in ('TOP', 'BOT') for _, _, y, *_ in flashes[n]]
-    def span(v):   # registration marks sit alone at the film's corners: ends more than 10 mm from the next flash are dropped
-        v = sorted(v); i, j = 0, len(v) - 1
+    # film targets: a round flash at each corner of the film with no other flash within 10 mm, on one side or both
+    at = sorted({(round(x, 2), round(y, 2)) for n in ('TOP', 'BOT') for _, x, y, *_ in flashes[n]})
+    near = collections.defaultdict(list)
+    for p in at: near[int(p[0] // 10), int(p[1] // 10)].append(p)
+    def alone(p):
+        cx, cy = int(p[0] // 10), int(p[1] // 10)
+        return not any(q != p and math.dist(p, q) <= 10 for i in (-1, 0, 1) for j in (-1, 0, 1) for q in near[cx + i, cy + j])
+    kept = [p for p in at if not alone(p)]
+    if len(kept) < 0.9 * len(at): kept = at   # a sparse board (a test's): keep them all
+    fx = [x for x, _ in kept]; fy = [y for _, y in kept]
+    def span(v):   # registration marks and stray artwork lie apart from the board: keep the group of flashes that holds
+        v = sorted(v); groups = [[v[0]]]   # nearly all of them, split wherever no flash lies within 15 mm
+        for x in v[1:]:
+            if x - groups[-1][-1] > 15: groups.append([x])
+            else: groups[-1].append(x)
+        g = max(groups, key=len)
+        if len(g) >= 0.8 * len(v): return g[0], g[-1]
+        i, j = 0, len(v) - 1   # no group stands out (a sparse board): drop lone ends more than 10 mm from the next flash
         while j - i > 1 and v[i + 1] - v[i] > 10: i += 1
         while j - i > 1 and v[j] - v[j - 1] > 10: j -= 1
         return v[i], v[j]

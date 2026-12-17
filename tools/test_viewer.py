@@ -70,6 +70,12 @@ with sync_playwright() as p:
     g.keyboard.press('f')
     g.click('#s'); g.keyboard.type('f')
     check('typing f in search does not flip', g.get_attribute('#bot', 'aria-pressed') == 'false')
+    # turning the board over stays on the spot you were at, seen from the other side (Stefan, 17 December 2026)
+    g.wait_for_function('window.__abv.model() && window.__abv.model().data.id === "a500p"', timeout=30000)
+    mid = lambda: g.evaluate("() => { const v = window.__abv.view(); return v.toBoard(v.W / 2, v.H / 2).map(Math.round) }")
+    g.evaluate("() => { const v = window.__abv.view(), m = window.__abv.model(), b = m.box; v.k *= 4; const [X, Y] = v.toScreen(b[0] + (b[2] - b[0]) * 0.2, b[1] + (b[3] - b[1]) * 0.8); v.ox += v.W / 2 - X; v.oy += v.H / 2 - Y; window.__abv.redraw() }")
+    p0 = mid(); g.click('#bot'); g.wait_for_timeout(300); p1 = mid(); g.click('#top'); g.wait_for_timeout(300); p2 = mid()
+    check(f'2D: Bottom and Top stay on the same spot of the board ({p0} -> {p1} -> {p2})', max(abs(p1[0] - p0[0]), abs(p1[1] - p0[1]), abs(p2[0] - p0[0]), abs(p2[1] - p0[1])) <= 2)
     g.close()
 
     g.close()
@@ -556,6 +562,18 @@ with sync_playwright() as p:
         check(f'board, schematic and details sit side by side ({v["right"]:.0f} <= {sp["left"]:.0f}, {sp["right"]:.0f} <= {pn["left"]:.0f})', v['right'] <= sp['left'] + 0.5 and sp['right'] <= pn['left'] + 0.5 and sp['width'] > 300)
         check('...and the sheet is still drawn whole', g.evaluate(SCH)['drawn'])
         g.close()
+        # clicking a part's body in 2D, between its pins, opens it and finds it on the sheets (Stefan, 17 December 2026)
+        g = open_page(b, '#board=a4000&sheet=1'); wait_drawn(g); g.wait_for_function(f'({SCH})().drawn', timeout=30000); g.wait_for_timeout(300)
+        cw = g.locator('#c').bounding_box()
+        pick = g.evaluate(f"""() => {{ const a = window.__abv, v = a.view(), m = a.model()
+            for (const o of m.parts) {{ if (!/^U\\d/.test(o.ref) || o.pads.length < 14 || o.side !== v.side) continue
+              const [x, y] = v.toScreen((o.bb[0] + o.bb[2]) / 2, (o.bb[1] + o.bb[3]) / 2)
+              if (x > 40 && y > 40 && x < {cw['width']} - 40 && y < {cw['height']} - 40) return [o.ref, x, y] }} return null }}""")
+        page0 = g.evaluate(SCH)['page']
+        g.mouse.click(cw['x'] + pick[1], cw['y'] + pick[2]); g.wait_for_timeout(800)
+        s2 = g.evaluate(SCH); h2 = g.inner_text('#out h2') if g.locator('#out h2').count() else ''
+        check(f'2D: a click on a part between its pins opens it and finds it on the sheets ({pick[0]}: "{h2[:12]}", sheet {page0 + 1} -> {s2["page"] + 1}, {len(s2["marks"])} marked)', h2.startswith(pick[0]) and any(pick[0] in m['text'] for m in s2['marks']))
+        g.close()
         # find on the sheets, next to a board
         g = open_page(b, '#board=a4000&sheet=1'); wait_drawn(g)
         g.fill('#sfind', 'U152'); g.wait_for_timeout(400); f1 = g.evaluate(SCH)
@@ -628,7 +646,18 @@ with sync_playwright() as p:
     g.mouse.move(r3['x'] + pt[0] + 1, r3['y'] + pt[1]); g.wait_for_timeout(150); fresh = tip3()
     check(f'3D: the tooltip follows what is under a still pointer when the board turns ({before[:6]!r} -> {after[:6]!r}, fresh {fresh[:6]!r})', before.startswith('U150') and after == fresh)
     g.click('#t3reset'); g.wait_for_timeout(700)
-    g.click('#t3flip'); g.wait_for_timeout(600); s3 = g.evaluate('window.__abv.d3()')
+    # a drag turns on past straight above: no stop at the poles (Stefan, 17 December 2026: "allow for endless rotations")
+    r3 = g.locator('#c3').bounding_box(); cx, cy = r3['x'] + r3['width'] / 2, r3['y'] + r3['height'] / 2; ez = []
+    for _ in range(8):
+        g.mouse.move(cx, cy - 150); g.mouse.down(); g.mouse.move(cx, cy + 150, steps=6); g.mouse.up(); g.wait_for_timeout(250); ez.append(g.evaluate('window.__abv.d3().eye')[2])
+    check(f'3D: dragging turns the view on over the top, past the pole (eye z {min(ez):.2f}..{max(ez):.2f})', min(ez) < -0.2)
+    g.click('#t3reset'); g.wait_for_timeout(700)
+    # Flip keeps the view on the same spot of the board, not the mirror of it
+    g.focus('#c3')
+    for _ in range(6): g.keyboard.press('ArrowLeft'); g.wait_for_timeout(80)
+    g.keyboard.press('ArrowUp'); g.wait_for_timeout(600); sp0 = g.evaluate('window.__abv.d3().spot')
+    g.click('#t3flip'); g.wait_for_timeout(700); s3 = g.evaluate('window.__abv.d3()'); sp1 = s3['spot']
+    check(f'3D: Flip stays on the spot you were looking at ({sp0} -> {sp1})', abs(sp0[0]) + abs(sp0[1]) > 1000 and abs(sp1[0] - sp0[0]) <= 50 and abs(sp1[1] - sp0[1]) <= 50)
     check('3D: Flip turns the board over and the side buttons follow', s3['side'] == 1 and g.get_attribute('#bot', 'aria-pressed') == 'true' and 'side=bottom' in g.evaluate('location.hash'))
     g.click('#t3turn'); g.wait_for_timeout(500)
     check('3D: Turn 90° turns it a quarter', g.evaluate('window.__abv.d3().turn') == 1)

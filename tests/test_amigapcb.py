@@ -95,6 +95,21 @@ def test_registration_marks_do_not_widen_the_edge(tmp_path):
     xs = d['outline'][0][0::2]
     assert min(xs) > 0 and max(xs) < 10000
 
+def test_a_group_of_stray_flashes_far_off_the_board_does_not_widen_the_edge(tmp_path):
+    # Chris's CD32 data: a cluster of flashes some 150 mm beyond the board drew a frame far round it (Stefan's bug)
+    vias = [flash(1 + i / 10, 1 + j / 10, 'via') for i in range(21) for j in range(11)]   # a board dense with flashes
+    stray = [flash(8 + i / 50, 1.5) for i in range(3)]                                    # a small group about 125 mm away
+    d = amigapcb_board.convert(board(tmp_path, PARTS, WIRES, [flash(*p) for p in PINS] + vias + stray), META)
+    assert max(d['outline'][0][0::2]) < 10000
+
+def test_film_targets_close_to_the_board_do_not_widen_the_edge(tmp_path):
+    # Chris's boards: a round target at each film corner some 14 mm from the board, drawn on both sides
+    marks = [flash(0.45, 0.4), flash(0.45, 0.4), flash(0.45, 3.6)]
+    vias = [flash(1 + i / 10, 1 + j / 10, 'via') for i in range(21) for j in range(11)]   # a board dense with flashes
+    d = amigapcb_board.convert(board(tmp_path, PARTS, WIRES, [flash(*p) for p in PINS] + vias + marks), META)
+    xs, ys = d['outline'][0][0::2], d['outline'][0][1::2]
+    assert min(xs) > 1270 - 300 and max(ys) - min(ys) < 3 * 2540   # the pins start at 12.7 mm in this fixture
+
 def test_pins_on_one_unnamed_netlist_node_are_connected_without_copper(tmp_path):
     # CD32 U30 pin 12: the netlist puts it on node 420 with other pins but gives the node no name, and the copper
     # does not reach (or was not traced). The netlist's node is a connection, so the pins share a generated name.

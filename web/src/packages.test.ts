@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { shapeOf, type Prim } from './packages'
+import { unit } from './pieces'
 import type { Box3 } from './board3d'
 
-type P = { n: string; x: number; y: number; w: number; h: number; a: number }
+type P = { n: string; x: number; y: number; w: number; h: number; a: number; round?: boolean; net?: number }
 const pad = (n: string | number, x: number, y: number, w = 160, h = 160, a = 0): P => ({ n: String(n), x, y, w, h, a })
 const box = (cx: number, cy: number, w: number, l: number, h: number, cls = 'ic', a = 0): Box3 => ({ cx, cy, w, l, a, h, cls })
 /** A DIP with n pins, pin 1 at the origin, rows along x, 7.62 mm apart (board units, 0.01 mm). */
@@ -56,7 +57,7 @@ describe('shapeOf', () => {
   it('leaves fiducial dots beside a PLCC out of its leads', () => {
     const ps: P[] = []; let k = 1
     for (let i = 0; i < 5; i++) { ps.push(pad(k++, (i + 1) * 127, 0, 60, 200)); ps.push(pad(k++, (i + 1) * 127, 762, 60, 200)); ps.push(pad(k++, 0, (i + 1) * 127, 200, 60)); ps.push(pad(k++, 762, (i + 1) * 127, 200, 60)) }
-    ps.push(pad(21, 100, 100, 76, 76), pad(22, 660, 660, 76, 76))
+    ps.push({ ...pad(21, 100, 100, 76, 76), round: true, net: -1 }, { ...pad(22, 660, 660, 76, 76), round: true, net: -1 })
     const s = shapeOf('plcc', ps, box(381, 381, 900, 900, 450))!
     expect(s).not.toBeNull(); expect(metal(s).length).toBe(20)
   })
@@ -74,6 +75,40 @@ describe('shapeOf', () => {
     const face = metal(s).find(p => p.l === 80)!
     expect(face.y).toBeLessThan(-350)                        // on the far side from the pins
     expect(Math.abs(Math.cos(face.a))).toBeCloseTo(1)        // running along x, the box's long side
+  })
+  it('builds pieces that match what Prim says: the half-cylinder bulges towards +y, a rod lies along x, all stand on z', () => {
+    const bb = (s: Prim['s']) => { const g = unit(s); g.computeBoundingBox(); return g.boundingBox! }
+    const h = bb('half'); expect(h.min.y).toBeCloseTo(0); expect(h.max.y).toBeCloseTo(0.5); expect(h.min.x).toBeCloseTo(-0.5); expect(h.max.x).toBeCloseTo(0.5)
+    const r = bb('rod'); expect(r.max.x - r.min.x).toBeCloseTo(1); expect(r.max.z - r.min.z).toBeCloseTo(1)
+    for (const s of ['box', 'cyl', 'half'] as const) { const b = bb(s); expect(b.min.z).toBeCloseTo(-0.5); expect(b.max.z).toBeCloseTo(0.5) }
+  })
+  it('draws no pin 1 dot when the board numbers pads in file order, not by pin', () => {
+    expect(shapeOf('dip', dipPads(14), box(762, 381, 1700, 700, 450), { pin1: false })!.some(p => p.role === 'mark')).toBe(false)
+  })
+  it('puts a QFP pin 1 dot on the body when pin 1 is on a side near a corner', () => {
+    const ps: P[] = []; let k = 2
+    for (let i = 0; i < 10; i++) { ps.push(pad(k++, 300 + i * 65, 0, 30, 150)); ps.push(pad(k++, 300 + i * 65, 1200, 30, 150)); ps.push(pad(k++, 1200, 300 + i * 65, 150, 30)) }
+    for (let i = 0; i < 10; i++) ps.push(pad(i === 0 ? 1 : k++, 0, 300 + i * 65, 150, 30))   // pin 1 on the left side, its first pad
+    const s = shapeOf('qfp', ps, box(600, 600, 1300, 1300, 300))!, b = bodies(s)[0], m = s.find(p => p.role === 'mark')!
+    expect(Math.abs(m.x - b.x)).toBeLessThan(b.w / 2); expect(Math.abs(m.y - b.y)).toBeLessThan(b.l / 2)
+    expect(m.x).toBeLessThan(b.x); expect(m.y).toBeLessThan(b.y)   // and in pin 1's corner
+  })
+  it('centres a TO-92 on its middle pin whatever order the pads come in', () => {
+    const ps = [pad(2, 127, 0), pad(3, 254, 0), pad(1, 0, 0)]
+    const half = shapeOf('to92', ps, box(127, 80, 500, 400, 480, 'to92'))!.find(p => p.s === 'half')!
+    expect(half.x).toBeCloseTo(127); expect(half.y).toBeCloseTo(0)
+  })
+  it('lets a click on a D-sub metal face open the part', () => {
+    const ps = Array.from({ length: 13 }, (_, i) => pad(i + 1, i * 277, 700))
+    const s = shapeOf('dsub', ps, box(1662, -350, 5000, 2100, 1000, 'conn'))!
+    expect(metal(s).every(p => p.pick)).toBe(true)
+  })
+  it('leaves only round, unconnected dots out as fiducials', () => {
+    const ps: P[] = []; let k = 1
+    for (let i = 0; i < 5; i++) { ps.push(pad(k++, (i + 1) * 127, 0, 60, 200)); ps.push(pad(k++, (i + 1) * 127, 762, 60, 200)); ps.push(pad(k++, 0, (i + 1) * 127, 200, 60)); ps.push(pad(k++, 762, (i + 1) * 127, 200, 60)) }
+    const fid = (p: P) => ({ ...p, round: true, net: -1 }), lead = (p: P) => ({ ...p, round: false, net: 5 })
+    expect(shapeOf('plcc', [...ps, fid(pad(21, 100, 100, 76, 76))], box(381, 381, 900, 900, 450))).not.toBeNull()
+    expect(shapeOf('plcc', [...ps, lead(pad(21, 100, 100, 76, 76))], box(381, 381, 900, 900, 450))).toBeNull()
   })
   it('caps a chip resistor with metal ends on its pads', () => {
     const s = shapeOf('chip', [pad(1, 0, 0, 100, 125), pad(2, 190, 0, 100, 125)], box(95, 0, 290, 125, 60, 'chip'))!

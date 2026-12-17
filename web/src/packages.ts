@@ -3,9 +3,10 @@ import type { Box3 } from './board3d'
 /** A piece of a part in 3D, in board units (0.01 mm), heights measured up from the board surface.
  *  box: w along angle a, l across it. cyl: standing cylinder of diameter w. rod: lying cylinder along a, length w,
  *  diameter l. half: standing half-cylinder of diameter w, round side towards a + 90 degrees, flat on its centre line.
- *  role: body (the part's own colour), metal (leads, pins, shells), mark (the pin 1 dot). c: a body colour of its own. */
-export interface Prim { s: 'box' | 'cyl' | 'rod' | 'half'; role: 'body' | 'metal' | 'mark'; x: number; y: number; z0: number; z1: number; w: number; l: number; a: number; c?: number }
-interface PadIn { n: string; x: number; y: number; w: number; h: number; a: number; L?: number }
+ *  role: body (the part's own colour), metal (leads, pins, shells), mark (the pin 1 dot). c: a body colour of its own.
+ *  pick: a metal piece big enough to click for its part (a D-sub's face); other metal lets a click through to the pad. */
+export interface Prim { s: 'box' | 'cyl' | 'rod' | 'half'; role: 'body' | 'metal' | 'mark'; x: number; y: number; z0: number; z1: number; w: number; l: number; a: number; c?: number; pick?: boolean }
+interface PadIn { n: string; x: number; y: number; w: number; h: number; a: number; L?: number; round?: boolean; net?: number }
 /** A pad in the part's own frame: u along the frame, v across it; su and sv its size along u and v. */
 interface Loc { n: string; u: number; v: number; su: number; sv: number }
 
@@ -23,9 +24,9 @@ class Frame {
   /** The same frame turned a quarter: u becomes v, v becomes -u. */
   quarter(L: Loc[]): [Frame, Loc[]] { return [new Frame(this.cx, this.cy, this.a + Math.PI / 2), L.map(p => ({ n: p.n, u: p.v, v: -p.u, su: p.sv, sv: p.su }))] }
   out: Prim[] = []
-  put(s: Prim['s'], role: Prim['role'], u: number, v: number, z0: number, z1: number, w: number, l: number, turn = 0, c?: number) {
+  put(s: Prim['s'], role: Prim['role'], u: number, v: number, z0: number, z1: number, w: number, l: number, turn = 0, c?: number, pick = false) {
     const k = Math.cos(this.a), n = Math.sin(this.a)
-    this.out.push({ s, role, x: this.cx + u * k - v * n, y: this.cy + u * n + v * k, z0, z1, w, l, a: this.a + turn, ...(c != null ? { c } : {}) })
+    this.out.push({ s, role, x: this.cx + u * k - v * n, y: this.cy + u * n + v * k, z0, z1, w, l, a: this.a + turn, ...(c != null ? { c } : {}), ...(pick ? { pick } : {}) })
   }
 }
 
@@ -48,12 +49,14 @@ function rowsAlongU(f: Frame, L: Loc[], want: number): [Frame, Loc[], number[]] 
 }
 
 /** The shape of a part of this kind, built from its own pads and box; null when the pads do not fit the kind. */
-export function shapeOf(kind: string, pads: PadIn[], b: Box3): Prim[] | null {
-  // fiducials, small round dots with no lead beside bigger pads, are not part of the package (as packages.py)
-  const big = pads.filter(p => p.L === 2 || Math.max(p.w, p.h) > 100)
+export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolean } = {}): Prim[] | null {
+  // fiducials, small round dots on no signal beside bigger pads, are not part of the package (as packages.py)
+  const big = pads.filter(p => p.L === 2 || Math.max(p.w, p.h) > 100 || p.round === false || (p.net ?? -1) >= 0)
   if (big.length && pads.length - big.length <= 4 && big.every(p => Math.max(p.w, p.h) >= 140)) pads = big
   if (!pads.length) return null
   const f0 = new Frame(b.cx, b.cy, b.a), L0 = pads.map(p => f0.loc(p)), H = b.h
+  // pad '1' is pin 1 only where the board numbers its pins; on a board numbered in file order a dot would be a guess
+  const mark = o.pin1 === false ? () => {} : dot
   switch (kind) {
     case 'dip': case 'so': {
       const r = rowsAlongU(f0, L0, 2); if (!r) return null
@@ -149,7 +152,9 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3): Prim[] | null {
     }
     case 'to92': {
       if (L0.length !== 3) return null
-      const ang = Math.atan2(pads[2].y - pads[0].y, pads[2].x - pads[0].x), f = new Frame((pads[0].x + pads[2].x) / 2, (pads[0].y + pads[2].y) / 2, ang)
+      // the outer two pins are the two furthest apart, whatever order the file lists them in
+      const pr = [[0, 1], [0, 2], [1, 2]].map(([i, j]) => [i, j, Math.hypot(pads[i].x - pads[j].x, pads[i].y - pads[j].y)]).sort((x, y) => y[2] - x[2])[0]
+      const A = pads[pr[0]], Z = pads[pr[1]], ang = Math.atan2(Z.y - A.y, Z.x - A.x), f = new Frame((A.x + Z.x) / 2, (A.y + Z.y) / 2, ang)
       const bc = f.loc({ n: '', x: b.cx, y: b.cy, w: 0, h: 0, a: ang })   // the silkscreen bulges on the round side
       if (Math.abs(bc.v) < 20) return null
       const s = Math.sign(bc.v), z0 = 300, z1 = Math.max(z0 + 300, Math.min(H, 780))
@@ -167,8 +172,8 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3): Prim[] | null {
       const [u0, u1] = ext(L.map(p => p.u)), mu = (u0 + u1) / 2, top = Math.max(600, Math.min(H, 1250)), vmax = D / 2
       const shell = Math.min(600, D * 0.4), flange = vmax - shell
       f.put('box', 'body', mu, (-D / 2 + flange) / 2, 0, top * 0.85, Math.min(W, u1 - u0 + 800), flange + D / 2, 0, DARK)
-      f.put('box', 'metal', 0, flange, 0, top, W, 80)
-      f.put('box', 'metal', mu, flange + shell / 2, top / 2 - 330, top / 2 + 330, u1 - u0 + 500, shell)
+      f.put('box', 'metal', 0, flange, 0, top, W, 80, 0, undefined, true)
+      f.put('box', 'metal', mu, flange + shell / 2, top / 2 - 330, top / 2 + 330, u1 - u0 + 500, shell, 0, undefined, true)
       return f.out
     }
     case 'header': case 'socket': case 'idc': {
@@ -194,13 +199,14 @@ function gull(f: Frame, L: (Loc & { out: number })[], mid: number, across: numbe
   }
 }
 
-/** The pin 1 dot on the body's top, `inU` towards the middle along u and `inV` in from pin 1's row. */
-function mark(f: Frame, L: Loc[], mu: number, mv: number, top: number, inU: number, inV: number) {
+/** The pin 1 dot on the body's top: `inV` in from the side pin 1 is on, and `inU` along that side towards the middle. */
+function dot(f: Frame, L: Loc[], mu: number, mv: number, top: number, inU: number, inV: number) {
   const p = L.find(q => q.n === '1'); if (!p) return
+  const [u0, u1] = ext(L.map(q => q.u)), [v0, v1] = ext(L.map(q => q.v))
+  // which side: the edge of the pads' box pin 1 lies on (a row along u, or a column along v)
+  const onRow = Math.min(p.v - v0, v1 - p.v) <= Math.min(p.u - u0, u1 - p.u)
   const du = mu - p.u, dv = mv - p.v
-  // in from pin 1 towards the middle: along the side the pin is on, and in from that side
-  const sideU = Math.abs(dv) >= Math.abs(du) * 0.5 || inU > 0
-  const u = p.u + (sideU ? Math.sign(du) * Math.min(inU, Math.abs(du)) : Math.sign(du) * inV)
-  const v = p.v + (sideU ? Math.sign(dv) * Math.min(inV, Math.abs(dv)) : 0)
+  const u = onRow ? p.u + Math.sign(du) * Math.min(inU, Math.abs(du)) : p.u + Math.sign(du) * Math.min(inV, Math.abs(du))
+  const v = onRow ? p.v + Math.sign(dv) * Math.min(inV, Math.abs(dv)) : p.v + Math.sign(dv) * Math.min(inU, Math.abs(dv))
   f.put('cyl', 'mark', u, v, top, top + 4, 90, 90)
 }
