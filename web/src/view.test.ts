@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Viewport, WheelZoom } from './view'
+import { Viewport, WheelZoom, wheelGesture } from './view'
 
 const v = () => { const x = new Viewport(); x.W = 800; x.H = 600; return x }
 
@@ -77,5 +77,30 @@ describe('fitting a box into the view', () => {
     const v = new Viewport(); v.W = 1000; v.H = 600
     v.fit([0, 0, 100, 100], 1)
     expect(v.toScreen(50, 50)[0]).toBeCloseTo(500)
+  })
+})
+
+describe('wheelGesture', () => {
+  it('moves the board with a two-finger trackpad swipe, in pixels, both ways', () => {
+    expect(wheelGesture(12, -7, 0, false, 800)).toEqual({ pan: [12, -7] })
+    expect(wheelGesture(30, 0, 0, false, 800)).toEqual({ pan: [30, 0] })
+  })
+  it('zooms on a pinch (Ctrl wheel): fingers apart brings the board closer', () => {
+    const r = wheelGesture(0, -10, 0, true, 800) as { zoom: number }
+    expect(r.zoom).toBeLessThan(1); expect((wheelGesture(0, 10, 0, true, 800) as { zoom: number }).zoom).toBeGreaterThan(1)
+  })
+  it('zooms on a mouse wheel notch, in pixels, lines or pages', () => {
+    for (const [dy, mode] of [[100, 0], [3, 1], [1, 2]] as const) {
+      const r = wheelGesture(0, dy, mode, false, 800) as { zoom: number }
+      expect(r.zoom, `${dy} ${mode}`).toBeGreaterThan(1)
+    }
+    expect((wheelGesture(0, -100, 0, false, 800) as { zoom: number }).zoom).toBeLessThan(1)
+  })
+})
+
+describe('wheelGesture in 2D', () => {
+  it('a swipe pans by the scroll amount, never zooms; a small pinch zooms', () => {
+    expect(wheelGesture(0, 6, 0, false, 800)).toEqual({ pan: [0, 6] })
+    expect('zoom' in wheelGesture(0, 6, 0, true, 800)).toBe(true)
   })
 })

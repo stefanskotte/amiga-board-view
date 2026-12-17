@@ -3,22 +3,22 @@
 
 /** The ship's size for crashing: about 1.2 mm round its middle. */
 export const R = 120
-const CRUISE = 2000, FAST = 5000, SLOW = 600, TURN = 1.8, PITCH = 0.55   // per second; radians
-export interface Ship { x: number; y: number; h: number; yaw: number; pitch: number; v: number }
+const CRUISE = 2000, FAST = 5000, SLOW = 600, TURN = 1.8, PITCH = 0.55, BANK = 0.45   // per second; radians
+export interface Ship { x: number; y: number; h: number; yaw: number; pitch: number; v: number; bank: number }   // bank: the roll into a turn
 export interface Keys { turn: number; climb: number; fast: boolean; brake: boolean }
 /** A part's body seen as a box: centre, width along its angle a, length across, top height. */
 export interface Block { ref: string; val: string; cx: number; cy: number; w: number; l: number; a: number; h: number }
 
-export const start = (x: number, y: number, yaw: number): Ship => ({ x, y, h: 400, yaw, pitch: 0, v: CRUISE })
+export const start = (x: number, y: number, yaw: number): Ship => ({ x, y, h: 400, yaw, pitch: 0, v: CRUISE, bank: 0 })
 
 /** One step of dt seconds: turn, ease the nose and the speed towards what the keys ask, move. */
 export function step(s: Ship, k: Keys, dt: number): Ship {
   const ease = 1 - Math.exp(-4 * dt)
   const pitch = s.pitch + (k.climb * PITCH - s.pitch) * ease
   const v = s.v + ((k.fast ? FAST : k.brake ? SLOW : CRUISE) - s.v) * ease
-  const yaw = s.yaw + k.turn * TURN * dt
+  const yaw = s.yaw + k.turn * TURN * dt, bank = (s.bank ?? 0) + (k.turn * BANK - (s.bank ?? 0)) * ease
   const along = v * Math.cos(pitch) * dt
-  return { x: s.x + Math.cos(yaw) * along, y: s.y + Math.sin(yaw) * along, h: s.h + v * Math.sin(pitch) * dt, yaw, pitch, v }
+  return { x: s.x + Math.cos(yaw) * along, y: s.y + Math.sin(yaw) * along, h: s.h + v * Math.sin(pitch) * dt, yaw, pitch, v, bank }
 }
 
 /** Inside the board's outline (even-odd over its rings, so a notch or a cut-out counts as outside). */
@@ -51,7 +51,22 @@ export function park(blocks: Block[], rings: number[][]): Ship {
   const room = (x: number, y: number) => Math.min(1e9, ...blocks.map(b => Math.hypot(x - b.cx, y - b.cy) - Math.max(b.w, b.l) / 2))
   const spots = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].filter(([x, y]) => inside(x, y, rings))
   const [x, y] = spots.length ? spots.reduce((a, b) => room(b[0], b[1]) > room(a[0], a[1]) ? b : a) : [(x0 + x1) / 2, (y0 + y1) / 2]
-  return start(x, y, Math.atan2((y0 + y1) / 2 - y, (x0 + x1) / 2 - x))
+  // facing the middle when that is clear; else the nearest turn from it that flies 2 s straight, or the longest run
+  const mid = Math.atan2((y0 + y1) / 2 - y, (x0 + x1) / 2 - x)
+  let best = start(x, y, mid), most = -1
+  for (let i = 0; i <= 12; i++) for (const sgn of i ? [1, -1] : [1]) {
+    const c = start(x, y, mid + sgn * i * Math.PI / 12), t = clearFor(c, blocks, rings, 2)
+    if (t >= 2) return c
+    if (t > most) { most = t; best = c }
+  }
+  return best
+}
+
+/** How long, up to secs, a ship flies on with no keys pressed before it hits something. */
+export function clearFor(s: Ship, blocks: Block[], rings: number[][], secs: number): number {
+  const keys: Keys = { turn: 0, climb: 0, fast: false, brake: false }, dt = 1 / 30
+  for (let t = 0; t < secs; t += dt) { s = step(s, keys, dt); if (crash(s, blocks, rings)) return t }
+  return secs
 }
 
 /** A 3D model's box (mesh bb: x0 y0 z0 x1 y1 z1, model y up) placed at x, y turned by deg, as the viewer draws it. */

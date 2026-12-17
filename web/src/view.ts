@@ -50,3 +50,13 @@ export class WheelZoom {
     return [this.x, this.y, Math.exp(a)]
   }
 }
+
+/** What a wheel event does, in 2D and 3D alike, the way a Mac trackpad is used: a two-finger swipe moves the board (pixels, as the
+ *  browser scrolls), a pinch (Ctrl wheel) zooms, and a mouse wheel notch zooms. zoom is the factor for the distance to the
+ *  board: below 1 is closer (in 2D the scale grows by 1/zoom). A trackpad is told from a mouse by its small pixel steps or any sideways part. */
+export function wheelGesture(dx: number, dy: number, mode: number, ctrl: boolean, H: number): { pan: [number, number] } | { zoom: number } {
+  const k = mode === 1 ? 33 : mode === 2 ? H : 1, px = dx * k, py = dy * k
+  if (ctrl) return { zoom: Math.exp(py * 0.01) }
+  if (mode === 0 && (dx !== 0 || Math.abs(dy) < 40)) return { pan: [px, py] }
+  return { zoom: Math.exp(py * 0.0016) }
+}

@@ -216,3 +216,9 @@ function dot(f: Frame, L: Loc[], mu: number, mv: number, top: number, inU: numbe
   const v = onRow ? p.v + Math.sign(dv) * Math.min(inV, Math.abs(dv)) : p.v + Math.sign(dv) * Math.min(inU, Math.abs(dv))
   f.put('cyl', 'mark', u, v, top, top + 4, 90, 90)
 }
+
+/** A card edge connector: gold fingers, surface pads only, on both faces of the board. It is part of the board, with
+ *  nothing standing on it, so the 3D view draws no box there (asked for by the ReA4091's designer, 17 December 2026). */
+export function edgeFingers(pads: { L?: number }[]): boolean {
+  return pads.length >= 10 && pads.every(p => p.L === 0 || p.L === 1) && pads.some(p => p.L === 0) && pads.some(p => p.L === 1)
+}

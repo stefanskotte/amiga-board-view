@@ -11,7 +11,7 @@ import { buildBar, buildArrows, minBox } from './buildview'
 import { applyTheme, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
 import type { BoardData, BoardMeta } from './types'
 import { formatHash, parseHash, type LinkState } from './url'
-import { Viewport, WheelZoom } from './view'
+import { Viewport, WheelZoom, wheelGesture } from './view'
 import { NotesUI } from './notesui'
 import { SchUI } from './schemui'
 import type { Hit } from './schem'
@@ -567,7 +567,12 @@ cv.onpointerup = e => {
 }
 cv.onpointercancel = e => { pt.delete(e.pointerId) }
 cv.onpointerleave = e => { if (e.pointerType !== 'touch' && !tip.classList.contains('card')) { hideTip(); actions.hot(null) } if (e.pointerType !== 'touch' && st.hover) { st.hover = null; draw() } }
-cv.addEventListener('wheel', e => { e.preventDefault(); const f = wz.add(...pos(e), e.deltaY, e.deltaMode, e.ctrlKey, view.H); f ? zoom(...pos(e), f) : draw() }, { passive: false })
+cv.addEventListener('wheel', e => {
+  e.preventDefault()
+  const g = wheelGesture(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey, view.H)   // a trackpad swipe moves the board, as in 3D
+  if ('pan' in g) { wz.clear(); view.ox -= g.pan[0]; view.oy -= g.pan[1]; hideTip(); draw(); return }
+  const f = wz.add(...pos(e), e.deltaY, e.deltaMode, e.ctrlKey, view.H); f ? zoom(...pos(e), f) : draw()
+}, { passive: false })
 
 // ---- keys
 const PAN = 80
@@ -782,6 +787,7 @@ const hook = {
   build: () => ({ mode, group: build.group?.key ?? null, chosen: build.chosen, placed: build.placedCount, total: build.total, arrows: buildArrows, bar: buildBar, groups: build.groups.map(g => ({ key: g.key, label: g.label, stage: g.stage, refs: g.refs })) }),
   sch: () => sch.state(), d3: () => d3?.state() ?? null, use3d,
   d3peek: (x: number, y: number, d: number) => d3?.peek(x, y, d),
+  d3park: () => d3?.parkShip(),
   d3at: (x: number, y: number, side: 0 | 1) => d3 ? d3.project(x, y, (side ? 1 : -1) * 82) : null,
   d3part: (ref: string) => { const o = model?.parts.find(x => x.ref === ref); return o && d3 ? d3.projectPart(o) : null },
   d3pad: (ref: string, pin: string) => { const o = model?.parts.find(x => x.ref === ref), q = o?.pads.find(x => x.n === pin); return q && d3 ? d3.project(q.x, q.y, (q.L === 1 ? 1 : -1) * 82) : null }, schClick: (x: number, y: number) => sch.click([x, y], false), schOpen: openSch,

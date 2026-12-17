@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shapeOf, type Prim } from './packages'
+import { edgeFingers, shapeOf, type Prim } from './packages'
 import { unit } from './pieces'
 import type { Box3 } from './board3d'
 
@@ -125,5 +125,18 @@ describe('sip', () => {
     expect(body[0].z1).toBe(500)
     expect(Math.max(body[0].w, body[0].l)).toBeGreaterThan(7 * 254)
     expect(Math.min(body[0].w, body[0].l)).toBeLessThan(300)
+  })
+})
+
+describe('edgeFingers', () => {
+  const row = (n: number, L: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ L: L(i) }))
+  it('is a card edge: surface pads only, on both sides, at least ten (Zorro, the A500 expansion port)', () => {
+    expect(edgeFingers(row(100, i => i % 2))).toBe(true)
+    expect(edgeFingers(row(86, i => (i < 43 ? 0 : 1)))).toBe(true)
+  })
+  it('is not a part on one side, a through-hole connector or a two-sided pair of pads', () => {
+    expect(edgeFingers(row(100, () => 0))).toBe(false)
+    expect(edgeFingers(row(100, i => (i ? i % 2 : 2)))).toBe(false)
+    expect(edgeFingers(row(4, i => i % 2))).toBe(false)
   })
 })

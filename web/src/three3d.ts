@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { pal } from './theme'
 import { TrackballControls } from 'three/addons/controls/TrackballControls.js'
 import { arcControl, area, boxOf, copperLayers, faceUV, loops, meshArrays, modelPose, stackZ } from './board3d'
-import { shapeOf, type Prim } from './packages'
+import { edgeFingers, shapeOf, type Prim } from './packages'
 import { unit } from './pieces'
 import { crash, modelBlock, park, step, type Block, type Ship } from './flight'
 import { hitPad, hitTrack } from './hit'
@@ -10,7 +10,7 @@ import { hitNote, type Note } from './notes'
 import type { Model, PadM, PartM } from './model'
 import { paint, paintLayer, type DrawState } from './render'
 import { centre } from './star'
-import { Viewport } from './view'
+import { Viewport, wheelGesture } from './view'
 
 /** What the 3D view needs from the app. It shares the 2D view's state: the same signals, open part and star. */
 export interface Host3D {
@@ -101,6 +101,7 @@ export class View3D {
     this.ctl = new TrackballControls(this.cam, canvas)
     this.ctl.rotateSpeed = 3; this.ctl.zoomSpeed = 1.2; this.ctl.panSpeed = 0.8; this.ctl.dynamicDampingFactor = 0.15
     this.ctl.keys = ['', '', '']   // A, S and D are the app's to use, not a hidden drag mode
+    this.ctl.noZoom = true   // the wheel is ours (wheelGesture): on a trackpad two fingers move the board and a pinch zooms
     // the trackball moves the camera only in update(), so frames run while a drag lasts and while it coasts after
     this.ctl.addEventListener('change', () => { this.moved = true; this.draw() })
     this.ctl.addEventListener('start', () => { this.dragging = true; this.draw() })
@@ -156,7 +157,8 @@ export class View3D {
     // the parts: a package's shape where the package is certain, a box of the estimated height otherwise
     // and 3D models (data `models`), in place of a part's box; one lifted onto a socket model keeps its own shape on top
     const placed = new Map((m.data.models ?? []).filter(x => m.data.meshes?.[x[1]]).map(x => [x[0], x]))
-    const ps = m.parts.filter(o => boxOf(o.body) !== null || placed.has(o.ref)), by = new Map<Prim['s'], { o: PartM; p: Prim }[]>()
+    // a card's edge fingers are part of the board: no box stands on them
+    const ps = m.parts.filter(o => (boxOf(o.body) !== null && !edgeFingers(o.pads)) || placed.has(o.ref)), by = new Map<Prim['s'], { o: PartM; p: Prim }[]>()
     this.shaped = {}; this.modelled = 0
     for (const o of ps) {
       const pl = placed.get(o.ref)
@@ -207,7 +209,8 @@ export class View3D {
       if (pl) { const md = m.data.meshes![pl[1]], k = modelBlock(o.ref, o.val, pl[2], pl[3], pl[4], md.bb); return [pl[5] && b ? { ...k, h: Math.max(k.h, pl[5] + b.h) } : k] }
       return b ? [{ ref: o.ref, val: o.val, cx: b.cx, cy: b.cy, w: b.w, l: b.l, a: b.a, h: b.h }] : []
     })
-    this.parked = park(this.blocks, m.data.outline); this.ship = makeShip(); this.bg.add(this.ship); this.placeShip(this.parked, 40)
+    this.ship = null; this.parked = null
+    if (Math.random() < 1 / 3) this.parkShip()   // the Easter egg is there only sometimes (Stefan, 17 December 2026)
     this.reset(true); this.update()
   }
 
@@ -378,6 +381,11 @@ export class View3D {
     this.moveCam(new THREE.Vector3(0, d * 0.86, d * 0.5), new THREE.Vector3(0, 0, 0), now, true)
   }
   /** Look down at a board point on the top face from d mm away (for the tests: the ship is too small to click from afar). */
+  /** Park the ship on this board (useBoard does it one time in three; the tests call it to be sure of one). */
+  parkShip() {
+    if (!this.model || this.ship) return
+    this.parked = park(this.blocks, this.model.data.outline); this.ship = makeShip(); this.bg.add(this.ship); this.placeShip(this.parked, 40); this.draw()
+  }
   peek(x: number, y: number, d: number) {
     const p = this.world(x, y, 0, true), dir = this.cam.position.clone().sub(this.ctl.target).normalize()
     this.moveCam(p.clone().add(dir.multiplyScalar(d)), p, true)
@@ -493,11 +501,24 @@ export class View3D {
     })
     c.addEventListener('pointerleave', e => { this.rest = null; this.held = false; if (e.pointerType !== 'touch') this.h.hover(null, [0, 0]) })
     c.addEventListener('contextmenu', e => e.preventDefault())
+    c.addEventListener('wheel', e => {
+      e.preventDefault(); if (this.fly || !this.ctl.enabled) return
+      const w = wheelGesture(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey, this.H), t = this.ctl.target, cam = this.cam
+      const eye = cam.position.clone().sub(t), d = eye.length()
+      if ('zoom' in w) eye.setLength(Math.max(5, Math.min(this.size * 8, d * w.zoom))), cam.position.copy(t).add(eye)
+      else {
+        const s = 2 * d * Math.tan((cam.fov * Math.PI) / 360) / (this.H || 1)   // mm per pixel at the target
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion)
+        const m = right.multiplyScalar(w.pan[0] * s).add(up.multiplyScalar(-w.pan[1] * s))   // the board goes the way the page would scroll
+        cam.position.add(m); t.add(m)
+      }
+      this.moved = true; this.h.hover(null, [0, 0]); this.draw()
+    }, { passive: false })
   }
   // ---- the Easter egg: flying the ship
   private placeShip(s: Ship, h = s.h) {
     if (!this.ship) return
-    this.ship.position.set(s.x, s.y, -(this.T / 2 + h)); this.ship.rotation.set(0, s.pitch, s.yaw, 'ZYX')
+    this.ship.position.set(s.x, s.y, -(this.T / 2 + h)); this.ship.rotation.set(s.bank ?? 0, s.pitch, s.yaw, 'ZYX')   // roll about the nose: a right turn dips the right wing
   }
   private onShip(X: number, Y: number) {
     if (!this.ship?.visible) return false
@@ -566,7 +587,7 @@ export class View3D {
   state() {
     return { built: this.built, ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
-      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, ship: { parked: this.parked && this.ship?.visible ? [Math.round(this.parked.x), Math.round(this.parked.y)] : null, flying: !!this.fly, hit: this.fly?.hit ?? null, crashes: this.crashes, at: this.fly ? [Math.round(this.fly.s.x), Math.round(this.fly.s.y), Math.round(this.fly.s.h)] : null }, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
+      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), dist: Math.round(this.cam.position.distanceTo(this.ctl.target)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, fingers: this.model ? this.model.parts.filter(o => edgeFingers(o.pads)).map(o => o.ref) : [], ship: { parked: this.parked && this.ship?.visible ? [Math.round(this.parked.x), Math.round(this.parked.y)] : null, flying: !!this.fly, hit: this.fly?.hit ?? null, crashes: this.crashes, at: this.fly ? [Math.round(this.fly.s.x), Math.round(this.fly.s.y), Math.round(this.fly.s.h)] : null, bank: this.fly ? +this.fly.s.bank.toFixed(3) : 0 }, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
   }
 }
 
