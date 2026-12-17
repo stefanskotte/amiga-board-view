@@ -12,3 +12,4 @@ private/
 web/public/data/
 web/node_modules/
 web/public/pdfjs/
+/3Dmodels-*.zip

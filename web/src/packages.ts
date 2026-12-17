@@ -176,6 +176,12 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       f.put('box', 'metal', mu, flange + shell / 2, top / 2 - 330, top / 2 + 330, u1 - u0 + 500, shell, 0, undefined, true)
       return f.out
     }
+    case 'sip': {   // a resistor network standing on one row of pins
+      const r = rowsAlongU(f0, L0, 1); if (!r) return null
+      const [f, L] = r, [u0, u1] = ext(L.map(p => p.u)), v = L[0].v
+      f.put('box', 'body', (u0 + u1) / 2, v, 0, 500, u1 - u0 + 200, 250, 0, DARK)
+      return f.out
+    }
     case 'header': case 'socket': case 'idc': {
       const r = rowsAlongU(f0, L0, 1) ?? rowsAlongU(f0, L0, 2); if (!r) return null
       const [f, L, vs] = r, [u0, u1] = ext(L.map(p => p.u)), v0 = Math.min(...vs), v1 = Math.max(...vs), mu = (u0 + u1) / 2, mv = (v0 + v1) / 2

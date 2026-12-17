@@ -115,3 +115,15 @@ describe('shapeOf', () => {
     expect(metal(s).length).toBe(2); expect(bodies(s).length).toBe(1)
   })
 })
+
+describe('sip', () => {
+  it('draws one upright body over a row of pins', () => {
+    const pads = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ n: String(i + 1), x: i * 254, y: 0, w: 150, h: 150, a: 0, L: 2 }))
+    const s = shapeOf('sip', pads, { cx: 889, cy: 0, w: 2000, l: 200, h: 500, a: 0, cls: 'ic' } as never)!
+    const body = s.filter(p => p.role === 'body')
+    expect(body).toHaveLength(1)
+    expect(body[0].z1).toBe(500)
+    expect(Math.max(body[0].w, body[0].l)).toBeGreaterThan(7 * 254)
+    expect(Math.min(body[0].w, body[0].l)).toBeLessThan(300)
+  })
+})

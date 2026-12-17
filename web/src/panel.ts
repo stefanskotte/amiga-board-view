@@ -227,6 +227,11 @@ export function renderInfo(info: HTMLElement, b: BoardMeta) {
   info.replaceChildren(el('div', '', b.kind + '.'), src)
   if (b.schematic_url) info.append(link('Original schematics on AmigaWiki', b.schematic_url))
   if (b.note) info.append(el('div', '', b.note))
+  if (b.models?.length) {   // credit for the 3D models drawn on this board
+    const d = el('div', '', 'Some 3D parts are models by ')
+    b.models.forEach((x, i) => { d.append(i ? (i === b.models!.length - 1 ? ' and ' : ', ') : '', x.url ? link(x.by, x.url) : x.by, ` (${x.licence})`) })
+    d.append('.'); info.append(d)
+  }
 }
 
 /** The boards table in the About dialog. */

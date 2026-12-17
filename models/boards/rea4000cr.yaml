@@ -1,0 +1,6 @@
+# ReAmiga 4000CR: which part is drawn as which model (models/models.yaml); see rea1200.yaml.
+CN651: kel-8807-200   # CPU slot
+U100: pqfp132         # 68030
+CN350: db25-f         # Parallel
+CN352: db23-f         # External disk drive
+CN450: db23-m         # RGB video

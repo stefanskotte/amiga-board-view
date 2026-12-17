@@ -90,3 +90,30 @@ def test_lying_headers_and_standing_dsubs_are_not_drawn_the_other_way():
 def test_only_round_dots_count_as_fiducials():
     lead = [(x, y, t, 2.0, 0.6) for x, y, t in ring(21)] + [(1, 1, False, 0.9, 0.5)]   # small but not round: a pad
     assert package('U2', '', lead) is None
+
+def test_a_named_so_package_with_slightly_crooked_rows_is_still_an_so():
+    # ReA1200 U10 'SOIC_14': one row 0.12 mm along from the other, its last pad 0.12 mm short (as the Sprint file has it)
+    top = [(117.83 + i * 1.27, 159.31, False) for i in range(6)] + [(125.33, 159.31, False)]
+    bottom = [(117.71 + i * 1.27, 165.34, False) for i in range(6)] + [(125.33, 165.34, False)]
+    assert package('U10', 'SOIC_14', top + bottom) == 'so'
+    assert package('U10', '', top + bottom) is None          # without the name, not certain
+    assert package('U10', 'SOIC_16', top + bottom) is None   # the name's pin count must match
+
+def test_connector_pins_on_a_tenth_inch_grid_are_a_header_without_a_name():
+    two = [(10 + i * 2.54, y, True) for i in range(5) for y in (20, 22.54)]
+    assert package('CN900', '', two) == 'header'
+    assert package('J600', '', [(10 + i * 2.54, 20, True) for i in range(3)]) == 'header'
+    assert package('CN1', '', [(10 + i * 2.77, 20, True) for i in range(5)]) is None    # not 2.54: a D-sub row
+    assert package('C5', '', [(10, 20, True), (12.54, 20, True)]) is None              # not a connector
+    assert package('HY1', '', [(10 + i * 2.54, 20, True) for i in range(22)]) is None   # a hybrid module on pins
+    assert package('J1', '', [(10, 20, True), (12.54, 20, True), (16, 25, True)]) is None   # off the grid
+
+def test_a_resistor_network_in_one_through_hole_row_is_a_sip():
+    assert package('RP176', '', [(10 + i * 2.54, 20, True) for i in range(8)]) == 'sip'
+    assert package('RP1', '', [(10 + i * 2.54, 20, False) for i in range(8)]) is None   # surface pads: not a SIP
+    assert package('R1', '', [(10 + i * 2.54, 20, True) for i in range(8)]) is None
+
+def test_an_so_pad_pattern_under_a_diode_reference_is_an_so():
+    so8 = [(10 + i * 1.27, y, False) for i in range(4) for y in (20, 25.4)]
+    assert package('D507', '', so8) == 'so'
+    assert package('D1', '', so8[:2]) is None

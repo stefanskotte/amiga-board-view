@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arcControl, boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
+import { arcControl, boxOf, copperLayers, faceUV, loops, meshArrays, modelPose, stackZ } from './board3d'
 import { fixture } from './fixture'
 import { Viewport } from './view'
 
@@ -70,5 +70,17 @@ describe('star arcs', () => {
   })
   it('between the two faces go straight through the board', () => {
     expect(arcControl(0, 0, -100, 1000, 0, 100, 0, 1)).toEqual([500, 0, 0])
+  })
+})
+
+describe('3D models', () => {
+  it('puts a top-side model on the top face (towards -z) with y and z flipped, a bottom one on the bottom face', () => {
+    expect(modelPose(100, 200, 90, 0, 160)).toEqual({ x: 100, y: 200, z: -80, a: Math.PI / 2, sx: 1, sy: -1, sz: -1 })
+    expect(modelPose(100, 200, 0, 1, 160)).toMatchObject({ z: 80, sy: -1, sz: 1 })
+  })
+  it('reads a mesh group back from its base64 arrays', () => {
+    const p = btoa(String.fromCharCode(...new Uint8Array(new Int16Array([1, -2, 300]).buffer))), i = btoa(String.fromCharCode(...new Uint8Array(new Uint16Array([0, 0, 0]).buffer)))
+    const m = meshArrays({ p, i })
+    expect([...m.pos]).toEqual([1, -2, 300]); expect([...m.idx]).toEqual([0, 0, 0])
   })
 })

@@ -30,7 +30,14 @@ export interface BoardData {
   copper_only?: boolean
   /** On a copper-only board: the nets filling an inner plane layer, left out of the star view by default. */
   plane_nets?: number[]
+  /** 3D models in place of parts' boxes (models/boards/*.yaml): [ref, model, x, y, angle in degrees, lift]. */
+  models?: [string, string, number, number, number, number][]
+  /** The meshes those name, added when the board is loaded (data/models.json). */
+  meshes?: Record<string, MeshData>
 }
+
+/** A 3D model (models/mesh/*.json): centred on its pins, z up from the board's surface, 0.01 mm int16, by colour. */
+export interface MeshData { bb: number[]; pins: number[]; groups: { c: number[]; p: string; i: string; i32?: boolean }[] }
 
 export interface BoardMeta {
   id: string
@@ -47,10 +54,12 @@ export interface BoardMeta {
   schematic?: { set: string; same_revision: boolean; note?: string } | null
   /** The board has checked port pinouts. Missing in older files. */
   ports?: boolean
+  /** Who made the 3D models drawn on this board, when it has any. */
+  models?: { by: string; licence: string; url?: string }[]
 }
 
 /** Present only in the offline file: every board embedded, so nothing is fetched. */
-export interface Embedded { index: BoardMeta[]; boards: Record<string, BoardData> }
+export interface Embedded { index: BoardMeta[]; boards: Record<string, BoardData>; models?: Record<string, MeshData> }
 declare global { var ABV_DATA: Embedded | undefined }
 
 /** How a port's connector is drawn: a D-sub by its standard numbering, a header from the board's pads, or a table only. */

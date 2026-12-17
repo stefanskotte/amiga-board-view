@@ -26,3 +26,4 @@ schematic:
   set: A1200_R1
   same_revision: false
   note: This schematic is the Commodore A1200 Rev 1. This board is the ReAmiga 1200 Rev 1.1, a remake of Rev 1D.4 with changes, so parts and signals with the same name may be different circuits.
+models: rea1200

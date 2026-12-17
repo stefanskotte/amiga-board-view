@@ -27,3 +27,4 @@ schematic:
   set: A4000CR_Rd
   same_revision: false
   note: This schematic is the Commodore A4000 CR Rev D, which this board was made from. It is a remake, so parts and signals with the same name may still differ.
+models: rea4000cr

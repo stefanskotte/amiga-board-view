@@ -36,7 +36,7 @@ def test_board_file_matches_boards_json(out):
     for b in json.load(open(BJ, encoding='utf8')):
         f = json.load(open(d / (b['id'] + '.json'), encoding='utf8'))
         assert f.pop('format') == 1 and f.pop('id') == b['id']
-        f.pop('power'); f.pop('pinouts', None)
+        f.pop('power'); f.pop('pinouts', None); f.pop('models', None)
         assert f == {k: v for k, v in b.items() if k not in ('id', 'name', 'kind', 'src', 'lic')}
         assert next(x for x in idx if x['id'] == b['id'])['bytes'] == os.path.getsize(d / (b['id'] + '.json'))
 
@@ -93,3 +93,12 @@ def test_an_unexplained_pinout_mismatch_stops_the_export(tmp_path, monkeypatch):
     monkeypatch.setattr(pinouts, 'load_board', lambda r, i: {**real(r, i), 'known': {}} if i == 'a4000' else real(r, i))
     with pytest.raises(ValueError, match='CN300 pin 9'):
         export_data.export(ROOT, str(tmp_path))
+
+@need_build
+def test_boards_with_3d_models_get_their_meshes_and_credits(out):
+    d, idx = out
+    meshes = json.load(open(d / 'models.json', encoding='utf8'))
+    r17 = json.load(open(d / 'rea1200-r17.json', encoding='utf8'))
+    assert {m[1] for m in r17['models']} <= set(meshes)
+    assert {c['by'] for c in next(x for x in idx if x['id'] == 'rea1200-r17')['models']} == {'kavanoz', 'KiCad libraries'}
+    assert 'models' not in next(x for x in idx if x['id'] == 'a500p')

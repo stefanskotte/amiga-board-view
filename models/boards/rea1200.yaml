@@ -1,0 +1,31 @@
+# ReAmiga 1200, every revision: which part is drawn as which model (models/models.yaml). Matched by the part's
+# value and pads (the Sprint files name no packages). tools/models_place.py finds where and which way round;
+# `turn` (quarter turns) fixes the way round, `lift` (mm) raises the part's own shape onto a socket model.
+U16: soj40        # 416C256BJ, chip RAM
+U17: soj40
+U18: soj40
+U19: soj40
+U20: pqfp128      # Budgie
+U6A: {model: hdr-4842, lift: 4.2}   # Kickstart ROMs, 42-pin sockets
+U6B: {model: hdr-4842, lift: 4.2}
+CN5: db23-f       # Floppy
+CN6: db25-m       # Serial
+CN7: db25-f       # Parallel
+CN9: db23-m       # RGB
+CN18: a1200-power
+CN: {model: minidin4, turn: 2}   # RCA or S-Video (revision 1.5 on); its pins are not drawn: the way round by eye
+CN12: te-171825-4 # floppy power
+LF1A: lf-bead
+LF1B: lf-bead
+LF1C: lf-bead
+LF1D: lf-bead
+D572: melf        # 1N4001, DO-213AB
+D573: melf
+D574: melf
+D576: melf
+D580: melf
+D595: melf
+D990: melf
+D991: melf
+D992: melf
+C58: knowles-jz   # 3-10 pF trimmer

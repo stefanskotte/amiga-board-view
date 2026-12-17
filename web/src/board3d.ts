@@ -61,3 +61,16 @@ export function arcControl(ax: number, ay: number, az: number, bx: number, by: n
   const lift = 0.3 * Math.hypot(bx - ax, by - ay) + 300
   return fa ? [mx, my, Math.max(az, bz) + lift] : [mx, my, Math.min(az, bz) - lift]
 }
+
+/** Where a 3D model goes (data `models`): its position, turn and scale. The mesh has y up and z away from the board;
+ *  the board's y runs down and its top face is towards -z, so y always flips, and z flips on the top side. */
+export function modelPose(x: number, y: number, deg: number, side: 0 | 1, T: number) {
+  return { x, y, z: side ? T / 2 : -T / 2, a: deg * Math.PI / 180, sx: 1, sy: -1, sz: side ? 1 : -1 }
+}
+/** A mesh's groups as flat arrays: positions (board units) and triangle indices. */
+export function meshArrays(g: { p: string; i: string; i32?: boolean }) {
+  const b = (s: string) => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u.buffer }
+  const p = new Int16Array(b(g.p)), f = new Float32Array(p.length)
+  for (let i = 0; i < p.length; i++) f[i] = p[i]
+  return { pos: f, idx: g.i32 ? new Uint32Array(b(g.i)) : new Uint16Array(b(g.i)) }
+}

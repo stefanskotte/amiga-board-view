@@ -1,0 +1,24 @@
+# 3D models drawn in place of a part's box, where a board's models.yaml names them.
+# Only models we may publish are listed here: kavanoz's own (free to use, he says; made with Claude, December 2026)
+# and KiCad's library (CC BY-SA 4.0 with the KiCad libraries exception). Vendor models are never shipped:
+# they were only measured, for the shapes in web/src/packages.ts.
+# by: the author, credited with the board (CREDIT in tools/export_data.py says how)
+# file: the STEP file under sources/kavanoz3d/<set>/3Dmodels/
+# up: which axis of the file points away from the board (z, y, -y, x ...); turn: quarter turns about up afterwards
+# seat: how far above the board the file's z = 0 (after up) should sit, mm (default: the lowest point of the body
+#   that is not a pin sits on the board; pins go into it)
+kel-8807-200: {file: a4000cr/8807-200-170S-F.stp, by: kavanoz, what: KEL 8807 200-pin card edge connector}
+a1200-power: {file: a1200/A1200_Power_Square.step, by: kavanoz, what: A1200 power connector}
+db23-f: {file: a1200/DB23RA_F.step, by: kavanoz, what: DB23 female, right angle}
+db23-m: {file: a1200/DB23RA_M.step, by: kavanoz, what: DB23 male, right angle}
+db25-f: {file: a1200/DB25RA_F.step, by: kavanoz, what: DB25 female, right angle}
+db25-m: {file: a1200/DB25RA_M.step, by: kavanoz, what: DB25 male, right angle}
+knowles-jz: {file: a1200/Knowles_JZ.step, by: kavanoz, what: Knowles JZ trimmer capacitor}
+lf-bead: {file: a1200/LF_Bead_P7.0mm.step, by: kavanoz, what: ferrite bead, 7 mm}
+minidin4: {file: a1200/MiniDIN-4_SVideo.step, up: -z, by: kavanoz, what: Mini-DIN 4 socket}
+pqfp128: {file: a1200/PQFP-128_28x28mm_P0.8mm.step, by: kavanoz, what: PQFP-128 28 x 28 mm}
+soj40: {file: a1200/SOJ-40_256Kx16_DRAM.step, by: kavanoz, what: SOJ-40 DRAM}
+te-171825-4: {file: a1200/TE_171825-4.step, by: kavanoz, what: floppy power connector}
+hdr-4842: {file: a1200/4842-6004-CP.stp, by: kavanoz, what: 3M 4842 42-pin DIP socket}
+pqfp132: {file: a4000cr/CQFP-132_MC68030.stp, by: KiCad, what: PQFP-132 (68030)}
+melf: {file: a1200/D_MELF.step, by: KiCad, what: MELF diode}

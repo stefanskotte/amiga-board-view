@@ -1,4 +1,4 @@
-import type { BoardData, BoardMeta } from './types'
+import type { BoardData, BoardMeta, MeshData } from './types'
 
 async function get<T>(path: string): Promise<T> {
   const r = await fetch(path)
@@ -11,11 +11,21 @@ export function loadIndex(): Promise<BoardMeta[]> {
   return globalThis.ABV_DATA ? Promise.resolve(globalThis.ABV_DATA.index) : get('data/index.json')
 }
 
-/** One board's data, downloaded only when it is opened. */
-export function loadBoard(id: string): Promise<BoardData> {
+/** One board's data, downloaded only when it is opened, with the meshes of its 3D models. */
+export async function loadBoard(id: string): Promise<BoardData> {
   const e = globalThis.ABV_DATA
-  if (e) return e.boards[id] ? Promise.resolve(e.boards[id]) : Promise.reject(new Error(`Board ${id} is not in this file`))
-  return get(`data/${encodeURIComponent(id)}.json`)
+  if (e && !e.boards[id]) throw new Error(`Board ${id} is not in this file`)
+  const d = e ? e.boards[id] : await get<BoardData>(`data/${encodeURIComponent(id)}.json`)
+  if (d.models?.length && !d.meshes) {
+    const all = await loadModels()   // without them the parts stay boxes: nothing else depends on them
+    if (all) d.meshes = Object.fromEntries(d.models.filter(x => all[x[1]]).map(x => [x[1], all[x[1]]]))
+  }
+  return d
+}
+let models: Promise<Record<string, MeshData> | null> | null = null
+function loadModels() {
+  const e = globalThis.ABV_DATA
+  return models ??= e ? Promise.resolve(e.models ?? null) : get<Record<string, MeshData>>('data/models.json').catch(() => null)
 }
 
 export const STALE = Symbol('stale')

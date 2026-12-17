@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { pal } from './theme'
 import { TrackballControls } from 'three/addons/controls/TrackballControls.js'
-import { arcControl, area, boxOf, copperLayers, faceUV, loops, stackZ } from './board3d'
+import { arcControl, area, boxOf, copperLayers, faceUV, loops, meshArrays, modelPose, stackZ } from './board3d'
 import { shapeOf, type Prim } from './packages'
 import { unit } from './pieces'
 import { hitPad, hitTrack } from './hit'
@@ -63,7 +63,7 @@ export class View3D {
   private model: Model | null = null
   private T = 160   // thickness, board units
   private faces: THREE.Mesh[] = []; private tex: { c: HTMLCanvasElement; v: Viewport; t: THREE.CanvasTexture }[] = []
-  private pieces: Pieces[] = []; private boxParts: PartM[] = []
+  private pieces: Pieces[] = []; private boxParts: PartM[] = []; private modelled = 0
   /** Parts drawn as their package (packages.ts) rather than a box, by kind, for the tests. */
   private shaped: Record<string, number> = {}
   private arcs = new THREE.Group()
@@ -147,13 +147,19 @@ export class View3D {
     }
     // the parts
     // the parts: a package's shape where the package is certain, a box of the estimated height otherwise
-    const ps = m.parts.filter(o => boxOf(o.body) !== null), by = new Map<Prim['s'], { o: PartM; p: Prim }[]>()
-    this.shaped = {}
+    // and 3D models (data `models`), in place of a part's box; one lifted onto a socket model keeps its own shape on top
+    const placed = new Map((m.data.models ?? []).filter(x => m.data.meshes?.[x[1]]).map(x => [x[0], x]))
+    const ps = m.parts.filter(o => boxOf(o.body) !== null || placed.has(o.ref)), by = new Map<Prim['s'], { o: PartM; p: Prim }[]>()
+    this.shaped = {}; this.modelled = 0
     for (const o of ps) {
-      const b = boxOf(o.body)!, sh = b.kind ? shapeOf(b.kind, o.pads, b, { pin1: m.pin === 'pin' }) : null
+      const pl = placed.get(o.ref)
+      if (pl) { this.modelled++; if (!pl[5]) continue }
+      const b = boxOf(o.body); if (!b) continue
+      const sh = b.kind ? shapeOf(b.kind, o.pads, b, { pin1: m.pin === 'pin' }) : null
       if (sh) this.shaped[b.kind!] = (this.shaped[b.kind!] ?? 0) + 1
       for (const p of sh ?? [{ s: 'box', role: 'body', x: b.cx, y: b.cy, z0: 0, z1: b.h, w: Math.max(b.w, 10), l: Math.max(b.l, 10), a: b.a } as Prim]) {
-        if (!by.has(p.s)) by.set(p.s, []); by.get(p.s)!.push({ o, p })
+        const q = pl ? { ...p, z0: p.z0 + pl[5], z1: p.z1 + pl[5] } : p
+        if (!by.has(q.s)) by.set(q.s, []); by.get(q.s)!.push({ o, p: q })
       }
     }
     const M = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4()
@@ -169,6 +175,23 @@ export class View3D {
         im.setMatrixAt(i, M); im.setColorAt(i, c); pc.parts.push(o); pc.base.push(c); pc.role.push(p.role)
       })
       im.visible = this.showParts; im.userData.leads = key.endsWith(':leads'); this.bg.add(im); this.pieces.push(pc)
+    }
+    // each model's colours as instanced meshes; the colour with the most of the model is its body, the rest keep theirs
+    const users = new Map<string, PartM[]>()
+    for (const o of ps) { const pl = placed.get(o.ref); if (pl) { if (!users.has(pl[1])) users.set(pl[1], []); users.get(pl[1])!.push(o) } }
+    for (const [id, os] of users) {
+      const md = m.data.meshes![id], groups = md.groups.map(meshArrays), most = groups.reduce((k, g, i) => g.idx.length > groups[k].idx.length ? i : k, 0)
+      groups.forEach((g, gi) => {
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3)); geo.setIndex(new THREE.BufferAttribute(g.idx, 1))
+        const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, flatShading: true }), os.length), pc: Pieces = { m: im, parts: [], base: [], role: [] }
+        const col = new THREE.Color().setRGB(md.groups[gi].c[0] / 255, md.groups[gi].c[1] / 255, md.groups[gi].c[2] / 255, THREE.SRGBColorSpace)
+        os.forEach((o, i) => {
+          const pl = placed.get(o.ref)!, q = modelPose(pl[2], pl[3], pl[4], o.side, T)
+          M.makeTranslation(q.x, q.y, q.z).multiply(R.makeRotationZ(q.a)).multiply(S.makeScale(q.sx, q.sy, q.sz))
+          im.setMatrixAt(i, M); im.setColorAt(i, col); pc.parts.push(o); pc.base.push(col.clone()); pc.role.push(gi === most ? 'body' : 'metal')
+        })
+        im.visible = this.showParts; im.userData.model = id; this.bg.add(im); this.pieces.push(pc)
+      })
     }
     this.boxParts = ps
     this.reset(true); this.update()
@@ -449,7 +472,7 @@ export class View3D {
   state() {
     return { built: this.built, ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
-      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0, shaped: this.shaped, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
+      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
   }
 }
 
