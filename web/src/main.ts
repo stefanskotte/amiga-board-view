@@ -374,6 +374,7 @@ function applyLink(l: LinkState, notes: string[] = [], replace = false, keep = f
 
 // ---- loading a board
 async function openSolo(id: string, l: LinkState) {
+  leaveHome()
   nui.commit(); hideTip(); solo = id; meta = null; model = null; part = pinSel = null; st.sel = []; loading = false
   document.body.classList.add('solo'); pick.value = 'sch:' + id; $('kind').textContent = 'Schematic only'
   $('infob').replaceChildren(el('div', '', 'Schematic only: no open board layout for this machine yet.'))
@@ -622,7 +623,11 @@ addEventListener('hashchange', () => {
 })
 
 // ---- header and buttons
-pick.onchange = () => { closeMenus(); open(pick.value, {}, true) }
+pick.onchange = () => {
+  closeMenus()
+  if (atHome()) { history.pushState(null, '', pick.value.startsWith('sch:') ? formatHash({ schematic: pick.value.slice(4) }) : formatHash({ board: pick.value })); written = location.hash }   // Back returns to the start page
+  open(pick.value, {}, true)
+}
 $('top').onclick = () => setSide(0); $('bot').onclick = () => setSide(1)
 $('zin').onclick = () => zoom(view.W / 2, view.H / 2, 1.4)
 $('zout').onclick = () => zoom(view.W / 2, view.H / 2, 1 / 1.4)
@@ -701,20 +706,21 @@ function showHome() {
   ;($('hoff') as HTMLElement).hidden = offline
   home.hidden = false; document.body.classList.add('home'); pick.value = ''; written = location.hash
   document.title = 'Amiga Board View'; say('Start page: choose a board.')
+  if (!home.contains(document.activeElement)) $('hh').focus({ preventScroll: true })
 }
 function leaveHome() { if (!atHome()) return; home.hidden = true; document.body.classList.remove('home'); size() }
 /** Go to the start page, as a new step the browser's Back button undoes. */
 function goHome() { if (atHome()) return; history.pushState(null, '', location.pathname + location.search); written = ''; showHome(); home.scrollTop = 0 }
-$('bar').querySelector('h1')!.onclick = goHome
+{ const h = $('bar').querySelector('h1')!; h.tabIndex = 0; h.setAttribute('role', 'link'); h.title = 'Start page'; h.onclick = goHome; h.onkeydown = e => { if (e.key === 'Enter') goHome() } }
 $('homeb').onclick = () => { closeMenus(); goHome() }
 $('abhelp').onclick = e => { e.preventDefault(); $<HTMLDialogElement>('aboutd').close(); goHome(); $('hw').scrollIntoView() }
 { // the divider between the details panel and what is left of it, from 1100 px: drag, or arrow keys
-  const d = $('pd'), set = (w: number) => { w = Math.round(Math.max(260, Math.min(Math.max(320, innerWidth * 0.55), w))); document.body.style.setProperty('--pw', w + 'px'); try { localStorage.setItem('abv-pw', String(w)) } catch { /* not kept */ } }
-  try { const w = +(localStorage.getItem('abv-pw') ?? ''); if (w) document.body.style.setProperty('--pw', w + 'px') } catch { /* defaults */ }
+  const d = $('pd'), set = (w: number) => { w = Math.round(Math.max(260, Math.min(Math.max(320, innerWidth * 0.55), w))); document.body.style.setProperty('--pww', w + 'px'); try { localStorage.setItem('abv-pw', String(w)) } catch { /* not kept */ } }
+  try { const w = +(localStorage.getItem('abv-pw') ?? ''); if (w) document.body.style.setProperty('--pww', w + 'px') } catch { /* defaults */ }
   d.onpointerdown = e => {
     d.setPointerCapture(e.pointerId); const right = pane.getBoundingClientRect().right
     d.onpointermove = m => set(right - m.clientX - 3)
-    d.onpointerup = () => { d.onpointermove = null }
+    d.onpointerup = d.onpointercancel = () => { d.onpointermove = null }
   }
   d.onkeydown = e => { if (e.key === 'ArrowLeft') set(pane.offsetWidth + 40); else if (e.key === 'ArrowRight') set(pane.offsetWidth - 40) }
 }

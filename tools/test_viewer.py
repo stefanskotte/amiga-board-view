@@ -802,6 +802,23 @@ with sync_playwright() as p:
     g = open_page(b, '', size=(390, 844), has_touch=True, is_mobile=True)
     check('the start page fits a phone', g.evaluate('document.documentElement.scrollWidth') <= 390 and g.evaluate("document.getElementById('home').scrollWidth") <= 390)
     g.close()
+    # choosing from the board list on the start page: Back returns to it (the start page's own step is kept)
+    g = open_page(b, '')
+    g.select_option('#b', 'a500-r8a'); g.wait_for_function("() => !window.__abv.home() && window.__abv.model() && window.__abv.model().data.id === 'a500-r8a'", timeout=30000)
+    g.go_back(); g.wait_for_timeout(400)
+    check('Back after choosing from the board list returns to the start page', g.evaluate('window.__abv.home()'))
+    check('the start page takes focus to its heading when shown again', g.evaluate("document.activeElement && document.activeElement.id") == 'hh')
+    if not offline:   # a schematic on its own leaves the start page
+        opt = g.evaluate("[...document.querySelectorAll('#b option')].map(o => o.value).find(v => v.startsWith('sch:'))")
+        if opt:
+            g.select_option('#b', opt); g.wait_for_timeout(1500)
+            check('choosing a schematic on its own from the start page shows it', not g.evaluate('window.__abv.home()') and g.is_visible('#sp') and 'schematic=' in g.evaluate('location.hash'))
+    g.close()
+    # a panel width dragged wide on a big screen does not swamp a smaller window
+    g = open_page(b, '#board=a4000&part=U150', size=(1600, 900)); g.evaluate("localStorage.setItem('abv-pw', '700')"); g.close()
+    g = open_page(b, '#board=a4000&part=U150', size=(900, 860)); g.wait_for_timeout(300)
+    check('a wide panel width kept from a big screen is not used for the slide-over panel', g.evaluate("document.getElementById('pane').offsetWidth") <= 400)
+    g.evaluate("localStorage.removeItem('abv-pw')"); g.close()
     # ---- the details panel is a column beside the board from 1100 px, with a width you drag and the browser keeps
     g = open_page(b, '#board=a4000&part=U150', size=(1500, 900)); g.wait_for_timeout(300)
     box = lambda q: g.evaluate(f"document.querySelector('{q}').getBoundingClientRect().toJSON()")
