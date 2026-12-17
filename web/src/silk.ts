@@ -8,13 +8,17 @@ function points(it: number[]): number[] {
   return p
 }
 
-/** Neighbouring items of one polarity and width, as runs to draw with one path each, in order. */
+/** Items as runs to draw with one path each, in order. Ink on ink is the same in any order, and so is one knock-out
+ *  after another, so a stretch of one polarity draws as one run per width; only where ink and knock-out meet does the
+ *  order hold (the A4000's 7485 draws become 69). */
 export function silkRuns(its: number[][] | undefined): SilkRun[] {
   const out: SilkRun[] = []
+  let pol = -1, byW = new Map<number, SilkRun>()
   for (const it of its ?? []) {
-    const last = out[out.length - 1], pol = it[0], w = it[1]
-    if (last && last.pol === pol && last.w === w) last.items.push(points(it))
-    else out.push({ pol, w, items: [points(it)] })
+    if (it[0] !== pol) { pol = it[0]; byW = new Map() }
+    let r = byW.get(it[1])
+    if (!r) { r = { pol, w: it[1], items: [] }; byW.set(it[1], r); out.push(r) }
+    r.items.push(points(it))
   }
   return out
 }

@@ -970,6 +970,8 @@ with sync_playwright() as p:
     g.close()
     # ---- smooth wheel zoom
     g = open_page(b, '#board=a4000')
+    # let the first frames, which build the board's paths and silkscreen layer, pass: a frame over 200 ms ends the easing in one
+    g.evaluate('() => new Promise(r => { let n = 0; const f = () => ++n < 10 ? requestAnimationFrame(f) : r(); requestAnimationFrame(f) })')
     g.mouse.move(500, 400); k0 = g.evaluate('window.__abv.view().k'); g.mouse.wheel(0, 100)
     ks = g.evaluate("""() => new Promise(r => { const k = [], f = () => { k.push(window.__abv.view().k); k.length < 40 ? requestAnimationFrame(f) : r(k) }; requestAnimationFrame(f) })""")
     steps = len({round(k, 9) for k in ks})

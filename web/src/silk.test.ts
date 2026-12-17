@@ -17,3 +17,13 @@ describe('silkRuns', () => {
     expect(silkRuns(undefined)).toEqual([])
   })
 })
+
+describe('silkRuns merging', () => {
+  it('draws all ink of one width between two knock-outs as one run, and keeps every knock-out in its place', () => {
+    // ink w10, ink w20, ink w10, clear w0, ink w10: the two w10 inks before the clear merge; the ink after it stays after it
+    const its = [[1, 10, 0, 0, 5, 0], [1, 20, 0, 0, 5, 0], [1, 10, 9, 9, 5, 0], [0, 0, 0, 0, 5, 0, 0, 5], [1, 10, 1, 1, 5, 0]]
+    const r = silkRuns(its)
+    expect(r.map(x => [x.pol, x.w, x.items.length])).toEqual([[1, 10, 2], [1, 20, 1], [0, 0, 1], [1, 10, 1]])
+    expect(r[0].items[1]).toEqual([9, 9, 14, 9])
+  })
+})
