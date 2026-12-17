@@ -54,3 +54,24 @@ def test_a_file_cut_short_is_refused():
         gerber.read(HEAD + 'G54D10*\nX10000Y100')
     with pytest.raises(gerber.GerberError, match='ends before M02'):
         gerber.read(HEAD + '%ADD20C,0.5')
+
+ROUNDRECT = ('%AMRoundRect*\n0 Rectangle with rounded corners*\n4,1,4,$2,$3,$4,$5,$6,$7,$8,$9,$2,$3,0*\n'
+             '1,1,$1+$1,$2,$3*\n1,1,$1+$1,$4,$5*\n1,1,$1+$1,$6,$7*\n1,1,$1+$1,$8,$9*\n'
+             '20,1,$1+$1,$2,$3,$4,$5,0*\n20,1,$1+$1,$4,$5,$6,$7,0*\n20,1,$1+$1,$6,$7,$8,$9,0*\n20,1,$1+$1,$8,$9,$2,$3,0*%\n')
+
+def test_macro_roundrect_flash_is_a_region():
+    """KiCad's RoundRect macro (the A4092 and A4770 silkscreens use it), flashed once: a 2 x 1 mm body, 0.25 mm corners."""
+    L = gerber.read(HEAD + ROUNDRECT + '%ADD20RoundRect,0.25X-1X-0.5X1X-0.5X1X0.5X-1X0.5X0*%\nD20*\nX50000Y50000D03*\nM02*\n')
+    assert all(k == 'region' for _, k, _ in L.ops)
+    assert gerber.Layer.box(L) == pytest.approx((3.75, 4.25, 6.25, 5.75), abs=0.01)
+    img = gerber.raster(L, BOX, PX)
+    assert at(img, BOX, PX, 5, 5) and at(img, BOX, PX, 6.2, 5) and not at(img, BOX, PX, 6.3, 5)
+
+def test_unknown_macro_primitive_is_refused():
+    with pytest.raises(gerber.GerberError, match='primitive 7'):
+        gerber.read(HEAD + '%AMThermal*\n7,0,0,1,0.8,0.1,0*%\n%ADD20Thermal*%\nD20*\nX50000Y50000D03*\nM02*\n')
+
+def test_a_command_split_over_two_lines():
+    """EasyEDA writes 'G01' and the coordinates of one command on two lines (the ReA4091's top silkscreen)."""
+    L = gerber.read(HEAD + 'G54D12*\nG01\nX10000Y50000D02*\nX90000Y50000D01*\nM02*\n')
+    assert [k for _, k, _ in L.ops] == ['stroke']

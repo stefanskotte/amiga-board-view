@@ -22,7 +22,44 @@ class Layer:
         return (min(xs), min(ys), max(xs), max(ys)) if xs else None
 
 COORD = re.compile(r'([XYIJ])([+-]?\d+)')
-AP = re.compile(r'ADD(\d+)([A-Z]+),?(.*)')
+AP = re.compile(r'ADD(\d+)([A-Za-z_.$][\w.$]*),?(.*)')
+
+def _expr(e, v):
+    """A macro expression: numbers, $n variables, + - x / and brackets (as the Gerber standard allows)."""
+    e = re.sub(r'\$(\d+)', lambda m: repr(v.get(int(m.group(1)), 0.0)), e).replace('x', '*').replace('X', '*')
+    if not re.fullmatch(r'[0-9.+\-*/() e]*', e): raise GerberError(f'unsupported macro expression {e}')
+    return float(eval(e, {'__builtins__': {}}, {})) if e.strip() else 0.0
+
+def _macro(body, params, unit):
+    """A macro aperture flashed at (0, 0): its primitives as (dark, rings) in mm. KiCad's primitives only:
+    1 circle, 4 outline, 5 polygon, 20 vector line, 21 centre line."""
+    v = {i + 1: p for i, p in enumerate(params)}; out = []
+    def rot(pts, a):
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        return [(x * c - y * s, x * s + y * c) for x, y in pts]
+    for line in body:
+        if line.startswith('0'): continue   # a comment
+        if line.startswith('$'):
+            k, e = line[1:].split('=', 1); v[int(k)] = _expr(e, v); continue
+        f = [_expr(t, v) for t in line.split(',')]; code = int(f[0]); on = f[1] >= 0.5; q = f[2:]
+        if code == 1:
+            d, cx, cy = q[0], q[1], q[2]; a = q[3] if len(q) > 3 else 0
+            ring = [(cx + d / 2 * math.cos(2 * math.pi * k / 32), cy + d / 2 * math.sin(2 * math.pi * k / 32)) for k in range(32)]
+        elif code == 4:
+            n = int(q[0]); ring = [(q[1 + 2 * k], q[2 + 2 * k]) for k in range(n + 1)]; a = q[3 + 2 * n]
+        elif code == 5:
+            n, cx, cy, d, a = int(q[0]), q[1], q[2], q[3], q[4]
+            ring = [(cx + d / 2 * math.cos(2 * math.pi * k / n), cy + d / 2 * math.sin(2 * math.pi * k / n)) for k in range(n)]
+        elif code == 20:
+            w, x1, y1, x2, y2, a = q[:6]; L = math.hypot(x2 - x1, y2 - y1) or 1.0
+            nx, ny = -(y2 - y1) / L * w / 2, (x2 - x1) / L * w / 2
+            ring = [(x1 + nx, y1 + ny), (x2 + nx, y2 + ny), (x2 - nx, y2 - ny), (x1 - nx, y1 - ny)]
+        elif code == 21:
+            w, h, cx, cy, a = q[:5]
+            ring = [(cx - w / 2, cy - h / 2), (cx + w / 2, cy - h / 2), (cx + w / 2, cy + h / 2), (cx - w / 2, cy + h / 2)]
+        else: raise GerberError(f'unsupported macro primitive {code}')
+        out.append((on, [(x * unit, y * unit) for x, y in rot(ring, a)]))
+    return out
 
 def _arc(sx, sy, ex, ey, cx, cy, cw):
     r = math.hypot(sx - cx, sy - cy)
@@ -36,7 +73,7 @@ def _arc(sx, sy, ex, ey, cx, cy, cw):
 
 def read(text):
     L = Layer(); scale = None; unit = None; dark = True; ap = None
-    x = y = 0.0; interp = 'G01'; quadrant = None; region = None; contour = []; path = []
+    macros = {}; x = y = 0.0; interp = 'G01'; quadrant = None; region = None; contour = []; path = []
     def flush():
         nonlocal path
         if len(path) > 1: L.ops.append((dark, 'stroke', (ap, path)))
@@ -54,22 +91,29 @@ def read(text):
         if text[i] in ' \r\n\t': i += 1; continue
         if text[i] == '%':
             j = find('%', i + 1)
-            for cmd in filter(None, (c.strip() for c in text[i + 1:j].split('*'))):
+            parts = [c for c in (re.sub(r'\s+', ' ', c).strip() for c in text[i + 1:j].split('*')) if c]
+            if parts and parts[0].startswith('AM'):
+                macros[parts[0][2:]] = [p.replace(' ', '') if not p.startswith('0') else p for p in parts[1:]]
+                i = j + 1; continue
+            for cmd in parts:
                 if cmd.startswith('FS'):
                     m = re.fullmatch(r'FSLAX(\d)(\d)Y(\d)(\d)', cmd)
                     if not m: raise GerberError(f'unsupported format {cmd}')
                     scale = 10 ** int(m.group(2))
                 elif cmd in ('MOMM', 'MOIN'): unit = 1.0 if cmd == 'MOMM' else 25.4
                 elif cmd in ('LPD', 'LPC'): flush(); dark = cmd == 'LPD'
-                elif cmd.startswith('LN') or cmd.startswith('TF') or cmd.startswith('TA') or cmd.startswith('TD') or cmd.startswith('IP'): pass
+                elif cmd.startswith('LN') or cmd.startswith('TO') or cmd.startswith('TF') or cmd.startswith('TA') or cmd.startswith('TD') or cmd.startswith('IP'): pass
                 elif cmd.startswith('AD'):
                     m = AP.fullmatch(cmd)
+                    if m and m.group(2) in macros:   # kept as the macro's shapes, flashed as regions
+                        L.apertures[int(m.group(1))] = ('M', _macro(macros[m.group(2)], [float(v) for v in m.group(3).split('X') if v], unit or 1.0))
+                        continue
                     if not m or m.group(2) not in ('C', 'R', 'O'): raise GerberError(f'unsupported aperture {cmd}')
                     p = [float(v) * (unit or 1.0) for v in m.group(3).split('X') if v]
                     L.apertures[int(m.group(1))] = (m.group(2), p)
                 else: raise GerberError(f'unsupported command %{cmd}%')
             i = j + 1; continue
-        j = find('*', i); cmd = text[i:j].strip(); i = j + 1
+        j = find('*', i); cmd = re.sub(r'\s+', '', text[i:j]); i = j + 1   # one command may span lines
         if not cmd or cmd.startswith('G04'): continue
         if cmd == 'M02': ended = True; break
         if cmd in ('G71', 'G70'): unit = unit or (1.0 if cmd == 'G71' else 25.4); continue
@@ -98,7 +142,10 @@ def read(text):
         elif d == 'D03':
             if region is not None: raise GerberError('a flash inside a region')
             if ap is None: raise GerberError('a flash with no aperture selected')
-            flush(); L.ops.append((dark, 'flash', (ap, nx, ny)))
+            flush()
+            if L.apertures[ap][0] == 'M':   # a macro: its shapes as regions, each dark or clear within the layer's polarity
+                for on, ring in L.apertures[ap][1]: L.ops.append((dark if on else not dark, 'region', [[(nx + a, ny + b) for a, b in ring]]))
+            else: L.ops.append((dark, 'flash', (ap, nx, ny)))
         else:
             if interp == 'G01': seg = [(nx, ny)]
             else:
@@ -109,6 +156,7 @@ def read(text):
                 contour += seg
             else:
                 if ap is None: raise GerberError('a stroke with no aperture selected')
+                if L.apertures[ap][0] == 'M': raise GerberError('a stroke drawn with a macro aperture')
                 if not path: path = [(x, y)]
                 path += seg
         x, y = nx, ny
