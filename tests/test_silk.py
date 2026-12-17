@@ -48,3 +48,46 @@ def test_mirrored_set_fails_box():
     mirrored = [[1, 15, -i[2], i[3], -i[4], i[5]] for i in its]
     assert silk.check_box(its, (9000, 0, 31000, 1000))[1] == 0
     assert silk.check_box(mirrored, (9000, 0, 31000, 1000))[1] == len(its)
+
+def _board(pads):
+    """A board with one part holding these (x, y, layer) pads, in board units."""
+    return {'parts': [['U1', '', 0, [[str(i), x, y, 100, 100, 0, 0, L, -1] for i, (x, y, L) in enumerate(pads)], [], None]]}
+
+PADS = [(1000 + 37 * i % 900 * 7, 2000 + 53 * i % 700 * 9, (0, 2, 1)[i % 3]) for i in range(60)]
+
+def _copper(pads, dx, dy):
+    """A copper layer with a pad flash at each top or through-hole pad, moved by (dx, dy) mm, y up."""
+    L = gerber.Layer(); L.apertures[10] = ('C', [1.0])
+    for x, y, lay in pads:
+        if lay != 1: L.ops.append((True, 'flash', (10, x / 100 + dx, -y / 100 + dy))); L.flashes.append((x / 100 + dx, -y / 100 + dy))
+    return L
+
+def test_align_finds_offset_and_flip():
+    DX, DY, hits, n = silk.align(_board(PADS), _copper(PADS, 5.0, 7.0))
+    assert (DX, DY) == (-500, 700) and hits == n == 40   # board x = gx*100 - 500, board y = -gy*100 + 700
+
+def test_align_refuses_another_revision():
+    moved = [(x + 2000 * (i % 5 < 2), y, L) for i, (x, y, L) in enumerate(PADS)]   # 40% of the pads elsewhere
+    with pytest.raises(silk.SilkError, match=r'\d+ of 40'):
+        silk.align(_board(PADS), _copper(moved, 5.0, 7.0))
+
+BUILT = os.path.join(ROOT, 'build', 'boards.json')
+def _built():
+    if not os.path.isfile(BUILT): pytest.skip('run tools/convert.py first')
+    return {d['id']: d for d in json.load(open(BUILT, encoding='utf8'))}
+
+def test_every_gerber_board_has_a_silkscreen():
+    from manifest import load_boards
+    B = _built()
+    for m in load_boards(ROOT):
+        if 'silk' not in m: continue
+        top, bottom = B[m['id']]['silkscreen']
+        assert len(top) > 100 and isinstance(bottom, list), m['id']
+        assert B[m['id']]['silkscreen_from'].endswith(m['layout']['source']), m['id']
+    assert 'silkscreen' not in B['a500p']
+
+def test_chris_boards_have_silkscreen():
+    B = _built()
+    assert len(B['a500-r8a']['silkscreen'][0]) > 100 and B['a500-r8a']['silkscreen'][1] == []   # his A500 has no SSB layer
+    assert all(len(s) > 100 for s in B['a4000-r2']['silkscreen'])
+    assert B['a4000-r2']['silkscreen_from'] == 'SST and SSB layers from amigapcb_data'

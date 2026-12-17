@@ -7,7 +7,7 @@ class ManifestError(Exception):
 
 REQUIRED = {'id': str, 'order': int, 'name': str, 'kind': str, 'credit': str, 'licence': str,
             'visibility': str, 'layout': dict, 'sources': list, 'known_track_mismatches': int}
-OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict, 'models': str}
+OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict, 'models': str, 'silk': dict}
 SOURCE = ('name', 'url', 'licence')   # plus exactly one pin: a git 'commit', or the 'sha256' of a zip at the url
 LAYOUT = ('source', 'path', 'reader')
 READERS = ('kicad', 'sprint', 'amigapcb', 'easyeda')
@@ -50,6 +50,11 @@ def _check(rel, folder, b):
         if not isinstance(g, dict) or not {'top', 'bottom'} <= set(g) or not set(g) <= set(GERBERS) or not all(isinstance(v, str) and v for v in g.values()):
             fail(f'field "layout" needs "gerbers" with "top" and "bottom" (and "inner1", "inner2" on a four-layer board) as file paths')
         if 'board' in L and not isinstance(L['board'], str): fail('field "layout" entry "board" must be text')
+    if 'silk' in b:   # the printed silkscreen: its Gerbers, and the top copper of the same set to line them up
+        s = b['silk']
+        if not {'top', 'bottom', 'copper'} <= set(s) or not set(s) <= {'top', 'bottom', 'copper', 'source'} or not all(isinstance(v, str) and v for v in s.values()):
+            fail('field "silk" needs "top", "bottom" and "copper" as file paths (a.zip:inside/f.gto for a file in a zip), and may name a "source"')
+        if s.get('source', L['source']) not in [x.get('name') for x in b['sources']]: fail(f'field "silk" names source "{s["source"]}", which "sources" does not list')
     if not all(isinstance(n, str) for n in b.get('power_nets', [])): fail('field "power_nets" must be a list of text')
     for role in b.get('fixes', {}):
         if role not in FIX_ROLES: fail(f'field "fixes" has unknown entry "{role}" (allowed: {", ".join(FIX_ROLES)})')

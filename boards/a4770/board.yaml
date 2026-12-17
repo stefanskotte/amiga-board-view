@@ -6,6 +6,10 @@ credit: github.com/a4091/cheetah
 licence: Author's permission
 visibility: public
 layout: {source: a4091_cheetah, path: Kicad/A4770/A4770.kicad_pcb, reader: kicad}
+silk:   # the printed silkscreen, lined up with the board by the top copper of the same Gerber set
+  top: Gerbers/PROTO/A4770.zip:A4770-F_Silkscreen.gto
+  bottom: Gerbers/PROTO/A4770.zip:A4770-B_Silkscreen.gbo
+  copper: Gerbers/PROTO/A4770.zip:A4770-F_Cu.gtl
 sources:
   - name: a4091_cheetah
     url: https://github.com/a4091/cheetah

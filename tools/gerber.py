@@ -13,6 +13,7 @@ class GerberError(Exception): pass
 class Layer:
     ops: list = field(default_factory=list)   # (dark: bool, kind, data): 'flash' (ap, x, y), 'stroke' (ap, pts), 'region' (pts)
     apertures: dict = field(default_factory=dict)
+    flashes: list = field(default_factory=list)   # (x, y) of every flash, macros included: pad centres
 
     def box(self):
         xs, ys = [], []
@@ -118,6 +119,8 @@ def read(text):
         if cmd == 'M02': ended = True; break
         if cmd in ('G71', 'G70'): unit = unit or (1.0 if cmd == 'G71' else 25.4); continue
         if cmd in ('G74', 'G75'): quadrant = cmd; continue
+        if cmd == 'G90': continue   # absolute coordinates, the only kind read here
+        if cmd == 'G91': raise GerberError('incremental coordinates (G91) are not supported')
         if cmd == 'G36': flush(); region = []; contour = []; continue
         if cmd == 'G37':
             close_contour(); L.ops.append((dark, 'region', region)); region = None; continue
@@ -142,7 +145,7 @@ def read(text):
         elif d == 'D03':
             if region is not None: raise GerberError('a flash inside a region')
             if ap is None: raise GerberError('a flash with no aperture selected')
-            flush()
+            flush(); L.flashes.append((nx, ny))
             if L.apertures[ap][0] == 'M':   # a macro: its shapes as regions, each dark or clear within the layer's polarity
                 for on, ring in L.apertures[ap][1]: L.ops.append((dark if on else not dark, 'region', [[(nx + a, ny + b) for a, b in ring]]))
             else: L.ops.append((dark, 'flash', (ap, nx, ny)))

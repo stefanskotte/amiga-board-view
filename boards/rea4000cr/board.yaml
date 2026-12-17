@@ -14,6 +14,10 @@ layout:
     bottom: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_copper_bottom.gbl
     inner1: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_copper_inner1.gl2
     inner2: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_copper_inner2.gl3
+silk:   # the printed silkscreen, lined up with the board by the top copper of the same Gerber set
+  top: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_silkscreen_top.gto
+  bottom: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_silkscreen_bottom.gbo
+  copper: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_copper_top.gtl
 sources:
 - name: reamiga_reamiga4000cr
   url: https://www.reamiga.info/webfiles/Re4000CR/ReAmiga4000CR.zip

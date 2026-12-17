@@ -6,6 +6,10 @@ credit: github.com/a4091/A4092
 licence: CC BY-SA 4.0
 visibility: public
 layout: {source: a4091_a4092, path: Kicad/A4092/A4092.kicad_pcb, reader: kicad}
+silk:   # the printed silkscreen, lined up with the board by the top copper of the same Gerber set
+  top: Gerbers/REV-C/A4092.zip:A4092-F_Silkscreen.gto
+  bottom: Gerbers/REV-C/A4092.zip:A4092-B_Silkscreen.gbo
+  copper: Gerbers/REV-C/A4092.zip:A4092-F_Cu.gtl
 sources:
   - name: a4091_a4092
     url: https://github.com/a4091/A4092

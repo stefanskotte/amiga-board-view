@@ -174,3 +174,13 @@ def test_layout_fields_are_checked(tmp_path, layout):
     write(tmp_path, 'x', board(layout=layout))
     with pytest.raises(ManifestError, match='layout'):
         load_boards(str(tmp_path))
+
+def test_silk_field_paths(tmp_path):
+    write(tmp_path, 'ok', board(id='ok', silk={'top': 'g.zip:f.gto', 'bottom': 'b.gbo', 'copper': 'c.gtl'}))
+    assert load_boards(str(tmp_path))[0]['silk']['top'] == 'g.zip:f.gto'
+    write(tmp_path, 'nt', board(id='nt', order=2, silk={'bottom': 'b.gbo', 'copper': 'c.gtl'}))
+    with pytest.raises(ManifestError, match='"silk" needs'): load_boards(str(tmp_path))
+
+def test_silk_source_must_be_listed(tmp_path):
+    write(tmp_path, 'ns', board(id='ns', silk={'top': 't', 'bottom': 'b', 'copper': 'c', 'source': 'elsewhere'}))
+    with pytest.raises(ManifestError, match='elsewhere'): load_boards(str(tmp_path))

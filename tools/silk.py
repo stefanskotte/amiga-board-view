@@ -79,3 +79,53 @@ def check_box(its, box, grow=300):
         xs, ys = it[2::2], it[3::2]
         if max(xs) >= x0 and min(xs) <= x1 and max(ys) >= y0 and min(ys) <= y1: kept.append(it)
     return kept, len(its) - len(kept)
+
+def _pads(board):
+    """The centres (board units) of the board's top surface and through-hole pads: those on the top copper."""
+    return [(p[1], p[2]) for part in board['parts'] for p in part[3] if p[7] in (0, 2)]
+
+def align(board, copper, need=0.9, near=5):
+    """(DX, DY, hits, pads) such that board x = round(gx*100) + DX and board y = round(-gy*100) + DY for Gerber mm
+    (gx, gy): the shift most pads vote for, then the median over the pads within near units of a flash. Fewer
+    than need of the pads on a flash means the set is from another revision or frame: SilkError."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+    P = np.array(_pads(board), dtype=np.int64)
+    F = np.unique(np.round(np.array(copper.flashes) * [100, -100]).astype(np.int64), axis=0)
+    if not len(P) or not len(F): raise SilkError('no pads to line the silkscreen up with')
+    S = P[np.random.default_rng(0).choice(len(P), min(300, len(P)), replace=False)]
+    k = ((S[:, None, :] - F[None, :, :]).reshape(-1, 2) + near) // (2 * near)   # bins of the near distance
+    vals, cnt = np.unique(k, axis=0, return_counts=True)
+    off = vals[cnt.argmax()] * 2 * near
+    T = cKDTree(F)
+    for _ in range(2):   # the vote's bin is 2*near wide: settle on the median shift of the pads near a flash, then count
+        d, j = T.query(P - off, distance_upper_bound=3 * near); m = d <= 3 * near
+        if m.any(): off = np.median(P[m] - F[j[m]], axis=0).round().astype(np.int64)
+    d, j = T.query(P - off, distance_upper_bound=2 * near)
+    ok = d <= near
+    if ok.sum() < need * len(P):
+        raise SilkError(f'the silkscreen set does not line up with the board: {int(ok.sum())} of {len(P)} pads land on a pad of its copper')
+    D = P[ok] - F[j[ok]]
+    return int(np.median(D[:, 0])), int(np.median(D[:, 1])), int(ok.sum()), len(P)
+
+def attach(board, cfg, src, layout_source, limit=0.05):
+    """The board's silkscreen from cfg (the manifest's "silk") under src: {'items': [top, bottom], 'from': text,
+    'dropped': n, 'aligned': (hits, pads)}. Items beyond the board outline's box grown by 3 mm are dropped; more than
+    limit of them dropped means a wrong frame, and stops the build (SilkError)."""
+    root = os.path.join(src, cfg.get('source', layout_source))
+    try: copper = gerber.read(open_member(root, cfg['copper']))
+    except gerber.GerberError as e: raise SilkError(f'{cfg["copper"]}: {e}')
+    DX, DY, hits, n = align(board, copper)
+    tf = lambda x, y: (x * 100 + DX, -y * 100 + DY)
+    pts = [c for o in board.get('outline') or [] for c in o] or [c for part in board['parts'] for p in part[3] for c in p[1:3]]
+    box = (min(pts[0::2]), min(pts[1::2]), max(pts[0::2]), max(pts[1::2]))
+    out, dropped, total = [], 0, 0
+    for side in ('top', 'bottom'):
+        try: its = items(gerber.read(open_member(root, cfg[side])), tf)
+        except gerber.GerberError as e: raise SilkError(f'{cfg[side]}: {e}')
+        kept, k = check_box(its, box); out.append(kept); dropped += k; total += len(its)
+    if total and dropped > limit * total:
+        raise SilkError(f'{dropped} of {total} silkscreen items lie off the board: a wrong offset, unit or mirror')
+    name = lambda p: p.split(':')[-1].split('/')[-1]
+    return {'items': out, 'from': f'{name(cfg["top"])} and {name(cfg["bottom"])} from {cfg.get("source", layout_source)}',
+            'dropped': dropped, 'aligned': (hits, n)}

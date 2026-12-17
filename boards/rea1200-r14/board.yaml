@@ -14,6 +14,10 @@ layout:
     bottom: ReAmiga1200/ReAmiga1200/R1200_copper_bottom.gbl
     inner1: ReAmiga1200/ReAmiga1200/R1200_copper_inner1.gl2
     inner2: ReAmiga1200/ReAmiga1200/R1200_copper_inner2.gl3
+silk:   # the printed silkscreen, lined up with the board by the top copper of the same Gerber set
+  top: ReAmiga1200/ReAmiga1200/R1200_silkscreen_top.gto
+  bottom: ReAmiga1200/ReAmiga1200/R1200_silkscreen_bottom.gbo
+  copper: ReAmiga1200/ReAmiga1200/R1200_copper_top.gtl
 sources:
 - name: reamiga_reamiga1200rev14
   url: https://www.reamiga.info/webfiles/R1200/ReAmiga1200Rev14.zip

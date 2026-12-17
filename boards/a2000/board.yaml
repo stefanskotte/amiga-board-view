@@ -6,6 +6,10 @@ credit: github.com/rhaamo/kicad-amiga2000
 licence: CC0
 visibility: public
 layout: {source: rhaamo_a2000, path: amiga2000.kicad_pcb, reader: kicad}
+silk:   # the printed silkscreen, lined up with the board by the top copper of the same Gerber set
+  top: gerbers/amiga2000-F_SilkS.gbr
+  bottom: gerbers/amiga2000-B_SilkS.gbr
+  copper: gerbers/amiga2000-F_Cu.gbr
 sources:
   - name: rhaamo_a2000
     url: https://github.com/rhaamo/kicad-amiga2000

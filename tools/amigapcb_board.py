@@ -291,6 +291,10 @@ def convert(parts_path, meta, px=0.03175):
         f = pads_at['TOP'].near(x, y, 0.15)
         vlist.append([q(x), q(-y), q(f[2][1] if f else w), net(('via', i))])
     d = dict(meta, nets=nets, tracks=[[k, *v] for k, v in tr.items()], vias=vlist, polys=[], parts=parts, outline=outline, **({'silk': silk} if silk else {}))
+    import silk as _silk   # the printed silkscreen: the SST and SSB layers as they are, in the copper's frame
+    ox_, oy_ = outline[0][0::2], outline[0][1::2]; obox = (min(ox_), min(oy_), max(ox_), max(oy_))
+    screen = [_silk.check_box(_silk.items(layers[n], lambda x, y: (x * 100, -y * 100)), obox)[0] if n in layers else [] for n in ('SST', 'SSB')]
+    if screen[0] or screen[1]: d['silkscreen'] = screen; d['silkscreen_from'] = ' and '.join(n for n in ('SST', 'SSB') if n in layers) + ' layers from amigapcb_data'
     if not netlist: d['copper_only'] = True
     print(meta['id'], f'{len(pins)} pins ({on} on a pad), {len(parts)} parts, {len(nets)} nets, {len(vlist)} vias;',
           f'{len(off_board)} parts and {len(stray)} pins off the board left out {stray[:8]}; {conflicts} copper regions whose pins carry different netlist names; {contradicted} pins whose netlist name the copper contradicts '

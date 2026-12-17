@@ -15,6 +15,10 @@ layout:
     inner1: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_copper_inner1.gbr
     inner2: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_copper_inner2.gbr
   board: ReAmiga 1200 Rev 1.7
+silk:   # the printed silkscreen, lined up with the board by the top copper of the same Gerber set
+  top: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_silkscreen_top.gbr
+  bottom: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_silkscreen_bottom.gbr
+  copper: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_copper_top.gbr
 sources:
 - name: reamiga_reamiga1200rev17
   url: https://www.reamiga.info/webfiles/R1200/ReAmiga1200Rev17.zip

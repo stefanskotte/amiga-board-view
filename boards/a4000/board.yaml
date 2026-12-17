@@ -6,6 +6,10 @@ credit: github.com/Acill/A4000RevB, pad sizes from github.com/scratje/a4000, par
 licence: GPL-3.0
 visibility: public
 layout: {source: Acill_A4000RevB, path: Kicad/A4k-Replica-Acill.kicad_pcb, reader: kicad}
+silk:   # the printed silkscreen, lined up with the board by the top copper of the same Gerber set
+  top: Gerbers-JLCPCB/A4000-Acill-Kavanoz-2-NewSilk-2024-05-30.zip:A4000-Acill-Kavanoz-2-NewSilk-2024-05-30/Gerber_TopSilkscreenLayer.GTO
+  bottom: Gerbers-JLCPCB/A4000-Acill-Kavanoz-2-NewSilk-2024-05-30.zip:A4000-Acill-Kavanoz-2-NewSilk-2024-05-30/Gerber_BottomSilkscreenLayer.GBO
+  copper: Gerbers-JLCPCB/A4000-Acill-Kavanoz-2-NewSilk-2024-05-30.zip:A4000-Acill-Kavanoz-2-NewSilk-2024-05-30/Gerber_TopLayer.GTL
 sources:
   - name: Acill_A4000RevB
     url: https://github.com/Acill/A4000RevB

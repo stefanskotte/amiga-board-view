@@ -176,6 +176,14 @@ if __name__=='__main__':
             try: B.append(easyeda_board.convert(path,meta))
             except (OSError,ValueError,KeyError,IndexError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
         else: B.append(convert(path,meta,pads,vals))
+    import silk
+    for m,d in zip(M,B):   # the printed silkscreen, from the Gerbers the board was made from
+        if 'silk' not in m: continue
+        try: r=silk.attach(d,m['silk'],S,m['layout']['source'])
+        except (silk.SilkError,OSError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: silk: {e}')
+        d['silkscreen']=r['items']; d['silkscreen_from']=r['from']
+        print(d['id'],'silkscreen',len(r['items'][0]),'+',len(r['items'][1]),'items,',r['dropped'],'off the board, aligned',f'{r["aligned"][0]}/{r["aligned"][1]}',
+              round(len(json.dumps(r['items'],separators=(',',':')))/1e6,2),'MB')
     over=[d['id'] for m,d in zip(M,B) if check(d)>m['known_track_mismatches']]
     for m,d in zip(M,B):
         fx=m.get('fixes',{})

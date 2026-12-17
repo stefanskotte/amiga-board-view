@@ -6,6 +6,10 @@ credit: github.com/a4091/a4091-hardware
 licence: CC BY-SA 4.0
 visibility: public
 layout: {source: a4091_hardware, path: easyeda/ReA4091_Mini_2024-10-24_PCB.json, reader: easyeda}
+silk:   # the printed silkscreen, lined up with the board by the top copper of the same Gerber set
+  top: production/ReA4091_Mini_2024-10-24/ReA4091_Mini_2024-10-24_Gerber.zip:Gerber_TopSilkscreenLayer.GTO
+  bottom: production/ReA4091_Mini_2024-10-24/ReA4091_Mini_2024-10-24_Gerber.zip:Gerber_BottomSilkscreenLayer.GBO
+  copper: production/ReA4091_Mini_2024-10-24/ReA4091_Mini_2024-10-24_Gerber.zip:Gerber_TopLayer.GTL
 sources:
   - name: a4091_hardware
     url: https://github.com/a4091/a4091-hardware
