@@ -4,6 +4,7 @@ import { TrackballControls } from 'three/addons/controls/TrackballControls.js'
 import { arcControl, area, boxOf, copperLayers, faceUV, loops, meshArrays, modelPose, stackZ } from './board3d'
 import { shapeOf, type Prim } from './packages'
 import { unit } from './pieces'
+import { crash, modelBlock, park, step, type Block, type Ship } from './flight'
 import { hitPad, hitTrack } from './hit'
 import { hitNote, type Note } from './notes'
 import type { Model, PadM, PartM } from './model'
@@ -28,6 +29,8 @@ export interface Host3D {
   say(t: string): void
   /** The graphics memory was lost (a phone under pressure): go back to 2D. */
   lost(): void
+  /** A flight's status line for the top bar, or null when it lands. */
+  fly?(t: string | null): void
 }
 
 /** Body colours by class, roughly what the parts look like. */
@@ -78,6 +81,10 @@ export class View3D {
   private painted = ''; private raf = 0; private tweens: Tween[] = []
   private size = 0   // the board's longest side, mm
   W = 0; H = 0
+  /** The Easter egg: a small ship parked on the board; a click on it takes off (flight.ts). */
+  private ship: THREE.Group | null = null; private parked: Ship | null = null; private blocks: Block[] = []
+  private fly: { s: Ship; keys: Set<string>; drag: [number, number] | null; pull: [number, number]; dist: number; boom: number; hit: string | null; last: number; said: number; audio: { ctx: AudioContext; osc: OscillatorNode; gain: GainNode } | null } | null = null
+  private crashes = 0
 
   constructor(private h: Host3D, readonly canvas: HTMLCanvasElement) {
     let r: THREE.WebGLRenderer | null = null
@@ -102,7 +109,7 @@ export class View3D {
     this.input()
   }
 
-  setOpen(on: boolean) { this.open = on; this.canvas.hidden = !on; if (on) { this.resize(); this.update(); this.draw() } }
+  setOpen(on: boolean) { if (!on) this.land(true); this.open = on; this.canvas.hidden = !on; if (on) { this.resize(); this.update(); this.draw() } }
   resize() {
     if (!this.ok) return
     const b = this.canvas.parentElement!.getBoundingClientRect(); if (!b.width) return
@@ -194,6 +201,13 @@ export class View3D {
       })
     }
     this.boxParts = ps
+    this.land(true)
+    this.blocks = ps.filter(o => o.side === 0).flatMap(o => {
+      const pl = placed.get(o.ref), b = boxOf(o.body)
+      if (pl) { const md = m.data.meshes![pl[1]], k = modelBlock(o.ref, o.val, pl[2], pl[3], pl[4], md.bb); return [pl[5] && b ? { ...k, h: Math.max(k.h, pl[5] + b.h) } : k] }
+      return b ? [{ ref: o.ref, val: o.val, cx: b.cx, cy: b.cy, w: b.w, l: b.l, a: b.a, h: b.h }] : []
+    })
+    this.parked = park(this.blocks, m.data.outline); this.ship = makeShip(); this.bg.add(this.ship); this.placeShip(this.parked, 40)
     this.reset(true); this.update()
   }
 
@@ -247,6 +261,7 @@ export class View3D {
     if (this.slab) this.slab.visible = !apart
     for (const f of this.faces) f.visible = !apart
     for (const pc of this.pieces) pc.m.visible = this.showParts && !apart
+    if (this.ship) this.ship.visible = this.showParts && !apart && (this.side === 0 || !!this.fly)
     this.arcs.visible = !apart; this.posts.visible = apart
     if (!apart) { this.dropSheets(); return }
     if (!this.sheets) {
@@ -362,6 +377,11 @@ export class View3D {
     const d = this.size * 1.75 * Math.max(1, (this.H || 1) / (this.W || 1))   // the whole board in view, tilted towards you
     this.moveCam(new THREE.Vector3(0, d * 0.86, d * 0.5), new THREE.Vector3(0, 0, 0), now, true)
   }
+  /** Look down at a board point on the top face from d mm away (for the tests: the ship is too small to click from afar). */
+  peek(x: number, y: number, d: number) {
+    const p = this.world(x, y, 0, true), dir = this.cam.position.clone().sub(this.ctl.target).normalize()
+    this.moveCam(p.clone().add(dir.multiplyScalar(d)), p, true)
+  }
   /** Bring a part to the middle of the view. The side up is the app's to choose (it follows the side buttons). */
   focus(o: PartM) {
     if (!this.ok || !this.model) return
@@ -412,7 +432,9 @@ export class View3D {
     for (const t of this.tweens) { const a = Math.min(1, (now - t.t0) / 350), e = a < 0.5 ? 2 * a * a : 1 - (-2 * a + 2) ** 2 / 2; t.set(t.from + (t.to - t.from) * e) }
     const moving = this.tweens.length > 0
     this.tweens = this.tweens.filter(t => now - t.t0 < 350)
-    this.moved = false; this.ctl.update(); const changed = this.moved || this.dragging
+    if (this.fly) this.flyFrame(now)
+    else { this.moved = false; this.ctl.update() }
+    const changed = this.moved || this.dragging || !!this.fly
     this.r.render(this.scene, this.cam); this.frames++
     if (moving || changed) { if (!this.stale && this.rest && !this.held) this.h.hover(null, this.rest); this.draw(); this.stale = true }
     else if (this.stale) { this.stale = false; this.rehover() }   // the board moved under a still pointer: name what is there now
@@ -451,9 +473,10 @@ export class View3D {
   private input() {
     const c = this.canvas; let down: [number, number] | null = null, moved = 0
     const at = (e: PointerEvent): [number, number] => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
-    c.addEventListener('pointerdown', e => { down = at(e); moved = 0; this.held = true })
+    c.addEventListener('pointerdown', e => { down = at(e); moved = 0; this.held = true; if (this.fly) this.fly.drag = down })
     c.addEventListener('pointermove', e => {
       const p = at(e); this.rest = e.pointerType === 'touch' ? null : p
+      if (this.fly) { const f = this.fly; if (f.drag) f.pull = [Math.max(-1, Math.min(1, (p[0] - f.drag[0]) / 80)), Math.max(-1, Math.min(1, (f.drag[1] - p[1]) / 80))]; return }
       if (down) { moved = Math.max(moved, Math.hypot(p[0] - down[0], p[1] - down[1])); if (moved > 5) this.h.hover(null, p); return }
       if (e.pointerType === 'touch') return
       const { pad, part, note, net } = this.pick(...p, false)
@@ -462,17 +485,88 @@ export class View3D {
     })
     c.addEventListener('pointerup', e => {
       const p = at(e), click = down && moved <= 5; down = null; this.held = false
+      if (this.fly) { this.fly.drag = null; this.fly.pull = [0, 0]; return }
       if (!click) return
+      if (this.onShip(...p)) { this.takeOff(); return }
       const touch = e.pointerType === 'touch', { pad, part, note, net } = this.pick(...p, touch)
       if (note) this.h.note(note, p); else if (pad) this.h.pad(pad, p, touch); else if (part) this.h.openPart(part); else if (net != null) this.h.net(net, p, true); else this.h.hover(null, p)
     })
     c.addEventListener('pointerleave', e => { this.rest = null; this.held = false; if (e.pointerType !== 'touch') this.h.hover(null, [0, 0]) })
     c.addEventListener('contextmenu', e => e.preventDefault())
   }
+  // ---- the Easter egg: flying the ship
+  private placeShip(s: Ship, h = s.h) {
+    if (!this.ship) return
+    this.ship.position.set(s.x, s.y, -(this.T / 2 + h)); this.ship.rotation.set(0, s.pitch, s.yaw, 'ZYX')
+  }
+  private onShip(X: number, Y: number) {
+    if (!this.ship?.visible) return false
+    const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(X / this.W * 2 - 1, -(Y / this.H) * 2 + 1), this.cam)
+    return ray.intersectObject(this.ship, true).length > 0
+  }
+  private keyDown = (e: KeyboardEvent) => this.key(e, true)
+  private keyUp = (e: KeyboardEvent) => this.key(e, false)
+  private key(e: KeyboardEvent, down: boolean) {
+    if (!this.fly || e.metaKey || e.ctrlKey || e.altKey) return
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'a', 'd', 'w', 's', 'Shift', ' ', 'Escape'].includes(k)) return
+    e.preventDefault(); e.stopImmediatePropagation()   // the app's own keys (pan, turn, search) wait until it lands
+    if (k === 'Escape') { if (down) this.land(); return }
+    if (down) this.fly.keys.add(k); else this.fly.keys.delete(k)
+  }
+  /** Take off from the parking spot: the camera follows behind, the keys steer. */
+  takeOff() {
+    if (!this.parked || this.fly || this.side !== 0) return
+    this.fly = { s: { ...this.parked }, keys: new Set(), drag: null, pull: [0, 0], dist: 0, boom: 0, hit: null, last: performance.now(), said: 0, audio: engine() }
+    this.ctl.enabled = false; this.cam.near = 0.2; this.cam.updateProjectionMatrix()
+    addEventListener('keydown', this.keyDown, true); addEventListener('keyup', this.keyUp, true)
+    this.canvas.focus(); this.h.say('Take-off. Arrow keys or W A S D steer, Shift is faster, Space brakes, Esc lands.'); this.draw()
+  }
+  /** Back to the parking spot and the ordinary view. */
+  land(quiet = false) {
+    const f = this.fly; if (!f) return
+    this.fly = null; f.audio?.ctx.close()
+    removeEventListener('keydown', this.keyDown, true); removeEventListener('keyup', this.keyUp, true)
+    this.ctl.enabled = true; this.cam.near = 1; this.cam.updateProjectionMatrix()
+    if (this.parked) this.placeShip(this.parked, 40)
+    this.h.fly?.(null)
+    if (!quiet) { this.reset(); this.update() }
+  }
+  private flyFrame(now: number) {
+    const f = this.fly!, dt = Math.min(0.05, (now - f.last) / 1000); f.last = now
+    if (f.boom) {   // the crash: the ship spins away for a moment, then it is back at its spot
+      this.ship!.rotation.x += dt * 12; this.ship!.scale.setScalar(Math.max(0.05, 1 - (now - f.boom) / 900))
+      if (now - f.boom > 1400) { this.ship!.scale.setScalar(1); f.boom = 0; f.hit = null; f.dist = 0; f.s = { ...this.parked! }; this.placeShip(f.s) }
+    } else {
+      const has = (...k: string[]) => k.some(x => f.keys.has(x))
+      const turn = (has('ArrowRight', 'd') ? 1 : 0) - (has('ArrowLeft', 'a') ? 1 : 0) + f.pull[0], climb = (has('ArrowUp', 'w') ? 1 : 0) - (has('ArrowDown', 's') ? 1 : 0) + f.pull[1]
+      const n = step(f.s, { turn: Math.max(-1, Math.min(1, turn)), climb: Math.max(-1, Math.min(1, climb)), fast: has('Shift'), brake: has(' ') }, dt)
+      f.dist += Math.hypot(n.x - f.s.x, n.y - f.s.y); f.s = n; this.placeShip(n)
+      if (f.audio) f.audio.osc.frequency.setTargetAtTime(38 + n.v / 70, f.audio.ctx.currentTime, 0.1)
+      const hit = crash(n, this.blocks, this.model!.data.outline)
+      if (hit) {
+        f.boom = now; this.crashes++
+        f.hit = hit === 'board' ? 'the board' : hit === 'edge' ? 'the edge' : hit.ref
+        const what = hit === 'board' ? 'Crashed into the board.' : hit === 'edge' ? 'Flew off the edge of the board.' : `Crashed into ${hit.ref}${hit.val ? ` (${hit.val})` : ''}.`
+        this.h.fly?.(`${what} ${Math.round(f.dist / 100)} mm flown.`); this.h.say(what); if (f.audio) boom(f.audio.ctx)
+      } else if (now - f.said > 150) {
+        f.said = now
+        const below = this.blocks.find(b => { const dx = n.x - b.cx, dy = n.y - b.cy, c = Math.cos(b.a), s = Math.sin(b.a); return Math.abs(dx * c + dy * s) <= b.w / 2 && Math.abs(-dx * s + dy * c) <= b.l / 2 })
+        this.h.fly?.(`${below ? `Over ${below.ref}${below.val ? ` (${below.val})` : ''}` : 'Over the copper'} · ${(n.h / 100).toFixed(1)} mm up · ${Math.round(f.dist / 100)} mm flown · Esc lands`)
+      }
+    }
+    // the camera: behind and a little above the ship, looking ahead
+    const s = f.s, P = new THREE.Vector3(s.x, s.y, -(this.T / 2 + s.h)), fw = new THREE.Vector3(Math.cos(s.yaw), Math.sin(s.yaw), 0)
+    this.scene.updateMatrixWorld(true)
+    const eye = this.bg.localToWorld(P.clone().addScaledVector(fw, -900).add(new THREE.Vector3(0, 0, -320)))
+    const look = this.bg.localToWorld(P.clone().addScaledVector(fw, 700))
+    this.cam.up.copy(new THREE.Vector3(0, 0, -1).transformDirection(this.bg.matrixWorld))
+    this.cam.position.copy(eye); this.cam.lookAt(look); this.ctl.target.copy(look)
+  }
   state() {
     return { built: this.built, ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
-      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
+      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, ship: { parked: this.parked && this.ship?.visible ? [Math.round(this.parked.x), Math.round(this.parked.y)] : null, flying: !!this.fly, hit: this.fly?.hit ?? null, crashes: this.crashes, at: this.fly ? [Math.round(this.fly.s.x), Math.round(this.fly.s.y), Math.round(this.fly.s.h)] : null }, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
   }
 }
 
@@ -488,4 +582,39 @@ function dispose(o: THREE.Object3D) {
     for (const t of ([] as THREE.Material[]).concat(m.material ?? [])) t.dispose()
     if (x instanceof THREE.InstancedMesh) x.dispose()   // its matrix and colour buffers
   })
+}
+
+/** The Easter egg's ship, about 3 mm long, our own shape: a slim hull, swept wings, a fin and a glowing engine.
+ *  Board units; +x is forward and -z is up (away from the top face). */
+function makeShip(): THREE.Group {
+  const g = new THREE.Group(), hull = new THREE.MeshLambertMaterial({ color: 0xd9dde3 }), dark = new THREE.MeshLambertMaterial({ color: 0x30343b })
+  const accent = new THREE.MeshLambertMaterial({ color: 0xe0563b }), glow = new THREE.MeshBasicMaterial({ color: 0x7fd4ff })
+  const put = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o }
+  put(new THREE.ConeGeometry(38, 140, 10).rotateZ(-Math.PI / 2), hull, 120, 0, 0)          // nose
+  put(new THREE.CylinderGeometry(38, 44, 150, 10).rotateZ(Math.PI / 2), hull, -25, 0, 0)    // hull
+  put(new THREE.SphereGeometry(26, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), dark, 40, 0, -28)   // canopy
+  const wing = new THREE.Shape([new THREE.Vector2(40, 0), new THREE.Vector2(-90, 150), new THREE.Vector2(-120, 150), new THREE.Vector2(-90, 0)])
+  for (const k of [1, -1]) {
+    const w = put(new THREE.ExtrudeGeometry(wing, { depth: 10, bevelEnabled: false }), hull, 0, 0, 0); w.scale.set(1, k, 1); w.position.z = -5
+    put(new THREE.BoxGeometry(40, 12, 14), accent, -100, k * 148, -5)                          // wing tips
+  }
+  put(new THREE.BoxGeometry(70, 8, 70).translate(0, 0, -35), accent, -75, 0, -30)            // fin
+  put(new THREE.CylinderGeometry(30, 30, 12, 12).rotateZ(Math.PI / 2), glow, -106, 0, 0)    // engine
+  return g
+}
+/** The engine's hum: a low sawtooth through a soft filter, made in the page. Null where there is no Web Audio. */
+function engine() {
+  try {
+    const ctx = new AudioContext(), osc = ctx.createOscillator(), lp = ctx.createBiquadFilter(), gain = ctx.createGain()
+    osc.type = 'sawtooth'; osc.frequency.value = 60; lp.frequency.value = 380; gain.gain.value = 0.035
+    osc.connect(lp).connect(gain).connect(ctx.destination); osc.start()
+    return { ctx, osc, gain }
+  } catch { return null }
+}
+/** A crash: half a second of fading noise. */
+function boom(ctx: AudioContext) {
+  const n = Math.round(ctx.sampleRate * 0.6), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0)
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3
+  const src = ctx.createBufferSource(), gain = ctx.createGain(); gain.gain.value = 0.25
+  src.buffer = buf; src.connect(gain).connect(ctx.destination); src.start()
 }

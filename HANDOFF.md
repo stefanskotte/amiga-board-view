@@ -92,6 +92,8 @@ Package shapes by pad pattern (same day): a footprint with no name at all on a J
 
 Pin to schematic (17 December 2026, from kavanoz's report): a click on a pin follows its signal and, with the schematic open, shows the signal's label on the sheet that has the pin's part, the label nearest the part's reference (`netNearPart` in `web/src/schem.ts`). Before, it showed the first sheet with the signal, often the expansion connector's.
 
+Flight, an Easter egg (17 December 2026; design in `docs/superpowers/specs/2026-12-17-flight-design.md`). It takes the place of the backlog's "POV follow a trace" and the trench run. Stefan: "Steer it along, like a free world adventure over the board shown, you die if you hit a component", "hide it like a small spacecraft as an Easter egg somewhere". A 3 mm ship of our own design is parked on the top side, in the corner of the board's box farthest from any part (`park` in `web/src/flight.ts`); nothing on the site points to it. A click takes off; arrow keys or W A S D steer and climb, Shift is faster, Space brakes, a drag steers on touch, Esc lands. Hitting a part's box below its top, the board or the edge of the outline is a crash, named in the top bar, and the ship is back at its spot. The status line takes the search box's place while flying. The sound is made in the page (Web Audio). `__abv.d3peek(x, y, mm)` moves the camera close, for the tests.
+
 ## Data format (`build/boards.json`; per board in `dist/data/<id>.json`, typed in `web/src/types.ts`)
 An array of boards. Coordinates are integers in 0.01 mm with y pointing down. Layers: 0 top, 1 bottom, 2 and 3 inner.
 - `nets`: names; everything else uses the index, -1 for none
@@ -108,8 +110,6 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 `tools/export_data.py` splits it into `data/<id>.json` (`format: 1`) and `data/index.json` (name, kind, credit, licence with link, source link, schematic link, note), in the manifest's `order`. `tools/make_offline.py` embeds both in the offline file as `window.ABV_DATA`. A new licence needs a link in `tools/licences.py`.
 
 ## Backlog (Stefan's ideas, in the order given)
-- 3D: ride along a trace through the board ("POV follow a trace").
-- 3D, for fun: a trench-run fly-through, low over the board between the chips, along a signal's traces (17 December 2026, "because we can"). Our own ship, sounds and look: nothing taken from any film.
 - Parts lists pulled from the schematic PDFs.
 - A "project" per board that holds the notes overlays and the rest of the work state (followed signals, build ticks, view), saved and restored in one go: export/save to a file, import/load it back (17 December 2026).
 
