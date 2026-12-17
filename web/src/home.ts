@@ -2,16 +2,16 @@
 import { el } from './panel'
 import type { BoardMeta } from './types'
 
-const ORDER = ['A500', 'A600', 'A1200', 'A2000', 'A3000', 'A4000', 'A4000T', 'CD32', 'Cards']
+const ORDER = ['A500', 'A600', 'A1200', 'A2000', 'A3000', 'A4000', 'A4000T', 'CD32', 'Expansions']
 
-/** The machine a board is for, from its name. Anything else (the A2386 bridgeboard) is a card. */
+/** The machine a board is for, from its name. Anything else (Zorro cards, the A2386 bridgeboard) is an expansion. */
 export function machineOf(name: string): string {
   const n = name.toUpperCase()
   if (n.includes('CD32')) return 'CD32'
   if (/4000T/.test(n)) return 'A4000T'
-  if (/2386/.test(n)) return 'Cards'
+  if (/2386/.test(n)) return 'Expansions'
   for (const m of ['500', '600', '1200', '2000', '3000', '4000']) if (new RegExp(`(^|[^0-9])A?${m}(?![0-9])`).test(n)) return 'A' + m
-  return 'Cards'
+  return 'Expansions'
 }
 
 /** What a board is, from the first words of its own description. */
@@ -20,12 +20,13 @@ export function originOf(kind: string): string {
   if (k.startsWith('original commodore')) return 'Commodore original'
   if (k.startsWith('clone')) return 'Clone'
   if (k.startsWith('open remake') || k.startsWith('replica')) return 'Remake'
+  if (k.startsWith('open design')) return 'Open design'
   return ''
 }
 
 /** A board's description less what its label already says ("Original Commodore board, marked beta" → "Marked beta"). */
 export function detailOf(kind: string): string {
-  const m = /^original commodore board[,:]?\s*/i.exec(kind)
+  const m = /^(original commodore board|open design)[,:]?\s*/i.exec(kind)
   if (!m) return kind
   const r = kind.slice(m[0].length)
   return r ? r[0].toUpperCase() + r.slice(1) : ''
@@ -47,7 +48,7 @@ export function renderHome(box: HTMLElement, boards: BoardMeta[], o: { last: Boa
     c.onclick = () => o.open(o.last!.id); box.append(c)
   }
   for (const [m, list] of groupBoards(boards)) {
-    const sec = el('section', 'hm'), h = el('h3', '', m === 'Cards' ? 'Cards' : m); sec.append(h)
+    const sec = el('section', 'hm'), h = el('h3', '', m); sec.append(h)
     const grid = el('div', 'hcards')
     for (const b of list) {
       const a = el('a', 'hcard'); a.href = '#board=' + encodeURIComponent(b.id)

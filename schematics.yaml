@@ -117,3 +117,48 @@
   credit: amigawiki.org
   credit_url: https://www.amigawiki.org/doku.php?id=en:service:schematics
   visibility: public
+- id: A4092_RA
+  title: A4092 Rev A
+  revision: "Rev A"
+  url: https://raw.githubusercontent.com/a4091/A4092/ca155ca7759fe5ea699ca2867f82be06b607c8a7/Docs/A4092-REV-A-Schematics.pdf
+  sha256: 559dec969927d344c8ecf43d90a2db34a5396480568928a6b0bcb56f198b014e
+  licence: CC BY-SA 4.0
+  credit: github.com/a4091/A4092
+  credit_url: https://github.com/a4091/A4092
+  visibility: public
+- id: ReA4091_R4
+  title: ReA4091 Rev 4
+  revision: "Rev 4"
+  url: https://raw.githubusercontent.com/a4091/a4091-hardware/3d02b2ff412aede02afb54a6d2be32d291b1787a/schematics/ReA4091_Rev4_2023-05-15_Schematic.pdf
+  sha256: 2a2a9f304a1951584ccbc5daf75dac5139386c77d74108280dcfd246287d1c33
+  licence: CC BY-SA 4.0
+  credit: github.com/a4091/a4091-hardware
+  credit_url: https://github.com/a4091/a4091-hardware
+  visibility: public
+- id: ReA4091_R3
+  title: ReA4091 Rev 3
+  revision: "Rev 3"
+  url: https://raw.githubusercontent.com/a4091/a4091-hardware/3d02b2ff412aede02afb54a6d2be32d291b1787a/schematics/ReA4091_Rev3_2022-10-19_Schematic.pdf
+  sha256: 838b46204450f69aba8bd0f35fe809363fe60810375748b05878e4019e3f1eeb
+  licence: CC BY-SA 4.0
+  credit: github.com/a4091/a4091-hardware
+  credit_url: https://github.com/a4091/a4091-hardware
+  visibility: public
+- id: ReA4091_Mini
+  title: ReA4091 Mini
+  revision: "Mini"
+  url: https://raw.githubusercontent.com/a4091/a4091-hardware/3d02b2ff412aede02afb54a6d2be32d291b1787a/schematics/ReA4091_Mini_2024-10-24_Schematic.pdf
+  sha256: 3e0171dc31002c72672a9ad8dbf7e061719d331168041a849264ee4442d631e9
+  licence: CC BY-SA 4.0
+  credit: github.com/a4091/a4091-hardware
+  credit_url: https://github.com/a4091/a4091-hardware
+  visibility: public
+- id: A4770_PROTO
+  title: A4770 Cheetah prototype
+  revision: "Prototype"
+  url: https://raw.githubusercontent.com/a4091/cheetah/494a6ab693f7c70ab9d80c54a2c5e588a9353840/Docs/A4770-PROTO-Schematics.pdf
+  sha256: 95ef931f0a6fd72cc12611df9bba6fef4eaa8ac9c18d27ff043bf6411c7a0d73
+  licence: Author's permission
+  credit: github.com/a4091/cheetah
+  credit_url: https://github.com/a4091/cheetah
+  visibility: public

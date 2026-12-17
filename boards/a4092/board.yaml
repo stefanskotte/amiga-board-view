@@ -1,0 +1,17 @@
+id: a4092
+order: 31
+name: A4092 Rev C
+kind: 'Open design: a Zorro III SCSI-2 card, a modern re-implementation of the Commodore A4091'
+credit: github.com/a4091/A4092
+licence: CC BY-SA 4.0
+visibility: public
+layout: {source: a4091_a4092, path: Kicad/A4092/A4092.kicad_pcb, reader: kicad}
+sources:
+  - name: a4091_a4092
+    url: https://github.com/a4091/A4092
+    commit: ca155ca7759fe5ea699ca2867f82be06b607c8a7
+    licence: CC BY-SA 4.0
+power_nets: ['GND', 'V5', 'V12', 'V3_3']   # left out of the star view by default; named by hand
+note: 'Read from the KiCad layout. Parts, pins, copper and net names are as the designers drew them. It re-implements the A4091 with a CPLD and modern parts, so it does not match an original A4091 card.'
+known_track_mismatches: 0
+schematic: {set: A4092_RA, same_revision: false, note: "This schematic is the A4092 Rev A, the only one published as a PDF. This board is Rev C, the one to build; Rev A needed reworks, so some parts and connections may differ. The PDF has no text layer, so parts and signals cannot be found on it: read the sheets by eye."}

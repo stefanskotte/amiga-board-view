@@ -1,0 +1,17 @@
+id: rea4091-r3
+order: 33
+name: ReA4091 Rev 3
+kind: 'Open remake of the Commodore A4091 Zorro III SCSI-2 card, made with the blessing of its designer, Dave Haynie: parts and traces may differ from the original'
+credit: github.com/a4091/a4091-hardware
+licence: CC BY-SA 4.0
+visibility: public
+layout: {source: a4091_hardware, path: easyeda/ReA4091_Rev3_2022-10-19_PCB.json, reader: easyeda}
+sources:
+  - name: a4091_hardware
+    url: https://github.com/a4091/a4091-hardware
+    commit: 3d02b2ff412aede02afb54a6d2be32d291b1787a
+    licence: CC BY-SA 4.0
+power_nets: ['GND', 'V5', 'V12', 'T_GND']   # left out of the star view by default; named by hand
+note: 'Read from the EasyEDA Standard PCB file. Parts, pins, copper and net names are as the designers drew them. It is a reproduction of the Commodore A4091, so it can still differ from an original card in places.'
+known_track_mismatches: 0
+schematic: {set: ReA4091_R3, same_revision: true}

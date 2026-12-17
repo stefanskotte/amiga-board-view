@@ -85,7 +85,8 @@ DATA = os.path.join(ROOT, 'web', 'public', 'data')
 # Chris's original boards (measured the same day) are linked to the nearest revision's sheets, and his parts lists add
 # board-level parts the sheets do not label (E-numbered filters, test points, a few with suffixed references).
 FLOOR = {'a4000': 1, 'rea1200': 0.45, 'a1200': 0.55, 'recd32': 0.6, 'a500-r8a': 0.7, 'a600-r2a': 0.6, 'a4000-r2': 0.97,
-         'a4000-rb-chris': 0.97, 'a4000t-r4': 0.95, 'cd32-r3': 0.7, 'cd32-r41': 0.7}
+         'a4000-rb-chris': 0.97, 'a4000t-r4': 0.95, 'cd32-r3': 0.7, 'cd32-r41': 0.7,
+         'a4092': 0}   # the A4092 Rev A PDF has no text layer (KiCad drew the text as strokes): shown, not searchable
 
 @pytest.mark.skipif(not os.path.exists(os.path.join(DATA, 'sch', 'A4000_Rb.json')), reason='schematics not built')
 def test_built_boards_find_their_parts_on_the_sheets():
@@ -96,3 +97,13 @@ def test_built_boards_find_their_parts_on_the_sheets():
         sch = json.load(open(os.path.join(DATA, 'sch', b['schematic']['set'] + '.json'), encoding='utf8'))
         found, total = link_counts([p[0] for p in data['parts']], sch['pages'])
         assert found / total >= FLOOR.get(b['id'], FLOOR.get(b['id'].split('-')[0], 0.8)), (b['id'], found, total)
+
+def test_empty_info_fields_are_hidden_from_pdftotext_without_moving_any_byte():
+    # Poppler 26 (pdftotext -bbox) aborts on an empty /Author or /Subject, as KiCad writes them; the A4770 schematic has both.
+    from schematics import hide_empty_info
+    pdf = b'%PDF-1.4\n1 0 obj\n<<\n/Title (Cheetah UW)\n/Author ()\n/Subject ()\n>>\nendobj\n/Title (C1)\n'
+    out = hide_empty_info(pdf)
+    assert len(out) == len(pdf)
+    assert b'/Author ()' not in out and b'/Subject ()' not in out
+    assert b'/Title (Cheetah UW)' in out and b'/Title (C1)' in out
+    assert hide_empty_info(b'%PDF-1.4\n/Author (Someone)\n') == b'%PDF-1.4\n/Author (Someone)\n'

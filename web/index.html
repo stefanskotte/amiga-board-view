@@ -5,7 +5,7 @@
 :root{--bg:var(--color-base-100);--panel:var(--color-base-200);--line:var(--color-base-300);--ink:var(--color-base-content);--dim:color-mix(in oklab,var(--color-base-content) 64%,var(--color-base-100));--acc:var(--color-primary);--glass:color-mix(in oklab,var(--color-base-100) 92%,transparent);--bh:46px;--pw:360px}
 *{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif;display:grid;grid-template:var(--bh) minmax(0,1fr)/minmax(0,1fr);overflow:hidden}
 #bar{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0;position:relative;z-index:30}
-#bar h1{white-space:nowrap}#fly{flex:1;min-width:0;max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px ui-monospace,Menlo,monospace}body.flying #s{display:none}#b{width:200px;min-width:0}#s{flex:1;min-width:120px;max-width:420px}.sp{flex:1}
+#bar h1{white-space:nowrap}#fly{flex:1;min-width:0;max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px ui-monospace,Menlo,monospace}body.flying #s{display:none}#b{width:200px;min-width:0;padding-right:28px;text-overflow:ellipsis}#s{flex:1;min-width:120px;max-width:420px}.sp{flex:1}
 .ib{flex:none}svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #bar .btn{gap:6px}.menu{position:relative}.menu>.mbody{display:none;position:absolute;top:calc(100% + 6px);right:0;min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-shadow:0 10px 30px #0006;z-index:40;flex-direction:column;gap:8px}.menu.open>.mbody{display:flex}
 .mbody .btn{justify-content:flex-start}.lh{font-size:12px;color:var(--dim)}#more{display:contents}#menub{display:none}
@@ -137,7 +137,7 @@ body.pane #v .zoom,body.pane .ctl3{right:10px}}
 <label class="c lh" for="theme">Theme</label><select id="theme" class="select select-sm" aria-label="Theme"></select><button id="about" class="btn btn-sm btn-ghost" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>About</button></div></div>
 <button id="pbtn" class="btn btn-sm" aria-pressed="false" aria-controls="pane" title="Show or hide the details panel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg><span class="tx">Details</span></button></div></header>
 <main id="home" hidden aria-labelledby="hh"><div class="hin">
-<h2 id="hh" tabindex="-1">Amiga motherboards, open for repair and for new builds</h2>
+<h2 id="hh" tabindex="-1">Amiga motherboards and expansions, open for repair and for new builds</h2>
 <p class="hl">Find a part, value or signal and see every place it goes, on both sides of the board, in 2D or 3D, next to the schematic. Free to use, copy and host. Every board comes from openly licensed design files, and nothing is guessed.</p>
 <div id="hboards"></div>
 <section class="hhelp" aria-labelledby="hw"><h2 id="hw">How it works</h2>
@@ -162,7 +162,7 @@ body.pane #v .zoom,body.pane .ctl3{right:10px}}
 <div id="pd" role="separator" aria-orientation="vertical" aria-label="Drag to resize the details panel" tabindex="0"></div>
 <aside id="pane" aria-label="Details"><div class="ptabs" role="tablist"><button id="tabd" class="tab" role="tab" aria-selected="true" aria-controls="out">Details</button><button id="tabn" class="tab" role="tab" aria-selected="false" aria-controls="notes">Notes</button><button id="px" class="nx" aria-label="Close the panel" title="Close (Esc)">×</button></div><div id="status" class="sr" role="status" aria-live="polite"></div><div id="out" role="tabpanel" aria-labelledby="tabd"></div><div id="build" role="tabpanel" aria-labelledby="tabd" hidden></div><div id="notes" role="tabpanel" aria-labelledby="tabn" hidden></div><details id="info"><summary>Source and licence: <span id="kind"></span></summary><div id="infob"></div></details></aside>
 <dialog id="aboutd" class="modal" aria-labelledby="abh"><div class="modal-box"><h2 id="abh">About Amiga Board View</h2>
-<p>A free, open viewer for Amiga motherboards, for repair work and for people making new boards. Search a part, value or signal, or click a pin, and every place that signal goes is highlighted on both sides of the board.</p>
+<p>A free, open viewer for Amiga motherboards and expansion cards, for repair work and for people making new boards. Search a part, value or signal, or click a pin, and every place that signal goes is highlighted on both sides of the board.</p>
 <p>Every board comes from openly licensed design files. Some are remakes that differ from Commodore's originals, and each board says how. Nothing is guessed: a pin with no known connection says so. Nothing here has been checked against a physical board yet, so measure before you cut or bridge.</p>
 <div id="abb"></div>
 <p id="offp"><a href="Amiga-Board-View.html" download>Download the offline file</a>: every board in one HTML file that works with no network, for the bench.</p>

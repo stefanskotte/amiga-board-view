@@ -171,6 +171,10 @@ if __name__=='__main__':
             import amigapcb_board
             try: B.append(amigapcb_board.convert(path,meta))
             except (amigapcb_board.BoardError,OSError,ValueError,KeyError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
+        elif L['reader']=='easyeda':   # EasyEDA Standard: parts, copper and nets all in one JSON file
+            import easyeda_board
+            try: B.append(easyeda_board.convert(path,meta))
+            except (OSError,ValueError,KeyError,IndexError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
         else: B.append(convert(path,meta,pads,vals))
     over=[d['id'] for m,d in zip(M,B) if check(d)>m['known_track_mismatches']]
     for m,d in zip(M,B):

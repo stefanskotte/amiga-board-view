@@ -1,0 +1,17 @@
+id: a4770
+order: 35
+name: A4770 Cheetah (prototype)
+kind: 'Open design, work in progress: a Zorro III Ultra-Wide SCSI card, successor to the A4091 and A4092. Its author says do not build it yet'
+credit: github.com/a4091/cheetah
+licence: Author's permission
+visibility: public
+layout: {source: a4091_cheetah, path: Kicad/A4770/A4770.kicad_pcb, reader: kicad}
+sources:
+  - name: a4091_cheetah
+    url: https://github.com/a4091/cheetah
+    commit: 494a6ab693f7c70ab9d80c54a2c5e588a9353840
+    licence: Author's permission
+power_nets: ['GND', 'V5', 'V3_3']   # left out of the star view by default; named by hand
+note: 'Read from the KiCad layout of an unfinished design (the repository says "work in progress, do not build"), at the commit pinned here; it will change. Parts, pins, copper and net names are as the designers drew them. The repository has no licence file; it is shown here because its author asked for it.'
+known_track_mismatches: 0
+schematic: {set: A4770_PROTO, same_revision: true}

@@ -28,6 +28,9 @@ Working: the site (`dist/index.html`, which loads `dist/data/<id>.json` per boar
 | rea3000 | A3000 Rev 9.4 remake | reamiga_a3000rev94 | ReAmiga terms |
 | rea4000cr | ReAmiga 4000CR, from A4000 CR Rev D | reamiga_reamiga4000cr | ReAmiga terms |
 | recd32 | ReCD32 | reamiga_recd32 | ReAmiga terms |
+| rea4091-r4, -r3, -mini | ReA4091 Rev 4, Rev 3, Mini (reproduction of the Commodore A4091 Zorro III SCSI-2 card, blessed by its designer Dave Haynie) | a4091_hardware (EasyEDA Standard JSON) | CC BY-SA 4.0 |
+| a4092 | A4092 Rev C (modern re-implementation of the A4091) | a4091_a4092 (KiCad) | CC BY-SA 4.0 |
+| a4770 | A4770 Cheetah prototype (work in progress, "do not build") | a4091_cheetah (KiCad) | none stated; shown at its author's request (17 December 2026) |
 
 Licences differ per board. The site and the offline file are aggregates: each board keeps its own licence and notice, and no board's data is relicensed. The code is GPL-3.0-or-later.
 
@@ -45,6 +48,8 @@ Sprint-Layout boards (milestone 7; `tools/sprint.py`, `tools/gerber.py`, `tools/
 - a pad with no copper under it stops the build. A bare hole (outer ring no bigger than its drill) is left out; a through-hole pad with no drill is a single-layer pad (Rev 1.7's U13-OPT centre pad);
 - an empty reference becomes `(unnamed k)`, a repeated one `REF (2)`, in component order;
 - these boards carry `pin_names: 'file-order'` (the viewer says "pad", never "pin", and explains it once on each part) and `copper_only: true` (a banner: a missing line is not proof of no connection). `plane_nets` are the nets whose copper covers at least a fifth of an inner layer; with no `power_nets` named, the star view leaves those out ("Include inner-plane nets").
+
+EasyEDA boards (17 December 2026, asked for by the cards' author; `tools/easyeda_board.py`, `reader: easyeda`): the ReA4091 files are EasyEDA Standard JSON, where each shape is a `~`-separated string and a part (LIB) carries its pads, texts and silkscreen after `#@$`, all in board coordinates in 10 mil units. Nets are named on pads, tracks, vias and zones in the file, so nothing is inferred. Zones use the computed fill (outline plus holes), joined into one outline per polygon with a seam to each hole, as KiCad stores fills. References come from the part's `P` text, values from its `N` text; a part's side comes from its surface pads (or its reference text's layer when it has only through-hole pads). KiCad 10's `kicad-cli pcb import` also reads these files and was used to compare (230 footprints, 907 vias on Rev 4). The A4092 schematic PDF is Rev A; the layout is Rev C, so the set is marked as another revision. The Cheetah (A4770) repository states no licence; its author asked for it to be added (17 December 2026), so it is shown with that said in its licence line. It is unfinished: re-pin its commit when the author asks. The start page lists these under Expansions (with the A2386), labelled "Open design".
 
 Bench notes (`web/src/notes.ts`, `notesui.ts`): an existing note opens to read (from the list, its marker or a right-click), with an X and Edit / Delete behind "…"; new notes and the Edit buttons open the editor, which also has an X. Notes on a pin, a part or a board spot, in named overlays kept in localStorage per board (`abv-notes:<id>`); export and import as `.notes.json` (an overlay coming back merges, newer edit wins; another board's file is refused); never in links, never mixed with board data. Keys: `f` flips, `0` fits, `/` searches, `n` adds a note. Links: `#board=…&part=…&pin=…&signal=…`, kept up to date in the address. Licence and source are links.
 
