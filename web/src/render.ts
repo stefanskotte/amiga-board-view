@@ -1,4 +1,5 @@
 import { farDash } from './dash'
+import { silkRuns } from './silk'
 import type { Box, Model, PadM, PartM } from './model'
 import { centre, segments, weight, type Star } from './star'
 import type { Placed } from './notesui'
@@ -9,7 +10,7 @@ import { drawBuild, type BuildDraw } from './buildview'
 /** Highlight colours, in the order new signals take them (the theme's own; these are the dark theme's). */
 export const COLOURS = DARK.sel
 
-export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean }
+export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean; screen?: boolean }
 export interface Selected { n: number; c: string }
 /** The star view of the open part: lines to every part it shares a signal with. hot: the line under the cursor or list row. */
 export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
@@ -40,9 +41,29 @@ function drawStar(cx: CanvasRenderingContext2D, d: StarDraw, v: Viewport, dpr: n
 
 type ByWidth = Record<string, Path2D>
 interface NetPaths { t: ByWidth[]; poly: [number, Path2D][] }
-interface Paths { bySize: PartM[]; tracks: ByWidth[]; pour: Path2D[]; via: Path2D; pads: Path2D[]; silk: Path2D[]; edge: Path2D; pad: Map<PadM, Path2D>; net: NetPaths[] }
+interface Screen { pol: number; w: number; p: Path2D }
+interface Paths { bySize: PartM[]; tracks: ByWidth[]; pour: Path2D[]; via: Path2D; pads: Path2D[]; silk: Path2D[]; screen: Screen[][]; edge: Path2D; pad: Map<PadM, Path2D>; net: NetPaths[] }
 
 const cache = new WeakMap<Model, Paths>()
+
+const layer = new WeakMap<object, HTMLCanvasElement>()
+/** One side's silkscreen: ink and knock-outs drawn in order on a layer of their own (a clear part erases only the
+ *  silkscreen under it, not the copper), then laid on the board. */
+function screen(cx: CanvasRenderingContext2D, runs: Screen[], alpha: number) {
+  const c = cx.canvas as HTMLCanvasElement
+  if (!runs.length || !c.width || !c.height) return   // a canvas not laid out yet has nothing to draw on
+  let o = layer.get(c); if (!o) { o = document.createElement('canvas'); layer.set(c, o) }
+  if (o.width !== c.width || o.height !== c.height) { o.width = c.width; o.height = c.height }
+  const x = o.getContext('2d')!
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, o.width, o.height); x.setTransform(cx.getTransform())
+  x.lineCap = x.lineJoin = 'round'; x.fillStyle = x.strokeStyle = pal.silk
+  for (const r of runs) {
+    x.globalCompositeOperation = r.pol ? 'source-over' : 'destination-out'
+    if (r.w) { x.lineWidth = r.w; x.stroke(r.p) } else x.fill(r.p)
+  }
+  x.globalCompositeOperation = 'source-over'
+  cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = alpha; cx.drawImage(o, 0, 0); cx.restore()
+}
 
 function ring(p: Path2D, a: number[]) { p.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) p.lineTo(a[i], a[i + 1]) }
 
@@ -54,7 +75,7 @@ export function paths(m: Model): Paths {
   const P: Paths = {
     bySize: [...m.parts].sort((a, b) => area(b) - area(a)),
     tracks: [{}, {}, {}, {}], pour: [0, 1, 2, 3].map(() => new Path2D()), via: new Path2D(),
-    pads: [new Path2D(), new Path2D(), new Path2D()], silk: [new Path2D(), new Path2D()], edge: new Path2D(),
+    pads: [new Path2D(), new Path2D(), new Path2D()], silk: [new Path2D(), new Path2D()], screen: [[], []], edge: new Path2D(),
     pad: new Map(), net: d.nets.map(() => ({ t: [{}, {}, {}, {}], poly: [] })),
   }
   for (const t of d.tracks) for (let L = 0; L < 4; L++) {
@@ -76,6 +97,9 @@ export function paths(m: Model): Paths {
   }
   for (const s of d.silk ?? []) ring(P.silk[s[0] ? 1 : 0], s.slice(1))
   for (const a of d.outline) ring(P.edge, a)
+  ;(d.silkscreen ?? []).forEach((its, side) => {
+    P.screen[side] = silkRuns(its).map(r => { const p = new Path2D(); for (const a of r.items) ring(p, a); if (!r.w) p.closePath(); return { pol: r.pol, w: r.w, p } })
+  })
   cache.set(m, P); return P
 }
 
@@ -93,6 +117,10 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   if (Ly.pour) pour(near, 0.25)
   tr(P.tracks[near], pal.copper[near], 0.95 * dim, 0.5)
   cx.globalAlpha = dim; cx.fillStyle = pal.via; cx.fill(P.via); cx.fillStyle = pal.padTh; cx.fill(P.pads[2]); cx.fillStyle = side ? pal.padBot : pal.padTop; cx.fill(P.pads[near]); cx.globalAlpha = 1
+  if (Ly.screen !== false && P.screen[0].length + P.screen[1].length) {   // the printed silkscreen, the far side faint
+    if (Ly.other) screen(cx, P.screen[far], 0.22)
+    screen(cx, P.screen[near], 0.9)
+  }
   if (Ly.silk) { cx.strokeStyle = pal.silk; cx.lineWidth = px; if (Ly.other) { cx.globalAlpha = 0.15; cx.stroke(P.silk[far]) } cx.globalAlpha = 0.6; cx.stroke(P.silk[near]); cx.globalAlpha = 1 }
   for (const sel of s.sel) {
     const np = P.net[sel.n], n = m.nets[sel.n]

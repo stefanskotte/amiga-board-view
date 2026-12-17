@@ -196,6 +196,19 @@ with sync_playwright() as p:
     g.evaluate("localStorage.removeItem('abv-theme')")
     g.close()
 
+    # ---- the printed silkscreen: on where the board has one, with its footprint outlines off; switched off, it goes
+    g = open_page(b, '#board=rea4091-r4'); g.wait_for_function("window.__abv.model() && window.__abv.model().data.id === 'rea4091-r4'"); g.wait_for_timeout(300)
+    on = g.evaluate("() => [document.getElementById('scr').checked, document.getElementById('scr').disabled, document.getElementById('sil').checked, document.getElementById('c').toDataURL().length]")
+    check(f'a board with a silkscreen opens with it on and Outlines off ({on[:3]})', on[:3] == [True, False, False])
+    g.click('#laybtn'); g.click('#scr'); g.wait_for_timeout(200)
+    off = g.evaluate("document.getElementById('c').toDataURL().length")
+    check(f'switching the silkscreen off changes the picture ({on[3]} -> {off} bytes)', off != on[3])
+    check('its source is named in Source and licence', 'Silkscreen: Gerber_TopSilkscreenLayer.GTO' in g.text_content('#infob'))
+    g.select_option('#b', 'a500p'); g.wait_for_function("window.__abv.model().data.id === 'a500p'"); g.wait_for_timeout(200)
+    a5 = g.evaluate("() => [document.getElementById('scr').checked, document.getElementById('scr').disabled, document.getElementById('sil').checked]")
+    check(f'a board without one has the switch off and greyed, and Outlines on ({a5})', a5 == [False, True, True])
+    g.close()
+
     # ---- phone: the board gets the room
     g = open_page(b, '#board=a4000', size=(390, 844), has_touch=True, is_mobile=True)
     hh = g.evaluate("document.getElementById('bar').getBoundingClientRect().height")

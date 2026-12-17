@@ -24,6 +24,10 @@ export interface BoardData {
   outline: number[][]
   /** Silkscreen no part claims, as printed (board markings, pin-1 marks): [side, x, y, x, y, ...]. Chris's boards. */
   silk?: number[][]
+  /** The printed silkscreen from the board's Gerbers, top and bottom: [pol, w, x0, y0, ...] items (see src/silk.ts). */
+  silkscreen?: [number[][], number[][]]
+  /** Pins whose netlist name their copper contradicts: [ref, pin, netlist name, the copper's net or -1]. Chris's boards. */
+  disputed?: [string, string, string, number][]
   /** 'file-order': the source has no pin numbers, so pads are numbered in the order its file lists them (Sprint-Layout). */
   pin_names?: 'file-order'
   /** Connections come only from touching copper in the board's Gerbers: a missing line is not proof of no connection. */
@@ -48,6 +52,8 @@ export interface BoardMeta {
   licence_url: string
   source_url: string
   schematic_url: string | null
+  /** Where the printed silkscreen comes from, when the board has one. */
+  silkscreen?: string | null
   note: string | null
   bytes: number
   /** The schematic set this board is linked to, from board.yaml. */

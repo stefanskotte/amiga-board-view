@@ -11,7 +11,7 @@ import models_place, yaml
 CREDIT = {'kavanoz': {'by': 'kavanoz', 'licence': 'free to use, says their author'},
           'KiCad': {'by': 'KiCad libraries', 'licence': 'CC BY-SA 4.0', 'url': 'https://gitlab.com/kicad/libraries/kicad-packages3D'}}
 
-META = ('id', 'name', 'kind', 'src', 'lic')
+META = ('id', 'name', 'kind', 'src', 'lic', 'silkscreen_from')
 
 def export(root, out):
     B = {b['id']: b for b in json.load(open(os.path.join(root, 'build', 'boards.json'), encoding='utf8'))}
@@ -42,7 +42,7 @@ def export(root, out):
         src = next(s for s in m['sources'] if s['name'] == m['layout']['source'])
         index.append(dict(id=m['id'], name=m['name'], kind=m['kind'], credit=m['credit'], licence=m['licence'],
                           licence_url=licence_url(m['licence']), source_url=src['url'],
-                          schematic_url=m.get('schematic_url'), note=m.get('note'), bytes=os.path.getsize(f),
+                          schematic_url=m.get('schematic_url'), note=m.get('note'), silkscreen=b.get('silkscreen_from'), bytes=os.path.getsize(f),
                           schematic=m.get('schematic'), ports=bool(ports),
                           **({'models': [CREDIT[a] for a in sorted({authors[x[1]] for x in placed})]} if placed else {})))
     with open(os.path.join(out, 'models.json'), 'w', encoding='utf8') as h:   # the meshes the boards use, loaded with the 3D view

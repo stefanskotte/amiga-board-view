@@ -188,3 +188,17 @@ def test_unnamed_pins_on_a_named_node_take_its_name(tmp_path):
              'U3': ('TOP', {'1': (2.5, 3, 'CC_A_7', '650')})}
     n = nets(amigapcb_board.convert(board(tmp_path, parts, [WIRES[2]], [flash(*p) for p in PINS[:4]] + [flash(2.5, 3)]), META))
     assert n['U1', '1'] == n['U2', '1'] == 'CC_A_7'
+
+def test_a_name_copied_down_from_the_row_above_onto_a_node_zero_pin_is_not_used(tmp_path):
+    # A500 Rev 8A U39: pin 5 is on node 0 but carries pin 4's "-RXD", as the row before it; every node-0 pin there does.
+    # Taken at its word it joined pin 5 to pin 3's track. A node-0 pin with a name of its own (unlike the row before) keeps it.
+    parts = {'U1': ('TOP', {'1': (1, 1, 'A', '5'), '2': (1, 2, 'A', '0')}), 'U2': ('TOP', {'1': (2, 1, 'GND', '9'), '2': (2, 2, 'VCC', '0')})}
+    n = nets(amigapcb_board.convert(board(tmp_path, parts, [], [flash(*p) for p in PINS[:4]]), META))
+    assert n['U1', '2'] is None and n['U1', '1'] == 'A'
+    assert n['U2', '2'] == 'VCC'
+
+def test_a_disputed_pin_records_what_the_netlist_and_the_copper_each_say(tmp_path):
+    # A500 Rev 8A R503 pin 2 showed "no known connection" where copper plainly reaches it: the netlist and the copper
+    # disagree. Both are kept, so the viewer can say so instead of claiming nothing is known.
+    d = amigapcb_board.convert(board(tmp_path, PARTS, WIRES, [flash(*p) for p in PINS]), META)
+    assert [[r, p, nm, d['nets'][c]] for r, p, nm, c in d['disputed']] == [['R1', '2', 'C', 'B']]

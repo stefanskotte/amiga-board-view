@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanValue, generated, kindOf, openSignal, valueText } from './panel'
+import { cleanValue, generated, kindOf, openSignal, valueText, disputeText } from './panel'
 import { recolour, type Palette } from './theme'
 
 describe('part values', () => {
@@ -60,4 +60,13 @@ describe('a blank value', () => {
     expect(valueText('')).toBe('no value listed')
     expect(valueText('IC, PAULA 8364R7')).toBe('PAULA 8364R7')
   })
+})
+
+describe('disputeText', () => {
+  const d = { nets: ['GROUND', '-LED'], disputed: [['R503', '2', '-LED', 0], ['U9', '1', 'A-1', -1]] as [string, string, string, number][] }
+  it('says what the netlist and the copper each give for a pin they disagree on', () => {
+    expect(disputeText(d, 'R503', '2')).toBe('The netlist says -LED, but its copper joins it to GROUND. Check on the board.')
+    expect(disputeText(d, 'U9', '1')).toBe('The netlist says A-1, but its copper joins it to pins named otherwise. Check on the board.')
+  })
+  it('is nothing for a pin they agree on', () => { expect(disputeText(d, 'R503', '1')).toBeNull(); expect(disputeText({ nets: [] }, 'R1', '1')).toBeNull() })
 })

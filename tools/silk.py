@@ -129,3 +129,7 @@ def attach(board, cfg, src, layout_source, limit=0.05):
     name = lambda p: p.split(':')[-1].split('/')[-1]
     return {'items': out, 'from': f'{name(cfg["top"])} and {name(cfg["bottom"])} from {cfg.get("source", layout_source)}',
             'dropped': dropped, 'aligned': (hits, n)}
+
+def pack(its):
+    """Items as stored in the board data: each point after an item's first as a step from the one before (smaller)."""
+    return [[*it[:4], *(it[i] - it[i - 2] for i in range(4, len(it)))] for it in its]

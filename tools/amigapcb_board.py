@@ -92,11 +92,17 @@ def convert(parts_path, meta, px=0.03175):
     pads_at = {n: _Grid([(x, y, (k, w, h, rnd)) for k, x, y, w, h, rnd in flashes[n]]) for n in ('TOP', 'BOT')}
     # Pins, in the order the file lists them; a pin on a drill hole goes through the board.
     pins, node = [], []   # (ref, pin, x, y, through, side, netname); the netlist node of each
+    # On some boards (A500 Rev 8A, A2386) a pin on node 0, no connection, carries the name of the row listed before it:
+    # the name was copied down, not given. Such a name is no evidence and is left out; a node-0 pin whose name differs
+    # from the row before keeps it. Rows run in the file's 'id' order where it has one.
+    rows = [p for c in comps.values() for p in (c.get('pins') or {}).values()]
+    rows.sort(key=lambda p: int(p['id']) if str(p.get('id') or '').isdigit() else 0)
+    copied = {id(b) for a, b in zip(rows, rows[1:]) if str(b.get('node') or '').strip() == '0' and str(b.get('netname') or '').strip() == str(a.get('netname') or '').strip()}
     for ref, c in comps.items():
         side = 1 if c.get('layer') == 'BOT' else 0
         for pn, p in (c.get('pins') or {}).items():
             x, y = pin_mm(p['x'], p['y'])
-            nm = str(p.get('netname') or '').strip()   # '0' is the data's placeholder for no name (the A2386 has only that)
+            nm = '' if id(p) in copied else str(p.get('netname') or '').strip()   # '0' is the data's placeholder for no name (the A2386 has only that)
             pins.append((ref, str(pn), x, y, holes.near(x, y, 0.2) is not None, side, '' if nm == '0' else nm))
             node.append(str(p.get('node') or '').strip())
     on = sum(1 for _, _, x, y, t, s, _ in pins if pads_at['BOT' if s and not t else 'TOP'].near(x, y, 0.15))
@@ -233,6 +239,7 @@ def convert(parts_path, meta, px=0.03175):
         if l <= p[2] <= r_ and b0 <= p[3] <= t0: by_ref[p[0]].append(i)
         else: stray.append(f'{p[0]}-{p[1]}')   # a pin placed off the board (a slip in the data): left out, counted
     off_board = sorted({ref for ref in comps if ref not in by_ref and any(s.split('-')[0] == ref for s in stray)})
+    disputed = []
     for ref, c in comps.items():
         ps = by_ref.get(ref)
         if not ps: continue
@@ -241,7 +248,9 @@ def convert(parts_path, meta, px=0.03175):
         for i in ps:
             _, pn, x, y, t, s, nm = pins[i]
             if netlist and not nm and pin_net(i) >= 0: from_copper += 1
-            if netlist and nm and pin_net(i) < 0: contradicted += 1
+            if netlist and nm and pin_net(i) < 0:   # the netlist and the copper disagree: keep both for the viewer to show
+                contradicted += 1
+                if final[i] < 0: disputed.append([ref, pn, nm, region_net.get(root(('pin', i)), -1)])
             f = pads_at['BOT' if s and not t else 'TOP'].near(x, y, 0.15)
             if f: _, w, h, rnd = f[2]; x, y = f[0], f[1]
             else: w = h = 1.0; rnd = True
@@ -294,7 +303,8 @@ def convert(parts_path, meta, px=0.03175):
     import silk as _silk   # the printed silkscreen: the SST and SSB layers as they are, in the copper's frame
     ox_, oy_ = outline[0][0::2], outline[0][1::2]; obox = (min(ox_), min(oy_), max(ox_), max(oy_))
     screen = [_silk.check_box(_silk.items(layers[n], lambda x, y: (x * 100, -y * 100)), obox)[0] if n in layers else [] for n in ('SST', 'SSB')]
-    if screen[0] or screen[1]: d['silkscreen'] = screen; d['silkscreen_from'] = ' and '.join(n for n in ('SST', 'SSB') if n in layers) + ' layers from amigapcb_data'
+    if screen[0] or screen[1]: d['silkscreen'] = [_silk.pack(x) for x in screen]; d['silkscreen_from'] = ' and '.join(n for n in ('SST', 'SSB') if n in layers) + ' layers from amigapcb_data'
+    if disputed: d['disputed'] = disputed
     if not netlist: d['copper_only'] = True
     print(meta['id'], f'{len(pins)} pins ({on} on a pad), {len(parts)} parts, {len(nets)} nets, {len(vlist)} vias;',
           f'{len(off_board)} parts and {len(stray)} pins off the board left out {stray[:8]}; {conflicts} copper regions whose pins carry different netlist names; {contradicted} pins whose netlist name the copper contradicts '

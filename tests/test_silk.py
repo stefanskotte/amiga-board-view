@@ -91,3 +91,6 @@ def test_chris_boards_have_silkscreen():
     assert len(B['a500-r8a']['silkscreen'][0]) > 100 and B['a500-r8a']['silkscreen'][1] == []   # his A500 has no SSB layer
     assert all(len(s) > 100 for s in B['a4000-r2']['silkscreen'])
     assert B['a4000-r2']['silkscreen_from'] == 'SST and SSB layers from amigapcb_data'
+
+def test_pack_stores_each_point_as_a_step_from_the_last():
+    assert silk.pack([[1, 15, 1000, 2000, 1010, 2000, 1010, 1990], [0, 0, 5, 5, 6, 5, 6, 6]]) == [[1, 15, 1000, 2000, 10, 0, 0, -10], [0, 0, 5, 5, 1, 0, 0, 1]]

@@ -3,7 +3,7 @@ import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex } from './data'
 import { hitPad, hitPart, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, type Model, type PadM, type PartM } from './model'
-import { cleanValue, el, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
+import { cleanValue, disputeText, el, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, star, type StarDest } from './star'
 import { COLOURS, noteAt, paint, type DrawState } from './render'
 import { BuildUI, partAt } from './buildui'
@@ -28,7 +28,7 @@ const offline = !!globalThis.ABV_DATA
 startStats(offline)
 
 const view = new Viewport()
-const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true }, sel: [], hover: null, flash: null, star: null, notes: [], noteHot: null }
+const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true, screen: true }, sel: [], hover: null, flash: null, star: null, notes: [], noteHot: null }
 let boards: BoardMeta[] = [], meta: BoardMeta | null = null, model: Model | null = null
 let part: PartM | null = null, notice = '', loading = true, raf = 0
 let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = false, power = new Set<number>()   // star view
@@ -148,7 +148,7 @@ function frame(t: number) {
   st.build = mode === 'build' && model ? { ...build.draw(), cover: covered() } : null
   if (model && paint(cx, model, view, st, devicePixelRatio || 1)) draw()
 }
-function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab') }; draw() }
+function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab'), screen: checked('scr') }; draw() }
 
 // ---- panel: the part view when a part is open, else search results or the chosen signals
 function render() {
@@ -410,6 +410,11 @@ async function open(id: string, l: LinkState = {}, keep = false) {
   meta = m; renderInfo($('infob'), m); $('kind').textContent = m.kind
   $('copper').hidden = !data.copper_only; $('copper').replaceChildren(...data.copper_only ? [el('span', 'lg', COPPER_ONLY), el('span', 'ph', COPPER_SHORT)] : [])   // never claim a missing line means no connection
   model = models.get(m.id) ?? buildModel(data); models.set(m.id, model)
+  {   // the printed silkscreen, on when the board has one; then its footprint outlines are part of it and start off
+    const has = !!data.silkscreen && data.silkscreen[0].length + data.silkscreen[1].length > 0, scr = $('scr') as HTMLInputElement
+    scr.disabled = !has; scr.checked = has; scr.parentElement!.title = has ? 'The silkscreen as printed, from the board\'s Gerbers' : 'No silkscreen in the source data'
+    ;($('sil') as HTMLInputElement).checked = !has; readLayers()
+  }
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = null; loading = false
   power = new Set(data.power ?? []); nui.open(m.id); build.open(m.id, model)
   const forBoard = m.id
@@ -429,7 +434,7 @@ async function open(id: string, l: LinkState = {}, keep = false) {
 function hideTip() { tip.style.display = 'none'; tip.classList.remove('card', 'note') }
 function showTip(p: [number, number], h: PadM | null, net: number, card: boolean) {
   if (!model) return
-  const name = net < 0 ? 'no known connection' : model.data.nets[net]   // no net in the data is unknown, not proof of none
+  const name = net < 0 ? (h && disputeText(model.data, h.part.ref, h.n)) || 'no known connection' : model.data.nets[net]   // no net in the data is unknown, not proof of none
   if (h) {
     tip.replaceChildren(el('b', '', h.part.ref + ' ' + model!.pin + ' ' + h.n), el('div', '', name)); if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h)))
     const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }); if (nt) tip.append(el('div', 'ntext', '✎ ' + nt[0].text.slice(0, 200)))
@@ -647,7 +652,7 @@ search.oninput = () => {
   if (search.value.trim()) showPane('d'); if (solo) { render(); return } if (loading) return
   if (mode === 'build') { const r = search.value.trim().toLowerCase(), o = r && model?.parts.find(x => x.ref.toLowerCase() === r); if (o && build.groupOf(o.ref)) build.choose(o.ref, true); else render(); return }
   notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
-for (const i of ['oth', 'inn', 'pou', 'sil', 'lab']) $(i).onchange = readLayers
+for (const i of ['oth', 'inn', 'pou', 'scr', 'sil', 'lab']) $(i).onchange = readLayers
 $('not').onchange = () => { nui.shown = checked('not'); draw() }
 $('nadd').onclick = () => nui.togglePlace()
 /* The top bar's menus (Layers, More) drop down below it; a click elsewhere or Escape closes them. On a phone the bar

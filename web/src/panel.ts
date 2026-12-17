@@ -111,6 +111,12 @@ export function cleanValue(v: string) {
   while (t.length > 1 && NOISE.has(t[0].toUpperCase())) t.shift()
   return t.join(' ')
 }
+/** For a pin whose netlist name its copper contradicts (Chris's boards: tools/amigapcb_board.py), what each says;
+ *  null where they agree. The pin stays without a net: which one is right is for the board to tell. */
+export function disputeText(d: { nets: string[]; disputed?: [string, string, string, number][] }, ref: string, pin: string): string | null {
+  const x = d.disputed?.find(y => y[0] === ref && y[1] === pin); if (!x) return null
+  return `The netlist says ${x[2]}, but its copper joins it to ${x[3] >= 0 ? d.nets[x[3]] : 'pins named otherwise'}. Check on the board.`
+}
 /** Names a tool made up (N$123, Net-(U8-Pad1)) rather than a signal name from the design. */
 export const generated = (name: string) => /^(N\$|Net-\(|unconnected-)/.test(name)
 /** A signal's name as text, greyed when it is a generated one. */
@@ -196,7 +202,7 @@ function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions)
     p.append('Only ' + m.pin + ' ' + pin.n + (pin.net < 0 ? ', no known connection' : ' (' + m.data.nets[pin.net] + ')') + '. ', b); out.append(p)
   }
   const onlyPower = s.unconnected ? `Its connected ${m.pin}s are ${sw2} only.` : `All its ${m.pin}s are ${sw2}.`
-  if (!s.dests.length) out.append(el('p', 'm', pin ? (pin.net < 0 ? `This ${m.pin} has no known connection.` : 'No other part is on this signal.')
+  if (!s.dests.length) out.append(el('p', 'm', pin ? (pin.net < 0 ? (disputeText(m.data, pin.part.ref, pin.n) ?? `This ${m.pin} has no known connection.`) : 'No other part is on this signal.')
     : s.left.length ? onlyPower + ` Tick ${sw1} to see those.` : 'No other part shares a signal with it.'))
   const dest = (d: typeof s.dests[number]) => {
     const to = pin ? (d.pads.length === 1 ? m.pin + ' ' : m.pin + 's ') + d.pads.map(q => q.n).join(', ') : plural(d.nets.length, 'signal')
@@ -225,6 +231,7 @@ export function renderInfo(info: HTMLElement, b: BoardMeta) {
   const src = el('div', '', 'Source: ')
   src.append(link(b.credit, b.source_url), ' (', link(b.licence, b.licence_url), ').')
   info.replaceChildren(el('div', '', b.kind + '.'), src)
+  if (b.silkscreen) info.append(el('div', '', `Silkscreen: ${b.silkscreen}.`))
   if (b.schematic_url) info.append(link('Original schematics on AmigaWiki', b.schematic_url))
   if (b.note) info.append(el('div', '', b.note))
   if (b.models?.length) {   // credit for the 3D models drawn on this board

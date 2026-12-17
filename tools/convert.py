@@ -181,7 +181,7 @@ if __name__=='__main__':
         if 'silk' not in m: continue
         try: r=silk.attach(d,m['silk'],S,m['layout']['source'])
         except (silk.SilkError,OSError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: silk: {e}')
-        d['silkscreen']=r['items']; d['silkscreen_from']=r['from']
+        d['silkscreen']=[silk.pack(x) for x in r['items']]; d['silkscreen_from']=r['from']
         print(d['id'],'silkscreen',len(r['items'][0]),'+',len(r['items'][1]),'items,',r['dropped'],'off the board, aligned',f'{r["aligned"][0]}/{r["aligned"][1]}',
               round(len(json.dumps(r['items'],separators=(',',':')))/1e6,2),'MB')
     over=[d['id'] for m,d in zip(M,B) if check(d)>m['known_track_mismatches']]
