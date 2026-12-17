@@ -1,3 +1,4 @@
+import { farDash } from './dash'
 import type { Box, Model, PadM, PartM } from './model'
 import { centre, segments, weight, type Star } from './star'
 import type { Placed } from './notesui'
@@ -97,7 +98,10 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
     const np = P.net[sel.n], n = m.nets[sel.n]
     for (const L of [far, 2, 3, near]) {
       for (const [l, p] of np.poly) if (l === L) { cx.fillStyle = sel.c; cx.globalAlpha = 0.22; cx.fill(p); cx.globalAlpha = 1 }
-      cx.setLineDash(L === near ? [] : [6 * px, 5 * px]); tr(np.t[L], sel.c, L === near ? 1 : 0.75, 2)
+      if (L === near) { cx.setLineDash([]); tr(np.t[L], sel.c, 1, 2); continue }
+      cx.strokeStyle = sel.c; cx.globalAlpha = 0.75   // dashed: a dash pattern for each width, so wide tracks keep their gaps
+      for (const w in np.t[L]) { const lw = Math.max(+w, 2 * px); cx.lineWidth = lw; cx.setLineDash(farDash(lw, px)); cx.stroke(np.t[L][w]) }
+      cx.globalAlpha = 1
     }
     cx.setLineDash([]); cx.fillStyle = sel.c
     for (const q of n.vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 * px), 0, 7); cx.fill() }
