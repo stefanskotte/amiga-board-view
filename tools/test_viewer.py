@@ -656,8 +656,9 @@ with sync_playwright() as p:
     g.click('#t3reset'); g.wait_for_timeout(700)
     # a drag turns on past straight above: no stop at the poles (Stefan, 17 December 2026: "allow for endless rotations")
     r3 = g.locator('#c3').bounding_box(); cx, cy = r3['x'] + r3['width'] / 2, r3['y'] + r3['height'] / 2; ez = []
-    for _ in range(8):
+    for _ in range(16):   # the trackball turns frame by frame: on CI's few frames a second one drag turns less
         g.mouse.move(cx, cy - 150); g.mouse.down(); g.mouse.move(cx, cy + 150, steps=6); g.mouse.up(); g.wait_for_timeout(250); ez.append(g.evaluate('window.__abv.d3().eye')[2])
+        if ez[-1] < -0.2: break
     check(f'3D: dragging turns the view on over the top, past the pole (eye z {min(ez):.2f}..{max(ez):.2f})', min(ez) < -0.2)
     g.click('#t3reset'); g.wait_for_timeout(700)
     # Flip keeps the view on the same spot of the board, not the mirror of it
@@ -741,7 +742,14 @@ with sync_playwright() as p:
     a0 = g.evaluate('window.__abv.d3().ship')
     g.keyboard.down('w'); g.wait_for_timeout(500); g.keyboard.up('w'); g.wait_for_timeout(300); a1 = g.evaluate('window.__abv.d3().ship')
     check(f'3D: the parked ship takes off on a click and climbs with W ({a0["at"]} -> {a1["at"]})', a0['flying'] and a1['at'][2] > a0['at'][2] and 'Esc lands' in g.inner_text('#fly') and g.is_hidden('#s'))
-    g.keyboard.down('d'); g.wait_for_timeout(700); b1 = g.evaluate('window.__abv.d3().ship.bank'); g.keyboard.up('d'); g.wait_for_timeout(1500); b2 = g.evaluate('window.__abv.d3().ship.bank')
+    # the lean eases in frame by frame: wait for it (up to 5 s) rather than a set time, as CI draws few frames a second
+    g.keyboard.down('d')
+    try: g.wait_for_function('window.__abv.d3().ship.bank > 0.25', timeout=5000)
+    except Exception: pass
+    b1 = g.evaluate('window.__abv.d3().ship.bank'); g.keyboard.up('d')
+    try: g.wait_for_function('Math.abs(window.__abv.d3().ship.bank) < 0.05', timeout=5000)
+    except Exception: pass
+    b2 = g.evaluate('window.__abv.d3().ship.bank')
     check(f'3D: the ship leans into a turn and levels out after ({b1} -> {b2})', 0.25 < b1 < 0.5 and abs(b2) < 0.05)
     g.keyboard.press('Escape'); g.wait_for_timeout(500)
     check('3D: Esc lands it and the search is back', not g.evaluate('window.__abv.d3().ship.flying') and g.is_hidden('#fly') and g.is_visible('#s'))
