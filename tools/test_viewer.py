@@ -527,6 +527,14 @@ with sync_playwright() as p:
             st2 = g.evaluate(SCH)
             g.evaluate("([x, y]) => window.__abv.schClick(x, y)", [box[0] + box[2] / 2, box[1] + box[3] / 2]); g.wait_for_timeout(300)
             check('clicking U150 on the sheet opens U150 on the board', g.inner_text('#out').startswith('U150'))
+            # kavanoz: a click on a chip's pin shows its signal by that chip, not on the first sheet with the signal
+            g.click('#out h2 button:has-text("Close")'); g.evaluate("() => window.__abv.schOpen(true)")
+            xy = g.evaluate("""() => { const a = window.__abv, v = a.view(), m = a.model(), p = m.parts.find(p => p.ref === 'U150')
+              const d = p.pads.find(d => d.net >= 0 && !(m.data.power ?? []).includes(d.net) && /^_?[A-Z]+[0-9]*$/.test(m.data.nets[d.net]) && m.nets[d.net].pins.length > 4)
+              v.k = Math.max(v.k, 0.08); const [X, Y] = v.toScreen(d.x, d.y); v.ox += v.W / 2 - X; v.oy += v.H / 2 - Y; a.redraw()
+              const r = document.getElementById('c').getBoundingClientRect(); const [x, y] = v.toScreen(d.x, d.y); return [r.left + x, r.top + y, m.data.nets[d.net]] }""")
+            g.mouse.click(xy[0], xy[1]); g.wait_for_timeout(600); st3 = wait_drawn(g)
+            check(f"a click on U150's pin {xy[2]} shows the signal on U150's sheet ({st3['page'] + 1}, U150 on {st_['page'] + 1})", st3['page'] == st_['page'])
         # another revision: a banner, and nothing shown as a match
         g.evaluate("() => { location.hash = '#board=a500p&part=U1&sheet=1' }"); g.wait_for_timeout(1500); st_ = wait_drawn(g)
         check('A500+ against the A500 Rev 6 schematic: a banner says so', 'Rev 6' in g.inner_text('#spban') and 'possible' in g.inner_text('#spban'))

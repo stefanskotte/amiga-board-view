@@ -90,6 +90,8 @@ Bench notes (`web/src/notes.ts`, `notesui.ts`): an existing note opens to read (
 
 Package shapes by pad pattern (same day): a footprint with no name at all on a J, JP, CN or CON reference with through-hole pins on a 2.54 mm grid is a pin header; RP or RN in one through-hole row at 2.54 mm is a SIP; a named SO footprint whose pin count matches is an SO within 0.15 mm (the ReA1200's SOIC_14 rows are 0.12 mm apart); a D reference with an SO pad pattern is an SO (D507, an LM385).
 
+Pin to schematic (17 December 2026, from kavanoz's report): a click on a pin follows its signal and, with the schematic open, shows the signal's label on the sheet that has the pin's part, the label nearest the part's reference (`netNearPart` in `web/src/schem.ts`). Before, it showed the first sheet with the signal, often the expansion connector's.
+
 ## Data format (`build/boards.json`; per board in `dist/data/<id>.json`, typed in `web/src/types.ts`)
 An array of boards. Coordinates are integers in 0.01 mm with y pointing down. Layers: 0 top, 1 bottom, 2 and 3 inner.
 - `nets`: names; everything else uses the index, -1 for none

@@ -209,10 +209,11 @@ function select(n: number) {
   if (st.sel.length === COLOURS.length) st.sel.pop()
   st.sel.unshift({ n, c: pal.sel.find(c => !st.sel.some(s => s.c === c))! }); openN = n
 }
-function toggle(n: number) {
+/** Show or drop a signal; `ref` is the part whose pin was clicked, so the schematic opens by that part. */
+function toggle(n: number, ref?: string) {
   if (!model || loading) return
   const i = st.sel.findIndex(s => s.n === n), name = model.data.nets[n]
-  if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${pinCount(model, model.nets[n].pins.length)}.`); if (sch.open && !part) sch.revealNet(n) }
+  if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${pinCount(model, model.nets[n].pins.length)}.`); if (sch.open && !part) sch.revealNet(n, ref) }
   notice = ''; search.value = ''; render(); draw()
   if (i < 0) showPane('d')
 }
@@ -557,7 +558,7 @@ cv.onpointerup = e => {
       else if (h || n >= 0) { st.hover = h; showTip(p, h, n, true); draw() } else if (o) { hideTip(); openPart(o) } else { hideTip(); actions.hot(null); if (st.hover) { st.hover = null; draw() } }
     }
     else if (h && h.part === part) choosePin(h, false)   // a pin of the open part narrows its star, as in the list
-    else if (n >= 0) toggle(n)
+    else if (n >= 0) toggle(n, h?.part.ref)
     else if (l) openPart(l.part)
     else if (o) openPart(o)   // opens it, and finds it in the schematic when that is open
   }

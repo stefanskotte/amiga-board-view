@@ -1,6 +1,6 @@
 import { el, link } from './panel'
 import { pal } from './theme'
-import { bestHit, findText, indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
+import { bestHit, findText, netNearPart, indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
 import { WheelZoom } from './view'
 
 /** What the schematic pane needs from the rest of the app. */
@@ -144,9 +144,10 @@ export class SchUI {
     const on = bestHit(this.ix?.parts.get(ref), this.page); if (!on) return false   // the chip's own label, not "U176 POWER"
     this.show(on.page, on.i); return true
   }
-  revealNet(n: number) {
-    const h = this.ix?.nets.get(n); if (!h?.length) return false
-    const on = h.find(x => x.page === this.page) ?? h[0]
+  /** Show a signal's label; from a pin, the one by that pin's part (kavanoz's report, 17 December 2026). */
+  revealNet(n: number, ref?: string) {
+    if (!this.set) return false
+    const on = netNearPart(this.set, this.ix?.nets.get(n), ref ? this.ix?.parts.get(ref) : undefined, this.page); if (!on) return false
     this.show(on.page, on.i); return true
   }
 

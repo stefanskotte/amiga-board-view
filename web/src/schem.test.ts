@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestHit, bus, findText, indexSet, norm, type SchSet } from './schem'
+import { bestHit, netNearPart, bus, findText, indexSet, norm, type SchSet } from './schem'
 
 const page = (...words: string[]) => ({ w: 100, h: 100, words: words.map((t, i) => [t, i, 0, i + 1, 1] as [string, number, number, number, number]) })
 const set = (...pages: ReturnType<typeof page>[]): SchSet => ({ id: 'S', title: 'S', revision: '', licence: '', credit: '', credit_url: '', pdf_url: '', pages })
@@ -92,4 +92,20 @@ describe('finding text on the sheets', () => {
     expect(findText(s, 'kbrst')).toEqual([[0, 2], [0, 0], [1, 0]])
   })
   it('finds nothing for an empty search', () => { expect(findText(s, '  ')).toEqual([]) })
+})
+
+describe('a pin opens its signal by its own part', () => {
+  const w = (t: string, x: number, y: number): [string, number, number, number, number] => [t, x, y, x + 6 * t.length, y + 8]
+  // the signal is labelled on the expansion connector's sheet (first) and twice on the chip's sheet, once far from it
+  const s = set({ w: 600, h: 400, words: [w('CN600', 10, 10), w('_RESET', 40, 30)] },
+                { w: 600, h: 400, words: [w('_RESET', 550, 380), w('U150', 100, 100), w('_RESET', 130, 110)] })
+  const ix = indexSet(s, ['_RESET'], ['CN600', 'U150'], [['CN600', 'U150']], true)
+  it("goes to the label nearest the part on the part's sheet, not to the first sheet with the signal", () => {
+    expect(netNearPart(s, ix.nets.get(0), ix.parts.get('U150'), 0)).toMatchObject({ page: 1, i: 2 })
+  })
+  it('falls back to the sheet shown, then the first, when the part is not on any sheet', () => {
+    expect(netNearPart(s, ix.nets.get(0), undefined, 1)).toMatchObject({ page: 1 })
+    expect(netNearPart(s, ix.nets.get(0), ix.parts.get('U999'), 0)).toMatchObject({ page: 0, i: 1 })
+    expect(netNearPart(s, undefined, ix.parts.get('U150'), 0)).toBeUndefined()
+  })
 })

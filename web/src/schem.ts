@@ -30,6 +30,17 @@ export function bestHit(hits: Hit[] | undefined, page: number): Hit | undefined 
   if (!hits?.length) return undefined
   return hits.find(h => h.alone && h.page === page) ?? hits.find(h => h.alone) ?? hits.find(h => h.page === page) ?? hits[0]
 }
+/** Where a pin's signal opens: on the sheet with the pin's part, at the signal's label nearest the part's reference
+ *  (the sheet shown when it has both). Without the part on any sheet: the label on the sheet shown, else the first. */
+export function netNearPart(s: SchSet, net: Hit[] | undefined, part: Hit[] | undefined, page: number): Hit | undefined {
+  if (!net?.length) return undefined
+  const ref = part?.filter(h => net.some(n => n.page === h.page))
+  const at = ref?.length ? bestHit(ref, page)! : null
+  if (!at) return net.find(x => x.page === page) ?? net[0]
+  const mid = (h: Hit) => { const w = s.pages[h.page].words[h.i]; return [(w[1] + w[3]) / 2, (w[2] + w[4]) / 2] }
+  const [px, py] = mid(at), d = (h: Hit) => { const [x, y] = mid(h); return (x - px) ** 2 + (y - py) ** 2 }
+  return net.filter(x => x.page === at.page).reduce((a, b) => d(b) < d(a) ? b : a)
+}
 export interface SchIndex {
   parts: Map<string, Hit[]>
   nets: Map<number, Hit[]>
