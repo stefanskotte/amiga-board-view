@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanValue, generated, kindOf } from './panel'
+import { cleanValue, generated, kindOf, openSignal } from './panel'
 import { recolour, type Palette } from './theme'
 
 describe('part values', () => {
@@ -37,4 +37,14 @@ describe('theme change', () => {
     expect(recolour('#b', a, b)).toBe('#y')
     expect(recolour('#q', a, b)).toBe('#q')
   })
+})
+
+describe('which signal is open', () => {
+  const sel = (...ns: number[]) => ns.map(n => ({ n, c: '#000' }))
+  it('keeps the open signal while it is still chosen', () => { expect(openSignal(sel(3, 5), 5)).toBe(5) })
+  it('falls back to the most recently chosen when the open one went', () => {
+    expect(openSignal(sel(3, 5), 9)).toBe(3)
+    expect(openSignal(sel(3, 5), null)).toBe(3)
+  })
+  it('has none open when no signal is chosen', () => { expect(openSignal([], 4)).toBe(null) })
 })

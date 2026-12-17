@@ -3,7 +3,7 @@ import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex } from './data'
 import { hitPad, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, type Model, type PadM, type PartM } from './model'
-import { el, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
+import { el, NO_VALUE, NO_VALUE_WHY, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, star, type StarDest } from './star'
 import { COLOURS, noteAt, paint, type DrawState } from './render'
 import { BuildUI, partAt } from './buildui'
@@ -33,6 +33,7 @@ let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = fals
 let trail: { part: PartM; pin: PadM | null; k: number; ox: number; oy: number; side: 0 | 1 }[] = []
 const latest = latestOnly<BoardData>(), models = new Map<string, Model>()
 let mode: 'repair' | 'build' = 'repair'
+let openN: number | null = null   // the chosen signal whose pins the list shows
 const store = () => { try { return localStorage } catch { return null } }
 const build = new BuildUI({
   centre: o => {
@@ -110,7 +111,7 @@ function make3d(L: typeof import('./three3d')) {
       if (!h) { if (!tip.classList.contains('card')) hideTip(); return }
       if (tip.classList.contains('card')) return   // an open card stays until closed
       if ('at' in h) { tip.classList.remove('note'); tip.replaceChildren(...nui.tipFor(h)); placeTip(p); return }
-      if ('pads' in h) { tip.classList.remove('card', 'note'); tip.replaceChildren(el('b', '', h.ref), ` ${h.val || 'value unknown'} · ${pinCount(model!, h.pads.length)} · ${h.th ? 'through-hole' : h.side ? 'bottom' : 'top'}${h.body ? ` · about ${(h.body[6] / 100).toFixed(1)} mm tall (estimated)` : ''}`); placeTip(p) }
+      if ('pads' in h) { tip.classList.remove('card', 'note'); tip.replaceChildren(el('b', '', h.ref), ` ${h.val || NO_VALUE} · ${pinCount(model!, h.pads.length)} · ${h.th ? 'through-hole' : h.side ? 'bottom' : 'top'}${h.body ? ` · about ${(h.body[6] / 100).toFixed(1)} mm tall (estimated)` : ''}`); placeTip(p) }
       else showTip(p, h, h.net, false)
     },
   }, $<HTMLCanvasElement>('c3'))
@@ -158,7 +159,7 @@ function render() {
     renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows },
       { note: nui.partSection(part, null), port: portSection(part), sheet: schPart(part), portPins: port ? new Set(port.pins.map(q => q[0])) : undefined })
   } else {
-    st.star = null; found = renderList(out, model, search.value, st.sel, actions, notice)
+    st.star = null; found = renderList(out, model, search.value, st.sel, actions, notice, openN)
     if (search.value.trim()) { const n = nui.searchSection(search.value); if (n) out.append(n) }
     if (!search.value.trim() && !st.sel.length) { const pl = portList(model); if (pl) out.append(pl) }
   }
@@ -203,7 +204,7 @@ $('nbtn').onclick = () => paneOpen() && !$('notes').hidden ? hidePane() : (showP
 function select(n: number) {
   if (st.sel.some(s => s.n === n)) return
   if (st.sel.length === COLOURS.length) st.sel.pop()
-  st.sel.unshift({ n, c: pal.sel.find(c => !st.sel.some(s => s.c === c))! })
+  st.sel.unshift({ n, c: pal.sel.find(c => !st.sel.some(s => s.c === c))! }); openN = n
 }
 function toggle(n: number) {
   if (!model || loading) return
@@ -216,7 +217,7 @@ function toggle(n: number) {
 function showPart(p: PartM, focus = false) {
   if (p !== part) { pinSel = null; withPower = false; allRows = false }
   part = p; render(); draw()
-  say(`${p.ref}, ${p.val || 'value unknown'}, ${pinCount(model!, p.pads.length)}, connected to ${st.star?.s.dests.length ?? 0} parts.`)
+  say(`${p.ref}, ${p.val || NO_VALUE}, ${pinCount(model!, p.pads.length)}, connected to ${st.star?.s.dests.length ?? 0} parts.`)
   if (focus) out.querySelector<HTMLElement>('h2')?.focus()
 }
 /** Open a part from another one (a list row or a line), remembering where we were so Back returns there. */
@@ -311,6 +312,7 @@ const actions: PanelActions = {
   hot: o => { if (st.star && st.star.hot !== o) { st.star.hot = o; draw() } },
   noted: (ref, pin) => !!nui.on(pin == null ? { kind: 'part', part: ref } : { kind: 'pin', part: ref, pin }),
   notePin: (o, d) => { const a = { kind: 'pin' as const, part: o.ref, pin: d.n }; nui.edit(nui.on(a)?.[0] ?? null, a, [0, 0]) },
+  openSignal: n => { openN = n; render(); out.querySelector<HTMLElement>(`.pill[data-n="${n}"] .pb`)?.focus(); say(`${model?.data.nets[n]}: ${pinCount(model!, model!.nets[n].pins.length)}.`) },
   sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(h, k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
 }
 
@@ -442,7 +444,7 @@ function showTip(p: [number, number], h: PadM | null, net: number, card: boolean
 function showLineTip(p: [number, number], d: StarDest, card: boolean) {
   if (!model || !part) return
   const names = d.nets.map(n => model!.data.nets[n]), more = names.length > 12 ? ` and ${names.length - 12} more` : ''
-  tip.replaceChildren(el('b', '', part.ref + ' → ' + d.part.ref), el('div', 'm', d.part.val || 'value unknown'),
+  tip.replaceChildren(el('b', '', part.ref + ' → ' + d.part.ref), Object.assign(el('div', 'm', d.part.val || NO_VALUE), { title: d.part.val ? '' : NO_VALUE_WHY }),
     el('div', '', `${names.length} signal${names.length === 1 ? '' : 's'}: ${names.slice(0, 12).join(', ')}${more}`))
   if (card) { const b = el('button', 'btn btn-sm', 'Open ' + d.part.ref); b.onclick = () => openPart(d.part); tip.append(b) }
   tip.classList.toggle('card', card); tip.style.display = 'block'

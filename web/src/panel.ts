@@ -14,6 +14,8 @@ export interface PanelActions {
   notePin?(o: PartM, d: PadM): void
   /** Where a signal is on the schematic, if one is linked. */
   sheets?(n: number): Node | null
+  /** Show this chosen signal's pins in the list. */
+  openSignal?(n: number): void
 }
 /** What the part view shows of the star: the result, and the switches that made it. */
 export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null; prev: string | null; allRows: boolean }
@@ -22,15 +24,40 @@ const STAR_ROWS = 12
 export const el = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', x?: string) => {
   const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e
 }
+const grey = (n: Node) => { const s = el('span', 'sd'); s.append(n); return s }
 const swatch = (c: string) => { const w = el('span', 'sw'); w.style.background = c; return w }
-const row = (a: string | (string | Node)[], b: string, f: () => void) => {
+const row = (a: string | (string | Node)[], b: string | Node, f: () => void) => {
   const r = el('button', 'r'), l = el('span')
   typeof a === 'string' ? l.append(a) : l.append(...a)
-  r.append(l, el('span', '', b)); r.onclick = f; return r
+  const v = el('span'); v.append(b); r.append(l, v); r.onclick = f; return r
 }
 export const link = (text: string, href: string) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a }
 export const sideOf = (d: PadM) => d.L === 2 ? 'through-hole' : d.L ? 'bottom' : 'top'
-const value = (p: PartM) => p.val || 'value unknown'
+export const NO_VALUE = 'no value listed'
+export const NO_VALUE_WHY = "This board's data gives no value for this part. Check the marking on the part or the schematic."
+/** A part's value for a list, or "no value listed", greyed, with why on hover. Never a guess. */
+export function valueLabel(v: string): Node {
+  const t = cleanValue(v); if (t) return document.createTextNode(t)
+  const s = el('span', 'sd novalue', NO_VALUE); s.title = NO_VALUE_WHY; return s
+}
+/** The open signal: the one asked for while it is still chosen, else the most recently chosen. */
+export function openSignal(sel: Selected[], open: number | null): number | null {
+  return open != null && sel.some(s => s.n === open) ? open : sel[0]?.n ?? null
+}
+/** The chosen signals as pills, in the order chosen. With open set, a pill opens its signal; × removes it. */
+export function pills(m: Model, sel: Selected[], act: PanelActions, open: number | null): HTMLElement {
+  const c = el('div', 'pills')
+  for (const s of [...sel].reverse()) {
+    const name = m.data.nets[s.n], on = s.n === open, p = el('span', 'pill' + (on ? ' on' : '')); p.dataset.n = String(s.n)
+    p.style.setProperty('--pc', s.c)
+    const b = el('button', 'pb'); b.append(swatch(s.c), el('span', generated(name) ? 'sd' : '', name), el('span', 'pn', String(m.nets[s.n].pins.length)))
+    b.title = name + ', ' + pinCount(m, m.nets[s.n].pins.length)
+    if (open != null) { b.setAttribute('aria-pressed', String(on)); b.onclick = () => act.openSignal?.(s.n) } else b.tabIndex = -1
+    const x = el('button', 'px', '×'); x.setAttribute('aria-label', 'Remove ' + name); x.title = 'Remove ' + name; x.onclick = () => act.toggle(s.n)
+    p.append(b, x); c.append(p)
+  }
+  return c
+}
 const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many)
 const check = (id: string, text: string, on: boolean, f: (on: boolean) => void) => {
   const l = el('label', 'c'), i = el('input', 'checkbox checkbox-xs checkbox-primary'); i.type = 'checkbox'; i.id = id; i.checked = on; i.onchange = () => f(i.checked)
@@ -38,7 +65,7 @@ const check = (id: string, text: string, on: boolean, f: (on: boolean) => void) 
 }
 
 /** The search results, the chosen signals, or the help text. */
-export function renderList(out: HTMLElement, m: Model, query: string, sel: Selected[], act: PanelActions, notice = ''): string {
+export function renderList(out: HTMLElement, m: Model, query: string, sel: Selected[], act: PanelActions, notice = '', open: number | null = null): string {
   out.replaceChildren()
   if (notice) out.append(el('p', 'm notice', notice))
   const names = m.data.nets
@@ -46,7 +73,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
     const r = search(m, query)
     out.append(el('h2', '', 'Parts (' + r.partCount + ')'))
     const port = new Map((m.data.pinouts?.ports ?? []).map(q => [q.ref, q.name]))
-    for (const x of r.parts) out.append(row([x.ref, ...(act.noted?.(x.ref) ? [el('span', 'nmark', ' ✎')] : [])], port.get(x.ref) ?? cleanValue(x.val), () => { act.go(x); act.openPart(x) }))
+    for (const x of r.parts) out.append(row([x.ref, ...(act.noted?.(x.ref) ? [el('span', 'nmark', ' ✎')] : [])], port.get(x.ref) ?? valueLabel(x.val), () => { act.go(x); act.openPart(x) }))
     out.append(el('h2', '', 'Signals (' + r.signalCount + ')'))
     for (const [x, i] of r.signals) out.append(row(x, pinCount(m, m.nets[i].pins.length), () => act.toggle(i)))
     if (r.more) out.append(el('p', 'm', 'Showing the first 80 of each. Type more to narrow it down.'))
@@ -59,14 +86,14 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
       el('p', 'm', 'Open a part to see lines to every other part it shares a signal with.'))
     return ''
   }
-  for (const s of sel) {
-    const n = m.nets[s.n], h = el('h2'), x = el('button', 'btn btn-xs', 'Remove')
-    x.onclick = () => act.toggle(s.n); x.setAttribute('aria-label', 'Remove ' + names[s.n])
-    h.append(swatch(s.c), el('span', '', names[s.n] + ' (' + pinCount(m, n.pins.length) + ')'), x); out.append(h)
-    const sh = act.sheets?.(s.n); if (sh) out.append(sh)
-    for (const d of [...n.pins].sort((a, b) => natural(a.part.ref, b.part.ref) || natural(a.n, b.n)).slice(0, 400))
-      out.append(row([d.part.ref + ' ' + m.pin + ' ' + d.n + ' ', el('span', 'sd', sideOf(d))], cleanValue(value(d.part)), () => act.go(d.part, d)))
-  }
+  open = openSignal(sel, open)
+  out.append(pills(m, sel, act, open))
+  const s = sel.find(q => q.n === open)!, n = m.nets[s.n], h = el('h2', 'sigh')
+  h.append(swatch(s.c), el('span', '', names[s.n] + ' (' + pinCount(m, n.pins.length) + ')')); out.append(h)
+  const sh = act.sheets?.(s.n); if (sh) out.append(sh)
+  for (const d of [...n.pins].sort((a, b) => natural(a.part.ref, b.part.ref) || natural(a.n, b.n)).slice(0, 400))
+    out.append(row([d.part.ref + ' ' + m.pin + ' ' + d.n + ' ', el('span', 'sd', sideOf(d))], valueLabel(d.part.val), () => act.go(d.part, d)))
+  if (n.pins.length > 400) out.append(el('p', 'm', 'Showing the first 400.'))
   return ''
 }
 
@@ -93,21 +120,14 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   out.replaceChildren()
   if (notice) out.append(el('p', 'm notice', notice))
   const val = cleanValue(p.val), h = el('h2', 'phead'); h.tabIndex = -1
-  h.append(el('span', 'pref', p.ref), el('span', 'pval', val || 'no value listed'))
+  const pv = el('span', 'pval' + (val ? '' : ' sd novalue'), val || NO_VALUE); if (!val) pv.title = NO_VALUE_WHY
+  h.append(el('span', 'pref', p.ref), pv)
   if (act.noted?.(p.ref)) h.append(el('span', 'nmark', '✎'))
   if (star?.prev) { const b = el('button', 'btn btn-xs', '← ' + star.prev); b.title = 'Back to ' + star.prev; b.setAttribute('aria-label', 'Back to ' + star.prev); b.onclick = act.back; h.append(b) }
   const c = el('button', 'btn btn-xs', 'Close'); c.onclick = act.close; h.append(c)
   out.append(h, el('p', 'psub', (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ' · ' + pinCount(m, p.pads.length)))
   if (extra.note) out.append(extra.note)
-  if (sel.length) {
-    const c = el('div', 'chips')
-    for (const s of sel) {
-      const k = el('span', 'chip badge badge-outline'), x = el('button', '', '×')
-      x.setAttribute('aria-label', 'Remove ' + m.data.nets[s.n]); x.onclick = () => act.toggle(s.n)
-      k.append(swatch(s.c), m.data.nets[s.n], x); c.append(k)
-    }
-    out.append(c)
-  }
+  if (sel.length) out.append(pills(m, sel, act, null))
   if (extra.port) out.append(extra.port)
   const pads = [...p.pads].sort((a, b) => natural(a.n, b.n)).filter(d => !extra.portPins?.has(d.n))
   if (pads.length) {
@@ -173,7 +193,7 @@ function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions)
     : s.left.length ? onlyPower + ` Tick ${sw1} to see those.` : 'No other part shares a signal with it.'))
   const dest = (d: typeof s.dests[number]) => {
     const to = pin ? (d.pads.length === 1 ? m.pin + ' ' : m.pin + 's ') + d.pads.map(q => q.n).join(', ') : plural(d.nets.length, 'signal')
-    const r = row([d.part.ref + ' ', el('span', 'sd', cleanValue(d.part.val) || 'value unknown'), ...(act.noted?.(d.part.ref) ? [el('span', 'nmark', ' ✎')] : [])], to, () => act.openPart(d.part))
+    const r = row([d.part.ref + ' ', grey(valueLabel(d.part.val)), ...(act.noted?.(d.part.ref) ? [el('span', 'nmark', ' ✎')] : [])], to, () => act.openPart(d.part))
     r.classList.add('st'); r.title = names(d.nets.slice(0, 40)) + (d.nets.length > 40 ? ' …' : '')
     r.onmouseenter = r.onfocus = () => act.hot(d.part); r.onmouseleave = r.onblur = () => act.hot(null)
     return r

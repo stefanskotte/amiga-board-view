@@ -49,7 +49,7 @@ with sync_playwright() as p:
 
     g.evaluate("id => window.__abv.load(id)", 'a4000')
     g.fill('#s', '_KBRST'); g.click('#out .r >> nth=0'); g.wait_for_timeout(200)
-    check('search _KBRST then click shows its 4 pins', g.inner_text('#out').startswith('_KBRST (4 pins)'))
+    check('search _KBRST then click shows its 4 pins', g.inner_text('#out h2.sigh').startswith('_KBRST (4 pins)'))
     check('the address remembers the signal', 'signal=_KBRST' in g.evaluate('location.hash'))
     check('Source and licence starts collapsed', g.evaluate("!document.getElementById('info').open") and g.is_visible('#info summary'))
     g.click('#info summary'); check('opening Source and licence shows the source', g.is_visible('#info a[href="https://github.com/Acill/A4000RevB"]'))
@@ -58,7 +58,7 @@ with sync_playwright() as p:
 
     names = g.evaluate("() => window.__abv.model().data.nets.slice(1, 10)")
     for n in names: g.fill('#s', n); g.click(f'#out h2:has-text("Signals") ~ .r >> text="{n}"')
-    shown = g.eval_on_selector_all('#out h2 > span:nth-child(2)', 'e => e.map(x => x.textContent.split(" (")[0])')
+    shown = g.eval_on_selector_all('#out .pill .pb span:nth-child(2)', 'e => e.map(x => x.textContent)')
     check('a ninth signal drops the oldest one', len(shown) == 8 and names[0] not in shown and names[8] in shown)
 
     g.evaluate("id => window.__abv.load(id)", 'a500p')
@@ -78,7 +78,7 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a3000&part=U152&signal=_KBRST')
     o = g.inner_text('#out')
     h = g.evaluate('location.hash')
-    check('a missing board does not apply its part or signals to the fallback board', 'Board a3000 not found' in o and 'signal=' not in h and 'part=' not in h and not g.evaluate('window.__abv.model() && document.querySelector("#out .chips, #out h2 .sw")'))
+    check('a missing board does not apply its part or signals to the fallback board', 'Board a3000 not found' in o and 'signal=' not in h and 'part=' not in h and not g.evaluate('window.__abv.model() && document.querySelector("#out .pills, #out h2 .sw")'))
     g.close()
     g = open_page(b, '#board=a4000&part=U999&signal=NOPE')
     o = g.inner_text('#out')
@@ -732,6 +732,36 @@ with sync_playwright() as p:
     check(f'phone: the build list fits, and the other-side bar sits above the sheet', ph.evaluate('document.documentElement.scrollWidth') <= 390 and ph.is_visible('#build') and bar is not None and vb['y'] + bar[3] <= pb['y'])
     ph.close()
 
+    # ---- signal pills: one open at a time (a repairer's request)
+    g = open_page(b, '#board=a4000'); g.wait_for_timeout(200)
+    sigs = g.evaluate("() => { const m = window.__abv.model(); return m.data.nets.map((n, i) => [n, m.nets[i].pins.length]).filter(([n, k]) => k >= 3 && /^[A-Za-z_][A-Za-z0-9_]*$/.test(n)).slice(0, 5).map(x => x[0]) }")
+    g.close()
+    g = open_page(b, '#board=a4000&' + '&'.join('signal=' + x for x in sigs)); g.wait_for_timeout(300)
+    names = g.evaluate("() => [...document.querySelectorAll('#out .pill .pb span:nth-child(2)')].map(e => e.textContent)")
+    on = g.evaluate("() => [...document.querySelectorAll('#out .pill .pb[aria-pressed=true]')].map(e => e.parentElement.querySelector('.pb span:nth-child(2)').textContent)")
+    check(f'pills: one per chosen signal, one open ({len(names)} pills, open {on})', len(names) == 5 and len(on) == 1 and g.locator('#out h2.sigh').count() == 1)
+    rows = g.locator('#out .r').count(); want = int(re.search(r'\((\d+) pins?\)', g.inner_text('#out h2.sigh')).group(1))
+    check(f'pills: only the open signal lists its pins ({rows} rows, {want} pins)', rows == min(want, 400))
+    other = [x for x in names if x not in on][0]
+    g.click(f'#out .pill:has-text("{other}") .pb'); g.wait_for_timeout(150)
+    now = g.inner_text('#out h2.sigh')
+    check(f'pills: clicking a pill opens that signal ({now})', now.startswith(other) and g.locator('#out .pill .pb[aria-pressed=true]').count() == 1)
+    g.click(f'#out .pill:has-text("{other}") .px'); g.wait_for_timeout(150)
+    left = g.locator('#out .pill').count()
+    check(f'pills: × removes it and another opens ({left} left)', left == 4 and g.locator('#out h2.sigh').count() == 1 and other not in g.inner_text('#out h2.sigh'))
+    g.close()
+    g = open_page(b, '#board=a4000&' + '&'.join('signal=' + x for x in sigs), size=(390, 844), has_touch=True, is_mobile=True); g.wait_for_timeout(300)
+    check('pills: on a phone they wrap, nothing runs off sideways', g.evaluate("() => { const o = document.getElementById('out'); return o.scrollWidth <= o.clientWidth + 1 }"))
+    g.close()
+    # ---- a part without a value says so plainly
+    g = open_page(b, '#board=cd32-r41'); g.wait_for_timeout(300)
+    nv = g.evaluate("() => { const m = window.__abv.model(); return m.parts.find(p => !p.val)?.ref ?? null }")
+    if nv:
+        g.fill('#s', nv); g.wait_for_timeout(300)
+        t = g.evaluate("() => { const e = document.querySelector('#out .novalue'); return e && [e.textContent, e.title] }")
+        check(f'a part without a value reads "no value listed" and says why ({nv})', bool(t) and t[0] == 'no value listed' and 'gives no value' in t[1])
+    else: check('a board without values to test the label on', False)
+    g.close()
     # ---- smooth wheel zoom
     g = open_page(b, '#board=a4000')
     g.mouse.move(500, 400); k0 = g.evaluate('window.__abv.view().k'); g.mouse.wheel(0, 100)
