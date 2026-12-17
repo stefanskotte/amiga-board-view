@@ -99,7 +99,6 @@ An array of boards. Coordinates are integers in 0.01 mm with y pointing down. La
 ## Backlog (Stefan's ideas, in the order given)
 - 3D: ride along a trace through the board ("POV follow a trace").
 - Parts lists pulled from the schematic PDFs.
-- Schematic (PDF) pane: needs its own search and zoom (16 December 2026).
 
 ## Next steps
 1. Name the ReAmiga boards' power and ground nets, from the schematics or by measuring, and map their pad numbers to pins where a datasheet makes it certain.
