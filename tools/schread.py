@@ -286,21 +286,22 @@ def _nearest(cands):
 
 def _nearest_pin(cands, centre):
     """[(distance to the line, distance to the body end, key, the line's point nearest the word)] and the word's
-    centre -> the key nearest the line. When others are within NUM_TIE of that: None if any two of those lie on
-    opposite sides of the word (a number between two stubs, one touching its box and the next a hair away: U200's
-    rotated top-edge numbers), else the one clearly nearest the body end, else None."""
+    centre -> (the key nearest the line, or None, and the keys about as near). When others are within NUM_TIE of the
+    nearest: None if any two of those lie on opposite sides of the word (a number between two stubs, one touching its
+    box and the next a hair away: U200's rotated top-edge numbers), else the one clearly nearest the body end, else
+    None."""
     best = {}
     for d, e, k, p in cands:
         if k not in best or (d, e) < best[k][:2]: best[k] = (d, e, p)
-    if not best: return None
+    if not best: return None, []
     top = min(v[0] for v in best.values())
     close = sorted(((e, k, p) for k, (d, e, p) in best.items() if d - top < NUM_TIE), key=lambda c: c[0])
     cx, cy = centre
     for a in close:
         for b in close:
-            if (a[2][0] - cx) * (b[2][0] - cx) + (a[2][1] - cy) * (b[2][1] - cy) < 0: return None
-    if len(close) > 1 and close[1][0] - close[0][0] < MARGIN: return None
-    return close[0][1]
+            if (a[2][0] - cx) * (b[2][0] - cx) + (a[2][1] - cy) * (b[2][1] - cy) < 0: return None, [c[1] for c in close]
+    if len(close) > 1 and close[1][0] - close[0][0] < MARGIN: return None, [c[1] for c in close]
+    return close[0][1], [c[1] for c in close]
 
 def _seg_pt(s, x, y):
     """The point of a segment nearest (x, y)."""
@@ -330,13 +331,15 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
     Numbers. A pin number word belongs to the candidate nearest it within NUM_REACH whose line does not run through
     the word's middle (a value printed over a stub is no number). When others are within NUM_TIE of the nearest, the
     number is read as neither if two of them lie on opposite sides of it (a rotated number touching the next stub's
-    line, a hair from its own: U200's top edge), else it goes to the one whose body end is clearly nearer. Wire ends
-    on a body outline (pins with no stub) compete too, so their numbers are not handed to a neighbouring stub, but
-    they give no pins. A candidate that two numbers pick (R800C's pin 2, with its value 47 beside it) takes neither,
-    and a candidate with no number is not a pin. On these sheets every stub of a symbol is a subpath of one path, so
-    a path with a numbered candidate and an unnumbered one whose outer end is on a wire or by an NC word is not
-    trusted at all: a resistor has no pin numbers drawn but can have its value ('680') over a stub. (An unnumbered
-    candidate with a free outer end, such as the lead into a curved capacitor plate, does not count.)
+    line, a hair from its own: U200's top edge), else it goes to the one whose body end is clearly nearer, else to
+    none. A number read as neither still blocks every candidate it is about as near: those take no number at all, so
+    the next number along (U101's 22, whose own pin has no stub) cannot fall to them. Wire ends on a body outline
+    (pins with no stub) compete too, so their numbers are not handed to a neighbouring stub, but they give no pins.
+    A candidate that two numbers pick (R800C's pin 2, with its value 47 beside it) takes neither, and a candidate
+    with no number is not a pin. On these sheets every stub of a symbol is a subpath of one path, so a path with a
+    numbered candidate and an unnumbered one whose outer end is on a wire or by an NC word is not trusted at all: a
+    resistor has no pin numbers drawn but can have its value ('680') over a stub. (An unnumbered candidate with a
+    free outer end, such as the lead into a curved capacitor plate, does not count.)
 
     Units. The numbered stubs, the body segments their inner ends touch, everything joined to those (body segments
     that end on one another) and every other segment of the same paths (one path per symbol) are one unit: a gate,
@@ -458,14 +461,18 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
             for p in bare.get(c, ()):
                 d = _box_pt(b, *p)
                 if d <= NUM_REACH: found.append((d, d, p, p))
-        j = _nearest_pin(found, centre)
-        if j is None:
+        j, close = _nearest_pin(found, centre)
+        if j is None:   # ambiguous: it still blocks every stub it is about as near, which then takes no number
             if found: count('numbers between two stubs')
+            for k in close:
+                if k in cand: claims.setdefault(k, []).append(None)
             continue
         if j in cand: claims.setdefault(j, []).append(wi)
-    number = {}   # a stub that two numbers pick as their nearest has one too many (a value beside it): neither
+    number = {}   # a stub that two numbers pick, or that an ambiguous number is by, has one too many: it takes none
     for j, cl in claims.items():
-        if len(cl) > 1: count('stubs between two numbers'); continue
+        if len(cl) > 1 or cl[0] is None:
+            if len(cl) > 1: count('stubs between two numbers')
+            continue
         number[j] = cl[0]
     by_path = {}
     for i in cand: by_path.setdefault(segs[i][6][0], []).append(i)

@@ -309,6 +309,17 @@ def test_a_number_between_its_stub_and_the_next_is_read_as_neither():
     right = dict(zip(['20', '19', '23'], xs))
     assert all(p['at'][0] == right[n] for n, p in out.get('U200', {}).items()), out
 
+def test_an_ambiguous_number_blocks_the_stubs_it_is_between():
+    # A2000 page index 9, U101: "53" sits on its own _UDS stub with _LDS's stub 0.98 pt above it (ambiguous), and
+    # "22" below it belongs to R/W, a wire running through its box to the body with no stub, 0.96 pt below _UDS
+    segs = rect(20, 20, 40, 60, (0, 0)) + [
+        seg(12, 24.22, 20, 24.22, B, (1, 0)), seg(0, 24.22, 12, 24.22, W, (9, 0)),   # _LDS
+        seg(12, 30, 20, 30, B, (2, 0)), seg(0, 30, 12, 30, W, (10, 0)),              # _UDS
+        seg(0, 35.22, 20, 35.22, W, (11, 0))]                                         # R/W, no stub
+    words = [['U101', 22, 40, 38, 46], ['53', 12.5, 25.2, 16.5, 30.36], ['22', 13.6, 30.96, 17.6, 35.56]]
+    out, _ = pins(segs, words)
+    assert all(p['at'] != (12, 30) for p in out.get('U101', {}).values()), out
+
 def cap(x, y, pid):
     """A capacitor drawn upright at (x, y): two plates and their leads, no pin numbers."""
     return [seg(x, y, x, y + 6, B, (pid, 0)), seg(x - 4, y + 6, x + 4, y + 6, B, (pid, 1)),
@@ -376,3 +387,4 @@ def test_no_reference_drifts_to_a_neighbours_unit_on_the_real_sheet():
     out = real_pins(2, 'A2000_R6')
     assert '3' not in out.get('C242', {})   # an LF347 unit's output, its own reference below the triangle
     assert all(abs(p['at'][1] - 570.66) > 1 for p in out.get('EMI240', {}).values())   # EMI239's pins
+    assert all(p['at'] != (715.461, 565.441) for p in real_pins(9, 'A2000_R6').get('U101', {}).values())   # pin 53
