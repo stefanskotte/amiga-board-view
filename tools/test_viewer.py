@@ -675,11 +675,12 @@ with sync_playwright() as p:
     check(f'3D: the tooltip follows what is under a still pointer when the board turns ({before[:6]!r} -> {after[:6]!r}, fresh {fresh[:6]!r})', before.startswith('U150') and after == fresh)
     g.click('#t3reset'); g.wait_for_timeout(700)
     # a drag turns on past straight above: no stop at the poles (Stefan, 17 December 2026: "allow for endless rotations")
-    r3 = g.locator('#c3').bounding_box(); cx, cy = r3['x'] + r3['width'] / 2, r3['y'] + r3['height'] / 2; ez = []
+    r3 = g.locator('#c3').bounding_box(); cx, cy = r3['x'] + r3['width'] / 2, r3['y'] + r3['height'] / 2; ey = [g.evaluate('window.__abv.d3().eye')[1]]
+    # past the pole, the eye comes down on the far side: its y turns from + to - (about 60 degrees from the start; an orbit stops at z 1)
     for _ in range(16):   # the trackball turns frame by frame: on CI's few frames a second one drag turns less
-        g.mouse.move(cx, cy - 150); g.mouse.down(); g.mouse.move(cx, cy + 150, steps=6); g.mouse.up(); g.wait_for_timeout(250); ez.append(g.evaluate('window.__abv.d3().eye')[2])
-        if ez[-1] < -0.2: break
-    check(f'3D: dragging turns the view on over the top, past the pole (eye z {min(ez):.2f}..{max(ez):.2f})', min(ez) < -0.2)
+        g.mouse.move(cx, cy - 150); g.mouse.down(); g.mouse.move(cx, cy + 150, steps=6); g.mouse.up(); g.wait_for_timeout(250); ey.append(g.evaluate('window.__abv.d3().eye')[1])
+        if ey[-1] < -0.2: break
+    check(f'3D: dragging turns the view on over the top, past the pole (eye y {ey[0]:.2f} -> {ey[-1]:.2f} in {len(ey) - 1} drags)', ey[0] > 0.2 and ey[-1] < -0.2)
     g.click('#t3reset'); g.wait_for_timeout(700)
     # Flip keeps the view on the same spot of the board, not the mirror of it
     g.focus('#c3')
