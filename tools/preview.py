@@ -29,11 +29,15 @@ def pick_trace(nets, pads_per_net, power):
 
 
 def start_pad(parts, net):
-    """The pad the trace starts at: on the part with the most pads on the net (the first such part), its first pad there."""
-    best = None
+    """The pad the trace starts at: on a chip (U or IC) before any other part, then the part with the most pads on the net,
+    then the biggest part (the CPU before a small chip), the first such part; its first pad there."""
+    import re
+    best, key = None, None
     for p in parts:
         on = [q for q in p[3] if q[8] == net]
-        if on and (best is None or len(on) > len(best[1])): best = (p, on)
+        if not on: continue
+        k = (bool(re.match(r'(U|IC)\d', p[0])), len(on), len(p[3]))
+        if key is None or k > key: best, key = (p, on), k
     return (best[0][0], best[1][0]) if best else None
 
 

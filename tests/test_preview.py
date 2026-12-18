@@ -83,6 +83,14 @@ def test_trace_starts_on_the_part_with_most_pins_and_says_pin_or_pad():
     assert start_pad(board()['parts'], 2) == ('U1', pad('3', 1000, 3000, 2))
 
 
+def test_trace_starts_on_a_chip_before_a_connector_then_the_biggest_chip():
+    conn = ['P1A', '', 0, [pad(str(i), 100 * i, 0, 7 if i == 53 else -1) for i in range(1, 87)], []]
+    small = ['U9', '', 0, [pad('1', 0, 500, 7), pad('2', 0, 600, -1)], []]
+    cpu = ['U1', '', 0, [pad(str(i), 50 * i, 900, 7 if i == 18 else -1) for i in range(1, 65)], []]
+    assert start_pad([conn, small, cpu], 7)[0] == 'U1'   # a chip, not the connector; the 68000 before a small chip
+    assert start_pad([conn], 7)[0] == 'P1A'               # no chip on the net: the connector will do
+
+
 def test_hatched_fill_and_loose_lettering_are_left_out():
     grid = []
     for i in range(100): grid += [2000 + i * 50, 2000, 2000 + i * 50, 4000, 20]   # 100 upright lines
