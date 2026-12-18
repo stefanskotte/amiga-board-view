@@ -159,6 +159,8 @@ In the viewer (`web/src/panel.ts`): a disputed pin's text ends with what the she
   - A photo of a real board laid over the drawing, lined up on a few pads, with a slider or swipe between the two: shows rework, missing parts and corrosion against the layout.
   - A minimap of the whole board when zoomed in.
   - A repair log per project: what was measured, replaced and found, with dates (fits the project files).
+- Port pinouts on every board we can, as the A4000 Rev B has them (18 December 2026, owner: "map ports like they are shown on A4000 rev b across all boards possible, remember to account for the actual pin name and function"). For each port: the socket drawing (looking in, from behind), each pin's own name and function (e.g. parallel 14 +5V pull-up, 16 _RESET), the net the board puts it on, and where the sheets differ (14 AUTO, 15 _ERR, 16 INIT on the A2000 and A4000 sheets). Each port checked against that board's own schematic page; a pin that cannot be checked stays unknown. Today only the A500+, A2000 and A4000 have port pinouts. Two things seen with it: a long red note in the pin list is cut off and the panel scrolls sideways, and "board: a net with no name" says little: name the part pin the net reaches instead.
+- Connections between two parts (a community idea, 18 December 2026): with one part open, Shift-click another, and the board shows only the nets the two share, listed pin to pin (e.g. U300.12 to U301.3, D5); a pin whose connection is unknown is listed as unknown.
 
 ## Next steps
 1. Name the ReAmiga boards' power and ground nets, from the schematics or by measuring, and map their pad numbers to pins where a datasheet makes it certain.
