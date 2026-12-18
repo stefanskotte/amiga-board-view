@@ -43,6 +43,14 @@ export interface BoardData {
   plane_nets?: number[]
   /** 3D models in place of parts' boxes (models/boards/*.yaml): [ref, model, x, y, angle in degrees, lift]. */
   models?: [string, string, number, number, number, number][]
+  /** Display names for tool-named nets (boards/<id>/net_names.yaml): [net, name, where the name comes from]. */
+  net_names?: [number, string, string][]
+  /** What the schematic suggests for tool-named nets (net_names.suggested.yaml): [net, name, page (0-based), x, y]. Never shown as the name. */
+  suggest?: [number, string, number, number, number][]
+  /** The schematic those come from is of this board's own revision. */
+  suggest_same_revision?: boolean
+  /** Friendly names for chips and connectors (boards/<id>/part_names.yaml): [ref, name, where it comes from]. */
+  part_names?: [string, string, string][]
   /** The meshes those name, added when the board is loaded (data/models.json). */
   meshes?: Record<string, MeshData>
 }

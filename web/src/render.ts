@@ -1,3 +1,4 @@
+import { refText } from './names'
 import { farDash } from './dash'
 import { silkRuns } from './silk'
 import type { Box, Model, PadM, PartM } from './model'
@@ -155,8 +156,8 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
       if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue
       if (o.side === side || o.th) {
         const fs = Math.max(10, Math.min(15, Math.max(w, h) / 5)); cx.font = '600 ' + fs + 'px system-ui'
-        const hw = cx.measureText(o.ref).width / 2 + 2, hh = fs / 2 + 1, r: Box = [x - hw, y - hh, x + hw, y + hh]
-        if (!taken.some(t => t[0] < r[2] && r[0] < t[2] && t[1] < r[3] && r[1] < t[3])) { taken.push(r); cx.fillStyle = pal.text; cx.strokeText(o.ref, x, y); cx.fillText(o.ref, x, y) }
+        const lb = refText(m.data, o.ref), hw = cx.measureText(lb).width / 2 + 2, hh = fs / 2 + 1, r: Box = [x - hw, y - hh, x + hw, y + hh]
+        if (!taken.some(t => t[0] < r[2] && r[0] < t[2] && t[1] < r[3] && r[1] < t[3])) { taken.push(r); cx.fillStyle = pal.text; cx.strokeText(lb, x, y); cx.fillText(lb, x, y) }
       }
       for (const d of o.pads) {
         const z = Math.min(d.w, d.h) * k

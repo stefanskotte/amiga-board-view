@@ -19,6 +19,7 @@ import type { View3D } from './three3d'
 import { startStats } from './stats'
 import { defaultBoard, renderHome } from './home'
 import { HomePreview } from './homepreview'
+import { friendlyOn, netText, refText, setFriendly } from './names'
 declare global { var ABV3D: typeof import('./three3d') | undefined }
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
@@ -72,7 +73,7 @@ function toast(t: string) {
 let solo: string | null = null
 const narrow = matchMedia('(max-width: 1099px)')
 const sch = new SchUI({
-  netName: n => model?.data.nets[n] ?? '',
+  netName: n => model ? netText(model.data, n) : '',
   say, onSheet: () => syncHash(),
   onPart: ref => { const p = model?.parts.find(o => o.ref === ref); if (!p) return; boardTab(); openPart(p) },
   onNet: n => { if (!model) return; boardTab(); if (!st.sel.some(s => s.n === n)) toggle(n); else { render(); draw() } },
@@ -222,7 +223,7 @@ function select(n: number) {
 /** Show or drop a signal; `ref` is the part whose pin was clicked, so the schematic opens by that part. */
 function toggle(n: number, ref?: string) {
   if (!model || loading) return
-  const i = st.sel.findIndex(s => s.n === n), name = model.data.nets[n]
+  const i = st.sel.findIndex(s => s.n === n), name = netText(model.data, n)
   if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${pinCount(model, model.nets[n].pins.length)}.`); if (sch.open && !part) sch.revealNet(n, ref) }
   notice = ''; search.value = ''; render(); draw()
   if (i < 0) showPane('d')
@@ -325,7 +326,7 @@ function choosePin(d: PadM, move: boolean) {
   notice = ''; render()
   if (move) go(d.part, d); else draw()
   out.querySelector('.r.cur')?.scrollIntoView({ block: 'nearest' })
-  say(`${pinLabel(model, d.n)}${d.net < 0 ? ', no known connection' : ' (' + model.data.nets[d.net] + ')'}: connected to ${st.star?.s.dests.length ?? 0} parts.`)
+  say(`${pinLabel(model, d.n)}${d.net < 0 ? ', no known connection' : ' (' + netText(model.data, d.net) + ')'}: connected to ${st.star?.s.dests.length ?? 0} parts.`)
 }
 const refocus = (sel: string) => out.querySelector<HTMLElement>(sel)?.focus()
 const actions: PanelActions = {
@@ -339,9 +340,10 @@ const actions: PanelActions = {
   hot: o => { if (st.star && st.star.hot !== o) { st.star.hot = o; draw() } },
   noted: (ref, pin) => !!nui.on(pin == null ? { kind: 'part', part: ref } : { kind: 'pin', part: ref, pin }),
   notePin: (o, d) => { const a = { kind: 'pin' as const, part: o.ref, pin: d.n }; nui.edit(nui.on(a)?.[0] ?? null, a, [0, 0]) },
-  openSignal: n => { openN = n; render(); out.querySelector<HTMLElement>(`.pill[data-n="${n}"] .pb`)?.focus(); say(`${model?.data.nets[n]}: ${pinCount(model!, model!.nets[n].pins.length)}.`) },
+  openSignal: n => { openN = n; render(); out.querySelector<HTMLElement>(`.pill[data-n="${n}"] .pb`)?.focus(); say(`${model ? netText(model.data, n) : ''}: ${pinCount(model!, model!.nets[n].pins.length)}.`) },
   sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(h, k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
   sheetAt: ([k, x, y]) => sch.ix && sch.meta ? () => { openSch(true); sch.showAt(k, x, y); syncHash() } : null,
+  boardName: () => meta?.name ?? model?.data.id ?? '',
 }
 
 // ---- links in the address (#board=a4000&part=U152&signal=_KBRST&side=bottom)
@@ -464,9 +466,9 @@ async function open(id: string, l: LinkState = {}, keep = false) {
 function hideTip() { tip.style.display = 'none'; tip.classList.remove('card', 'note') }
 function showTip(p: [number, number], h: PadM | null, net: number, card: boolean) {
   if (!model) return
-  const name = net < 0 ? (h && disputeText(model.data, h.part.ref, h.n)) || 'no known connection' : model.data.nets[net]   // no net in the data is unknown, not proof of none
+  const name = net < 0 ? (h && disputeText(model.data, h.part.ref, h.n)) || 'no known connection' : netText(model.data, net)   // no net in the data is unknown, not proof of none
   if (h) {
-    tip.replaceChildren(el('b', '', h.part.ref + ' ' + model!.pin + ' ' + h.n), el('div', '', name))
+    tip.replaceChildren(el('b', '', refText(model.data, h.part.ref) + ' ' + model!.pin + ' ' + h.n), el('div', '', name))
     const st_ = net >= 0 && sheetText(model.data, h.part.ref, h.n); if (st_) tip.append(el('div', 'm', st_))
     if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h)))
     const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }); if (nt) tip.append(el('div', 'ntext', '✎ ' + nt[0].text.slice(0, 200)))
@@ -488,8 +490,8 @@ function showTip(p: [number, number], h: PadM | null, net: number, card: boolean
 /** The card for a star line: which part it goes to and the signals they share. */
 function showLineTip(p: [number, number], d: StarDest, card: boolean) {
   if (!model || !part) return
-  const names = d.nets.map(n => model!.data.nets[n]), more = names.length > 12 ? ` and ${names.length - 12} more` : ''
-  tip.replaceChildren(el('b', '', part.ref + ' → ' + d.part.ref), Object.assign(el('div', 'm', valueText(d.part.val)), { title: cleanValue(d.part.val) ? '' : NO_VALUE_WHY }),
+  const names = d.nets.map(n => netText(model!.data, n)), more = names.length > 12 ? ` and ${names.length - 12} more` : ''
+  tip.replaceChildren(el('b', '', refText(model.data, part.ref) + ' → ' + refText(model.data, d.part.ref)), Object.assign(el('div', 'm', valueText(d.part.val)), { title: cleanValue(d.part.val) ? '' : NO_VALUE_WHY }),
     el('div', '', `${names.length} signal${names.length === 1 ? '' : 's'}: ${names.slice(0, 12).join(', ')}${more}`))
   if (card) {
     const b = el('button', 'btn btn-sm', 'Open ' + d.part.ref); b.onclick = () => openPart(d.part); tip.append(b)
@@ -722,6 +724,9 @@ function onTheme(old: Palette, now: Palette) {
   if (d3 && model) d3.useBoard(model)   // 3D repaints its board faces in the new colours
   render(); draw(); hp.redraw()
 }
+// Friendly names (More menu): chips and connectors by name where the data gives one. Off by default, kept in localStorage, never in links.
+const friendlyBox = $<HTMLInputElement>('friendly'); friendlyBox.checked = friendlyOn()
+friendlyBox.onchange = () => { setFriendly(friendlyBox.checked); if (model) { render(); draw() } say(`Friendly names ${friendlyBox.checked ? 'on' : 'off'}.`) }
 themeSel.onchange = () => { applyTheme(themeSel.value as ThemeId, onTheme); say(`Theme: ${themeSel.selectedOptions[0].text}.`) }
 applyTheme(chosen(), onTheme, false); watchSystem(onTheme)
 $('copy').onclick = async () => {
@@ -834,7 +839,7 @@ new ResizeObserver(size).observe($('v')); size()
 const hook = {
   ready: false,
   boards: () => boards, load: (id: string) => open(id), model: () => model, view: () => view,
-  setSide, fit, redraw: draw, hitPad: (X: number, Y: number, tol?: number) => model && hitPad(model, view, X, Y, tol),
+  setSide, fit, redraw: draw, rerender: () => { render(); draw() }, hitPad: (X: number, Y: number, tol?: number) => model && hitPad(model, view, X, Y, tol),
   hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y) : -1,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
   /** The pair shown: the two parts and each shared signal with its pins on both sides. */
