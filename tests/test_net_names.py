@@ -28,7 +28,7 @@ def test_a_good_file_loads():
     ({'Net-(R1-1)': {'name': 'XCLK'}}, 'has no src'),
     ({'Net-(R1-1)': {'name': 'XCLK', 'src': ' '}}, 'has no src'),
     ({'Net-(R1-1)': {'name': 'XCLK', 'src': 'my friend'}}, 'must start with'),
-    ({'Net-(R1-1)': {'name': 'XCLK', 'src': 'checked by someone@example.org'}}, 'handle or an e-mail'),
+    ({'Net-(R1-1)': {'name': 'XCLK', 'src': 'checked by someone' + chr(64) + 'example.org'}}, 'handle or an e-mail'),
     ({'Net-(R1-1)': {'name': 'XCLK', 'src': 'checked by bob#1234'}}, 'handle or an e-mail'),
     ({'Net-(R1-1)': {'name': '', 'src': 'measured'}}, 'has no name'),
     ({'Net-(R1-1)': {'name': 'Net-(X)', 'src': 'measured'}}, 'tool-made name'),
