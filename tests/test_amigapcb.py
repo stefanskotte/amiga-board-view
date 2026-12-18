@@ -289,3 +289,25 @@ def test_a_witness_on_a_two_pin_part_the_sheet_numbers_the_other_way_does_not_co
     # numbered the other way round on the sheet, so its pin 1 is no witness
     d = amigapcb_board.convert(six_r1(tmp_path), META, sheet={'R1': {'1': at('S'), '2': at('G')}, 'U1': {'1': at('S')}}, settle=True)
     assert nets(d)['U1', '1'] is None and nets(d)['R1', '1'] is None
+
+def test_a_sheet_name_that_contradicts_the_pins_own_netlist_name_never_settles(tmp_path):
+    # U6.1 is X in the netlist; the sheet says S, and the copper joins U1.1 and U2.1, S in both: still the sheet alone
+    # would be overriding the netlist (a misread, say), so it stays disputed and only says what the sheet calls it
+    d = amigapcb_board.convert(six(tmp_path), META, sheet={'U6': {'1': at('S')}, 'U1': {'1': at('S')}, 'U2': {'1': at('S')}}, settle=True)
+    assert nets(d)['U6', '1'] is None and by_pin(d)['U6', '1'][5] == at('S')
+    assert nets(d)['U1', '1'] == 'S'
+
+def test_a_two_pin_part_on_one_copper_numbered_the_other_way_round_does_not_swap(tmp_path):
+    # R1 (netlist 1=S, 2=G) with both pins on the merged copper; the sheet numbers it the other way: R1.1=G, R1.2=S.
+    # Each pin's sheet name has witnesses in the copper, but neither is the pin's own netlist name: nothing settles.
+    parts = {f'U{k + 1}': ('TOP', {'1': (x, 1, nm)}) for k, (x, nm) in enumerate(zip(XS, ('S', 'S', 'G', 'G', '', 'X')))}
+    parts['R1'] = ('TOP', {'1': (XS[0], 1.3, 'S'), '2': (XS[1], 1.3, 'G')})
+    paths = [trace((a, 1), (b, 1)) for a, b in zip(XS, XS[1:])] + [trace((XS[0], 1), (XS[0], 1.3)), trace((XS[1], 1), (XS[1], 1.3))]
+    p = board(tmp_path, parts, paths, [flash(x, 1) for x in XS] + [flash(*q) for q in R1_PADS])
+    d = amigapcb_board.convert(p, META, sheet={'R1': {'1': at('G'), '2': at('S')}, 'U1': {'1': at('S')}, 'U3': {'1': at('G')}}, settle=True)
+    assert nets(d)['R1', '1'] is None and nets(d)['R1', '2'] is None
+    assert by_pin(d)['R1', '1'][5] == at('G') and by_pin(d)['R1', '2'][5] == at('S')
+
+def test_n_slash_c_on_the_sheet_settles_nothing(tmp_path):
+    d = amigapcb_board.convert(six(tmp_path), META, sheet={'U1': {'1': at('N/C')}, 'U2': {'1': at('N/C')}}, settle=True)
+    assert nets(d)['U1', '1'] is None

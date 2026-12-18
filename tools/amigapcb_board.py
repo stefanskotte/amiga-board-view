@@ -251,12 +251,15 @@ def convert(parts_path, meta, px=0.03175, sheet=None, settle=False):
             if o != i: by[pins[o][6]].append(f'{pins[o][0]}.{pins[o][1]}')
         order = sorted(by, key=lambda n: (n != nm, -len(by[n]), n))
         return [[n, len(by[n]), sorted(by[n])[:8]] for n in order]
-    # Rule (c): a disputed pin is settled only where the schematic agrees with the copper: the sheet calls it S, and
-    # its copper joins another pin whose netlist name is S that the sheet calls S too. The pin then takes that net.
+    # Rule (c): a disputed pin is settled only on a three-way agreement: its own netlist name is S, the sheet calls it
+    # S, and its copper joins another pin whose netlist name is S that the sheet calls S too. The pin then takes that
+    # net. A sheet name that contradicts the pin's own netlist name never settles it: in a disputed region the copper
+    # joins several names, so it cannot single one out, and the sheet must not override the netlist on its own.
     # 'NC' and '' (the sheet does not know) settle nothing. A part of two or three pins may be numbered the other way
     # round on the sheet than on the board (about half of them on one board), so its pins settle only when every pin
     # the sheet names agrees with the copper in the same orientation.
     import pinouts
+    def no_name(n): return n.strip().upper() in ('NC', 'N/C', 'N.C.') or pinouts.norm(n) == 'NC'
     def on_sheet(i):   # [name, page, x, y] where the sheet names the pin, else None
         e = (sheet or {}).get(pins[i][0], {}).get(pins[i][1])
         return list(e) if e and str(e[0]).strip() else None
@@ -265,18 +268,14 @@ def convert(parts_path, meta, px=0.03175, sheet=None, settle=False):
         return len(ps) > 3 or all(not on_sheet(k) or (pins[k][6] and pinouts.norm(on_sheet(k)[0]) == pinouts.norm(pins[k][6])) for k in ps)
     def sheet_net(i):   # the net the sheet and the copper agree the pin is on, or None
         e = on_sheet(i)
-        if not e or pinouts.norm(e[0]) == 'NC': return None
+        if not e or no_name(e[0]): return None
         s_ = pinouts.norm(e[0])
+        if not pins[i][6] or pinouts.norm(pins[i][6]) != s_: return None   # the sheet contradicts the pin's own netlist name
         got = {pins[o][6] for o in members.get(root(('pin', i)), []) if o != i and pins[o][6] and pinouts.norm(pins[o][6]) == s_
                and on_sheet(o) and pinouts.norm(on_sheet(o)[0]) == s_ and same_way(o)}
         return nid(got.pop()) if len(got) == 1 else None
-    def oriented(ps):   # every pin of the part the sheet names agrees with the copper: its own name, or one its copper carries
-        for i in ps:
-            e = on_sheet(i)
-            if not e: continue
-            if pinouts.norm(e[0]) == 'NC': return False
-            if not (pins[i][6] and pinouts.norm(e[0]) == pinouts.norm(pins[i][6])) and not (final[i] < 0 and sheet_net(i) is not None): return False
-        return True
+    def oriented(ps):   # every pin of the part the sheet names, the sheet names as the netlist does
+        return all(not on_sheet(i) or (not no_name(on_sheet(i)[0]) and pins[i][6] and pinouts.norm(on_sheet(i)[0]) == pinouts.norm(pins[i][6])) for i in ps)
     from_sheet = []
     for ref, c in comps.items():
         ps = by_ref.get(ref)
