@@ -251,16 +251,81 @@ def test_a_package_name_is_not_a_reference():
     words.append(['SO14', 22, 40, 38, 46])
     assert sorted(pins(segs, words)[0]) == ['U141']
 
+def test_a_value_on_a_stubs_outer_end_is_not_its_pin_number():
+    # A4000T page index 15, R800C: the value 47 is printed over the outer end of pin 2's stub, and the small "2" sits
+    # just above the stub by the body
+    segs, words, _ = unit(20, 20, 'R800C', [], left=[])
+    segs += [seg(40, 30, 48, 30, B, (1, 0)), seg(48, 30, 70, 30, W, (9, 0))]
+    words += [['2', 41, 24, 45, 28], ['47', 43, 27, 50, 33]]
+    out, _ = pins(segs, words)
+    assert sorted(out['R800C']) == ['2'] and out['R800C']['2']['at'] == (48, 30)
+
+def test_a_part_type_is_not_a_reference():
+    # A4000T page index 9: the only word by U570's power unit is its type, MC1488
+    segs, words, _ = unit(20, 20, 'MC1488', ['14', '1'])
+    assert pins(segs, words)[0] == {}
+
+def test_a_reference_that_does_not_fit_the_unit_is_not_taken():
+    # A1200 page index 4: an IC whose own reference is far away, with a resistor's reference beside its 1G/2G pins
+    segs, words, _ = unit(20, 20, 'R371', ['1', '19'])
+    assert pins(segs, words)[0] == {}
+    segs, words, _ = unit(20, 20, 'R371', ['1', '2'])
+    assert sorted(pins(segs, words)[0]['R371']) == ['1', '2']
+
+def test_an_nc_pin_name_inside_another_chip_does_not_make_a_wired_pin_nc():
+    # stub pin 8 of U156 wired to U157, whose pin has no stub (the wire ends on its outline) and is named NC inside it
+    segs, words, _ = unit(20, 20, 'U156', ['8'])
+    segs += rect(80, 20, 100, 50, (20, 0)) + [seg(48, 30, 80, 30, W, (9, 0))]
+    words += [['U157', 82, 40, 98, 46], ['NC', 81.5, 27, 87, 32]]
+    out, nets = pins(segs, words)
+    assert out['U156']['8'] == {'at': (48, 30), 'page': 3, 'net': net_of(nets, len(segs) - 1), 'nc': False}
+
+def test_a_transistors_arrowhead_is_not_a_pin_stub():
+    # A4000T page index 8, Q500: the emitter is a slanted line, and its arrowhead's straight edge sits by the "2"
+    segs = [seg(20, 10, 20, 20, B, (0, 0)), seg(20, 20, 20, 30, B, (0, 0)),   # the base bar
+            seg(12, 20, 20, 20, B, (1, 0)), seg(0, 20, 12, 20, W, (9, 0)),    # the base stub, on a wire
+            seg(20, 24, 28, 30, B, (1, 1)), seg(24, 30, 28, 30, B, (1, 2))]   # emitter and arrowhead edge
+    words = [['1', 13, 15, 16, 19.5], ['2', 24, 31, 27, 35], ['Q500', 30, 15, 45, 22]]
+    assert sorted(pins(segs, words)[0]['Q500']) == ['1']
+
+def test_the_number_of_a_pin_drawn_with_no_stub_is_not_given_to_the_stub_beside_it():
+    # A4000T page index 2, U150: R_W is a wire ending on the body outline with "26" above it; the stub above is DS,
+    # whose own number is not read
+    segs, words, _ = unit(20, 20, 'U150', [], left=['1'])
+    words = [w for w in words if w[0] != '1']
+    segs += [seg(0, 30, 12, 30, W, (9, 0)), seg(0, 40, 20, 40, W, (10, 0))]
+    words.append(['26', 13, 34.5, 17, 39.5])
+    assert pins(segs, words)[0] == {}
+
 A4000T_ROOT = os.path.join(ROOT, 'schematics', 'A4000T_R4.pdf')
 
-@pytest.mark.skipif(not (os.path.exists(A4000T) or os.path.exists(A4000T_ROOT)), reason='needs the A4000T schematic')
-def test_u156_on_the_real_sheet():
+_real = {}
+def real_pins(page):
+    """page_pins of one page of the A4000T schematic, cached across tests."""
     import schematics
-    pdf = A4000T if os.path.exists(A4000T) else A4000T_ROOT
-    segs, dots = schread.page_geometry(schread.svg_pages(pdf)[2])
-    words = schematics.parse_words(schematics._words(pdf))[2]['words']
-    nets = schread.wire_nets(segs, dots, words)
-    u156 = schread.page_pins(segs, dots, words, 2, nets)['U156']
+    if not _real:
+        pdf = A4000T if os.path.exists(A4000T) else A4000T_ROOT
+        _real['svg'], _real['words'] = schread.svg_pages(pdf), schematics.parse_words(schematics._words(pdf))
+    if page not in _real:
+        segs, dots = schread.page_geometry(_real['svg'][page])
+        _real[page] = schread.page_pins(segs, dots, _real['words'][page]['words'], page)
+    return _real[page]
+
+needs_a4000t = pytest.mark.skipif(not (os.path.exists(A4000T) or os.path.exists(A4000T_ROOT)), reason='needs the A4000T schematic')
+
+@needs_a4000t
+def test_u156_on_the_real_sheet():
+    u156 = real_pins(2)['U156']
     assert sorted(u156, key=int) == [str(n) for n in range(1, 15)]   # four gates and the power unit
     assert u156['8']['nc'] is True and u156['8']['net'] is None
     assert u156['9']['net'] is not None and u156['9']['net'] == u156['12']['net']   # both inputs tied to ground
+
+@needs_a4000t
+def test_no_value_or_part_type_is_read_as_a_pin_or_part_on_the_real_sheet():
+    assert set(real_pins(15).get('R800C', {})) <= {'1', '2'}   # pin 2 has the value 47 beside it: 2 or nothing
+    assert 'MC1488' not in real_pins(9)
+    import re
+    for page in (1, 2, 3, 8, 9, 15):
+        for ref, pins_ in real_pins(page).items():
+            if re.match(r'(R|C|CE|EC|ER)\d', ref):
+                assert max(int(n) for n in pins_) <= 3, (page, ref, sorted(pins_))

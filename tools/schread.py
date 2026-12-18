@@ -256,8 +256,13 @@ def wire_nets(segs, dots, words, tol=0.3):
 
 # ---- parts and pins --------------------------------------------------------------------------------------------------
 PinAt = dict   # {'at': (x, y) the stub's outer end, 'page': int, 'net': index into the page's wire_nets or None, 'nc': bool}
-REF = re.compile(r'^[A-Z]{1,3}\d{1,4}[A-Z]?$')   # a part reference: U156, R150A, CN602
-PACKAGE = re.compile(r'^(SO|SOT|SOJ|SIL|SIP|DIP|PLCC|TO)\d+$')   # a package name written by a part (SO14): not a reference
+REF = re.compile(r'^([A-Z]{1,3})\d{1,4}[A-Z]?$')   # a part reference: U156, R150A, CN602
+# The reference prefixes these sheets use, each with the highest pin number such a part can have (None: any). A word
+# with another prefix is a type or a signal (MC1488, LF347, A12, GND1), never a reference, and a reference whose limit
+# a unit's pin numbers pass is not that unit's (R371 beside an IC's pins 1 and 19).
+REF_PREFIX = {'U': None, 'RP': None, 'CN': None, 'J': None, 'P': None, 'XU': None, 'S': None, 'SW': None, 'JP': None,
+              'EMI': 4, 'Y': 14, 'X': 4, 'Q': 3, 'R': 3, 'C': 3, 'CE': 3, 'EC': 3, 'ER': 3, 'D': 3, 'L': 3, 'FB': 3,
+              'F': 3, 'BT': 3, 'VC': 3, 'XC': 3, 'XR': 3, 'Z': 3}
 PIN_NUM = re.compile(r'^\d{1,3}$')   # a pin number as these sheets write it beside a stub
 STUB = {('33.3,6.7,0.0', 1.2)}   # the body style a pin stub is drawn in (bus entries, width 2, never are)
 REF_GROW = 10.0   # points: a reference belongs to the nearest unit whose box, grown by this, takes in the word
@@ -278,6 +283,18 @@ def _nearest(cands):
     if not order or (len(order) > 1 and order[1][1] - order[0][1] < MARGIN): return None
     return order[0][0]
 
+def _nearest_pin(cands):
+    """[(distance to the line, distance to the body end, key)] -> the key nearest the line, or when another is within
+    MARGIN of that, the one of those clearly nearest the body end; None when that is not clear either."""
+    best = {}
+    for d, e, k in cands:
+        if k not in best or (d, e) < best[k]: best[k] = (d, e)
+    if not best: return None
+    top = min(d for d, e in best.values())
+    close = sorted(((e, k) for k, (d, e) in best.items() if d - top < MARGIN), key=lambda c: c[0])
+    if len(close) > 1 and close[1][0] - close[0][0] < MARGIN: return None
+    return close[0][1]
+
 def page_pins(segs, dots, words, page, nets=None, tol=0.3):
     """The part pins drawn on one page: {ref: {pin number: PinAt}}. net is an index into nets, the page's
     wire_nets(segs, dots, words), worked out here when not given. See _page_parts."""
@@ -293,29 +310,37 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
     When neither end is (curves are not segments), it is the end away from a wire, as for a gate output after an
     inversion bubble: such a candidate needs a body segment straight on past its inner end within BUBBLE stub lengths,
     or one in its own path, else it is the tail of a power port's circle and no stub. A candidate free at both ends (the
-    straight edge of an OR gate between two curves) counts only when an NC word is by one end, its outer end.
+    straight edge of an OR gate between two curves) counts only when an NC word is by one end, its outer end. A
+    candidate free at its outer end and touching only slanted lines at its inner end is a transistor's arrowhead.
 
-    Numbers. A pin number word belongs to the nearest candidate within NUM_REACH, and a candidate to the nearer of two
-    numbers; a candidate with no number is not a pin. On these sheets every stub of a symbol is a subpath of one path,
-    so a path with a numbered candidate and an unnumbered one whose outer end is on a wire or by an NC word is not
-    trusted at all: a resistor has no pin numbers drawn but can have its value ('680') over a stub. (An unnumbered
-    candidate with a free outer end, such as the lead into a curved capacitor plate, does not count.)
+    Numbers. A pin number word belongs to the candidate nearest it within NUM_REACH whose line does not run through
+    the word's middle (a value printed over a stub is no number); between two about as near, to the one whose body
+    end is clearly nearer. Wire ends on a body outline (pins with no stub) compete too, so their numbers are not
+    handed to a neighbouring stub, but they give no pins. A candidate that two numbers pick (R800C's pin 2, with its
+    value 47 beside it) takes neither, and a candidate with no number is not a pin. On these sheets every stub of a
+    symbol is a subpath of one path, so a path with a numbered candidate and an unnumbered one whose outer end is on
+    a wire or by an NC word is not trusted at all: a resistor has no pin numbers drawn but can have its value
+    ('680') over a stub. (An unnumbered candidate with a free outer end, such as the lead into a curved capacitor
+    plate, does not count.)
 
     Units. The numbered stubs, the body segments their inner ends touch, everything joined to those (body segments
-    that end on one another) and every other segment of the same paths (one path per symbol) are one unit: a gate, an
-    IC's power unit, a whole IC. A stub on a bubble with no body in its path joins the body past its bubble.
+    that end on one another) and every other segment of the same paths (one path per symbol) are one unit: a gate,
+    an IC's power unit, a whole IC. A stub on a bubble with no body in its path joins the body past its bubble.
 
-    References. A reference word (REF, not a PACKAGE) belongs to the unit whose box (body and stubs), grown by
-    REF_GROW, takes in the word and is nearest the word's centre, unless a second is about as near. A pin name is
-    never a reference: a word in line with a pin (a stub, or a wire ending on a body) and within NUM_REACH of where it
-    meets the body, on the body side (A7, GND1). Nor is a word lying on a wire (a net label: D8). A unit with no
-    reference or two different ones (U204 and its type LF347) gives no pins. Units of one part merge by reference; a
-    pin number found twice in one part is left out.
+    References. A reference word (REF, with a prefix in REF_PREFIX) belongs to the unit whose box (body and stubs),
+    grown by REF_GROW, takes in the word and is nearest the word's centre, unless a second is about as near. A pin
+    name is never a reference: a word in line with a pin (a stub, or a wire ending on a body) and within NUM_REACH
+    of where it meets the body, on the body side (A7, GND1). Nor is a word lying on a wire (a net label: D8). A
+    reference whose REF_PREFIX limit the unit's highest pin number passes is not the unit's (R371 beside an IC's
+    pins 1 and 19). A unit with no fitting reference or two different ones (C155 and P155) gives no pins. Units of
+    one part merge by reference; a pin number found twice in one part is left out.
 
-    Nets. A pin's net is the wire net at its outer end, and None if two nets meet there. An NC word marks the nearest
-    free end: a stub's outer end on no wire, or a wire end on no other wire and no stub. A pin is not connected
-    (nc True, net None) when its outer end is marked, or when it is the only pin on its net and a free end of that net
-    is marked (these sheets draw NC as a small circle at the end of a short wire). Nothing ambiguous is guessed."""
+    Nets. A pin's net is the wire net at its outer end, and None if two nets meet there. An NC word outside every
+    body marks the nearest free end: a stub's outer end on no wire, or a wire end on no other wire, no stub and no
+    body (a wire ending on a body outline is a pin drawn with no stub, and an NC inside a body is a pin name). A pin
+    is not connected (nc True, net None) when its outer end is marked, or when it is the only pin on its net and a
+    free end of that net is marked (these sheets draw NC as a small circle at the end of a short wire). Nothing
+    ambiguous is guessed."""
     left = {}
     def count(k, n=1): left[k] = left.get(k, 0) + n
     wire_net = {}
@@ -359,7 +384,11 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
         if ta and tb: continue
         na, nb = nets_at(a), nets_at(b)
         if na and nb: continue
-        if ta or tb: cand[i] = [0 if ta else 1, ta or tb]
+        if ta or tb:
+            touch, outer = (ta, nb) if ta else (tb, na)
+            if not outer and all(segs[j][0] != segs[j][2] and segs[j][1] != segs[j][3] for j in touch):
+                continue   # free, and off a slanted line only: a transistor's arrowhead, not a pin
+            cand[i] = [0 if ta else 1, touch]
         elif na or nb: cand[i] = [1 if na else 0, []]
         else:   # free at both ends: a stub only when an NC word is by one end, else a curved body's straight edge
             ka, kb = nc_at(a), nc_at(b)
@@ -383,23 +412,42 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
     for i in [i for i, (k, touch) in cand.items() if not touch and i not in across and segs[i][6][0] not in path_has_body]:
         del cand[i]
 
-    # pin numbers onto candidates
+    # pin numbers onto candidates. A number belongs to the candidate nearest it, within NUM_REACH, among those whose line
+    # does not run through the word's middle, and when two are about as near, to the one whose body end is clearly
+    # nearer. Pins drawn with no stub (a wire ending on a body outline) take part, so that their numbers are not
+    # handed to the stub next to them, but they give no pins.
+    def runs_through(b, j):
+        """The stub's line crosses the word's middle half: a value printed over the stub (47), not a number by it."""
+        x0, y0, x1, y1 = segs[j][:4]
+        if y0 == y1: return abs(y0 - (b[1] + b[3]) / 2) < (b[3] - b[1]) / 4 and min(x0, x1) < b[2] and max(x0, x1) > b[0]
+        return abs(x0 - (b[0] + b[2]) / 2) < (b[2] - b[0]) / 4 and min(y0, y1) < b[3] and max(y0, y1) > b[1]
+    bare = {}   # cell -> wire ends on a body outline (pins with no stub)
+    for j in wire_net:
+        for p in ends(j):
+            if any(o in fixed_set for o in on_body(p, j)):
+                for c in cells(*p, *p, 0): bare.setdefault(c, []).append(p)
     claims = {}
     for wi, w in enumerate(words):
         if not PIN_NUM.match(w[0]): continue
         b = w[1:5]
-        found = [(_box_seg(b, segs[j]), j) for c in cells(b[0], b[1], b[2], b[3], NUM_REACH) for j in grid.get(c, ()) if j in cand]
-        found = [f for f in found if f[0] <= NUM_REACH]
-        j = _nearest(found)
+        found = []
+        for c in cells(b[0], b[1], b[2], b[3], NUM_REACH):
+            for j in grid.get(c, ()):
+                if j in cand and not runs_through(b, j):
+                    d = _box_seg(b, segs[j])
+                    if d <= NUM_REACH: found.append((d, _box_pt(b, *ends(j)[cand[j][0]]), j))
+            for p in bare.get(c, ()):
+                d = _box_pt(b, *p)
+                if d <= NUM_REACH: found.append((d, d, p))
+        j = _nearest_pin(found)
         if j is None:
             if found: count('numbers between two stubs')
             continue
-        claims.setdefault(j, []).append((min(d for d, k in found if k == j), wi))
-    number = {}
+        if j in cand: claims.setdefault(j, []).append(min((f[0], f[1], wi) for f in found if f[2] == j))
+    number = {}   # a stub that two numbers pick as their nearest has one too many (a value beside it): neither
     for j, cl in claims.items():
-        k = _nearest(cl)
-        if k is None: count('stubs between two numbers'); continue
-        number[j] = k
+        if len(cl) > 1: count('stubs between two numbers'); continue
+        number[j] = cl[0][2]
     by_path = {}
     for i in cand: by_path.setdefault(segs[i][6][0], []).append(i)
     for pid, members in by_path.items():
@@ -468,7 +516,8 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
         return False
     refs = {}
     for w in words:
-        if not REF.match(w[0]) or PACKAGE.match(w[0]): continue
+        m = REF.match(w[0])
+        if not m or m.group(1) not in REF_PREFIX: continue
         wb = w[1:5]
         if pin_name(wb): continue
         if any(j in wire_net and _box_seg(wb, segs[j]) <= tol for c in cells(*wb, tol) for j in grid.get(c, ())):
@@ -487,9 +536,17 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
     for j in wire_net:
         for p in ends(j):
             if (not any(o != j and o in wire_net and _pt_seg(*p, segs[o]) <= tol for o in near(*p))
-                    and all(far(p, q) for q in cand_ends)): free_ends.append(p)
+                    and not on_body(p, j) and all(far(p, q) for q in cand_ends)): free_ends.append(p)
+    body_box = {}   # every body's box: an NC word inside one is a pin name, and marks nothing
+    for i in rest:
+        r = find(i); s = segs[i]; b = body_box.get(r, (1e9, 1e9, -1e9, -1e9))
+        body_box[r] = (min(b[0], s[0], s[2]), min(b[1], s[1], s[3]), max(b[2], s[0], s[2]), max(b[3], s[1], s[3]))
+    def inside(b):
+        cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        return any(bb[0] < cx < bb[2] and bb[1] < cy < bb[3] for bb in body_box.values())
     marked = set()
     for b in nc_words:
+        if inside(b): continue
         k = _nearest([(_box_pt(b, *p), p) for p in free_ends if _box_pt(b, *p) <= NC_REACH])
         if k is not None: marked.add(k)
     pins_on = {}
@@ -497,7 +554,8 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
         for n in nets_at(outers[i]): pins_on[n] = pins_on.get(n, 0) + 1
     out = {}
     for key, members in units.items():
-        r = refs.get(key, set())
+        top = max(int(words[number[i]][0]) for i in members)
+        r = {t for t in refs.get(key, set()) if (REF_PREFIX[REF.match(t).group(1)] or top) >= top}
         if len(r) != 1:
             count('pins of units with no reference' if not r else 'pins of units with two references', len(members))
             continue
