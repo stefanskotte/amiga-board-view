@@ -297,21 +297,60 @@ def test_the_number_of_a_pin_drawn_with_no_stub_is_not_given_to_the_stub_beside_
     words.append(['26', 13, 34.5, 17, 39.5])
     assert pins(segs, words)[0] == {}
 
+def test_a_number_between_its_stub_and_the_next_is_read_as_neither():
+    # A4000T page index 4, U200's top edge: rotated numbers sit 0.93 pt right of their own stub, with the next stub's
+    # line on the box's right edge
+    segs = rect(20, 20, 60, 50, (0, 0))
+    xs = [28, 34.67, 41.33]
+    for k, x in enumerate(xs):
+        segs += [seg(x, 20, x, 12, B, (1 + k, 0)), seg(x, 12, x, 0, W, (9 + k, 0))]   # a path per stub, as there
+    words = [['U200', 30, 30, 50, 38]] + [[n, x + 0.93, 13, x + 6.73, 19] for n, x in zip(['20', '19', '23'], xs)]
+    out, _ = pins(segs, words)
+    right = dict(zip(['20', '19', '23'], xs))
+    assert all(p['at'][0] == right[n] for n, p in out.get('U200', {}).items()), out
+
+def cap(x, y, pid):
+    """A capacitor drawn upright at (x, y): two plates and their leads, no pin numbers."""
+    return [seg(x, y, x, y + 6, B, (pid, 0)), seg(x - 4, y + 6, x + 4, y + 6, B, (pid, 1)),
+            seg(x - 4, y + 8, x + 4, y + 8, B, (pid, 2)), seg(x, y + 8, x, y + 14, B, (pid, 3))]
+
+def test_a_reference_nearer_another_body_names_no_unit():
+    # A2000 page index 2: C242 sits by its own capacitor; the op-amp unit beside it has its reference far away
+    segs, words, _ = unit(20, 20, 'X', ['1', '2'])
+    words = words[1:]
+    segs += cap(70, 25, 30)
+    words.append(['C242', 52, 28, 64, 34])   # 4.5 pt from the IC box, 2 pt from the capacitor
+    assert pins(segs, words)[0] == {}
+
+def test_a_reference_by_an_unnumbered_unit_does_not_drift_to_the_numbered_one():
+    # A2000 page index 2: EMI240's own pins were not read; its label must not go to EMI239 above, whose own label
+    # lies on a wire
+    segs, words, _ = unit(20, 20, 'EMI239', ['1', '2'])
+    segs.append(seg(48, 30, 80, 30, W, (9, 0)))
+    words[0][1:] = [50, 26, 62, 30.5]   # on the wire: a net label, not a reference
+    segs += rect(20, 52, 40, 82, (20, 0))   # EMI240's body, its numbers not read
+    words.append(['EMI240', 22, 54, 38, 60])
+    assert pins(segs, words)[0] == {}
+
 A4000T_ROOT = os.path.join(ROOT, 'schematics', 'A4000T_R4.pdf')
 
 _real = {}
-def real_pins(page):
-    """page_pins of one page of the A4000T schematic, cached across tests."""
+def real_pins(page, name='A4000T_R4'):
+    """page_pins of one page of a schematic, cached across tests."""
     import schematics
-    if not _real:
-        pdf = A4000T if os.path.exists(A4000T) else A4000T_ROOT
-        _real['svg'], _real['words'] = schread.svg_pages(pdf), schematics.parse_words(schematics._words(pdf))
-    if page not in _real:
-        segs, dots = schread.page_geometry(_real['svg'][page])
-        _real[page] = schread.page_pins(segs, dots, _real['words'][page]['words'], page)
-    return _real[page]
+    if name not in _real:
+        pdf = next(p for p in (os.path.join(ROOT, d, name + '.pdf') for d in ('sources/schematics', 'schematics'))
+                   if os.path.exists(p))
+        _real[name] = {'svg': schread.svg_pages(pdf), 'words': schematics.parse_words(schematics._words(pdf))}
+    r = _real[name]
+    if page not in r:
+        segs, dots = schread.page_geometry(r['svg'][page])
+        r[page] = schread.page_pins(segs, dots, r['words'][page]['words'], page)
+    return r[page]
 
-needs_a4000t = pytest.mark.skipif(not (os.path.exists(A4000T) or os.path.exists(A4000T_ROOT)), reason='needs the A4000T schematic')
+def has_pdf(name): return any(os.path.exists(os.path.join(ROOT, d, name + '.pdf')) for d in ('sources/schematics', 'schematics'))
+needs_a4000t = pytest.mark.skipif(not has_pdf('A4000T_R4'), reason='needs the A4000T schematic')
+needs_a2000 = pytest.mark.skipif(not has_pdf('A2000_R6'), reason='needs the A2000 schematic')
 
 @needs_a4000t
 def test_u156_on_the_real_sheet():
@@ -328,4 +367,12 @@ def test_no_value_or_part_type_is_read_as_a_pin_or_part_on_the_real_sheet():
     for page in (1, 2, 3, 8, 9, 15):
         for ref, pins_ in real_pins(page).items():
             if re.match(r'(R|C|CE|EC|ER)\d', ref):
-                assert max(int(n) for n in pins_) <= 3, (page, ref, sorted(pins_))
+                assert max(int(n) for n in pins_) <= 2, (page, ref, sorted(pins_))
+    u200 = {n: p['at'] for n, p in real_pins(4).get('U200', {}).items()}
+    assert u200.get('20') != (494.738, 240.91) and u200.get('19') != (501.402, 240.91)   # really 19 and 23
+
+@needs_a2000
+def test_no_reference_drifts_to_a_neighbours_unit_on_the_real_sheet():
+    out = real_pins(2, 'A2000_R6')
+    assert '3' not in out.get('C242', {})   # an LF347 unit's output, its own reference below the triangle
+    assert all(abs(p['at'][1] - 570.66) > 1 for p in out.get('EMI240', {}).values())   # EMI239's pins
