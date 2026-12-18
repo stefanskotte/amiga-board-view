@@ -159,6 +159,33 @@ def page_geometry(svg):
     walk(ET.fromstring(svg.encode() if isinstance(svg, str) else svg), (1, 0, 0, 1, 0, 0), {})
     return segs, dots
 
+PIN_COLOUR = '33.3,0.0,0.0'   # pin numbers and pin text (CN175's _KBCLK past its pin box) are drawn in this dark red on
+                               # both PDFs; net labels, references and values in black (A4000_Rb page 4, by glyph fill)
+GLYPH_REACH = 0.5   # points: a glyph whose origin is this near a word's box is part of that word
+
+def word_colours(svg, words):
+    """The fill colour of each word's glyphs (<use> elements, origin in points), or None when it has none or more
+    than one (overlapping words, a word mixed with another's glyphs)."""
+    found = []
+    def walk(e, m, fill):
+        tag = e.tag.replace(SVG, '')
+        if tag in ('defs', 'symbol', 'clipPath', 'mask', 'pattern'): return
+        m = _mul(m, _transform(e.get('transform')))
+        fill = e.get('fill', fill)
+        if tag == 'use':
+            found.append((*_apply(m, (float(e.get('x', 0)), float(e.get('y', 0)))), _colour(fill)))
+        for c in e: walk(c, m, fill)
+    walk(ET.fromstring(svg.encode() if isinstance(svg, str) else svg), (1, 0, 0, 1, 0, 0), 'rgb(0%,0%,0%)')
+    grid = {}
+    for x, y, c in found: grid.setdefault((int(x // GRID), int(y // GRID)), []).append((x, y, c))
+    out = []
+    for w in words:
+        x0, y0, x1, y1 = w[1] - GLYPH_REACH, w[2] - GLYPH_REACH, w[3] + GLYPH_REACH, w[4] + GLYPH_REACH
+        cs = {c for cx in range(int(x0 // GRID), int(x1 // GRID) + 1) for cy in range(int(y0 // GRID), int(y1 // GRID) + 1)
+              for x, y, c in grid.get((cx, cy), ()) if x0 <= x <= x1 and y0 <= y <= y1}
+        out.append(cs.pop() if len(cs) == 1 else None)
+    return out
+
 def svg_pages(pdf):
     """Each page of the PDF as SVG text, from pdftocairo -svg (one run per page)."""
     info = subprocess.run(['pdfinfo', pdf], check=True, capture_output=True, text=True).stdout
@@ -707,6 +734,18 @@ def _ground(ss, tol=0.3):
                 return free
     return None
 
+def _ground_notes(segs, words, tol=0.3):
+    """The words within GROUND_NOTE of a ground symbol's bars (AUDIO under a ground on the A2000 and A4000): they name
+    the ground, so never a wire beside them (A4000_Rb page 9: AUDIO 2.3 pt above the wire from U402 pin 7)."""
+    out = set()
+    for ii in _paths(segs, STYLE['body']).values():
+        ss = [segs[i] for i in ii]
+        if _ground(ss, tol) is None: continue
+        bx = [v for s in ss for v in (s[0], s[2])]; by = [v for s in ss for v in (s[1], s[3])]
+        b = (min(bx), min(by), max(bx), max(by))
+        out |= {wi for wi, w in enumerate(words) if max(b[0] - w[3], w[1] - b[2], b[1] - w[4], w[2] - b[3]) <= GROUND_NOTE}
+    return out
+
 def _port(ss):
     """The box of an off-sheet port (a pentagon or a diamond, about twice as long as it is high), or None."""
     slanted = sum(1 for s in ss if s[0] != s[2] and s[1] != s[3])
@@ -825,9 +864,10 @@ def _terminal_names(segs, nets, words, tol=0.3, boxes=None):
     return out
 
 def read_pages(pages, report=None):
-    """pages: [(segs, dots, words)], one per PDF page -> ({ref: {pin: Pin}}, problems). A net's name is the one
-    normalised name (pinouts.norm) left among the words on it once pin numbers, NC marks, references, values, part
-    types and pin text (_pin_text: inside or at a symbol's outline, or by a pin's number) are dropped, together with
+    """pages: [(segs, dots, words[, colours])], one per PDF page (colours: word_colours) -> ({ref: {pin: Pin}},
+    problems). A net's name is the one normalised name (pinouts.norm) left among the words on it once pin numbers, NC
+    marks, references, values, part types, pin text (_pin_text: inside or at a symbol's outline, or by a pin's number;
+    or drawn in PIN_COLOUR) and ground notes (_ground_notes) are dropped, together with
     the names its ground, port and power symbols give it (_terminal_names). Same-named nets are one net, on one sheet
     or across sheets (off-sheet ports name their nets): that is the only join between sheets. A net with two
     different names is named '' and reported, never one of the two. A name that only label words give, which no
@@ -842,13 +882,15 @@ def read_pages(pages, report=None):
         if report: report(line)
     read = []   # per page: (parts, the name of each net)
     from_symbol, from_label = set(), {}   # names any symbol gives; name -> [(page, x, y)] of each net only labels name
-    for p, (segs, dots, words) in enumerate(pages):
+    for p, (segs, dots, words, *more) in enumerate(pages):
+        colours = more[0] if more else [None] * len(words)
         nets = wire_nets(segs, dots, words)
         parts, claimed, _ = _page_parts(segs, dots, words, p, nets)
         numbers = [words[i] for i in claimed]
         claimed = set(claimed)
         boxes = _outline_boxes(segs)
         terminal = _terminal_names(segs, nets, words, boxes=boxes)
+        notes = _ground_notes(segs, words)
         # a port's or power symbol's name names only that symbol's net, though it may touch the end of another wire
         # (SCSTATE by the end of the wire to the _STERM port above it)
         by_symbol = {t[3] for ts in terminal.values() for t in ts if t[3] is not None}
@@ -857,7 +899,8 @@ def read_pages(pages, report=None):
             got = {}
             for wi in n['words']:
                 w = words[wi]
-                if wi in claimed or wi in by_symbol or _not_label(w[0]) or _pin_text(w, boxes, numbers): continue
+                if wi in claimed or wi in by_symbol or wi in notes or colours[wi] == PIN_COLOUR or _not_label(w[0]) \
+                        or _pin_text(w, boxes, numbers): continue
                 got.setdefault(pinouts.norm(w[0]), (w[1], w[2]))
             sym = set()
             for name, x, y, _ in terminal.get(k, ()):
@@ -906,7 +949,8 @@ def read_pdf(pdf, sid, cache):
     pages = []
     for p, svg in enumerate(svg_pages(pdf)):
         segs, dots = page_geometry(svg)
-        pages.append((segs, dots, words[p]['words'] if p < len(words) else []))
+        ws = words[p]['words'] if p < len(words) else []
+        pages.append((segs, dots, ws, word_colours(svg, ws)))
     pins, problems = read_pages(pages, lambda line: print(f'{sid}: {line}', file=sys.stderr))
     os.makedirs(cache, exist_ok=True)
     with open(c + '.part', 'w', encoding='utf8') as f:

@@ -537,3 +537,40 @@ def test_a4000t_u156(tmp_path):
     # R67 (pull-up on _STERM, page 2) has no pin numbers drawn, so it is not read. P652 pin 19 (I03, page 12) runs
     # straight to the _STERM off-sheet port; SCSTATE, the port below's name, touches the end of its wire.
     assert out['P652']['19'][0] == '_STERM' and out['P652']['19'][1] == 11
+
+# ---- found measuring against the answer key (Task 5) ----
+def test_a_ground_symbols_note_does_not_name_the_wire_beside_it():
+    # A4000 Rev B page 9: AUDIO under a ground symbol by C446 sits 2.3 pt above the wire from U402 pin 7 to C431
+    gnd = [seg(100, 0, 100, 10, W, (9, 5))] + ground(100, 10, 40)   # bars down to y 20.8
+    out, problems = names([page('U1', [['AUDIO', 95, 23.5, 105, 28.5]], gnd)])
+    assert out == {'U1': {'1': ''}} and problems == []
+
+PIN_RED = '33.3,0.0,0.0'   # the colour these sheets draw pin numbers and pin text in; labels are black
+
+def test_word_colours_come_from_their_glyphs():
+    body = ('<g fill="rgb(33.332825%, 0%, 0%)" fill-opacity="1"><use xlink:href="#glyph-0-0" x="61" y="29"/>'
+            '<use xlink:href="#glyph-0-1" x="66" y="29"/></g>'
+            '<g fill="rgb(0%, 0%, 0%)" fill-opacity="1"><use xlink:href="#glyph-0-0" x="91" y="29"/></g>'
+            '<g transform="matrix(1,0,0,1,100,0)"><g fill="rgb(0%, 0%, 0%)"><use xlink:href="#glyph-0-0" x="21" y="49"/></g>'
+            '<g fill="rgb(33.332825%, 0%, 0%)"><use xlink:href="#glyph-0-0" x="26" y="49"/></g></g>')
+    words = [['_KBCLK', 60, 25, 80, 29.8], ['+W182', 90, 25, 100, 29.8], ['MIXED', 120, 45, 130, 49.8], ['NONE', 0, 0, 5, 5]]
+    assert schread.word_colours(svg(body), words) == [PIN_RED, '0.0,0.0,0.0', None, None]
+
+def test_text_drawn_in_the_pin_colour_does_not_name_a_net():
+    # A4000 Rev B page 4: CN175's pin text _KBCLK, drawn in red past each pin's box, on the wire to ER176
+    segs, dots, words = page('U1', [['_KBCLK', 60, 25, 80, 29.8]])
+    colours = [None] * (len(words) - 1)
+    out, _ = names([(segs, dots, words, colours + [PIN_RED])])
+    assert out == {'U1': {'1': ''}}
+    out, _ = names([(segs, dots, words, colours + ['0.0,0.0,0.0'])])
+    assert out == {'U1': {'1': '_KBCLK'}}
+
+needs_a4000 = pytest.mark.skipif(not has_pdf('A4000_Rb'), reason='needs the A4000 Rev B schematic')
+
+@needs_a4000
+def test_the_a4000_keyboard_pin_text_and_audio_ground_note_name_nothing(tmp_path):
+    pdf = next(p for p in (os.path.join(ROOT, d, 'A4000_Rb.pdf') for d in ('sources/schematics', 'schematics'))
+               if os.path.exists(p))
+    out = schread.read_pdf(pdf, 'A4000_Rb', str(tmp_path))
+    assert out['CN175']['5'][0] != '_KBCLK' and out['EC183']['2'][0] != '_KBCLK'   # page 4
+    assert out['U402']['7'][0] != 'AUDIO' and out['R403F']['1'][0] != 'AUDIO'       # page 9
