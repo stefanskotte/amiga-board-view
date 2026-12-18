@@ -1,5 +1,87 @@
 {
  "A2000_R6": 1.0,
  "A4000_Rb": 1.0,
- "met": true
+ "met": true,
+ "evidence": {
+  "A2000_R6": {
+   "pins": 3712,
+   "rate": 1.0,
+   "groups": {
+    "all": {
+     "named": 372,
+     "agree": 310,
+     "unsorted": 0,
+     "lb95": 0.9904
+    },
+    "signal": {
+     "named": 140,
+     "agree": 123,
+     "unsorted": 0,
+     "lb95": 0.9759
+    },
+    "multi_pin": {
+     "named": 197,
+     "agree": 197,
+     "unsorted": 0,
+     "lb95": 0.9849
+    }
+   },
+   "orientation": {
+    "same": 85,
+    "renumbered": 54,
+    "other": 0
+   },
+   "numbering": 62
+  },
+  "A4000_Rb": {
+   "pins": 4209,
+   "rate": 1.0,
+   "groups": {
+    "all": {
+     "named": 345,
+     "agree": 345,
+     "unsorted": 0,
+     "lb95": 0.9914
+    },
+    "signal": {
+     "named": 141,
+     "agree": 141,
+     "unsorted": 0,
+     "lb95": 0.979
+    },
+    "multi_pin": {
+     "named": 177,
+     "agree": 177,
+     "unsorted": 0,
+     "lb95": 0.9832
+    }
+   },
+   "orientation": {
+    "same": 111,
+    "renumbered": 0,
+    "other": 0
+   },
+   "numbering": 0
+  },
+  "pooled": {
+   "all": {
+    "named": 717,
+    "agree": 655,
+    "unsorted": 0,
+    "lb95": 0.9954
+   },
+   "signal": {
+    "named": 281,
+    "agree": 264,
+    "unsorted": 0,
+    "lb95": 0.9887
+   },
+   "multi_pin": {
+    "named": 374,
+    "agree": 374,
+    "unsorted": 0,
+    "lb95": 0.992
+   }
+  }
+ }
 }
