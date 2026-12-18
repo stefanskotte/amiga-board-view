@@ -79,6 +79,12 @@ Bench notes (`web/src/notes.ts`, `notesui.ts`): an existing note opens to read (
 - daisyUI 5 on Tailwind 4, compiled by `@tailwindcss/vite` and inlined; nothing is fetched at run time. Preflight is left out.
 - Cascade layers: the page's plain `button`/`select`/`input` styles live in `@layer base` in `web/index.html`, below daisyUI. All other page CSS is unlayered, so it beats daisyUI wherever both set the same property; a `display:none` there still hides a `.btn`. Pressed buttons set `--btn-bg`/`--btn-fg` through `aria-pressed`.
 
+## Start page (since 18 December 2026; design in `docs/superpowers/specs/2026-12-18-start-page-one-screen-design.md`)
+- Owner: "redo the start page, so you can contain all of it in one", and the boards are "same width". Everything shows at once with no scrolling at 1280×720 and up (`tools/test_viewer.py` checks 1280×720 and 1440×900, with and without Continue). A phone still scrolls.
+- One row per machine (`renderHome` in `web/src/home.ts`). Its boards are equal-width cells in a grid (`minmax(240px,1fr)`). Each cell shows the name, with a bracketed note on its own small line (`splitName`), "pinouts" where the board has port pinouts, and its tag: Original, Clone, Remake or Open design (`tagOf`). Order: originals, then clones, remakes, open designs. Every board has a schematic, so that is in the tooltip (`titleOf`), not on the cell. A screen reader hears `labelOf`. The last board is outlined, and Continue sits beside the title.
+- How it works is a dialog (`#helpd`). It opens from More, the footer, About's link and `?`, with What the labels mean first. The footer is one line of links.
+- Windows up to 820 px tall get tighter spacing. A UX agent reviewed the first build; its fixes are in. One suggestion was left for its own change: stronger grey text in the contrast theme, which touches every page.
+
 ## Known issues
 - A4000 CN300 pin 26 (resolved 16 December 2026): the `N$652` track ends 3.19 mm from the centre of this 2.54 mm-radius round pad, in the corner of its square but not on it. `convert.check()` treated every pad as a square; it now tests round pads as circles, and the A4000 has no mismatches.
 - A500+ P1 pin 87 has no net, and tracks A13 to A16 end in it. Not investigated.
