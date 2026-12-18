@@ -18,6 +18,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_silkscreen_top.gto
   bottom: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_silkscreen_bottom.gbo
   copper: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_copper_top.gtl
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_soldermask_top.gts
+  bottom: ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR/ReAmiga4000CR_soldermask_bottom.gbs
 sources:
 - name: reamiga_reamiga4000cr
   url: https://www.reamiga.info/webfiles/Re4000CR/ReAmiga4000CR.zip

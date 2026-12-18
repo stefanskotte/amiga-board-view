@@ -18,6 +18,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: ReCD32/ReCD32/ReCD32/ReCD32_silkscreen_top.gto
   bottom: ReCD32/ReCD32/ReCD32/ReCD32_silkscreen_bottom.gbo
   copper: ReCD32/ReCD32/ReCD32/ReCD32_copper_top.gtl
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: ReCD32/ReCD32/ReCD32/ReCD32_soldermask_top.gts
+  bottom: ReCD32/ReCD32/ReCD32/ReCD32_soldermask_bottom.gbs
 sources:
 - name: reamiga_recd32
   url: https://www.reamiga.info/webfiles/ReCD32/ReCD32.zip

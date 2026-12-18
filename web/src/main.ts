@@ -30,7 +30,7 @@ startStats(offline)
 
 const view = new Viewport()
 const hp = new HomePreview($('hprev'), loadPreview, id => openFromHome(id))   // the start page's board drawing
-const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true, screen: true }, sel: [], hover: null, flash: null, star: null, notes: [], noteHot: null }
+const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true, screen: true, exposed: true }, sel: [], hover: null, flash: null, star: null, notes: [], noteHot: null }
 let boards: BoardMeta[] = [], meta: BoardMeta | null = null, model: Model | null = null
 let part: PartM | null = null, mate: PartM | null = null, notice = '', loading = true, raf = 0
 let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = false, power = new Set<number>()   // star view
@@ -155,7 +155,8 @@ function frame(t: number) {
   if (model && paint(cx, model, view, st, devicePixelRatio || 1)) draw()
 }
 let hadScreen: boolean | null = null   // whether the last board opened had a silkscreen (null: none opened yet)
-function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab'), screen: checked('scr') }; draw() }
+let hadExposed: boolean | null = null   // and exposed metal
+function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab'), screen: checked('scr'), exposed: checked('exp') }; draw() }
 
 // ---- panel: the part view when a part is open, else search results or the chosen signals
 function render() {
@@ -439,6 +440,9 @@ async function open(id: string, l: LinkState = {}, keep = false) {
     const has = !!data.silkscreen && data.silkscreen[0].length + data.silkscreen[1].length > 0, scr = $('scr') as HTMLInputElement
     scr.disabled = !has; scr.parentElement!.title = has ? 'The silkscreen as printed, from the board\'s Gerbers' : 'No silkscreen in the source data'
     if (has !== hadScreen) { scr.checked = has; ($('sil') as HTMLInputElement).checked = !has; hadScreen = has }
+    const hx = !!data.exposed && data.exposed[0].length + data.exposed[1].length > 0, exp = $('exp') as HTMLInputElement   // the same for exposed metal
+    exp.disabled = !hx; exp.parentElement!.title = hx ? 'Bare metal where the solder mask is open (not the pads), from the board\'s Gerbers' : 'No solder mask layers in the source data'
+    if (hx !== hadExposed) { exp.checked = hx; hadExposed = hx }
     readLayers()
   }
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = mate = null; loading = false
@@ -687,7 +691,7 @@ search.oninput = () => {
   if (search.value.trim()) showPane('d'); if (solo) { render(); return } if (loading) return
   if (mode === 'build') { const r = search.value.trim().toLowerCase(), o = r && model?.parts.find(x => x.ref.toLowerCase() === r); if (o && build.groupOf(o.ref)) build.choose(o.ref, true); else render(); return }
   notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
-for (const i of ['oth', 'inn', 'pou', 'scr', 'sil', 'lab']) $(i).onchange = readLayers
+for (const i of ['oth', 'inn', 'pou', 'exp', 'scr', 'sil', 'lab']) $(i).onchange = readLayers
 $('not').onchange = () => { nui.shown = checked('not'); draw() }
 $('nadd').onclick = () => nui.togglePlace()
 /* The top bar's menus (Layers, More) drop down below it; a click elsewhere or Escape closes them. On a phone the bar

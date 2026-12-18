@@ -184,3 +184,13 @@ def test_silk_field_paths(tmp_path):
 def test_silk_source_must_be_listed(tmp_path):
     write(tmp_path, 'ns', board(id='ns', silk={'top': 't', 'bottom': 'b', 'copper': 'c', 'source': 'elsewhere'}))
     with pytest.raises(ManifestError, match='elsewhere'): load_boards(str(tmp_path))
+
+def test_mask_field_needs_silk_and_both_faces(tmp_path):
+    silk = {'top': 'g.zip:f.gto', 'bottom': 'b.gbo', 'copper': 'c.gtl'}
+    write(tmp_path, 'ok', board(id='ok', silk=silk, mask={'top': 'g.zip:f.gts', 'bottom': 'b.gbs'}))
+    assert load_boards(str(tmp_path))[0]['mask']['top'] == 'g.zip:f.gts'
+    write(tmp_path, 'nb', board(id='nb', order=2, silk=silk, mask={'top': 'f.gts'}))
+    with pytest.raises(ManifestError, match='"mask" needs "top" and "bottom"'): load_boards(str(tmp_path))
+    import shutil; shutil.rmtree(tmp_path / 'boards' / 'nb')
+    write(tmp_path, 'ns', board(id='ns', order=3, mask={'top': 'f.gts', 'bottom': 'b.gbs'}))
+    with pytest.raises(ManifestError, match='needs a "silk"'): load_boards(str(tmp_path))

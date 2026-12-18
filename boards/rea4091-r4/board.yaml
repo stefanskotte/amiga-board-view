@@ -10,6 +10,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: production/ReA4091_Rev4_2023-05-15/ReA4091_Rev4_2023-05-15_Gerber.zip:Gerber_TopSilkscreenLayer.GTO
   bottom: production/ReA4091_Rev4_2023-05-15/ReA4091_Rev4_2023-05-15_Gerber.zip:Gerber_BottomSilkscreenLayer.GBO
   copper: production/ReA4091_Rev4_2023-05-15/ReA4091_Rev4_2023-05-15_Gerber.zip:Gerber_TopLayer.GTL
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: production/ReA4091_Rev4_2023-05-15/ReA4091_Rev4_2023-05-15_Gerber.zip:Gerber_TopSolderMaskLayer.GTS
+  bottom: production/ReA4091_Rev4_2023-05-15/ReA4091_Rev4_2023-05-15_Gerber.zip:Gerber_BottomSolderMaskLayer.GBS
 sources:
   - name: a4091_hardware
     url: https://github.com/a4091/a4091-hardware

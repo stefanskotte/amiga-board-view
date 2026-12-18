@@ -10,6 +10,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: Gerbers-JLCPCB/A4000-Acill-Kavanoz-2-NewSilk-2024-05-30.zip:A4000-Acill-Kavanoz-2-NewSilk-2024-05-30/Gerber_TopSilkscreenLayer.GTO
   bottom: Gerbers-JLCPCB/A4000-Acill-Kavanoz-2-NewSilk-2024-05-30.zip:A4000-Acill-Kavanoz-2-NewSilk-2024-05-30/Gerber_BottomSilkscreenLayer.GBO
   copper: Gerbers-JLCPCB/A4000-Acill-Kavanoz-2-NewSilk-2024-05-30.zip:A4000-Acill-Kavanoz-2-NewSilk-2024-05-30/Gerber_TopLayer.GTL
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: Gerbers-JLCPCB/A4000-Acill-Kavanoz-2-NewSilk-2024-05-30.zip:A4000-Acill-Kavanoz-2-NewSilk-2024-05-30/Gerber_TopSolderMaskLayer.GTS
+  bottom: Gerbers-JLCPCB/A4000-Acill-Kavanoz-2-NewSilk-2024-05-30.zip:A4000-Acill-Kavanoz-2-NewSilk-2024-05-30/Gerber_BottomSolderMaskLayer.GBS
 sources:
   - name: Acill_A4000RevB
     url: https://github.com/Acill/A4000RevB

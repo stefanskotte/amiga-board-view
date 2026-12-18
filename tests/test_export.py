@@ -25,8 +25,9 @@ def test_index_links(out):
     assert idx['a4000']['licence_url'] == GPL
     assert idx['a4000']['source_url'] == 'https://github.com/Acill/A4000RevB'
     assert idx['a500p']['schematic_url'] is None and idx['a500p']['note'] is None
-    assert set(idx['a2000']) == {'id', 'name', 'kind', 'credit', 'licence', 'licence_url', 'source_url', 'schematic_url', 'note', 'silkscreen', 'bytes', 'schematic', 'ports'}
+    assert set(idx['a2000']) == {'id', 'name', 'kind', 'credit', 'licence', 'licence_url', 'source_url', 'schematic_url', 'note', 'silkscreen', 'exposed', 'bytes', 'schematic', 'ports'}
     assert idx['a2000']['silkscreen'] == 'amiga2000-F_SilkS.gbr and amiga2000-B_SilkS.gbr from rhaamo_a2000' and idx['a500p']['silkscreen'] is None
+    assert idx['a2000']['exposed'] == 'amiga2000-F_Mask.gbr and amiga2000-B_Mask.gbr from rhaamo_a2000' and idx['a500p']['exposed'] is None
     assert idx['a2000']['ports'] is True and idx['a500-r8a']['ports'] is False   # for the start page's badge
     assert idx['a4000']['schematic'] == {'set': 'A4000_Rb', 'same_revision': True}
     assert idx['a500p']['schematic']['same_revision'] is False and 'Rev 6' in idx['a500p']['schematic']['note']
@@ -38,7 +39,7 @@ def test_board_file_matches_boards_json(out):
         f = json.load(open(d / (b['id'] + '.json'), encoding='utf8'))
         assert f.pop('format') == 1 and f.pop('id') == b['id']
         f.pop('power'); f.pop('pinouts', None); f.pop('models', None)
-        assert f == {k: v for k, v in b.items() if k not in ('id', 'name', 'kind', 'src', 'lic', 'silkscreen_from')}
+        assert f == {k: v for k, v in b.items() if k not in ('id', 'name', 'kind', 'src', 'lic', 'silkscreen_from', 'exposed_from')}
         assert next(x for x in idx if x['id'] == b['id'])['bytes'] == os.path.getsize(d / (b['id'] + '.json'))
 
 @need_build

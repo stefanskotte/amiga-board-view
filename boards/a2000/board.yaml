@@ -10,6 +10,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: gerbers/amiga2000-F_SilkS.gbr
   bottom: gerbers/amiga2000-B_SilkS.gbr
   copper: gerbers/amiga2000-F_Cu.gbr
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: gerbers/amiga2000-F_Mask.gbr
+  bottom: gerbers/amiga2000-B_Mask.gbr
 sources:
   - name: rhaamo_a2000
     url: https://github.com/rhaamo/kicad-amiga2000

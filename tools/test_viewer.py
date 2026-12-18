@@ -216,6 +216,33 @@ with sync_playwright() as p:
     check(f'a board without one has the switch off and greyed, and Outlines on ({a5})', a5 == [False, True, True])
     g.close()
 
+    # ---- exposed metal: the A4770's bare strip along its left edge (x 51.1 to 55.9 mm, y 114.3 to 140.7 mm, beside U7,
+    # C70 and C3) is drawn in the theme's tin colour; switched off, none of that colour is left there
+    g = open_page(b, '#board=a4770'); g.wait_for_function("window.__abv.model() && window.__abv.model().data.id === 'a4770'"); g.wait_for_timeout(300)
+    TIN = """() => { const a = window.__abv, v = a.view(); v.k = 8; v.ox = v.W / 2 - 5350 * v.k * v.sx; v.oy = v.H / 2 - 12750 * v.k; a.redraw();
+      return new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const c = document.getElementById('c'), d = devicePixelRatio || 1, x = c.getContext('2d'), n = 60
+        const t = getComputedStyle(document.documentElement).getPropertyValue('--b-tin').trim(), T = [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16))
+        const px = x.getImageData(Math.round(v.W / 2 * d) - n, Math.round(v.H / 2 * d) - n, 2 * n, 2 * n).data; let k = 0
+        for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - T[0]) + Math.abs(px[i + 1] - T[1]) + Math.abs(px[i + 2] - T[2]) <= 6) k++
+        ok([k, (2 * n) * (2 * n), t]) }))) }"""
+    ex = g.evaluate("() => [document.getElementById('exp').checked, document.getElementById('exp').disabled]")
+    check(f'a board with solder mask layers opens with Exposed metal on ({ex})', ex == [True, False])
+    on = g.evaluate(TIN)
+    check(f'a4770: the edge strip is drawn in the tin colour {on[2]} ({on[0]} of {on[1]} pixels)', on[0] > on[1] * 0.5)
+    g.click('#laybtn'); g.click('#exp'); g.wait_for_timeout(200)
+    off = g.evaluate(TIN)
+    check(f'a4770: Exposed metal off leaves no tin there ({off[0]} pixels)', off[0] == 0)
+    g.evaluate("document.getElementById('exp').click()"); g.wait_for_timeout(100)
+    g.click('#v3d'); g.wait_for_function('(() => { const s = window.__abv.d3(); return s && s.open && s.painted })()', timeout=30000); g.wait_for_timeout(500)
+    k0 = g.evaluate('window.__abv.d3().faceKey'); g.evaluate("document.getElementById('exp').click()"); g.wait_for_timeout(600); k1 = g.evaluate('window.__abv.d3().faceKey')
+    check('in 3D the Exposed metal switch repaints the board faces', k0 != k1)
+    g.click('#v2d')
+    g.select_option('#b', 'a500p'); g.wait_for_function("window.__abv.model().data.id === 'a500p'"); g.wait_for_timeout(200)
+    a5 = g.evaluate("() => [document.getElementById('exp').checked, document.getElementById('exp').disabled, document.getElementById('exp').parentElement.title]")
+    check(f'a board without mask layers has Exposed metal off and greyed, saying why ({a5})', a5 == [False, True, 'No solder mask layers in the source data'])
+    g.close()
+
     # ---- phone: the board gets the room
     g = open_page(b, '#board=a4000', size=(390, 844), has_touch=True, is_mobile=True)
     hh = g.evaluate("document.getElementById('bar').getBoundingClientRect().height")

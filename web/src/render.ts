@@ -10,7 +10,7 @@ import { drawBuild, type BuildDraw } from './buildview'
 /** Highlight colours, in the order new signals take them (the theme's own; these are the dark theme's). */
 export const COLOURS = DARK.sel
 
-export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean; screen?: boolean }
+export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean; screen?: boolean; exposed?: boolean }
 export interface Selected { n: number; c: string }
 /** The star view of the open part: lines to every part it shares a signal with. hot: the line under the cursor or list row. */
 export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
@@ -42,21 +42,21 @@ function drawStar(cx: CanvasRenderingContext2D, d: StarDraw, v: Viewport, dpr: n
 type ByWidth = Record<string, Path2D>
 interface NetPaths { t: ByWidth[]; poly: [number, Path2D][] }
 interface Screen { pol: number; w: number; p: Path2D }
-interface Paths { bySize: PartM[]; tracks: ByWidth[]; pour: Path2D[]; via: Path2D; pads: Path2D[]; silk: Path2D[]; screen: Screen[][]; edge: Path2D; pad: Map<PadM, Path2D>; net: NetPaths[] }
+interface Paths { bySize: PartM[]; tracks: ByWidth[]; pour: Path2D[]; via: Path2D; pads: Path2D[]; silk: Path2D[]; screen: Screen[][]; exposed: Screen[][]; edge: Path2D; pad: Map<PadM, Path2D>; net: NetPaths[] }
 
 const cache = new WeakMap<Model, Paths>()
 
 const layer = new WeakMap<object, HTMLCanvasElement>()
-/** One side's silkscreen: ink and knock-outs drawn in order on a layer of their own (a clear part erases only the
- *  silkscreen under it, not the copper), then laid on the board. */
-function screen(cx: CanvasRenderingContext2D, runs: Screen[], alpha: number) {
+/** One side's silkscreen (or exposed metal, in colour c0): ink and knock-outs drawn in order on a layer of their own (a
+ *  clear part erases only the silkscreen under it, not the copper), then laid on the board. */
+function screen(cx: CanvasRenderingContext2D, runs: Screen[], alpha: number, c0 = pal.silk) {
   const c = cx.canvas as HTMLCanvasElement
   if (!runs.length || !c.width || !c.height) return   // a canvas not laid out yet has nothing to draw on
   let o = layer.get(c); if (!o) { o = document.createElement('canvas'); layer.set(c, o) }
   if (o.width !== c.width || o.height !== c.height) { o.width = c.width; o.height = c.height }
   const x = o.getContext('2d')!
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, o.width, o.height); x.setTransform(cx.getTransform())
-  x.lineCap = x.lineJoin = 'round'; x.fillStyle = x.strokeStyle = pal.silk
+  x.lineCap = x.lineJoin = 'round'; x.fillStyle = x.strokeStyle = c0
   for (const r of runs) {
     x.globalCompositeOperation = r.pol ? 'source-over' : 'destination-out'
     if (r.w) { x.lineWidth = r.w; x.stroke(r.p) } else x.fill(r.p)
@@ -75,7 +75,7 @@ export function paths(m: Model): Paths {
   const P: Paths = {
     bySize: [...m.parts].sort((a, b) => area(b) - area(a)),
     tracks: [{}, {}, {}, {}], pour: [0, 1, 2, 3].map(() => new Path2D()), via: new Path2D(),
-    pads: [new Path2D(), new Path2D(), new Path2D()], silk: [new Path2D(), new Path2D()], screen: [[], []], edge: new Path2D(),
+    pads: [new Path2D(), new Path2D(), new Path2D()], silk: [new Path2D(), new Path2D()], screen: [[], []], exposed: [[], []], edge: new Path2D(),
     pad: new Map(), net: d.nets.map(() => ({ t: [{}, {}, {}, {}], poly: [] })),
   }
   for (const t of d.tracks) for (let L = 0; L < 4; L++) {
@@ -97,9 +97,9 @@ export function paths(m: Model): Paths {
   }
   for (const s of d.silk ?? []) ring(P.silk[s[0] ? 1 : 0], s.slice(1))
   for (const a of d.outline) ring(P.edge, a)
-  ;(d.silkscreen ?? []).forEach((its, side) => {
-    P.screen[side] = silkRuns(its).map(r => { const p = new Path2D(); for (const a of r.items) ring(p, a); if (!r.w) p.closePath(); return { pol: r.pol, w: r.w, p } })
-  })
+  const runs = (its: number[][]) => silkRuns(its).map(r => { const p = new Path2D(); for (const a of r.items) ring(p, a); if (!r.w) p.closePath(); return { pol: r.pol, w: r.w, p } })
+  ;(d.silkscreen ?? []).forEach((its, side) => { P.screen[side] = runs(its) })
+  ;(d.exposed ?? []).forEach((its, side) => { P.exposed[side] = runs(its) })
   cache.set(m, P); return P
 }
 
@@ -116,6 +116,7 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   if (Ly.inner) { tr(P.tracks[2], pal.copper[2], 0.7 * dim, 0.5); tr(P.tracks[3], pal.copper[3], 0.7 * dim, 0.5) }
   if (Ly.pour) pour(near, 0.25)
   tr(P.tracks[near], pal.copper[near], 0.95 * dim, 0.5)
+  if (Ly.exposed !== false) screen(cx, P.exposed[near], dim, pal.tin)   // bare metal where the solder mask is open: over the copper, under the pads
   cx.globalAlpha = dim; cx.fillStyle = pal.via; cx.fill(P.via); cx.fillStyle = pal.padTh; cx.fill(P.pads[2]); cx.fillStyle = side ? pal.padBot : pal.padTop; cx.fill(P.pads[near]); cx.globalAlpha = 1
   if (Ly.screen !== false && P.screen[0].length + P.screen[1].length) {   // the printed silkscreen, the far side faint
     if (Ly.other) screen(cx, P.screen[far], 0.22)

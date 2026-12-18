@@ -203,6 +203,12 @@ if __name__=='__main__':
         d['silkscreen']=[silk.pack(x) for x in r['items']]; d['silkscreen_from']=r['from']
         print(d['id'],'silkscreen',len(r['items'][0]),'+',len(r['items'][1]),'items,',r['dropped'],'off the board, aligned',f'{r["aligned"][0]}/{r["aligned"][1]}',
               round(len(json.dumps(r['items'],separators=(',',':')))/1e6,2),'MB')
+        if 'mask' not in m: continue
+        try: k=silk.mask(d,m['mask'],m['silk'],S,m['layout']['source'],r['shift'])   # exposed metal: drawing only, never a connection
+        except (silk.SilkError,OSError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: mask: {e}')
+        d['exposed']=[silk.pack(x) for x in k['items']]; d['exposed_from']=k['from']
+        print(d['id'],'exposed metal',len(k['items'][0]),'+',len(k['items'][1]),'openings,',k['pads'],'on pads left out,',k['dropped'],'off the board',
+              round(len(json.dumps(d['exposed'],separators=(',',':')))/1e6,3),'MB')
     over=[d['id'] for m,d in zip(M,B) if check(d)>m['known_track_mismatches']]
     for m,d in zip(M,B):
         fx=m.get('fixes',{})

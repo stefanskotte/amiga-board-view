@@ -26,6 +26,9 @@ export interface BoardData {
   silk?: number[][]
   /** The printed silkscreen from the board's Gerbers, top and bottom: [pol, w, x0, y0, ...] items (see src/silk.ts). */
   silkscreen?: [number[][], number[][]]
+  /** Exposed metal, top and bottom: the solder mask openings of the board's Gerbers that are not just a pad's, as
+   *  [pol, w, x0, y0, dx1, dy1, ...] items like the silkscreen (tools/silk.py openings). Drawing only, never a connection. */
+  exposed?: [number[][], number[][]]
   /** Pins whose netlist name their copper contradicts: [ref, pin, netlist name, the copper's net or -1]. Chris's boards. */
   disputed?: Dispute[]
   /** Disputed pins the schematic settled, now on their net: [ref, pin, page (0-based), x, y], x and y the pin stub's outer end in PDF points, y down. */
@@ -58,6 +61,8 @@ export interface BoardMeta {
   schematic_url: string | null
   /** Where the printed silkscreen comes from, when the board has one. */
   silkscreen?: string | null
+  /** Where the exposed metal (solder mask openings) comes from, when the board has it. */
+  exposed?: string | null
   note: string | null
   bytes: number
   /** The schematic set this board is linked to, from board.yaml. */

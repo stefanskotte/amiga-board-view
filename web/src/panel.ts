@@ -323,6 +323,7 @@ export function renderInfo(info: HTMLElement, b: BoardMeta) {
   src.append(link(b.credit, b.source_url), ' (', link(b.licence, b.licence_url), ').')
   info.replaceChildren(el('div', '', b.kind + '.'), src)
   if (b.silkscreen) info.append(el('div', '', `Silkscreen: ${b.silkscreen}.`))
+  if (b.exposed) info.append(el('div', '', `Exposed metal: the solder mask openings in ${b.exposed}, those on pads left out.`))
   if (b.schematic_url) info.append(link('Original schematics on AmigaWiki', b.schematic_url))
   if (b.note) info.append(el('div', '', b.note))
   if (b.models?.length) {   // credit for the 3D models drawn on this board

@@ -18,6 +18,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: A3000Rev94/A3000D_soldermask_top/A3000D_silkscreen_top.gto
   bottom: A3000Rev94/A3000D_soldermask_top/A3000D_silkscreen_bottom.gbo
   copper: A3000Rev94/A3000D_soldermask_top/A3000D_copper_top.gtl
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: A3000Rev94/A3000D_soldermask_top/A3000D_soldermask_top.gts
+  bottom: A3000Rev94/A3000D_soldermask_top/A3000D_soldermask_bottom.gbs
 sources:
 - name: reamiga_a3000rev94
   url: https://www.reamiga.info/webfiles/R3000/A3000Rev94.zip

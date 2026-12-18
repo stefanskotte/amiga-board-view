@@ -10,6 +10,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: Gerbers/PROTO/A4770.zip:A4770-F_Silkscreen.gto
   bottom: Gerbers/PROTO/A4770.zip:A4770-B_Silkscreen.gbo
   copper: Gerbers/PROTO/A4770.zip:A4770-F_Cu.gtl
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: Gerbers/PROTO/A4770.zip:A4770-F_Mask.gts
+  bottom: Gerbers/PROTO/A4770.zip:A4770-B_Mask.gbs
 sources:
   - name: a4091_cheetah
     url: https://github.com/a4091/cheetah

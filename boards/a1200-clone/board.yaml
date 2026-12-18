@@ -18,6 +18,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: A1200-CLONE/A1200-CLONE/A1200_silkscreen_top.gto
   bottom: A1200-CLONE/A1200-CLONE/A1200_silkscreen_bottom.gbo
   copper: A1200-CLONE/A1200-CLONE/A1200_copper_top.gtl
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: A1200-CLONE/A1200-CLONE/A1200_soldermask_top.gts
+  bottom: A1200-CLONE/A1200-CLONE/A1200_soldermask_bottom.gbs
 sources:
 - name: reamiga_a1200-clone
   url: https://www.reamiga.info/webfiles/R1200/A1200-CLONE.zip

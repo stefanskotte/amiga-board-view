@@ -7,7 +7,7 @@ class ManifestError(Exception):
 
 REQUIRED = {'id': str, 'order': int, 'name': str, 'kind': str, 'credit': str, 'licence': str,
             'visibility': str, 'layout': dict, 'sources': list, 'known_track_mismatches': int}
-OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict, 'models': str, 'silk': dict}
+OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict, 'models': str, 'silk': dict, 'mask': dict}
 SOURCE = ('name', 'url', 'licence')   # plus exactly one pin: a git 'commit', or the 'sha256' of a zip at the url
 LAYOUT = ('source', 'path', 'reader')
 READERS = ('kicad', 'sprint', 'amigapcb', 'easyeda')
@@ -55,6 +55,11 @@ def _check(rel, folder, b):
         if not {'top', 'bottom', 'copper'} <= set(s) or not set(s) <= {'top', 'bottom', 'copper', 'source'} or not all(isinstance(v, str) and v for v in s.values()):
             fail('field "silk" needs "top", "bottom" and "copper" as file paths (a.zip:inside/f.gto for a file in a zip), and may name a "source"')
         if s.get('source', L['source']) not in [x.get('name') for x in b['sources']]: fail(f'field "silk" names source "{s["source"]}", which "sources" does not list')
+    if 'mask' in b:   # the solder mask openings: of the silkscreen's Gerber set, lined up as it is
+        k = b['mask']
+        if 'silk' not in b: fail('field "mask" needs a "silk" field: the openings are lined up as its Gerber set is')
+        if set(k) != {'top', 'bottom'} or not all(isinstance(v, str) and v for v in k.values()):
+            fail('field "mask" needs "top" and "bottom" as file paths in the silkscreen\'s source (a.zip:inside/f.gts for a file in a zip)')
     if not all(isinstance(n, str) for n in b.get('power_nets', [])): fail('field "power_nets" must be a list of text')
     for role in b.get('fixes', {}):
         if role not in FIX_ROLES: fail(f'field "fixes" has unknown entry "{role}" (allowed: {", ".join(FIX_ROLES)})')

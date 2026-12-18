@@ -110,3 +110,76 @@ def test_align_settles_on_the_shift_most_pads_hit_not_one_pin_pitch_off():
     pads = [(1000 + 254 * i, 2000, 0) for i in range(40)] + [(1000, 5000 + 300 * i, 0) for i in range(5)]
     DX, DY, hits, n = silk.align(_board(pads), _copper(pads, 3.333, 4.444))
     assert hits == n and (DX, DY) == (-333, 444)
+
+# ---- exposed metal: the solder mask openings that are not just a pad's (silk.openings, silk.mask)
+MASK = ('%FSLAX34Y34*%\n%MOMM*%\nG01*\n%ADD10R,1.100X0.700*%\n%ADD11C,1.800*%\n%ADD12C,1.000*%\n')
+# pads in board units (0.01 mm; the y of Gerber mm through flip): [pin, x, y, w, h, angle, shape, layer, net]
+MPADS = [['1', 1000, -1000, 100, 60, 0, 0, 0, 1],      # a 1.0 x 0.6 mm top pad: a 1.1 x 0.7 mm opening round it
+         ['2', 3000, -1000, 160, 160, 0, 1, 2, 2],     # a 1.6 mm through-hole pad: a 1.8 mm opening (Sprint-Layout's 0.1 mm more)
+         ['3', 5000, -1000, 100, 80, 90, 0, 0, 3],     # turned 90 degrees: its opening, a rounded 1.0 x 0.8 mm macro, lies along y
+         ['4', 7000, -1000, 100, 100, 0, 1, 1, 4]]     # a bottom pad: an opening on the top over it is not its
+def _mask_layer(body): return gerber.read(MASK + body + 'M02*\n')
+
+def test_openings_on_pads_are_left_out_and_the_rest_kept():
+    body = ('D10*\nX100000Y100000D03*\n'                       # on pad 1
+            'D11*\nX300000Y100000D03*\n'                       # on pad 2
+            'G04 the macro: corner circles, then the body; flashed at pad 3, so turned to lie along y*\n'
+            '%AMRY*1,1,$1,$2,$3*1,1,$1,0-$2,0-$3*21,1,$4,$5,0,0,0*%\n%ADD14RY,0.4X0.2X0.3X0.8X1.0*%\nD14*\nX500000Y100000D03*\n'
+            'D12*\nX700000Y100000D03*\n'                       # over a bottom pad: kept on the top
+            'X100000Y130000D03*\n'                             # a test point 3 mm from pad 1: kept
+            'D10*\nX107000Y100000D03*\n'                       # half off pad 1: kept
+            'G36*\nX0Y200000D02*\nX800000Y200000D01*\nX800000Y250000D01*\nX0Y250000D01*\nX0Y200000D01*\nG37*\n'   # a strip along the edge
+            '%LPC*%\nD12*\nX300000Y100000D03*\n%LPD*%\n')     # a clear part always stays
+    its, left = silk.openings(_mask_layer(body), flip, [p for p in MPADS if p[7] in (0, 2)])
+    assert left == 2 + 3   # pads 1 and 2, and the three pieces of pad 3's macro
+    assert [(i[0], i[1]) for i in its] == [(1, 100), (1, 100), (1, 0), (1, 0), (0, 100)]
+    assert its[0][2:4] == [7000, -1000] and its[1][2:4] == [1000, -1300]
+    assert max(its[3][2::2]) - min(its[3][2::2]) == 8000   # the strip, whole
+
+def test_an_opening_much_bigger_than_its_pad_is_kept():
+    big = '%ADD15C,2.000*%\nD15*\nX100000Y100000D03*\n'   # 2 mm round on a 1.0 x 0.6 mm pad: metal round it, not just the pad
+    its, left = silk.openings(_mask_layer(big), flip, MPADS[:1])
+    assert left == 0 and len(its) == 1
+
+def test_mask_lines_up_at_the_silkscreen_shift_and_reads_zips(tmp_path):
+    board = {'parts': [['U1', '', 0, MPADS, [], None]], 'outline': [[-1000, -3000, 9000, -3000, 9000, 1000, -1000, 1000]]}
+    top = MASK + 'D10*\nX100000Y100000D03*\nD12*\nX200000Y100000D03*\nM02*\n'
+    bot = MASK + 'D12*\nX700000Y100000D03*\nX600000Y100000D03*\nM02*\n'
+    with zipfile.ZipFile(tmp_path / 'g.zip', 'w') as f: f.writestr('set/b-F_Mask.gts', top); f.writestr('set/b-B_Mask.gbs', bot)
+    cfg = {'top': 'g.zip:set/b-F_Mask.gts', 'bottom': 'g.zip:set/b-B_Mask.gbs'}
+    shifted = {**board, 'parts': [['U1', '', 0, [[*p[:1], p[1] + 50, p[2] - 20, *p[3:]] for p in MPADS], [], None]]}
+    r = silk.mask(shifted, cfg, {'top': 'x', 'bottom': 'y', 'copper': 'z'}, str(tmp_path / '..'), tmp_path.name, (50, -20))
+    assert r['pads'] == 2 and r['dropped'] == 0   # pad 1 on the top, pad 4 on the bottom
+    assert [i[2:4] for i in r['items'][0]] == [[2050, -1020]] and [i[2:4] for i in r['items'][1]] == [[6050, -1020]]
+    assert r['from'] == f'b-F_Mask.gts and b-B_Mask.gbs from {tmp_path.name}'
+
+def test_mask_off_the_board_stops_the_build(tmp_path):
+    board = {'parts': [['U1', '', 0, MPADS[:1], [], None]], 'outline': [[0, -2000, 2000, -2000, 2000, 0, 0, 0]]}
+    far = MASK + 'D12*\n' + ''.join(f'X{900000 + 10000 * i}Y100000D03*\n' for i in range(5)) + 'M02*\n'
+    (tmp_path / 't.gts').write_text(far); (tmp_path / 'b.gbs').write_text(MASK + 'M02*\n')
+    with pytest.raises(silk.SilkError, match='5 of 5 solder mask openings'):
+        silk.mask(board, {'top': 't.gts', 'bottom': 'b.gbs'}, {}, str(tmp_path / '..'), tmp_path.name, (0, 0))
+
+def test_every_board_with_mask_layers_has_exposed_metal_and_no_pads_in_it():
+    from manifest import load_boards
+    B = _built(); n = 0
+    for m in load_boards(ROOT):
+        if 'mask' not in m: continue
+        d = B[m['id']]; top, bottom = d['exposed']; n += 1
+        assert d['exposed_from'].endswith(m['silk'].get('source', m['layout']['source'])), m['id']
+        pads = sum(len(p[3]) for p in d['parts'])
+        assert len(top) + len(bottom) < 0.4 * pads, m['id']   # the pads' own openings are gone
+    assert n == 18 and 'exposed' not in B['a500p'] and 'exposed' not in B['a4000-r2']
+
+def test_a4770_edge_strip_is_exposed():
+    """The A4770 Cheetah's bare strip along its left edge, beside U7, C70 and C3 (a card designer's report: the
+    viewer drew it as plain board): 51.1 to 55.9 mm across, 114.3 to 140.7 mm down, one region on the top."""
+    d = _built()['a4770']
+    def box(it):
+        p = it[2:]
+        for i in range(2, len(p)): p[i] += p[i - 2]
+        return min(p[0::2]), min(p[1::2]), max(p[0::2]), max(p[1::2])
+    strips = [b for b in map(box, d['exposed'][0]) if abs(b[0] - 5114) < 20 and abs(b[2] - 5586) < 20 and abs(b[1] - 11430) < 20 and abs(b[3] - 14070) < 20]
+    assert len(strips) == 1
+    refs = {p[0]: p for p in d['parts']}
+    assert all(strips[0][2] < min(q[1] for q in refs[r][3]) for r in ('U7', 'C70', 'C3'))   # beside them, on the edge side

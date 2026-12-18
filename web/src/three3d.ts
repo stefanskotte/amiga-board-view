@@ -227,10 +227,10 @@ export class View3D {
   private built = 0
   private refresh() {
     if (!this.ok || !this.model || !this.open) return
-    const s = this.h.state(), key = JSON.stringify([s.sel, s.layers.pour, s.layers.silk, s.layers.screen, s.notes.map(([n, x, y, a]) => [n.id, n.text, x, y, a])])
+    const s = this.h.state(), key = JSON.stringify([s.sel, s.layers.pour, s.layers.silk, s.layers.screen, s.layers.exposed, s.notes.map(([n, x, y, a]) => [n.id, n.text, x, y, a])])
     if (key !== this.painted) {
       this.painted = key
-      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false, screen: s.layers.screen }, sel: s.sel, hover: null, flash: null, star: null, notes: s.notes, noteHot: null }
+      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false, screen: s.layers.screen, exposed: s.layers.exposed }, sel: s.sel, hover: null, flash: null, star: null, notes: s.notes, noteHot: null }
       this.notes = s.notes.length
       for (const t of this.tex) { paint(t.c.getContext('2d')!, this.model, t.v, st, 1); t.t.needsUpdate = true }
     }

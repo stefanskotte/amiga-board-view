@@ -18,6 +18,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: ReAmiga1200/ReAmiga1200/R1200_silkscreen_top.gto
   bottom: ReAmiga1200/ReAmiga1200/R1200_silkscreen_bottom.gbo
   copper: ReAmiga1200/ReAmiga1200/R1200_copper_top.gtl
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: ReAmiga1200/ReAmiga1200/R1200_soldermask_top.gts
+  bottom: ReAmiga1200/ReAmiga1200/R1200_soldermask_bottom.gbs
 sources:
 - name: reamiga_reamiga1200
   url: https://www.reamiga.info/webfiles/R1200/ReAmiga1200.zip

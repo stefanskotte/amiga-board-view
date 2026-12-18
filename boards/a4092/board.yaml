@@ -10,6 +10,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: Gerbers/REV-C/A4092.zip:A4092-F_Silkscreen.gto
   bottom: Gerbers/REV-C/A4092.zip:A4092-B_Silkscreen.gbo
   copper: Gerbers/REV-C/A4092.zip:A4092-F_Cu.gtl
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: Gerbers/REV-C/A4092.zip:A4092-F_Mask.gts
+  bottom: Gerbers/REV-C/A4092.zip:A4092-B_Mask.gbs
 sources:
   - name: a4091_a4092
     url: https://github.com/a4091/A4092

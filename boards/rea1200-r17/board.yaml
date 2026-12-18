@@ -19,6 +19,9 @@ silk:   # the printed silkscreen, lined up with the board by the top copper of t
   top: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_silkscreen_top.gbr
   bottom: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_silkscreen_bottom.gbr
   copper: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_copper_top.gbr
+mask:   # solder mask openings of the same Gerber set, lined up as the silkscreen; drawn as exposed metal
+  top: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_soldermask_top.gbr
+  bottom: ReAmiga1200Rev17/ReAmiga1200Rev17/ReAmiga1200Rev17/LocatorR1200Rev17_soldermask_bottom.gbr
 sources:
 - name: reamiga_reamiga1200rev17
   url: https://www.reamiga.info/webfiles/R1200/ReAmiga1200Rev17.zip
