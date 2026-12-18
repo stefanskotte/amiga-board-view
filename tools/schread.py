@@ -168,3 +168,86 @@ def svg_pages(pdf):
             subprocess.run(['pdftocairo', '-svg', '-f', str(p), '-l', str(p), pdf, f], check=True, capture_output=True)
             with open(f, encoding='utf8') as h: out.append(h.read())
     return out
+
+
+# ---- wires into nets -------------------------------------------------------------------------------------------------
+WNet = dict   # {'segs': list[int] (indexes into the segs given), 'names': set[str]}
+POWER = {'GND', '+5V', '+12V', '-12V', '-5V', 'VCC'}
+GRID = 5.0   # points: cell size of the segment index
+
+def _pt_seg(px, py, s):
+    """Distance from a point to a segment's line piece."""
+    x0, y0, x1, y1 = s[:4]
+    dx, dy = x1 - x0, y1 - y0
+    t = max(0.0, min(1.0, ((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy)))
+    return ((px - x0 - t * dx) ** 2 + (py - y0 - t * dy) ** 2) ** 0.5
+
+def _box_seg(b, s):
+    """Distance from a word box (x0, y0, x1, y1) to a segment: 0 if they touch. Exact for the orthogonal wires of
+    these sheets; for a slanted one it samples the segment finely, which is enough for a label test."""
+    bx0, by0, bx1, by1 = b
+    x0, y0, x1, y1 = s[:4]
+    n = max(1, int(max(abs(x1 - x0), abs(y1 - y0)) / 0.25))
+    best = 1e9
+    for i in range(n + 1):
+        px, py = x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n
+        d = ((max(bx0 - px, 0, px - bx1)) ** 2 + (max(by0 - py, 0, py - by1)) ** 2) ** 0.5
+        if d < best: best = d
+    return best
+
+def wire_nets(segs, dots, words, tol=0.3):
+    """Join the wire segments of one page into nets, and name each net from the label words on it.
+    Two wires are one net when they meet end to end, when an end of one lies on the other (a T), or when both pass
+    through a junction dot. Wires that cross with no dot stay apart. Only STYLE['wire'] segments count, so a bus
+    (BUS) never joins the wires that enter it. A word names a net only when it is clearly on one net: if it touches
+    two nets about equally near, it names neither (never guess a connection)."""
+    wi = [i for i, s in enumerate(segs) if (s[4], s[5]) in STYLE['wire']]
+    parent = {i: i for i in wi}
+    def find(a):
+        while parent[a] != a: parent[a] = parent[parent[a]]; a = parent[a]
+        return a
+    def union(a, b):
+        a, b = find(a), find(b)
+        if a != b: parent[b] = a
+    grid = {}
+    def cells(x0, y0, x1, y1, pad):
+        for cx in range(int((min(x0, x1) - pad) // GRID), int((max(x0, x1) + pad) // GRID) + 1):
+            for cy in range(int((min(y0, y1) - pad) // GRID), int((max(y0, y1) + pad) // GRID) + 1):
+                yield (cx, cy)
+    for i in wi:
+        for c in cells(*segs[i][:4], tol): grid.setdefault(c, []).append(i)
+    def near(x, y, pad):
+        seen = set()
+        for c in cells(x, y, x, y, pad):
+            seen.update(grid.get(c, ()))
+        return seen
+    for i in wi:
+        s = segs[i]
+        for x, y in ((s[0], s[1]), (s[2], s[3])):
+            for j in near(x, y, tol):
+                if j != i and _pt_seg(x, y, segs[j]) <= tol: union(i, j)
+    for x, y, r in dots:
+        hit = [j for j in near(x, y, r + tol) if _pt_seg(x, y, segs[j]) <= r + tol]
+        for j in hit[1:]: union(hit[0], j)
+    nets = {}
+    for i in wi: nets.setdefault(find(i), []).append(i)
+    out = {root: {'segs': members, 'names': set()} for root, members in nets.items()}
+    for w in words:
+        text, x0, y0, x1, y1 = w[:5]
+        reach = tol + (y1 - y0) / 2
+        cand = {}   # net root -> nearest distance
+        if text in POWER:
+            for i in near((x0 + x1) / 2, (y0 + y1) / 2, reach + (x1 - x0) / 2 + GRID):
+                s = segs[i]
+                for x, y in ((s[0], s[1]), (s[2], s[3])):
+                    d = ((max(x0 - x, 0, x - x1)) ** 2 + (max(y0 - y, 0, y - y1)) ** 2) ** 0.5
+                    if d <= reach: r = find(i); cand[r] = min(cand.get(r, 1e9), d)
+        else:
+            for i in near((x0 + x1) / 2, (y0 + y1) / 2, reach + max(x1 - x0, y1 - y0)):
+                d = _box_seg((x0, y0, x1, y1), segs[i])
+                if d <= reach: r = find(i); cand[r] = min(cand.get(r, 1e9), d)
+        if not cand: continue
+        order = sorted(cand.items(), key=lambda kv: kv[1])
+        if len(order) > 1 and order[1][1] - order[0][1] < 0.5: continue   # ambiguous: names neither
+        out[order[0][0]]['names'].add(text)
+    return list(out.values())
