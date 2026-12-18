@@ -1,6 +1,6 @@
 """Split build/boards.json into one file per board plus an index, for the viewer to load on demand.
 Usage: export_data.py   (writes web/public/data/)"""
-import json, os, sys
+import json, os, re, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, R + '/tools')
 from manifest import load_boards
 from licences import licence_url
@@ -9,7 +9,21 @@ import models_place, yaml
 
 # who made the 3D models, as the board's Source and licence says it
 CREDIT = {'kavanoz': {'by': 'kavanoz', 'licence': 'free to use, says their author'},
-          'KiCad': {'by': 'KiCad libraries', 'licence': 'CC BY-SA 4.0', 'url': 'https://gitlab.com/kicad/libraries/kicad-packages3D'}}
+          'KiCad': {'by': 'KiCad libraries', 'licence': 'CC BY-SA 4.0', 'url': 'https://gitlab.com/kicad/libraries/kicad-packages3D'},
+          # the owner's decision (18 December 2026): shipped though EasyEDA's terms do not clearly allow it; dropped if they object.
+          # 'parts': the credit names the parts drawn with these models
+          'LCSC/EasyEDA': {'by': 'LCSC/EasyEDA', 'licence': 'EasyEDA terms of use', 'licence_url': 'https://easyeda.com/legal', 'parts': True}}
+
+def credits(placed, authors):
+    """The board index's `models`: who made the models placed on the board, and for some, which parts they are."""
+    out = []
+    for a in sorted({authors[x[1]] for x in placed}):
+        c = {k: v for k, v in CREDIT[a].items() if k != 'parts'}
+        if CREDIT[a].get('parts'):
+            key = lambda r: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', r)]
+            c['parts'] = sorted((x[0] for x in placed if authors[x[1]] == a), key=key)
+        out.append(c)
+    return out
 
 META = ('id', 'name', 'kind', 'src', 'lic', 'silkscreen_from', 'exposed_from')
 
@@ -44,7 +58,7 @@ def export(root, out):
                           licence_url=licence_url(m['licence']), source_url=src['url'],
                           schematic_url=m.get('schematic_url'), note=m.get('note'), silkscreen=b.get('silkscreen_from'), exposed=b.get('exposed_from'), bytes=os.path.getsize(f),
                           schematic=m.get('schematic'), ports=bool(ports),
-                          **({'models': [CREDIT[a] for a in sorted({authors[x[1]] for x in placed})]} if placed else {})))
+                          **({'models': credits(placed, authors)} if placed else {})))
     with open(os.path.join(out, 'models.json'), 'w', encoding='utf8') as h:   # the meshes the boards use, loaded with the 3D view
         json.dump({k: meshes[k] for k in sorted(used)}, h, separators=(',', ':'))
     with open(os.path.join(out, 'index.json'), 'w', encoding='utf8') as h:

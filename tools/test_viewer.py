@@ -820,6 +820,15 @@ with sync_playwright() as p:
     g.wait_for_function('window.__abv.d3().modelled > 0', timeout=20000); s3 = g.evaluate('window.__abv.d3()')
     g.evaluate("document.getElementById('info').open = true")
     check(f'3D: the ReA1200 draws its 3D models ({s3["modelled"]} parts) and credits them', s3['modelled'] == 28 and all(x in g.inner_text('#infob') for x in ('models by', 'kavanoz (free to use', 'KiCad libraries')))
+    # LCSC/EasyEDA models (owner's decision, 18 December 2026): the A4770's parts with an LCSC number are drawn as models
+    g2 = open_page(b, '#board=a4770&view=3d'); d3_ready(g2)
+    g2.wait_for_function('window.__abv.d3().modelled > 0', timeout=20000); s4 = g2.evaluate('window.__abv.d3()')
+    n4 = g2.evaluate('window.__abv.model().data.models.length'); g2.evaluate("document.getElementById('info').open = true")
+    info = g2.text_content('#infob')
+    check(f'3D: the A4770 loads its LCSC/EasyEDA models ({s4["modelled"]} of {n4} parts) and credits them, with the parts', s4['modelled'] == n4 > 100 and 'LCSC/EasyEDA (EasyEDA terms of use)' in info and 'U1, ' in info
+          and g2.get_attribute('#infob a[href="https://easyeda.com/legal"]', 'href') == 'https://easyeda.com/legal')
+    check('3D: U1 on the A4770 (LCSC C2865087) is drawn with its model, not a box', 'U1' in s4['asModel'] and 'U1' not in s4['asBox'] and 'U8' in s4['asBox'])
+    g2.close()
     # a Mac trackpad: two fingers move the board (wheel with deltaX/small deltaY), a pinch (Ctrl wheel) zooms
     r = g.locator('#c3').bounding_box(); g.mouse.move(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); g.wait_for_timeout(300)
     w0 = g.evaluate('window.__abv.d3()')

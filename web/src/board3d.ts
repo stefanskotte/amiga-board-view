@@ -63,9 +63,10 @@ export function arcControl(ax: number, ay: number, az: number, bx: number, by: n
 }
 
 /** Where a 3D model goes (data `models`): its position, turn and scale. The mesh has y up and z away from the board;
- *  the board's y runs down and its top face is towards -z, so y always flips, and z flips on the top side. */
+ *  the board's y runs down and its top face is towards -z, so y always flips, and z flips on the top side. A part on the
+ *  bottom is turned over, as a real one is: its x flips too (a mirror image would put pin 1 on the wrong side). */
 export function modelPose(x: number, y: number, deg: number, side: 0 | 1, T: number) {
-  return { x, y, z: side ? T / 2 : -T / 2, a: deg * Math.PI / 180, sx: 1, sy: -1, sz: side ? 1 : -1 }
+  return { x, y, z: side ? T / 2 : -T / 2, a: deg * Math.PI / 180, sx: side ? -1 : 1, sy: -1, sz: side ? 1 : -1 }
 }
 /** A mesh's groups as flat arrays: positions (board units) and triangle indices. */
 export function meshArrays(g: { p: string; i: string; i32?: boolean }) {

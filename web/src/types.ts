@@ -70,7 +70,7 @@ export interface BoardMeta {
   /** The board has checked port pinouts. Missing in older files. */
   ports?: boolean
   /** Who made the 3D models drawn on this board, when it has any. */
-  models?: { by: string; licence: string; url?: string }[]
+  models?: { by: string; licence: string; url?: string; licence_url?: string; parts?: string[] }[]
 }
 
 /** Present only in the offline file: every board embedded, so nothing is fetched. */
