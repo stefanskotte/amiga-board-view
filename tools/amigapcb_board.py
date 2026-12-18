@@ -75,7 +75,10 @@ class _Grid:
                     if d <= bd: best, bd = it, d
         return best
 
-def convert(parts_path, meta, px=0.03175):
+def convert(parts_path, meta, px=0.03175, sheet=None, settle=False):
+    """sheet: the schematic's pins, {ref: {pin: [name, page, x, y]}} (schread.read_pdf), or None. With a sheet each
+    disputed pin gains what the sheet calls it ([name, page, x, y], or None where the sheet names it nothing); with
+    settle=True a disputed pin the schematic agrees on with its copper takes that net (rule (c), see sheet_net below)."""
     import numpy as np, scipy.ndimage as nd
     folder = os.path.dirname(parts_path)
     info = _load(folder, 'pcb-info.json'); comps = _load(folder, 'parts.json').get('comp') or {}
@@ -248,17 +251,52 @@ def convert(parts_path, meta, px=0.03175):
             if o != i: by[pins[o][6]].append(f'{pins[o][0]}.{pins[o][1]}')
         order = sorted(by, key=lambda n: (n != nm, -len(by[n]), n))
         return [[n, len(by[n]), sorted(by[n])[:8]] for n in order]
+    # Rule (c): a disputed pin is settled only where the schematic agrees with the copper: the sheet calls it S, and
+    # its copper joins another pin whose netlist name is S that the sheet calls S too. The pin then takes that net.
+    # 'NC' and '' (the sheet does not know) settle nothing. A part of two or three pins may be numbered the other way
+    # round on the sheet than on the board (about half of them on one board), so its pins settle only when every pin
+    # the sheet names agrees with the copper in the same orientation.
+    import pinouts
+    def on_sheet(i):   # [name, page, x, y] where the sheet names the pin, else None
+        e = (sheet or {}).get(pins[i][0], {}).get(pins[i][1])
+        return list(e) if e and str(e[0]).strip() else None
+    def same_way(o):   # a witness on a part of two or three pins counts only if the sheet names each of its pins as the netlist does
+        ps = by_ref.get(pins[o][0], [])
+        return len(ps) > 3 or all(not on_sheet(k) or (pins[k][6] and pinouts.norm(on_sheet(k)[0]) == pinouts.norm(pins[k][6])) for k in ps)
+    def sheet_net(i):   # the net the sheet and the copper agree the pin is on, or None
+        e = on_sheet(i)
+        if not e or pinouts.norm(e[0]) == 'NC': return None
+        s_ = pinouts.norm(e[0])
+        got = {pins[o][6] for o in members.get(root(('pin', i)), []) if o != i and pins[o][6] and pinouts.norm(pins[o][6]) == s_
+               and on_sheet(o) and pinouts.norm(on_sheet(o)[0]) == s_ and same_way(o)}
+        return nid(got.pop()) if len(got) == 1 else None
+    def oriented(ps):   # every pin of the part the sheet names agrees with the copper: its own name, or one its copper carries
+        for i in ps:
+            e = on_sheet(i)
+            if not e: continue
+            if pinouts.norm(e[0]) == 'NC': return False
+            if not (pins[i][6] and pinouts.norm(e[0]) == pinouts.norm(pins[i][6])) and not (final[i] < 0 and sheet_net(i) is not None): return False
+        return True
+    from_sheet = []
     for ref, c in comps.items():
         ps = by_ref.get(ref)
         if not ps: continue
         side = 1 if c.get('layer') == 'BOT' else 0
         out, loc = [], []
+        if netlist and settle and sheet:
+            small_ok = len(ps) > 3 or oriented(ps)
+            for i in ps:
+                if pins[i][6] and pin_net(i) < 0 and final[i] < 0 and small_ok:
+                    to = sheet_net(i)
+                    if to is not None:
+                        final[i] = to; e = on_sheet(i); from_sheet.append([ref, pins[i][1], *e[1:]])
         for i in ps:
             _, pn, x, y, t, s, nm = pins[i]
             if netlist and not nm and pin_net(i) >= 0: from_copper += 1
             if netlist and nm and pin_net(i) < 0:   # the netlist and the copper disagree: keep both for the viewer to show
                 contradicted += 1
-                if final[i] < 0: disputed.append([ref, pn, nm, region_net.get(root(('pin', i)), -1), joined(i, nm)])
+                if final[i] < 0:
+                    disputed.append([ref, pn, nm, region_net.get(root(('pin', i)), -1), joined(i, nm)] + ([on_sheet(i)] if sheet is not None else []))
             f = pads_at['BOT' if s and not t else 'TOP'].near(x, y, 0.15)
             if f: _, w, h, rnd = f[2]; x, y = f[0], f[1]
             else: w = h = 1.0; rnd = True
@@ -313,9 +351,11 @@ def convert(parts_path, meta, px=0.03175):
     screen = [_silk.check_box(_silk.items(layers[n], lambda x, y: (x * 100, -y * 100)), obox)[0] if n in layers else [] for n in ('SST', 'SSB')]
     if screen[0] or screen[1]: d['silkscreen'] = [_silk.pack(x) for x in screen]; d['silkscreen_from'] = ' and '.join(n for n in ('SST', 'SSB') if n in layers) + ' layers from amigapcb_data'
     if disputed: d['disputed'] = disputed
+    if from_sheet: d['from_sheet'] = from_sheet
     if not netlist: d['copper_only'] = True
     print(meta['id'], f'{len(pins)} pins ({on} on a pad), {len(parts)} parts, {len(nets)} nets, {len(vlist)} vias;',
           f'{len(off_board)} parts and {len(stray)} pins off the board left out {stray[:8]}; {conflicts} copper regions whose pins carry different netlist names; {contradicted} pins whose netlist name the copper contradicts '
           f'(shown as unknown); {from_copper} pins the netlist names nothing, named by their copper; '
-          f'{by_node} pins connected by an unnamed netlist node')
+          f'{by_node} pins connected by an unnamed netlist node'
+          + (f'; {len(from_sheet)} disputed pins settled where the schematic agrees with the copper' if sheet else ''))
     return d

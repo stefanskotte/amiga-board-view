@@ -220,3 +220,72 @@ def test_a_disputed_pin_records_every_name_its_copper_joins(tmp_path):
     got = {(r, p): (nm, c, j) for r, p, nm, c, j in d['disputed']}
     assert got['U1', '1'] == ('S', -1, [['S', 1, ['U2.1']], ['G', 2, ['U3.1', 'U4.1']], ['', 1, ['U5.1']], ['X', 1, ['U6.1']]])
     assert got['U6', '1'][2][0] == ['G', 2, ['U3.1', 'U4.1']]
+
+# Rule (c): a disputed pin is settled only where the schematic agrees with the copper. The six-pin fixture above:
+# U1..U6 pin 1 on one copper region, named S S G G '' X, so no name wins and every named pin is disputed.
+XS = [1 + 0.3 * k for k in range(6)]
+def six(tmp_path):
+    parts = {f'U{k + 1}': ('TOP', {'1': (x, 1, nm)}) for k, (x, nm) in enumerate(zip(XS, ('S', 'S', 'G', 'G', '', 'X')))}
+    return board(tmp_path, parts, [trace((a, 1), (b, 1)) for a, b in zip(XS, XS[1:])], [flash(x, 1) for x in XS])
+def at(name, page=2): return [name, page, 10.5, 20.25]
+def by_pin(d): return {(e[0], e[1]): e for e in d.get('disputed', [])}
+
+def test_the_sheet_settles_a_pin_where_it_agrees_with_the_copper(tmp_path):
+    d = amigapcb_board.convert(six(tmp_path), META, sheet={'U1': {'1': at('S')}, 'U2': {'1': at('S', 3)}}, settle=True)
+    assert nets(d)['U1', '1'] == 'S' and nets(d)['U2', '1'] == 'S'
+    assert ('U1', '1') not in by_pin(d) and ['U1', '1', 2, 10.5, 20.25] in d['from_sheet']
+    assert by_pin(d)['U3', '1'][5] is None   # the sheet does not name it
+
+def test_the_sheet_agreeing_with_the_netlist_only_does_not_settle(tmp_path):
+    d = amigapcb_board.convert(six(tmp_path), META, sheet={'U6': {'1': at('X')}}, settle=True)
+    assert nets(d)['U6', '1'] is None and by_pin(d)['U6', '1'][5] == at('X') and 'from_sheet' not in d
+
+def test_one_pin_named_on_the_sheet_is_no_agreement(tmp_path):
+    # the sheet names U1.1 S, and U2.1 is S in the netlist, but the sheet says nothing of U2.1: not settled
+    d = amigapcb_board.convert(six(tmp_path), META, sheet={'U1': {'1': at('S')}}, settle=True)
+    assert nets(d)['U1', '1'] is None and by_pin(d)['U1', '1'][5] == at('S')
+
+def test_without_settle_the_sheet_only_annotates(tmp_path):
+    d = amigapcb_board.convert(six(tmp_path), META, sheet={'U1': {'1': at('S')}, 'U2': {'1': at('S')}})
+    assert nets(d)['U1', '1'] is None and nets(d)['U2', '1'] is None and 'from_sheet' not in d
+    assert by_pin(d)['U1', '1'][5] == at('S') and by_pin(d)['U2', '1'][5] == at('S')
+
+def test_a_pin_missing_from_the_sheet_is_null(tmp_path):
+    d = amigapcb_board.convert(six(tmp_path), META, sheet={'U1': {'1': at('S')}, 'U2': {'1': at('S')}, 'U3': {'1': at('')}}, settle=True)
+    assert all(by_pin(d)[f'U{k}', '1'][5] is None for k in (3, 4, 6))   # '' is the sheet not knowing: no name
+    assert len(by_pin(d)['U3', '1']) == 6
+
+def test_nc_on_the_sheet_settles_nothing(tmp_path):
+    d = amigapcb_board.convert(six(tmp_path), META, sheet={'U1': {'1': at('NC')}, 'U2': {'1': at('NC')}}, settle=True)
+    assert nets(d)['U1', '1'] is None and by_pin(d)['U1', '1'][5] == at('NC')
+
+def test_without_a_sheet_the_disputed_entries_are_unchanged(tmp_path):
+    assert all(len(e) == 5 for e in amigapcb_board.convert(six(tmp_path), META)['disputed'])
+
+# A two-pin part: R1.1 on the disputed copper, netlist name S; R1.2 alone on its own pad, netlist name B. A sheet can
+# number a two- or three-pin part the other way round from the board, so it settles only when every pin the sheet
+# names agrees with the copper in the same orientation.
+R1 = {'R1': ('TOP', {'1': (XS[0], 1.3, 'S'), '2': (XS[1], 1.3, 'B')})}
+R1_PADS = [(XS[0], 1.3), (XS[1], 1.3)]
+def six_r1(tmp_path):
+    parts = {f'U{k + 1}': ('TOP', {'1': (x, 1, nm)}) for k, (x, nm) in enumerate(zip(XS, ('S', 'S', 'G', 'G', '', 'X')))}
+    parts.update(R1)
+    paths = [trace((a, 1), (b, 1)) for a, b in zip(XS, XS[1:])] + [trace((XS[0], 1), (XS[0], 1.3))]
+    return board(tmp_path, parts, paths, [flash(x, 1) for x in XS] + [flash(*p) for p in R1_PADS])
+
+def test_a_two_pin_part_the_sheet_numbers_the_same_way_settles(tmp_path):
+    d = amigapcb_board.convert(six_r1(tmp_path), META, sheet={'R1': {'1': at('S'), '2': at('B')}, 'U1': {'1': at('S')}}, settle=True)
+    assert nets(d)['R1', '1'] == 'S' and nets(d)['R1', '2'] == 'B' and ('R1', '1') not in by_pin(d)
+
+def test_a_two_pin_part_the_sheet_numbers_the_other_way_does_not_settle(tmp_path):
+    # the sheet's R1.1 is G (as U3.1, which the copper joins), but its R1.2 is S where the board's R1.2 is B: the
+    # sheet numbers R1 the other way round, so its pin 1 says nothing sure of the board's pin 1
+    d = amigapcb_board.convert(six_r1(tmp_path), META, sheet={'R1': {'1': at('G'), '2': at('S')}, 'U3': {'1': at('G')}}, settle=True)
+    assert nets(d)['R1', '1'] is None and by_pin(d)['R1', '1'][5] == at('G')
+    assert nets(d)['R1', '2'] == 'B'   # a pin not in dispute is never changed
+
+def test_a_witness_on_a_two_pin_part_the_sheet_numbers_the_other_way_does_not_count(tmp_path):
+    # R1.1 (netlist S, sheet S) would vouch for U1.1, but the sheet calls R1.2 G where the board has B: R1 may be
+    # numbered the other way round on the sheet, so its pin 1 is no witness
+    d = amigapcb_board.convert(six_r1(tmp_path), META, sheet={'R1': {'1': at('S'), '2': at('G')}, 'U1': {'1': at('S')}}, settle=True)
+    assert nets(d)['U1', '1'] is None and nets(d)['R1', '1'] is None
