@@ -350,11 +350,13 @@ with sync_playwright() as p:
     check('a disputed pin says where its copper goes: the other pins of its name and the odd ones out',
           '6 other _STERM pins (CN800.21' in o and 'U156.9 (GROUND)' in o and 'They cannot all be right' in o)
     # what the schematic says: U156.9 is GND on the same-revision sheet, so designed so, but the copper goes elsewhere;
-    # U156.2 was settled by the sheet, where it agrees with the copper
+    # U156.2 is R_W on the sheet too, but its copper also carries _DSACK1, which the sheet confirms as well, so it is not
+    # settled (the owner's strict rule, 18 December 2026): it keeps the hint
     g = open_page(b, '#board=a4000t-r4&part=U156&pin=9'); o = g.inner_text('#out')
     check('a disputed pin says what the same-revision schematic has there', 'The schematic (page 3) has it on GND: designed so, but the copper here goes elsewhere.' in o)
     g = open_page(b, '#board=a4000t-r4&part=U156&pin=2'); o = g.inner_text('#out')
-    check('a pin the schematic settled says so', 'from the schematic (page 3), where it agrees with the copper' in o)
+    check('U156.2, where the sheet confirms more than one name on its copper, is not settled: it shows the hint',
+          'The schematic (page 3) has it on R_W: designed so, but the copper here goes elsewhere.' in o and 'from the schematic' not in o)
     g = open_page(b, '#board=a4000&part=U150&pin=999')
     check('an unknown pin is named, and the whole star is shown', 'Pin 999 not found on U150.' in g.inner_text('#out') and len(g.evaluate('window.__abv.star()')['dests']) == len(s0['dests']))
     cap = g.evaluate("""() => { const s = window.__abv.starAll(false), m = window.__abv.model(), P = new Set(m.data.power)
@@ -537,6 +539,11 @@ with sync_playwright() as p:
         g2.click('#out button.lnk:has-text("page 3")'); st2 = wait_drawn(g2); g2.wait_for_timeout(300); st2 = g2.evaluate(SCH)
         sp = st2['spot']
         check(f'"page 3" opens the schematic at U156 pin 9 ({sp})', st2['open'] and st2['set'] == 'A4000T_R4' and st2['page'] == 2 and sp and sp['page'] == 2 and abs(sp['dx']) < 2 and abs(sp['dy']) < 2 and 'sheet=3' in g2.evaluate('location.hash'))
+        # ...and the spot is U156's pin 9 on the sheet: the pin number "9" within 3 points, the reference within 20
+        near = g2.evaluate("""async ([x, y]) => { const s = await (await fetch('data/sch/A4000T_R4.json')).json()
+          const d = w => Math.hypot(Math.max(w[1] - x, 0, x - w[3]), Math.max(w[2] - y, 0, y - w[4]))
+          const best = t => Math.min(...s.pages[2].words.filter(w => w[0] === t).map(d)); return [best('9'), best('U156')] }""", [sp['x'], sp['y']]) if sp else None
+        check(f'...where the sheet has pin 9 of U156 ({near})', bool(near) and near[0] <= 3 and near[1] <= 20)
         g2.close()
         # the drawing fails: say so once, no endless retries
         g2 = b.new_page(viewport={'width': 1400, 'height': 860}); reqs = []

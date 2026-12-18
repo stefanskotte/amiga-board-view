@@ -311,3 +311,20 @@ def test_a_two_pin_part_on_one_copper_numbered_the_other_way_round_does_not_swap
 def test_n_slash_c_on_the_sheet_settles_nothing(tmp_path):
     d = amigapcb_board.convert(six(tmp_path), META, sheet={'U1': {'1': at('N/C')}, 'U2': {'1': at('N/C')}}, settle=True)
     assert nets(d)['U1', '1'] is None
+
+# The owner's strict rule (18 December 2026): the copper decides only where the sheet confirms one name on it. Among
+# the region's pins whose own netlist name the sheet also gives them, the confirmed names must be exactly {S}. On the
+# A4000T every candidate's copper also carried other names the sheet confirmed (R_W with _DSACK1, +12V with GROUND).
+def test_a_region_where_the_sheet_confirms_a_second_name_settles_nothing(tmp_path):
+    # U1.1 and U2.1 are S on the netlist and the sheet, but U3.1 is G on both: the copper carries two confirmed names
+    d = amigapcb_board.convert(six(tmp_path), META, sheet={'U1': {'1': at('S')}, 'U2': {'1': at('S')}, 'U3': {'1': at('G')}}, settle=True)
+    assert nets(d)['U1', '1'] is None and nets(d)['U2', '1'] is None and 'from_sheet' not in d
+    assert by_pin(d)['U1', '1'][5] == at('S') and by_pin(d)['U3', '1'][5] == at('G')
+
+def test_a_region_where_only_s_is_confirmed_settles_though_other_names_sit_on_it(tmp_path):
+    # G, '' and X pins share the copper, but the sheet confirms none of them: U3.1 it does not know, U4.1 it calls NC,
+    # U6.1 (X on the netlist) it calls Y. Only S is confirmed, so U1.1 and U2.1 settle on S.
+    d = amigapcb_board.convert(six(tmp_path), META, sheet={'U1': {'1': at('S')}, 'U2': {'1': at('S')}, 'U3': {'1': at('')},
+                                                          'U4': {'1': at('NC')}, 'U6': {'1': at('Y')}}, settle=True)
+    assert nets(d)['U1', '1'] == 'S' and nets(d)['U2', '1'] == 'S'
+    assert nets(d)['U3', '1'] is None and nets(d)['U4', '1'] is None and nets(d)['U6', '1'] is None

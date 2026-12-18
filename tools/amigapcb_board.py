@@ -78,7 +78,7 @@ class _Grid:
 def convert(parts_path, meta, px=0.03175, sheet=None, settle=False):
     """sheet: the schematic's pins, {ref: {pin: [name, page, x, y]}} (schread.read_pdf), or None. With a sheet each
     disputed pin gains what the sheet calls it ([name, page, x, y], or None where the sheet names it nothing); with
-    settle=True a disputed pin the schematic agrees on with its copper takes that net (rule (c), see sheet_net below)."""
+    settle=True a disputed pin takes the net the schematic confirms as the only one on its copper (rule (c), see sheet_net below)."""
     import numpy as np, scipy.ndimage as nd
     folder = os.path.dirname(parts_path)
     info = _load(folder, 'pcb-info.json'); comps = _load(folder, 'parts.json').get('comp') or {}
@@ -252,8 +252,10 @@ def convert(parts_path, meta, px=0.03175, sheet=None, settle=False):
         order = sorted(by, key=lambda n: (n != nm, -len(by[n]), n))
         return [[n, len(by[n]), sorted(by[n])[:8]] for n in order]
     # Rule (c): a disputed pin is settled only on a three-way agreement: its own netlist name is S, the sheet calls it
-    # S, and its copper joins another pin whose netlist name is S that the sheet calls S too. The pin then takes that
-    # net. A sheet name that contradicts the pin's own netlist name never settles it: in a disputed region the copper
+    # S, and its copper joins another pin whose netlist name is S that the sheet calls S too. And the copper must
+    # decide (the owner's strict rule, 18 December 2026): among the region's pins whose own netlist name the sheet also
+    # gives them, S must be the only name so confirmed. A region where the sheet confirms S and another name as well
+    # (A4000T: R_W beside _DSACK1, +12V beside GROUND) settles nothing. The pin then takes that net. A sheet name that contradicts the pin's own netlist name never settles it: in a disputed region the copper
     # joins several names, so it cannot single one out, and the sheet must not override the netlist on its own.
     # 'NC' and '' (the sheet does not know) settle nothing. A part of two or three pins may be numbered the other way
     # round on the sheet than on the board (about half of them on one board), so its pins settle only when every pin
@@ -271,7 +273,11 @@ def convert(parts_path, meta, px=0.03175, sheet=None, settle=False):
         if not e or no_name(e[0]): return None
         s_ = pinouts.norm(e[0])
         if not pins[i][6] or pinouts.norm(pins[i][6]) != s_: return None   # the sheet contradicts the pin's own netlist name
-        got = {pins[o][6] for o in members.get(root(('pin', i)), []) if o != i and pins[o][6] and pinouts.norm(pins[o][6]) == s_
+        region = members.get(root(('pin', i)), [])
+        confirmed = {pinouts.norm(pins[o][6]) for o in region if pins[o][6] and on_sheet(o) and not no_name(on_sheet(o)[0])
+                     and pinouts.norm(on_sheet(o)[0]) == pinouts.norm(pins[o][6])}
+        if confirmed != {s_}: return None   # the sheet confirms another name on this copper too: the copper does not decide
+        got = {pins[o][6] for o in region if o != i and pins[o][6] and pinouts.norm(pins[o][6]) == s_
                and on_sheet(o) and pinouts.norm(on_sheet(o)[0]) == s_ and same_way(o)}
         return nid(got.pop()) if len(got) == 1 else None
     def oriented(ps):   # every pin of the part the sheet names, the sheet names as the netlist does
@@ -356,5 +362,5 @@ def convert(parts_path, meta, px=0.03175, sheet=None, settle=False):
           f'{len(off_board)} parts and {len(stray)} pins off the board left out {stray[:8]}; {conflicts} copper regions whose pins carry different netlist names; {contradicted} pins whose netlist name the copper contradicts '
           f'(shown as unknown); {from_copper} pins the netlist names nothing, named by their copper; '
           f'{by_node} pins connected by an unnamed netlist node'
-          + (f'; {len(from_sheet)} disputed pins settled where the schematic agrees with the copper' if sheet else ''))
+          + (f'; {len(from_sheet)} disputed pins settled where the schematic confirms only their name on the copper' if sheet else ''))
     return d
