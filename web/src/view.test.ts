@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Viewport, WheelZoom, wheelGesture } from './view'
+import { Viewport, WheelZoom, WheelSort, wheelGesture } from './view'
 
 const v = () => { const x = new Viewport(); x.W = 800; x.H = 600; return x }
 
@@ -102,5 +102,34 @@ describe('wheelGesture in 2D', () => {
   it('a swipe pans by the scroll amount, never zooms; a small pinch zooms', () => {
     expect(wheelGesture(0, 6, 0, false, 800)).toEqual({ pan: [0, 6] })
     expect('zoom' in wheelGesture(0, 6, 0, true, 800)).toBe(true)
+  })
+})
+
+// Recorded on a Mac in Chrome (18 December 2026): a mouse notch is 12-13 px, alone or 38-59 ms apart, rising to 155 when turned fast;
+// a two-finger swipe is a stream every 8 ms of 1-10 px, often with a sideways part.
+describe('WheelSort: one decision per gesture', () => {
+  const run = (s: WheelSort, ev: [number, number, number][]) => { let t = 0; return ev.map(([gap, dx, dy]) => s.gesture(dx, dy, 0, false, 800, t += gap)) }
+  it('a mouse wheel turned slowly zooms on every notch, never moves the board', () => {
+    for (const g of run(new WheelSort(), [[1000, 0, 12], [700, 0, 13], [650, 0, -13]])) expect('zoom' in g).toBe(true)
+  })
+  it('a mouse wheel turned fast zooms all the way, including its small first notches', () => {
+    const dys = [13, 13, 13, 79, 155, 154, 13, 13]
+    for (const g of run(new WheelSort(), dys.map(dy => [38, 0, dy] as [number, number, number]))) expect('zoom' in g).toBe(true)
+  })
+  it('a two-finger swipe moves the board throughout, even when its momentum sends big steps', () => {
+    const ev: [number, number, number][] = [[1000, 0, 1], [8, 0, 2], [8, 1, 2], [8, 1, 3], [8, 0, 10], [8, 0, 60], [8, 0, 120], [9, 0, 4]]
+    for (const g of run(new WheelSort(), ev)) expect('pan' in g).toBe(true)
+  })
+  it('a swipe that starts sideways moves the board whatever its size', () => {
+    expect('pan' in new WheelSort().gesture(1, 12, 0, false, 800, 1000)).toBe(true)
+  })
+  it('after a pause the next gesture is judged afresh: swipe, then mouse', () => {
+    const g = run(new WheelSort(), [[1000, 0, 2], [8, 0, 3], [600, 0, 13]])
+    expect('pan' in g[0] && 'pan' in g[1] && 'zoom' in g[2]).toBe(true)
+  })
+  it('a pinch zooms, and a line or page step (a mouse in Firefox) zooms', () => {
+    const s = new WheelSort()
+    expect('zoom' in s.gesture(0, -3, 0, true, 800, 1000)).toBe(true)
+    expect('zoom' in s.gesture(0, 3, 1, false, 800, 2000)).toBe(true)
   })
 })

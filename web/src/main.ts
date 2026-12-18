@@ -11,7 +11,7 @@ import { buildBar, buildArrows, minBox } from './buildview'
 import { applyTheme, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
 import type { BoardData, BoardMeta } from './types'
 import { formatHash, parseHash, type LinkState } from './url'
-import { Viewport, WheelZoom, wheelGesture } from './view'
+import { Viewport, WheelZoom, WheelSort } from './view'
 import { NotesUI } from './notesui'
 import { SchUI } from './schemui'
 import type { Hit } from './schem'
@@ -575,9 +575,10 @@ cv.onpointerup = e => {
 }
 cv.onpointercancel = e => { pt.delete(e.pointerId) }
 cv.onpointerleave = e => { if (e.pointerType !== 'touch' && !tip.classList.contains('card')) { hideTip(); actions.hot(null) } if (e.pointerType !== 'touch' && st.hover) { st.hover = null; draw() } }
+const wsort = new WheelSort()
 cv.addEventListener('wheel', e => {
   e.preventDefault()
-  const g = wheelGesture(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey, view.H)   // a trackpad swipe moves the board, as in 3D
+  const g = wsort.gesture(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey, view.H, e.timeStamp)   // a trackpad swipe moves the board, as in 3D
   if ('pan' in g) { wz.clear(); view.ox -= g.pan[0]; view.oy -= g.pan[1]; hideTip(); draw(); return }
   const f = wz.add(...pos(e), e.deltaY, e.deltaMode, e.ctrlKey, view.H); f ? zoom(...pos(e), f) : draw()
 }, { passive: false })

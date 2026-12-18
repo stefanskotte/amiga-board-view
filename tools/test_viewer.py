@@ -768,6 +768,10 @@ with sync_playwright() as p:
     for _ in range(3): g.mouse.wheel(0, 100)
     g.wait_for_timeout(400); w3 = g.evaluate('window.__abv.d3()')
     check(f'3D: a mouse wheel notch zooms out ({w2["dist"]} -> {w3["dist"]})', w3['dist'] > w2['dist'] and w3['target'] == w2['target'])
+    # a Mac mouse wheel turned slowly sends lone 12-13 px notches: each zooms, none moves the board (it panned, 18 December 2026)
+    for _ in range(3): g.mouse.wheel(0, 13); g.wait_for_timeout(400)
+    w4 = g.evaluate('window.__abv.d3()')
+    check(f'3D: a mouse wheel turned slowly zooms and does not move the board ({w3["dist"]} -> {w4["dist"]}, target {w3["target"]} -> {w4["target"]})', w4['dist'] > w3['dist'] and w4['target'] == w3['target'])
     # the Easter egg: a small ship parked in a corner; a click takes off, the keys steer, Esc lands
     g.evaluate('window.__abv.d3park()'); s3 = g.evaluate('window.__abv.d3()')   # it parks only one board load in three
     sp = s3['ship']['parked']; g.evaluate(f"window.__abv.d3peek({sp[0]}, {sp[1]}, 25)"); g.wait_for_timeout(600)
@@ -1008,6 +1012,9 @@ with sync_playwright() as p:
     check(f'2D: a two-finger swipe moves the board and does not zoom ({v0} -> {v1})', v1['k'] == v0['k'] and abs(v1['ox'] - (v0['ox'] - 50)) < 0.5 and abs(v1['oy'] - (v0['oy'] - 30)) < 0.5)
     g.keyboard.down('Control'); g.mouse.wheel(0, -10); g.keyboard.up('Control'); g.wait_for_timeout(300)
     check('2D: a pinch still zooms', g.evaluate('window.__abv.view().k') > v1['k'])
+    g.wait_for_timeout(300); k1 = g.evaluate('window.__abv.view().k')
+    for _ in range(3): g.mouse.wheel(0, 13); g.wait_for_timeout(400)
+    check(f'2D: a mouse wheel turned slowly (lone 13 px notches) zooms out ({k1} -> {g.evaluate("window.__abv.view().k")})', g.evaluate('window.__abv.view().k') < k1 * 0.97)
 
     b.close()
 if srv: srv.shutdown()

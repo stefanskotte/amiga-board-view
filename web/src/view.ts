@@ -53,10 +53,26 @@ export class WheelZoom {
 
 /** What a wheel event does, in 2D and 3D alike, the way a Mac trackpad is used: a two-finger swipe moves the board (pixels, as the
  *  browser scrolls), a pinch (Ctrl wheel) zooms, and a mouse wheel notch zooms. zoom is the factor for the distance to the
- *  board: below 1 is closer (in 2D the scale grows by 1/zoom). A trackpad is told from a mouse by its small pixel steps or any sideways part. */
-export function wheelGesture(dx: number, dy: number, mode: number, ctrl: boolean, H: number): { pan: [number, number] } | { zoom: number } {
+ *  board: below 1 is closer (in 2D the scale grows by 1/zoom). pad says whether the gesture is a trackpad's; WheelSort decides it
+ *  once per gesture. Left out, one event is judged on its own: a sideways part or a step under 8 px is a trackpad. */
+export function wheelGesture(dx: number, dy: number, mode: number, ctrl: boolean, H: number, pad?: boolean): { pan: [number, number] } | { zoom: number } {
   const k = mode === 1 ? 33 : mode === 2 ? H : 1, px = dx * k, py = dy * k
   if (ctrl) return { zoom: Math.exp(py * 0.01) }
-  if (mode === 0 && (dx !== 0 || Math.abs(dy) < 40)) return { pan: [px, py] }
+  if (mode === 0 && (pad ?? startsLikePad(dx, dy))) return { pan: [px, py] }
   return { zoom: Math.exp(py * 0.0016) }
+}
+
+/** The first event of a gesture: a trackpad swipe starts at 1-10 px and often sideways; a Mac mouse notch is 12-13 px, straight down. */
+function startsLikePad(dx: number, dy: number) { return dx !== 0 || Math.abs(dy) < 8 }
+
+/** Tells a trackpad from a mouse once per gesture, not per event: a mouse turned slowly sends lone 12-13 px notches, which a
+ *  per-event size test took for a swipe, and a swipe's momentum sends steps of 100 px and more, which it took for a notch.
+ *  Events less than 50 ms apart belong to the gesture before them (a swipe comes every 8 ms, a fast mouse every 38-59). */
+export class WheelSort {
+  private last = -1e9; private pad = false
+  gesture(dx: number, dy: number, mode: number, ctrl: boolean, H: number, t: number) {
+    if (t - this.last >= 50) this.pad = mode === 0 && !ctrl && startsLikePad(dx, dy)
+    this.last = t
+    return wheelGesture(dx, dy, mode, ctrl, H, this.pad)
+  }
 }

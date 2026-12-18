@@ -10,7 +10,7 @@ import { hitNote, type Note } from './notes'
 import type { Model, PadM, PartM } from './model'
 import { paint, paintLayer, type DrawState } from './render'
 import { centre } from './star'
-import { Viewport, wheelGesture } from './view'
+import { Viewport, WheelSort } from './view'
 
 /** What the 3D view needs from the app. It shares the 2D view's state: the same signals, open part and star. */
 export interface Host3D {
@@ -62,6 +62,7 @@ export class View3D {
   private scene = new THREE.Scene()
   private cam = new THREE.PerspectiveCamera(40, 1, 1, 20000)
   private ctl!: OrbitControls; private moved = false; private dragging = false
+  private wsort = new WheelSort()   // trackpad or mouse, decided once per gesture
   private gTurn = new THREE.Group(); private gFlip = new THREE.Group(); private bg = new THREE.Group()
   private model: Model | null = null
   private T = 160   // thickness, board units
@@ -103,7 +104,7 @@ export class View3D {
     this.ctl.enableDamping = true; this.ctl.dampingFactor = 0.15; this.ctl.rotateSpeed = 0.9
     // right and middle drags are ours (panBy), as the swipe: the board moves under the pointer, no zoom and no glide after
     this.ctl.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: -1 as THREE.MOUSE, RIGHT: -1 as THREE.MOUSE }
-    this.ctl.enableZoom = false   // the wheel is ours (wheelGesture): on a trackpad two fingers move the board and a pinch zooms
+    this.ctl.enableZoom = false   // the wheel is ours (WheelSort): on a trackpad two fingers move the board and a pinch zooms
     // the controls move the camera only in update(), so frames run while a drag lasts and while it glides to a stop
     this.ctl.addEventListener('change', () => { this.moved = true; this.draw() })
     this.ctl.addEventListener('start', () => { this.dragging = true; this.draw() })
@@ -519,7 +520,7 @@ export class View3D {
     c.addEventListener('contextmenu', e => e.preventDefault())
     c.addEventListener('wheel', e => {
       e.preventDefault(); if (this.fly || !this.ctl.enabled) return
-      const w = wheelGesture(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey, this.H), t = this.ctl.target, cam = this.cam
+      const w = this.wsort.gesture(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey, this.H, e.timeStamp), t = this.ctl.target, cam = this.cam
       const eye = cam.position.clone().sub(t), d = eye.length()
       if ('zoom' in w) eye.setLength(Math.max(5, Math.min(this.size * 8, d * w.zoom))), cam.position.copy(t).add(eye)
       else { this.panBy(-w.pan[0], -w.pan[1]); return }   // the board goes the way the page would scroll
