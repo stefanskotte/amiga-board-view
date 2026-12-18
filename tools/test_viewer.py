@@ -741,6 +741,12 @@ with sync_playwright() as p:
     g.click('#v2d'); g.wait_for_timeout(300)
     check('back in 2D the part, signal and side are kept', g.inner_text('#out h2 >> nth=0').startswith('U150') and 'signal=_KBRST' in g.evaluate('location.hash') and 'view=3d' not in g.evaluate('location.hash') and g.is_visible('#zin'))
     g.evaluate("location.hash = '#board=a4000&part=U152&signal=_KBRST&view=3d'"); s3 = d3_ready(g)
+    # the arcs come down to the board with the parts hidden (they hung where the chips were, 18 December 2026), and go back up after
+    on = g.evaluate('window.__abv.d3().arcEnds'); g.uncheck('#t3parts'); g.wait_for_timeout(300)
+    off = g.evaluate('window.__abv.d3().arcEnds'); zon, zoff = {abs(e[k][2]) for e in on for k in (0, 1)}, {abs(e[k][2]) for e in off for k in (0, 1)}
+    check(f'3D: with the parts hidden the arcs end on the board (|z| {sorted(zon)[:4]} -> {sorted(zoff)})', len(on) >= 5 and len(off) == len(on) and len(zoff) == 1 and min(zoff) < min(zon))
+    g.check('#t3parts'); g.wait_for_timeout(300)
+    check('3D: with the parts shown again the arcs go back to the tops of the parts', g.evaluate('window.__abv.d3().arcEnds') == on)
     check('a link with view=3d opens the 3D view', s3['open'] and g.get_attribute('#v3d', 'aria-pressed') == 'true')
     g.fill('#t3apart', '100'); g.wait_for_timeout(600); s3 = g.evaluate('window.__abv.d3()')
     # a board with copper on one inner layer is a four-layer board: the other inner layer is shown too, marked missing

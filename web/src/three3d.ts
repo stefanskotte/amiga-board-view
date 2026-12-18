@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { pal } from './theme'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { arcControl, area, boxOf, copperLayers, faceUV, loops, meshArrays, modelPose, stackZ } from './board3d'
+import { arcControl, arcEnd, area, boxOf, copperLayers, faceUV, loops, meshArrays, modelPose, stackZ } from './board3d'
 import { edgeFingers, shapeOf, type Prim } from './packages'
 import { unit } from './pieces'
 import { crash, modelBlock, park, step, type Block, type Ship } from './flight'
@@ -54,6 +54,7 @@ export class View3D {
   /** Quarter turns about the vertical axis. */
   turn = 0
   showParts = true
+  private arcEnds: number[][][] = []   // [[from xyz], [to xyz]] per arc, for the browser checks
   /** How far the layers are pulled apart, 0..1 (Task 4). */
   spread = 0
   frames = 0
@@ -329,12 +330,15 @@ export class View3D {
   private drawStar() {
     for (const o of [...this.arcs.children]) { this.arcs.remove(o); dispose(o) }
     const s = this.h.state().star; if (!s || !this.model) return
-    // each end on the face its part is on (a through-hole part: on the side facing up), on top of its box
-    const T = this.T, face = (o: PartM): 0 | 1 => o.th ? this.side : o.side
-    const zOf = (o: PartM) => { const f = face(o), h = o.th && f !== o.side ? 0 : (boxOf(o.body)?.h ?? 0); return (T / 2 + h) * (f ? 1 : -1) }
-    const fa = face(s.from), [ax, ay] = s.s.pin ? [s.s.pin.x, s.s.pin.y] : centre(s.from), az = zOf(s.from), r = Math.max(12, this.size * MM * 0.0007)
+    // each end on the face its part is on (a through-hole part: on the side facing up): on top of its box while the parts are
+    // shown, down on the board when they are hidden, the far end then on its pad (arcEnd)
+    const face = (o: PartM): 0 | 1 => o.th ? this.side : o.side, parts = this.showParts, T = this.T
+    const fa = face(s.from), [ax, ay, az] = arcEnd(s.from, fa, T, parts, boxOf(s.from.body)?.h ?? 0, s.s.pin ? [s.s.pin.x, s.s.pin.y] : centre(s.from), null, null)
+    const r = Math.max(12, this.size * MM * 0.0007)
+    this.arcEnds = []
     for (const d of s.s.dests) {
-      const fb = face(d.part), [bx, by] = centre(d.part), bz = zOf(d.part), hot = d.part === s.hot, through = fa !== fb
+      const fb = face(d.part), [bx, by, bz] = arcEnd(d.part, fb, T, parts, boxOf(d.part.body)?.h ?? 0, centre(d.part), d.nets, [ax, ay]), hot = d.part === s.hot, through = fa !== fb
+      this.arcEnds.push([[ax, ay, az], [bx, by, bz]].map(v => v.map(Math.round)))
       const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(ax, ay, az), new THREE.Vector3(...arcControl(ax, ay, az, bx, by, bz, fa, fb)), new THREE.Vector3(bx, by, bz))
       // to the other side: thinner and fainter, as 2D dashes it
       this.arcs.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, (hot ? 1.8 : 1) * r * (through ? 0.6 : 1), 5), new THREE.MeshBasicMaterial({ color: hot ? pal.hot : pal.star, transparent: !hot, opacity: through ? 0.3 : 0.6 })))
@@ -599,7 +603,7 @@ export class View3D {
   state() {
     return { built: this.built, ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
-      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), dist: Math.round(this.cam.position.distanceTo(this.ctl.target)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, faceKey: this.painted, fingers: this.model ? this.model.parts.filter(o => edgeFingers(o.pads)).map(o => o.ref) : [], ship: { parked: this.parked && this.ship?.visible ? [Math.round(this.parked.x), Math.round(this.parked.y)] : null, flying: !!this.fly, hit: this.fly?.hit ?? null, crashes: this.crashes, at: this.fly ? [Math.round(this.fly.s.x), Math.round(this.fly.s.y), Math.round(this.fly.s.h)] : null, bank: this.fly ? +this.fly.s.bank.toFixed(3) : 0 }, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
+      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), dist: Math.round(this.cam.position.distanceTo(this.ctl.target)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, arcEnds: this.arcEnds, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, faceKey: this.painted, fingers: this.model ? this.model.parts.filter(o => edgeFingers(o.pads)).map(o => o.ref) : [], ship: { parked: this.parked && this.ship?.visible ? [Math.round(this.parked.x), Math.round(this.parked.y)] : null, flying: !!this.fly, hit: this.fly?.hit ?? null, crashes: this.crashes, at: this.fly ? [Math.round(this.fly.s.x), Math.round(this.fly.s.y), Math.round(this.fly.s.h)] : null, bank: this.fly ? +this.fly.s.bank.toFixed(3) : 0 }, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0) }
   }
 }
 

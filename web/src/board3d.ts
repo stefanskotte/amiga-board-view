@@ -74,3 +74,18 @@ export function meshArrays(g: { p: string; i: string; i32?: boolean }) {
   for (let i = 0; i < p.length; i++) f[i] = p[i]
   return { pos: f, idx: g.i32 ? new Uint32Array(b(g.i)) : new Uint16Array(b(g.i)) }
 }
+
+/** Where a connection arc meets a part in 3D: on the face the part is seen from, on top of its box while the parts are shown, and
+ *  down on the board when they are hidden, so the arc never hangs in the air where a chip was. at is the pin (the near end) or
+ *  the part's middle; with the parts hidden and nets given, the far end goes to the part's pad on one of those nets nearest to
+ *  `from`, as the 2D view draws it to the pad. */
+export function arcEnd(o: { side: 0 | 1; th: boolean; pads: { x: number; y: number; net: number }[] }, face: 0 | 1, T: number, parts: boolean,
+  boxH: number, at: [number, number], nets: number[] | null, from: [number, number] | null): [number, number, number] {
+  let [x, y] = at
+  if (!parts && nets && from) {
+    let best = Infinity
+    for (const p of o.pads) if (nets.includes(p.net)) { const d = Math.hypot(p.x - from[0], p.y - from[1]); if (d < best) { best = d; x = p.x; y = p.y } }
+  }
+  const h = parts && !(o.th && face !== o.side) ? boxH : 0
+  return [x, y, (T / 2 + h) * (face ? 1 : -1)]
+}

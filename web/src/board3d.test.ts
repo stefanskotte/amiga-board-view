@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arcControl, boxOf, copperLayers, faceUV, loops, meshArrays, modelPose, stackZ } from './board3d'
+import { arcControl, boxOf, copperLayers, faceUV, loops, meshArrays, modelPose, stackZ, arcEnd } from './board3d'
 import { fixture } from './fixture'
 import { Viewport } from './view'
 
@@ -82,5 +82,24 @@ describe('3D models', () => {
     const p = btoa(String.fromCharCode(...new Uint8Array(new Int16Array([1, -2, 300]).buffer))), i = btoa(String.fromCharCode(...new Uint8Array(new Uint16Array([0, 0, 0]).buffer)))
     const m = meshArrays({ p, i })
     expect([...m.pos]).toEqual([1, -2, 300]); expect([...m.idx]).toEqual([0, 0, 0])
+  })
+})
+
+describe('arcEnd: where a connection arc starts and ends in 3D', () => {
+  const pad = (n: string, x: number, y: number, net: number) => ({ n, x, y, net })
+  const U = { side: 1 as const, th: false, pads: [pad('1', 0, 0, 5), pad('2', 100, 0, 7), pad('3', 900, 0, 7)] }
+  it('with the parts shown, an end sits on top of its part', () => {
+    expect(arcEnd(U, 1, 60, true, 40, [500, 0], null, null)).toEqual([500, 0, 70])
+  })
+  it('with the parts hidden, an end comes down to the board face (bottom face: negative z)', () => {
+    expect(arcEnd(U, 1, 60, false, 40, [500, 0], null, null)[2]).toBe(30)
+    expect(arcEnd({ ...U, side: 0 }, 0, 60, false, 40, [500, 0], null, null)[2]).toBe(-30)
+  })
+  it('with the parts hidden, the far end goes to its nearest pad on a shared net, not the middle of the part', () => {
+    expect(arcEnd(U, 1, 60, false, 40, [500, 0], [7], [1000, 0])).toEqual([900, 0, 30])
+    expect(arcEnd(U, 1, 60, false, 40, [500, 0], [7], [0, 0])).toEqual([100, 0, 30])
+  })
+  it('a through-hole part seen from its other side ends on the face, parts shown or not', () => {
+    expect(arcEnd({ ...U, th: true, side: 1 }, 0, 60, true, 40, [500, 0], null, null)[2]).toBe(-30)
   })
 })
