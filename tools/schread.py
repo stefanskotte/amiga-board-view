@@ -2,14 +2,16 @@
 
 pdftocairo -svg writes a page as paths in PDF points (the viewBox is the page's size in points, y down), the same frame
 as the pdftotext -bbox word index in schematics.py. page_geometry() turns its stroked paths into straight segments
-(x0, y0, x1, y1, colour, width) and its small filled circles into junction dots (x, y, r). Text glyphs (<defs>,
+(x0, y0, x1, y1, colour, width, path) and its small green-filled circles into junction dots (x, y, r). Text glyphs (<defs>,
 <symbol>, <g id="glyph...">, drawn with <use>) are skipped. STYLE says which (colour, width) pairs are wires, symbol
-bodies and pin stubs on these sheets."""
+bodies on these sheets."""
 import os, re, subprocess, tempfile
 import xml.etree.ElementTree as ET
 
-Seg = tuple  # (x0, y0, x1, y1, 'r,g,b' in percent with 1 decimal, stroke width): points, y down
-Dot = tuple  # (x, y, r): points
+PathId = tuple[int, int]   # (index of the <path> element on the page, index of the subpath within it)
+Seg = tuple[float, float, float, float, str, float, PathId]   # x0, y0, x1, y1 in points (y down), 'r,g,b' in percent
+                                                             # with 1 decimal, stroke width, the path it came from
+Dot = tuple[float, float, float]   # x, y, r in points
 
 # Survey of 18 December 2026, pages 1-3 of A4000T_R4.pdf and A2000_R6.pdf, checked by eye on overlays of the parsed
 # geometry on the rendered page. Counts are paths on pages 2 and 3 (page 1 of both is a cover with one thin black rule).
@@ -32,15 +34,15 @@ Dot = tuple  # (x, y, r): points
 #   0.0,0.0,0.0       2.4   none       1/1          1/1       the sheet frame (in no class)
 #   100.0,100.0,100.0 0.8   white      2/2          2/2       page and title-block backgrounds (in no class)
 # The title block and all text are glyphs (<use>), so they are never segments.
-# Pin stubs share their colour and width with the symbol outline: style alone cannot tell them apart, so 'pin' and
-# 'body' hold the same pair. The cue that does (for Task 3): a pin stub is an axis-aligned brown 1.2 segment that is a
-# subpath of its own (M x L y), with one end touching the outline and the other end free or on a wire end, and a pin
-# number word beside it. On A4000T p2, 394 of the 1440 brown 1.2 segments have an end on a wire end; 238 of them are
+# Pin stubs share their colour, width and path with the symbol outline: they are not style-detectable on these
+# sheets, so STYLE['pin'] is empty and the brown pairs are all 'body'. Task 3 tells pins by geometry and path id: a pin
+# stub is an axis-aligned brown 1.2 segment that is a subpath of its own (a Seg whose PathId no other Seg shares), with
+# one end touching the outline and the other end free or on a wire end, and a pin number word beside it. On A4000T p2, 394 of the 1440 brown 1.2 segments have an end on a wire end; 238 of them are
 # 8.0 pt long (12 drawing units). Bus entries are brown but width 2 and diagonal, so they are never pins.
 STYLE = {
     'wire': {('0.0,26.7,0.0', 1.2)},
     'body': {('33.3,6.7,0.0', 1.2), ('33.3,6.7,0.0', 2.0)},
-    'pin': {('33.3,6.7,0.0', 1.2)},
+    'pin': set(),   # not style-detectable: see above
 }
 BUS = {('0.0,26.7,0.0', 2.0)}   # bus runs: never joined into one net with the wires that enter them
 # sheet frame, page and title-block backgrounds, and the one thin rule on each cover page. Every page of both PDFs uses
@@ -48,9 +50,12 @@ BUS = {('0.0,26.7,0.0', 2.0)}   # bus runs: never joined into one net with the w
 OTHER = {('0.0,0.0,0.0', 2.4), ('100.0,100.0,100.0', 0.8), ('0.0,0.0,0.0', 0.120146)}
 
 NUM = re.compile(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?')
-TOKEN = re.compile(r'[MmLlHhVvCcZz]|' + NUM.pattern)
+TOKEN = re.compile(r'[A-Za-z]|' + NUM.pattern)
 SVG = '{http://www.w3.org/2000/svg}'
 DOT_MAX_R = 4.0  # points: a filled circle up to this radius is a junction dot, not a drawn symbol part
+DOT_FILLS = {'0.0,26.7,0.0'}   # wire green: only circles filled in a wire colour are junction dots (not white or
+                               # brown symbol parts such as inversion bubbles)
+CLOSE = 1e-6   # drawing units: a subpath whose current point is this near its start is already closed
 
 def _mul(a, b):
     """The product A.B of two SVG matrices (a, b, c, d, e, f): B applies first, so an inner transform is b."""
@@ -87,14 +92,17 @@ def _subpaths(d):
     def num():
         nonlocal i; i += 1; return float(toks[i - 1])
     while i < len(toks):
-        if toks[i].isalpha(): cmd = toks[i]; i += 1
+        if toks[i].isalpha():
+            cmd = toks[i]; i += 1
+            if cmd.upper() not in 'MLHVCZ': raise ValueError('unsupported path command ' + cmd)
+        if cmd is None: raise ValueError('path data without a command')
         rel = cmd.islower(); c = cmd.upper()
         ox, oy = pos if rel else (0.0, 0.0)
         if c == 'Z':
-            if cur is not None and pos != start: cur.append(('L', pos, start))
+            if cur is not None and max(abs(pos[0] - start[0]), abs(pos[1] - start[1])) > CLOSE:
+                cur.append(('L', pos, start))
             pos = start; cmd = None
             continue
-        if cmd is None: raise ValueError('path data without a command')
         if c == 'M':
             pos = start = (ox + num(), oy + num()); cur = []; out.append(cur)
             cmd = 'l' if rel else 'L'  # further pairs after M are line-tos
@@ -123,7 +131,7 @@ def _dot(pieces, m):
 def page_geometry(svg):
     """One page's SVG (from pdftocairo -svg) -> (segments, dots) in points, y down. A segment is each straight piece of
     a stroked path; curves are never segments, only dot candidates (a filled, closed, small circle)."""
-    segs, dots = [], []
+    segs, dots, n = [], [], [0]
     def walk(e, m, inh):
         tag = e.tag.replace(SVG, '')
         if tag in ('defs', 'symbol', 'clipPath', 'mask', 'pattern') or (tag == 'g' and (e.get('id') or '').startswith('glyph')):
@@ -135,15 +143,16 @@ def page_geometry(svg):
         if tag == 'path':
             stroke, fill = _colour(a.get('stroke')), _colour(a.get('fill', 'rgb(0%,0%,0%)'))
             width = float(a.get('stroke-width', 1))
-            for sub in _subpaths(e.get('d', '')):
-                dot = _dot(sub, m) if fill is not None else None
+            pid = n[0]; n[0] += 1
+            for si, sub in enumerate(_subpaths(e.get('d', ''))):
+                dot = _dot(sub, m) if fill in DOT_FILLS else None
                 if dot: dots.append(dot); continue
                 if stroke is None: continue
                 for k, p, q in sub:
                     if k != 'L': continue
                     (x0, y0), (x1, y1) = _apply(m, p), _apply(m, q)
                     if (x0, y0) != (x1, y1):
-                        segs.append((round(x0, 3), round(y0, 3), round(x1, 3), round(y1, 3), stroke, width))
+                        segs.append((round(x0, 3), round(y0, 3), round(x1, 3), round(y1, 3), stroke, width, (pid, si)))
         for c in e: walk(c, m, a)
     walk(ET.fromstring(svg.encode() if isinstance(svg, str) else svg), (1, 0, 0, 1, 0, 0), {})
     return segs, dots
