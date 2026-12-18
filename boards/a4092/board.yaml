@@ -21,4 +21,5 @@ sources:
 power_nets: ['GND', 'V5', 'V12', 'V3_3']   # left out of the star view by default; named by hand
 note: 'Read from the KiCad layout. Parts, pins, copper and net names are as the designers drew them. It re-implements the A4091 with a CPLD and modern parts, so it does not match an original A4091 card.'
 known_track_mismatches: 0
+models: a4092   # LCSC/EasyEDA 3D models for the parts whose LCSC number the layout gives (models/boards/a4092.yaml)
 schematic: {set: A4092_RA, same_revision: false, note: "This schematic is the A4092 Rev A, the only one published as a PDF. This board is Rev C, the one to build; Rev A needed reworks, so some parts and connections may differ. The PDF has no text layer, so parts and signals cannot be found on it: read the sheets by eye."}

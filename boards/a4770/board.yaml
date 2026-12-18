@@ -21,4 +21,5 @@ sources:
 power_nets: ['GND', 'V5', 'V3_3']   # left out of the star view by default; named by hand
 note: 'Read from the KiCad layout of an unfinished design (the repository says "work in progress, do not build"), at the commit pinned here; it will change. Parts, pins, copper and net names are as the designers drew them. The repository has no licence file; it is shown here because its author asked for it.'
 known_track_mismatches: 0
+models: a4770   # LCSC/EasyEDA 3D models for the parts whose LCSC number the layout gives (models/boards/a4770.yaml)
 schematic: {set: A4770_PROTO, same_revision: true}

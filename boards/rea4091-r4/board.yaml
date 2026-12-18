@@ -21,4 +21,5 @@ sources:
 power_nets: ['GND', 'V5', 'V12', 'T_GND']   # left out of the star view by default; named by hand
 note: 'Read from the EasyEDA Standard PCB file. Parts, pins, copper and net names are as the designers drew them. It is a reproduction of the Commodore A4091, so it can still differ from an original card in places.'
 known_track_mismatches: 0
+models: rea4091-r4   # LCSC/EasyEDA 3D models for the parts whose LCSC number the layout gives (models/boards/rea4091-r4.yaml)
 schematic: {set: ReA4091_R4, same_revision: true}

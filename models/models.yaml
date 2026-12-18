@@ -1,9 +1,12 @@
 # 3D models drawn in place of a part's box, where a board's models.yaml names them.
 # Only models we may publish are listed here: kavanoz's own (free to use, he says; made with Claude, December 2026)
-# and KiCad's library (CC BY-SA 4.0 with the KiCad libraries exception). Vendor models are never shipped:
-# they were only measured, for the shapes in web/src/packages.ts.
+# and KiCad's library (CC BY-SA 4.0 with the KiCad libraries exception), and since 18 December 2026 LCSC/EasyEDA's
+# (the owner's decision, though EasyEDA's terms do not clearly allow it; dropped if they object; the lcsc-* lines are
+# written by tools/lcsc.py make). Other vendor models are never shipped: they were only measured, for the shapes in
+# web/src/packages.ts.
 # by: the author, credited with the board (CREDIT in tools/export_data.py says how)
-# file: the STEP file under sources/kavanoz3d/<set>/3Dmodels/
+# file: the STEP file under sources/kavanoz3d/<set>/3Dmodels/, or for LCSC/EasyEDA under sources/lcsc3d/<number>/
+# rot, conv, z (LCSC/EasyEDA): EasyEDA's turn of the model (degrees about x, y, z, which way: conv) and its bottom's height
 # up: which axis of the file points away from the board (z, y, -y, x ...); turn: quarter turns about up afterwards
 # seat: how far above the board the file's z = 0 (after up) should sit, mm (default: the lowest point of the body
 #   that is not a pin sits on the board; pins go into it)
@@ -22,3 +25,44 @@ te-171825-4: {file: a1200/TE_171825-4.step, by: kavanoz, what: floppy power conn
 hdr-4842: {file: a1200/4842-6004-CP.stp, by: kavanoz, what: 3M 4842 42-pin DIP socket}
 pqfp132: {file: a4000cr/CQFP-132_MC68030.stp, by: KiCad, what: PQFP-132 (68030)}
 melf: {file: a1200/D_MELF.step, by: KiCad, what: MELF diode}
+lcsc-006e0fd4: {file: lcsc3d/C164079/model.step, by: LCSC/EasyEDA, what: CAP-SMD_BD4.0-L4.3-W4.3-LS5.1-FD, rot: [0.0, 0.0, 180.0], conv: +, z: 0.0}
+lcsc-1a0516ac: {file: lcsc3d/C784824/model.step, by: LCSC/EasyEDA, what: RES-ARRAY-SMD_8P-L3.2-W1.6-H0.5-P0.80-BL, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-22655dee: {file: lcsc3d/C1138655/model.step, by: LCSC/EasyEDA, what: OSC-TH_4P-L20.8-W13.2-P15.24-BL, rot: [0.0, 0.0, 0.0], conv: +, z: -5.0}
+lcsc-248337ad: {file: lcsc3d/C114123/model.step, by: LCSC/EasyEDA, what: CONN-TH_22112042-LI-4P-P2.54, rot: [0.0, 0.0, 0.0], conv: +, z: -3.5}
+lcsc-265efcdb: {file: lcsc3d/C40481/model.step, by: LCSC/EasyEDA, what: SOIC-14_L8.6-W3.9-H1.8-LS6.0-P1.27, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-3ccc967b: {file: lcsc3d/C591675/model.step, by: LCSC/EasyEDA, what: DSUB-TH_68P-5749721-7, rot: [0.0, 0.0, 0.0], conv: +, z: -3.0}
+lcsc-4098ac49: {file: lcsc3d/C3344/model.step, by: LCSC/EasyEDA, what: CAP-SMD_BD6.3-L6.6-W6.6-LS7.2-FD, rot: [0.0, 0.0, 180.0], conv: +, z: 0.0}
+lcsc-4634afce: {file: lcsc3d/C6332199/model.step, by: LCSC/EasyEDA, what: HDR-TH_6P-P2.54-M-LI-1X6P, rot: [0.0, 0.0, 0.0], conv: +, z: -3.0}
+lcsc-5194e956: {file: lcsc3d/C146633/model.step, by: LCSC/EasyEDA, what: IDC-TH_300S-50P, rot: [0.0, 0.0, 0.0], conv: +, z: -3.0}
+lcsc-5377177d: {file: lcsc3d/C6051/model.step, by: LCSC/EasyEDA, what: TSSOP-14_L5.0-W4.4-H1.0-LS6.4-P0.65, rot: [0.0, 0.0, 90.0], conv: +, z: 0.0}
+lcsc-551b3dd0: {file: lcsc3d/C327044/model.step, by: LCSC/EasyEDA, what: R0603-8P_L3.2-W1.6-H0.6, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-6bd5cd86: {file: lcsc3d/C21189/model.step, by: LCSC/EasyEDA, what: R0603, rot: [0.0, 0.0, 90.0], conv: +, z: 0.0}
+lcsc-6cb1ec57: {file: lcsc3d/C369909/model.step, by: LCSC/EasyEDA, what: CAP-SMD_BD6.3-L6.6-W6.6-FD, rot: [0.0, 0.0, 180.0], conv: +, z: 0.0}
+lcsc-6f153f7e: {file: lcsc3d/C283270/model.step, by: LCSC/EasyEDA, what: GLASS-MELF_L5.0-W2.6-RD, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-766b16be: {file: lcsc3d/C2874016/model.step, by: LCSC/EasyEDA, what: DIP-28_L35.6-W17.8-H4.7-P2.54-LS15.2-BL, rot: [0.0, 0.0, 0.0], conv: +, z: -3.5}
+lcsc-7abc64c9: {file: lcsc3d/C19617/model.step, by: LCSC/EasyEDA, what: SOIC-8_L5.0-W4.0-P1.27-LS6.0-BL, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-80e5ec7b: {file: lcsc3d/C7189/model.step, by: LCSC/EasyEDA, what: CASE-A_L3.2-W1.6-H1.6, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-893be051: {file: lcsc3d/C2865087/model.step, by: LCSC/EasyEDA, what: TSSOP-56_L14.4-W6.1-H1.0-LS8.1-P0.50, rot: [0.0, 0.0, 90.0], conv: +, z: 0.0}
+lcsc-8c057053: {file: lcsc3d/C1020/model.step, by: LCSC/EasyEDA, what: L1206_L3.2-W1.6-H1.1, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-8f98aa9f: {file: lcsc3d/C6602097/model.step, by: LCSC/EasyEDA, what: TSSOP-20_L6.5-W4.4-P0.65-BL, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-93a54dfe: {file: lcsc3d/C221060/model.step, by: LCSC/EasyEDA, what: IDC-TH_50P-P2.54_Z-231012050106, rot: [0.0, 0.0, 0.0], conv: +, z: -3.0}
+lcsc-a7f6d0db: {file: lcsc3d/C445042/model.step, by: LCSC/EasyEDA, what: CAP-SMD_L4.3-W4.3-H5.3-LS5.1, rot: [0.0, 0.0, 270.0], conv: +, z: 0.0}
+lcsc-ac9b32e9: {file: lcsc3d/C14663/model.step, by: LCSC/EasyEDA, what: C0603_L1.6-W0.8-H0.8, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-b83490ae: {file: lcsc3d/C6332196/model.step, by: LCSC/EasyEDA, what: HDR-TH_3P-P2.54-M-LI-1X3P, rot: [0.0, 0.0, 0.0], conv: +, z: -3.0}
+lcsc-b87ab0c5: {file: lcsc3d/C1785/model.step, by: LCSC/EasyEDA, what: C0805_L2.0-W1.3-H1.3, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-be180c9a: {file: lcsc3d/C7194/model.step, by: LCSC/EasyEDA, what: CASE-B_L3.5-W2.8-H1.9, rot: [0.0, 0.0, 180.0], conv: +, z: 0.0}
+lcsc-bf26c8bb: {file: lcsc3d/C129027/model.step, by: LCSC/EasyEDA, what: SW-TH_DA-08RP_L21.8-W10.3-H9.9-P2.54, rot: [0.0, 0.0, 270.0], conv: +, z: -3.0}
+lcsc-c023159e: {file: lcsc3d/C49257/model.step, by: LCSC/EasyEDA, what: HDR-M-2.54_1x3, rot: [0.0, 0.0, 0.0], conv: +, z: -3.0}
+lcsc-c20979b6: {file: lcsc3d/C269182/model.step, by: LCSC/EasyEDA, what: F2920-1, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-c3a6a5c1: {file: lcsc3d/C722745/model.step, by: LCSC/EasyEDA, what: CONN-TH_KF2510-3AGW, rot: [0.0, 0.0, 0.0], conv: +, z: -3.5}
+lcsc-c6790e94: {file: lcsc3d/C1846/model.step, by: LCSC/EasyEDA, what: C1206_L3.2-W1.6-H1.3, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-c7cbce10: {file: lcsc3d/C692520/model.step, by: LCSC/EasyEDA, what: SW-TH_DSIC08LH-P-L20.3-W6.2-H4.1-P2.54-LS7.6, rot: [0.0, 0.0, 0.0], conv: +, z: -3.5}
+lcsc-ca256ff5: {file: lcsc3d/C387131/model.step, by: LCSC/EasyEDA, what: OSC-SMD_4P-L7.0-W5.0-H1.3, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-d21a2a42: {file: lcsc3d/C130197/model.step, by: LCSC/EasyEDA, what: TSSOP-48_L12.6-W6.1-H1.0-LS8.1-P0.50, rot: [0.0, 0.0, 90.0], conv: +, z: 0.0}
+lcsc-d767b157: {file: lcsc3d/C5555/model.step, by: LCSC/EasyEDA, what: SOIC-20_L12.8-W7.5-H2.7-LS10.3-P1.27, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-da5f078e: {file: lcsc3d/C140034/model.step, by: LCSC/EasyEDA, what: R1206_L3.2-W1.6-H0.6, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-e5619a15: {file: lcsc3d/C696813/model.step, by: LCSC/EasyEDA, what: CAP-SMD_L3.5-W2.8-FD, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-e73ac310: {file: lcsc3d/C483912/model.step, by: LCSC/EasyEDA, what: MELF_L5.0-W2.6-FD, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
+lcsc-e80246a9: {file: lcsc3d/C6186/model.step, by: LCSC/EasyEDA, what: SOT-223-4P_L6.5-W3.5-H1.6-LS7.0-P2.30, rot: [0.0, 0.0, 180.0], conv: +, z: 0.0}
+lcsc-f2bd683c: {file: lcsc3d/C221059/model.step, by: LCSC/EasyEDA, what: IDC-TH_Z-231011050106, rot: [0.0, 0.0, 0.0], conv: +, z: -3.0}
+lcsc-f802a94f: {file: lcsc3d/C5557/model.step, by: LCSC/EasyEDA, what: SOIC-20_L12.8-W7.5-P1.27-LS10.3-BL, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
