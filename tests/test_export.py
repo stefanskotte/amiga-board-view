@@ -39,8 +39,16 @@ def test_board_file_matches_boards_json(out):
         f = json.load(open(d / (b['id'] + '.json'), encoding='utf8'))
         assert f.pop('format') == 1 and f.pop('id') == b['id']
         f.pop('power'); f.pop('pinouts', None); f.pop('models', None)
+        for k in ('net_names', 'suggest', 'suggest_same_revision', 'part_names'): f.pop(k, None)   # from boards/<id>/*.yaml, not boards.json
         assert f == {k: v for k, v in b.items() if k not in ('id', 'name', 'kind', 'src', 'lic', 'silkscreen_from', 'exposed_from')}
         assert next(x for x in idx if x['id'] == b['id'])['bytes'] == os.path.getsize(d / (b['id'] + '.json'))
+
+@need_build
+def test_suggestions_go_to_the_board_file_not_boards_json(out):
+    d, _ = out
+    f = json.load(open(d / 'a1200-r2b.json', encoding='utf8'))
+    assert f['suggest_same_revision'] is False and any(s[1] == '_DS' for s in f['suggest'])
+    assert all('suggest' not in b for b in json.load(open(BJ, encoding='utf8')))
 
 @need_build
 def test_board_files_under_3mb_gzipped(out):

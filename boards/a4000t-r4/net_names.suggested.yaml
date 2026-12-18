@@ -1,0 +1,25 @@
+# Names the schematic suggests for nets a tool named on this board (A4000T Rev 4).
+# Made by tools/net_suggest.py from the schematic A4000T_R4: do not edit by hand, run it again.
+# A suggestion is not a name. To confirm one, check it on the sheet (page, x, y: PDF points, y down), then copy it into
+# boards/a4000t-r4/net_names.yaml with where it comes from, e.g.
+#   Net-(D572-1): {name: _ACK (U7 - D572), src: 'schematic A600 Rev 2, page 3'}
+# status: agreed (every reading at the net's pins names the same signal), needs ends (agreed, but a split signal whose
+# two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
+# A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
+# that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
+# Readings: 1 agreed, 0 needs ends, 0 disagree; 378 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 307 of 307 pins.
+Net-(CN754-11):
+  status: agreed
+  signal: +5V
+  suggest: +5V (CN754 - U750)
+  pages:
+  - 14
+  evidence:
+  - pin: U750.1
+    name: +5V
+    page: 14
+    x: 183.58
+    y: 622.72
+  split_with:
+  - +5V

@@ -1,0 +1,409 @@
+# Names the schematic suggests for nets a tool named on this board (A1200 Rev 2B).
+# Made by tools/net_suggest.py from the schematic A1200_R2 (another revision than this board): do not edit by hand, run it again.
+# A suggestion is not a name. To confirm one, check it on the sheet (page, x, y: PDF points, y down), then copy it into
+# boards/a1200-r2b/net_names.yaml with where it comes from, e.g.
+#   Net-(D572-1): {name: _ACK (U7 - D572), src: 'schematic A600 Rev 2, page 3'}
+# status: agreed (every reading at the net's pins names the same signal), needs ends (agreed, but a split signal whose
+# two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
+# A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
+# that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
+# Readings: 18 agreed, 3 needs ends, 5 disagree; 434 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 215 of 278 pins.
+Net-(C214-1):
+  status: agreed
+  signal: MONO
+  suggest: MONO
+  pages:
+  - 5
+  - 6
+  evidence:
+  - pin: C214.1
+    name: MONO
+    page: 5
+    x: 763.19
+    y: 581.64
+  - pin: R327.1
+    name: MONO
+    page: 6
+    x: 910.35
+    y: 628.93
+  - pin: R337.2
+    name: MONO
+    page: 6
+    x: 910.35
+    y: 610.02
+Net-(C324-2):
+  status: agreed
+  signal: AUDOUT
+  suggest: AUDOUT
+  pages:
+  - 6
+  - 8
+  evidence:
+  - pin: C324.2
+    name: AUDOUT
+    page: 6
+    x: 948.17
+    y: 685.66
+  - pin: R324.1
+    name: AUDOUT
+    page: 6
+    x: 967.09
+    y: 685.66
+  - pin: C552.2
+    name: AUDOUT
+    page: 8
+    x: 1056.92
+    y: 643.11
+Net-(C711-2):
+  status: agreed
+  signal: NOISE
+  suggest: NOISE
+  pages:
+  - 6
+  - 12
+  evidence:
+  - pin: R329.1
+    name: NOISE
+    page: 6
+    x: 650.3
+    y: 435.07
+  - pin: C711.2
+    name: NOISE
+    page: 12
+    x: 1028.55
+    y: 241.22
+Net-(C800-1):
+  status: agreed
+  signal: +5V
+  suggest: +5V
+  pages:
+  - 14
+  evidence:
+  - pin: C800.1
+    name: +5V
+    page: 14
+    x: 617.21
+    y: 179.75
+  - pin: C801.2
+    name: +5V
+    page: 14
+    x: 640.85
+    y: 179.75
+Net-(C807-1):
+  status: needs ends
+  signal: -12V
+  suggest: -12V (?)
+  pages:
+  - 14
+  evidence:
+  - pin: C807.1
+    name: -12V
+    page: 14
+    x: 664.49
+    y: 179.75
+  split_with:
+  - -12V
+  candidates:
+  - CN8
+  - LF1
+  - LF1C
+Net-(CN1-6):
+  status: needs ends
+  signal: GND
+  suggest: GND (?)
+  pages:
+  - 6
+  evidence:
+  - pin: CN1A.2
+    name: GND
+    page: 6
+    x: 829.97
+    y: 99.38
+  split_with:
+  - Net-(CN7-2)
+  candidates:
+  - CN1
+  - CN1A
+Net-(CN7-2):
+  status: needs ends
+  signal: GND
+  suggest: GND (?)
+  pages:
+  - 8
+  evidence:
+  - pin: CN7.2
+    name: GND
+    page: 8
+    x: 872.53
+    y: 179.75
+  split_with:
+  - Net-(CN1-6)
+  candidates:
+  - CN7
+Net-(CN15-33):
+  status: agreed
+  signal: _CC_WP
+  suggest: _CC_WP
+  pages:
+  - 12
+  evidence:
+  - pin: U5.79
+    name: _CC_WP
+    page: 12
+    x: 872.53
+    y: 378.34
+Net-(D572-1):
+  status: disagree
+  evidence:
+  - pin: D572.1
+    name: E520
+    page: 8
+    x: 782.69
+    y: 416.16
+  - pin: R511F.2
+    name: E520
+    page: 8
+    x: 782.69
+    y: 165.57
+  - pin: U7.26
+    name: E520
+    page: 8
+    x: 428.08
+    y: 368.88
+Net-(D573-1):
+  status: disagree
+  evidence:
+  - pin: D573.1
+    name: E511
+    page: 8
+    x: 754.32
+    y: 416.16
+  - pin: R511D.2
+    name: E511
+    page: 8
+    x: 754.32
+    y: 165.57
+  - pin: U7.20
+    name: E511
+    page: 8
+    x: 428.08
+    y: 359.42
+Net-(E114R-1):
+  status: disagree
+  evidence:
+  - pin: U5.28
+    name: E114
+    page: 3
+    x: 844.16
+    y: 529.64
+Net-(E125R-1):
+  status: agreed
+  signal: _CDAC
+  suggest: _CDAC
+  pages:
+  - 5
+  evidence:
+  - pin: U20.91
+    name: _CDAC
+    page: 5
+    x: 314.02
+    y: 591.1
+Net-(E127C-1):
+  status: agreed
+  signal: CCK
+  suggest: CCK
+  pages:
+  - 3
+  evidence:
+  - pin: XR358.1
+    name: CCK
+    page: 3
+    x: 1118.39
+    y: 416.16
+Net-(E258R-1):
+  status: agreed
+  signal: AB
+  suggest: AB
+  pages:
+  - 5
+  evidence:
+  - pin: R232C.2
+    name: AB
+    page: 5
+    x: 938.13
+    y: 208.13
+Net-(E259R-1):
+  status: agreed
+  signal: AG
+  suggest: AG
+  pages:
+  - 5
+  evidence:
+  - pin: R232B.2
+    name: AG
+    page: 5
+    x: 938.13
+    y: 189.21
+Net-(E260R-1):
+  status: agreed
+  signal: AR
+  suggest: AR
+  pages:
+  - 5
+  evidence:
+  - pin: R232A.2
+    name: AR
+    page: 5
+    x: 938.13
+    y: 170.3
+Net-(E361R-1):
+  status: agreed
+  signal: _FIRE1
+  suggest: _FIRE1
+  pages:
+  - 3
+  evidence:
+  - pin: U2.78
+    name: _FIRE1
+    page: 3
+    x: 863.07
+    y: 283.77
+Net-(E523C-1):
+  status: disagree
+  evidence:
+  - pin: R511C.2
+    name: E523
+    page: 8
+    x: 811.06
+    y: 165.57
+Net-(E558R-1):
+  status: disagree
+  evidence:
+  - pin: R571.1
+    name: E558
+    page: 8
+    x: 957.63
+    y: 425.62
+Net-(E582R-1):
+  status: agreed
+  signal: _DKRD
+  suggest: _DKRD
+  pages:
+  - 6
+  evidence:
+  - pin: R319.1
+    name: _DKRD
+    page: 6
+    x: 428.08
+    y: 487.08
+  - pin: U3.40
+    name: _DKRD
+    page: 6
+    x: 390.26
+    y: 491.81
+Net-(P1A-92):
+  status: agreed
+  signal: _DS
+  suggest: _DS
+  pages:
+  - 3
+  - 4
+  - 14
+  evidence:
+  - pin: U0.20
+    name: _DS
+    page: 3
+    x: 324.07
+    y: 586.38
+  - pin: U1.24
+    name: _DS
+    page: 3
+    x: 324.07
+    y: 340.51
+  - pin: U5.34
+    name: _DS
+    page: 3
+    x: 744.87
+    y: 671.48
+  - pin: U20.13
+    name: _DS
+    page: 4
+    x: 300.43
+    y: 576.92
+  - pin: R951G.1
+    name: _DS
+    page: 14
+    x: 1047.47
+    y: 449.26
+Net-(P1A-124):
+  status: agreed
+  signal: _FLASH
+  suggest: _FLASH
+  pages:
+  - 12
+  evidence:
+  - pin: U5.11
+    name: _FLASH
+    page: 12
+    x: 957.63
+    y: 179.75
+Net-(P1B-115):
+  status: agreed
+  signal: _FPU_CS
+  suggest: _FPU_CS
+  pages:
+  - 3
+  evidence:
+  - pin: U0.29
+    name: _FPU_CS
+    page: 3
+    x: 324.07
+    y: 520.18
+  - pin: U5.65
+    name: _FPU_CS
+    page: 3
+    x: 867.8
+    y: 614.74
+Net-(P1B-133):
+  status: agreed
+  signal: _OVR
+  suggest: _OVR
+  pages:
+  - 3
+  evidence:
+  - pin: U5.26
+    name: _OVR
+    page: 3
+    x: 867.8
+    y: 718.76
+Net-(P1B-143):
+  status: agreed
+  signal: _RXD
+  suggest: _RXD
+  pages:
+  - 6
+  - 8
+  evidence:
+  - pin: U3.44
+    name: _RXD
+    page: 6
+    x: 390.26
+    y: 435.07
+  - pin: U29.3
+    name: _RXD
+    page: 8
+    x: 692.86
+    y: 567.46
+Net-(P9A-22):
+  status: agreed
+  signal: _ROE
+  suggest: _ROE
+  pages:
+  - 4
+  evidence:
+  - pin: U19.22
+    name: _ROE
+    page: 4
+    x: 981.27
+    y: 255.41

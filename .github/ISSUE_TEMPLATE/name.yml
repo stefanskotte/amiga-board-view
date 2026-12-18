@@ -1,0 +1,37 @@
+name: Name a net or part
+description: Suggest a name for a net with a made-up name (Net-(…), N$…) or a friendly name for a chip or connector. Only the name is needed.
+title: "Name: <board> <net or part>"
+labels: [naming]
+body:
+  - type: markdown
+    attributes:
+      value: "Type the name and press Submit; the viewer has filled in the rest. A signal split by a series part is named per side, \"signal (from - to)\", e.g. \"_ACK (U7 - D572)\". Resistors, capacitors and other passives keep their references."
+  - type: input
+    id: board
+    attributes:
+      label: Board
+  - type: input
+    id: net
+    attributes:
+      label: Net or part (its current name)
+  - type: input
+    id: name
+    attributes:
+      label: Suggested name
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How do you know? (optional)
+      options:
+        - schematic
+        - datasheet
+        - measured
+        - just know it
+        - other
+  - type: textarea
+    id: note
+    attributes:
+      label: Note (optional)
+      description: The sheet and page, a datasheet, what you measured, anything that helps.

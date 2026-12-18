@@ -1,0 +1,165 @@
+# Names the schematic suggests for nets a tool named on this board (A500+ (Rämixx500)).
+# Made by tools/net_suggest.py from the schematic A500_R6 (another revision than this board): do not edit by hand, run it again.
+# A suggestion is not a name. To confirm one, check it on the sheet (page, x, y: PDF points, y down), then copy it into
+# boards/a500p/net_names.yaml with where it comes from, e.g.
+#   Net-(D572-1): {name: _ACK (U7 - D572), src: 'schematic A600 Rev 2, page 3'}
+# status: agreed (every reading at the net's pins names the same signal), needs ends (agreed, but a split signal whose
+# two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
+# A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
+# that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
+# Readings: 5 agreed, 1 needs ends, 8 disagree; 183 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 61 of 97 pins.
+Net-(C33-Pad1):
+  status: needs ends
+  signal: GND
+  suggest: GND (?)
+  pages:
+  - 9
+  evidence:
+  - pin: C33.1
+    name: GND
+    page: 9
+    x: 709.23
+    y: 468.04
+  split_with:
+  - GND
+  - Net-(E105-Pad1)
+  candidates:
+  - C33
+  - E407
+  - U33
+Net-(C501-Pad2):
+  status: agreed
+  signal: AUDIN
+  suggest: AUDIN (C501 - CN6)
+  pages:
+  - 7
+  evidence:
+  - pin: C501.2
+    name: AUDIN
+    page: 7
+    x: 1104.07
+    y: 627.14
+  split_with:
+  - AUDIN
+Net-(E105-Pad1):
+  status: agreed
+  signal: GND
+  suggest: GND (E105 - U33)
+  pages:
+  - 9
+  evidence:
+  - pin: U33.9
+    name: GND
+    page: 9
+    x: 939.06
+    y: 409.11
+  split_with:
+  - GND
+  - Net-(C33-Pad1)
+Net-(E411-Pad1):
+  status: disagree
+  evidence:
+  - pin: U15.3
+    name: E413
+    page: 6
+    x: 691.56
+    y: 138.02
+Net-(E412-Pad1):
+  status: disagree
+  evidence:
+  - pin: U15.6
+    name: E414
+    page: 6
+    x: 691.56
+    y: 161.6
+Net-(E413-Pad1):
+  status: disagree
+  evidence:
+  - pin: U15.2
+    name: E411
+    page: 6
+    x: 691.56
+    y: 126.24
+Net-(E414-Pad1):
+  status: disagree
+  evidence:
+  - pin: U15.5
+    name: E412
+    page: 6
+    x: 691.56
+    y: 149.81
+Net-(E421-Pad1):
+  status: disagree
+  evidence:
+  - pin: U15.10
+    name: E423
+    page: 6
+    x: 691.56
+    y: 185.17
+Net-(E422-Pad1):
+  status: disagree
+  evidence:
+  - pin: U15.13
+    name: E424
+    page: 6
+    x: 691.56
+    y: 208.74
+Net-(E423-Pad1):
+  status: disagree
+  evidence:
+  - pin: U15.11
+    name: E421
+    page: 6
+    x: 691.56
+    y: 173.38
+Net-(E424-Pad1):
+  status: disagree
+  evidence:
+  - pin: U15.14
+    name: E422
+    page: 6
+    x: 691.56
+    y: 196.96
+Net-(FB101-Pad3):
+  status: agreed
+  signal: XCLK
+  suggest: XCLK (U33 - FB101)
+  pages:
+  - 3
+  evidence:
+  - pin: U33.13
+    name: XCLK
+    page: 3
+    x: 614.95
+    y: 703.75
+  split_with:
+  - XCLK
+Net-(Q502-Pad2):
+  status: agreed
+  signal: _LED
+  suggest: _LED (Q502 - R503)
+  pages:
+  - 7
+  evidence:
+  - pin: R503.1
+    name: _LED
+    page: 7
+    x: 815.31
+    y: 84.99
+  split_with:
+  - ~LED
+Net-(Q503-Pad2):
+  status: agreed
+  signal: _MTR0
+  suggest: _MTR0 (Q503 - R504)
+  pages:
+  - 7
+  evidence:
+  - pin: R504.1
+    name: _MTR0
+    page: 7
+    x: 815.31
+    y: 167.49
+  split_with:
+  - ~MTR0

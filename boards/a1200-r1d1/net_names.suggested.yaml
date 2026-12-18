@@ -1,0 +1,266 @@
+# Names the schematic suggests for nets a tool named on this board (A1200 Rev 1D.1).
+# Made by tools/net_suggest.py from the schematic A1200_R1 (another revision than this board): do not edit by hand, run it again.
+# A suggestion is not a name. To confirm one, check it on the sheet (page, x, y: PDF points, y down), then copy it into
+# boards/a1200-r1d1/net_names.yaml with where it comes from, e.g.
+#   Net-(D572-1): {name: _ACK (U7 - D572), src: 'schematic A600 Rev 2, page 3'}
+# status: agreed (every reading at the net's pins names the same signal), needs ends (agreed, but a split signal whose
+# two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
+# A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
+# that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
+# Readings: 12 agreed, 1 needs ends, 5 disagree; 307 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 312 of 319 pins.
+Net-(CN1-6):
+  status: needs ends
+  signal: GND
+  suggest: GND (?)
+  pages:
+  - 6
+  evidence:
+  - pin: CN1A.2
+    name: GND
+    page: 6
+    x: 829.97
+    y: 99.38
+  split_with:
+  - GROUND
+  - Net-(CN7-2)
+  candidates:
+  - CN1
+  - CN1A
+  - E351C
+  - E351R
+Net-(CN7-2):
+  status: agreed
+  signal: GND
+  suggest: GND (CN7 - E512C)
+  pages:
+  - 8
+  evidence:
+  - pin: CN7.2
+    name: GND
+    page: 8
+    x: 891.44
+    y: 179.75
+  split_with:
+  - GROUND
+  - Net-(CN1-6)
+Net-(D572-1):
+  status: disagree
+  evidence:
+  - pin: D572.1
+    name: E520
+    page: 8
+    x: 801.61
+    y: 416.16
+  - pin: R511F.2
+    name: E520
+    page: 8
+    x: 801.61
+    y: 165.57
+  - pin: U7.26
+    name: E520
+    page: 8
+    x: 447.0
+    y: 368.88
+Net-(D573-1):
+  status: disagree
+  evidence:
+  - pin: D573.1
+    name: E511
+    page: 8
+    x: 773.24
+    y: 416.16
+  - pin: R511D.2
+    name: E511
+    page: 8
+    x: 773.24
+    y: 165.57
+  - pin: U7.20
+    name: E511
+    page: 8
+    x: 447.0
+    y: 359.42
+Net-(E113C-1):
+  status: agreed
+  signal: _ROMEN
+  suggest: _ROMEN
+  pages:
+  - 11
+  evidence:
+  - pin: U6B.11
+    name: _ROMEN
+    page: 11
+    x: 626.66
+    y: 231.77
+Net-(E114C-1):
+  status: agreed
+  signal: _OEB
+  suggest: _OEB (U20 - E114R)
+  pages:
+  - 4
+  evidence:
+  - pin: U20.101
+    name: _OEB
+    page: 4
+    x: 309.88
+    y: 614.74
+  split_with:
+  - _OEB
+Net-(E125R-1):
+  status: disagree
+  evidence:
+  - pin: U2.37
+    name: E125
+    page: 3
+    x: 886.71
+    y: 137.2
+  - pin: U20.91
+    name: E125
+    page: 3
+    x: 886.71
+    y: 89.92
+Net-(E523C-1):
+  status: disagree
+  evidence:
+  - pin: R511C.2
+    name: E523
+    page: 8
+    x: 829.97
+    y: 165.57
+Net-(E558R-1):
+  status: disagree
+  evidence:
+  - pin: R571.1
+    name: E558
+    page: 8
+    x: 976.55
+    y: 425.62
+Net-(R102-1):
+  status: agreed
+  signal: _CDIS
+  suggest: _CDIS
+  pages:
+  - 3
+  - 14
+  evidence:
+  - pin: U1.15
+    name: _CDIS
+    page: 3
+    x: 295.7
+    y: 184.49
+  - pin: R102.1
+    name: _CDIS
+    page: 14
+    x: 1042.74
+    y: 524.91
+Net-(R103-1):
+  status: agreed
+  signal: _AVEC
+  suggest: _AVEC
+  pages:
+  - 3
+  evidence:
+  - pin: R118.1
+    name: _AVEC
+    page: 3
+    x: 730.68
+    y: 789.68
+  - pin: U1.16
+    name: _AVEC
+    page: 3
+    x: 295.7
+    y: 354.7
+Net-(R162-2):
+  status: agreed
+  signal: _BCAS_XX
+  suggest: _BCAS_XX
+  pages:
+  - 5
+  evidence:
+  - pin: U4.9
+    name: _BCAS_XX
+    page: 5
+    x: 262.6
+    y: 373.61
+Net-(R163-2):
+  status: agreed
+  signal: _UDS
+  suggest: _UDS (U43 - R163)
+  pages:
+  - 12
+  evidence:
+  - pin: U43.14
+    name: _UDS
+    page: 12
+    x: 347.71
+    y: 553.28
+  split_with:
+  - _UDS
+Net-(R164-2):
+  status: agreed
+  signal: _LDS
+  suggest: _LDS (U43 - R164)
+  pages:
+  - 12
+  evidence:
+  - pin: U43.13
+    name: _LDS
+    page: 12
+    x: 347.71
+    y: 562.74
+  split_with:
+  - _LDS
+Net-(R592-1):
+  status: agreed
+  signal: _WIDE
+  suggest: _WIDE
+  pages:
+  - 3
+  evidence:
+  - pin: U5.68
+    name: _WIDE
+    page: 3
+    x: 891.44
+    y: 633.66
+Net-(R954C-1):
+  status: agreed
+  signal: _OVR
+  suggest: _OVR
+  pages:
+  - 3
+  evidence:
+  - pin: U5.26
+    name: _OVR
+    page: 3
+    x: 891.44
+    y: 747.13
+Net-(R954E-1):
+  status: agreed
+  signal: _ZORRO
+  suggest: _ZORRO
+  pages:
+  - 3
+  - 14
+  evidence:
+  - pin: U5.38
+    name: _ZORRO
+    page: 3
+    x: 891.44
+    y: 766.04
+  - pin: R954E.1
+    name: _ZORRO
+    page: 14
+    x: 1047.47
+    y: 714.03
+Net-(U1-2):
+  status: agreed
+  signal: _BG
+  suggest: _BG
+  pages:
+  - 3
+  evidence:
+  - pin: U1.2
+    name: _BG
+    page: 3
+    x: 295.7
+    y: 222.31

@@ -1,0 +1,272 @@
+# Names the schematic suggests for nets a tool named on this board (A2000 Rev 6.2).
+# Made by tools/net_suggest.py from the schematic A2000_R6 (another revision than this board): do not edit by hand, run it again.
+# A suggestion is not a name. To confirm one, check it on the sheet (page, x, y: PDF points, y down), then copy it into
+# boards/a2000/net_names.yaml with where it comes from, e.g.
+#   Net-(D572-1): {name: _ACK (U7 - D572), src: 'schematic A600 Rev 2, page 3'}
+# status: agreed (every reading at the net's pins names the same signal), needs ends (agreed, but a split signal whose
+# two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
+# A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
+# that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
+# Readings: 8 agreed, 4 needs ends, 1 disagree; 394 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 310 of 358 pins.
+Net-(C201-Pad1):
+  status: needs ends
+  signal: GND
+  suggest: GND (?)
+  pages:
+  - 12
+  evidence:
+  - pin: EMI229.3
+    name: GND
+    page: 12
+    x: 832.43
+    y: 668.77
+  split_with:
+  - GND
+  - Net-(C205-Pad1)
+  - Net-(CN200-Pad1)
+  - Net-(CN201-Pad1)
+  - Net-(CN202-Pad15)
+  - Net-(CN301-Pad1)
+  - Net-(CN301-Pad14)
+  - Net-(CN302-Pad22)
+  candidates:
+  - C201
+  - EMI229
+  - RP904
+  - RP905
+  - RP906
+  - U201
+Net-(C205-Pad1):
+  status: needs ends
+  signal: GND
+  suggest: GND (?)
+  pages:
+  - 12
+  evidence:
+  - pin: C206.2
+    name: GND
+    page: 12
+    x: 970.98
+    y: 740.81
+  split_with:
+  - GND
+  - Net-(C201-Pad1)
+  - Net-(CN200-Pad1)
+  - Net-(CN201-Pad1)
+  - Net-(CN202-Pad15)
+  - Net-(CN301-Pad1)
+  - Net-(CN301-Pad14)
+  - Net-(CN302-Pad22)
+  candidates:
+  - C205
+  - C206
+  - C214
+  - C226
+  - HY200
+  - R215
+  - U205
+  - U206
+Net-(C231-Pad2):
+  status: needs ends
+  signal: RAWRIGHT
+  suggest: RAWRIGHT (?)
+  pages:
+  - 3
+  evidence:
+  - pin: R231.1
+    name: RAWRIGHT
+    page: 3
+    x: 720.66
+    y: 314.98
+  split_with:
+  - RAWRIGHT
+  candidates:
+  - C231
+  - R231
+  - R232
+Net-(C233-Pad2):
+  status: agreed
+  signal: FLTRIGHT
+  suggest: FLTRIGHT (R233 - C233)
+  pages:
+  - 3
+  evidence:
+  - pin: R233.2
+    name: FLTRIGHT
+    page: 3
+    x: 939.82
+    y: 325.42
+  split_with:
+  - FLTRIGHT
+Net-(C241-Pad2):
+  status: needs ends
+  signal: RAWLEFT
+  suggest: RAWLEFT (?)
+  pages:
+  - 3
+  evidence:
+  - pin: R241.1
+    name: RAWLEFT
+    page: 3
+    x: 720.66
+    y: 132.35
+  split_with:
+  - RAWLEFT
+  candidates:
+  - C241
+  - R241
+  - R242
+Net-(CN200-Pad1):
+  status: agreed
+  signal: GND
+  suggest: GND (CN200 - EMI230)
+  pages:
+  - 3
+  evidence:
+  - pin: EMI230.3
+    name: GND
+    page: 3
+    x: 344.96
+    y: 539.36
+  split_with:
+  - GND
+  - Net-(C201-Pad1)
+  - Net-(C205-Pad1)
+  - Net-(CN201-Pad1)
+  - Net-(CN202-Pad15)
+  - Net-(CN301-Pad1)
+  - Net-(CN301-Pad14)
+  - Net-(CN302-Pad22)
+Net-(CN201-Pad1):
+  status: agreed
+  signal: GND
+  suggest: GND (CN201 - EMI234)
+  pages:
+  - 3
+  evidence:
+  - pin: EMI234.3
+    name: GND
+    page: 3
+    x: 344.96
+    y: 638.5
+  split_with:
+  - GND
+  - Net-(C201-Pad1)
+  - Net-(C205-Pad1)
+  - Net-(CN200-Pad1)
+  - Net-(CN202-Pad15)
+  - Net-(CN301-Pad1)
+  - Net-(CN301-Pad14)
+  - Net-(CN302-Pad22)
+Net-(CN202-Pad15):
+  status: agreed
+  signal: GND
+  suggest: GND (CN202 - EMI201)
+  pages:
+  - 12
+  evidence:
+  - pin: EMI201.3
+    name: GND
+    page: 12
+    x: 1009.77
+    y: 441.55
+  split_with:
+  - GND
+  - Net-(C201-Pad1)
+  - Net-(C205-Pad1)
+  - Net-(CN200-Pad1)
+  - Net-(CN201-Pad1)
+  - Net-(CN301-Pad1)
+  - Net-(CN301-Pad14)
+  - Net-(CN302-Pad22)
+Net-(CN301-Pad1):
+  status: agreed
+  signal: GND
+  suggest: GND (CN301 - EMI301)
+  pages:
+  - 11
+  evidence:
+  - pin: EMI301.3
+    name: GND
+    page: 11
+    x: 533.08
+    y: 384.95
+  split_with:
+  - GND
+  - Net-(C201-Pad1)
+  - Net-(C205-Pad1)
+  - Net-(CN200-Pad1)
+  - Net-(CN201-Pad1)
+  - Net-(CN202-Pad15)
+  - Net-(CN301-Pad14)
+  - Net-(CN302-Pad22)
+Net-(CN301-Pad14):
+  status: agreed
+  signal: GND
+  suggest: GND (CN301 - EMI310)
+  pages:
+  - 11
+  evidence:
+  - pin: EMI310.3
+    name: GND
+    page: 11
+    x: 626.09
+    y: 389.85
+  split_with:
+  - GND
+  - Net-(C201-Pad1)
+  - Net-(C205-Pad1)
+  - Net-(CN200-Pad1)
+  - Net-(CN201-Pad1)
+  - Net-(CN202-Pad15)
+  - Net-(CN301-Pad1)
+  - Net-(CN302-Pad22)
+Net-(CN302-Pad22):
+  status: agreed
+  signal: GND
+  suggest: GND (CN302 - EMI340)
+  pages:
+  - 11
+  evidence:
+  - pin: EMI340.3
+    name: GND
+    page: 11
+    x: 910.03
+    y: 238.09
+  split_with:
+  - GND
+  - Net-(C201-Pad1)
+  - Net-(C205-Pad1)
+  - Net-(CN200-Pad1)
+  - Net-(CN201-Pad1)
+  - Net-(CN202-Pad15)
+  - Net-(CN301-Pad1)
+  - Net-(CN301-Pad14)
+Net-(EMI310-Pad1):
+  status: agreed
+  signal: +5V_USER
+  suggest: +5V_USER (R310 - EMI310)
+  pages:
+  - 11
+  evidence:
+  - pin: R310.1
+    name: +5V_USER
+    page: 11
+    x: 640.78
+    y: 345.79
+  split_with:
+  - +5V_USER
+Net-(EMI332-Pad3):
+  status: disagree
+  evidence:
+  - pin: EMI332.3
+    name: GND
+    page: 4
+    x: 1012.87
+    y: 591.53
+  - pin: F2.1
+    name: +12V_USER
+    page: 4
+    x: 1085.92
+    y: 586.32

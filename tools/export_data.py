@@ -6,6 +6,7 @@ from manifest import load_boards
 from licences import licence_url
 import pinouts
 import models_place, yaml
+import net_names
 
 # who made the 3D models, as the board's Source and licence says it
 CREDIT = {'kavanoz': {'by': 'kavanoz', 'licence': 'free to use, says their author'},
@@ -51,8 +52,16 @@ def export(root, out):
             bad = pinouts.problems(res, pm.get('known') or {})
             if bad: raise ValueError(f"boards/{m['id']}/pinouts.yaml:\n  " + '\n  '.join(bad))
             ports = pinouts.export(res, srcs)
+        # human names beside tool-made net names (net_names.yaml), the schematic's suggestions for them, and friendly
+        # part names (part_names.yaml): checked here, so a bad file stops the build; never in build/boards.json
+        named = net_names.load(root, m['id'], b['nets'], b['parts'])
+        sugg = net_names.load_suggested(root, m['id'], b['nets'])
+        friendly = net_names.load_parts(root, m['id'], [p[0] for p in b['parts']])
+        extra = {**({'net_names': [[i, n, s] for i, (n, s) in sorted(named.items())]} if named else {}),
+                 **({'suggest': sugg, 'suggest_same_revision': bool(m['schematic']['same_revision'])} if sugg else {}),
+                 **({'part_names': [[r, n, s] for r, (n, s) in sorted(friendly.items())]} if friendly else {})}
         with open(f, 'w', encoding='utf8') as h:
-            json.dump({'format': 1, 'id': m['id'], 'power': power, **({'pinouts': ports} if ports else {}), **({'models': placed} if placed else {}), **{k: v for k, v in b.items() if k not in META}}, h, separators=(',', ':'), ensure_ascii=False)
+            json.dump({'format': 1, 'id': m['id'], 'power': power, **({'pinouts': ports} if ports else {}), **extra, **({'models': placed} if placed else {}), **{k: v for k, v in b.items() if k not in META}}, h, separators=(',', ':'), ensure_ascii=False)
         src = next(s for s in m['sources'] if s['name'] == m['layout']['source'])
         index.append(dict(id=m['id'], name=m['name'], kind=m['kind'], credit=m['credit'], licence=m['licence'],
                           licence_url=licence_url(m['licence']), source_url=src['url'],

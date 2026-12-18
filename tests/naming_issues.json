@@ -1,0 +1,47 @@
+[
+ {
+  "number": 3,
+  "title": "Name: Test board Net-(R1-1)",
+  "body": "### Board\n\nTest board (tb)\n\n### Net or part (its current name)\n\nNet-(R1-1)\n\n### Suggested name\n\nXCLK\n\n### How do you know? (optional)\n\nschematic\n\n### Note (optional)\n\nPins (2): R1.1, U1.3\n"
+ },
+ {
+  "number": 4,
+  "title": "Name: Test board U1",
+  "body": "### Board\n\nTest board (tb)\n\n### Net or part (its current name)\n\nU1\n\n### Suggested name\n\nOdd CIA\n\n### How do you know? (optional)\n\ndatasheet\n\n### Note (optional)\n\n_No response_\n"
+ },
+ {
+  "number": 5,
+  "title": "Name: Test board R1",
+  "body": "### Board\n\nTest board (tb)\n\n### Net or part (its current name)\n\nR1\n\n### Suggested name\n\nPull-up\n\n### How do you know? (optional)\n\n_No response_\n\n### Note (optional)\n\n_No response_\n"
+ },
+ {
+  "number": 6,
+  "title": "Name: Test board Net-(D1-1)",
+  "body": "### Board\n\nTest board (tb)\n\n### Net or part (its current name)\n\nNet-(D1-1)\n\n### Suggested name\n\n_ACK\n\n### How do you know? (optional)\n\n_No response_\n\n### Note (optional)\n\n_No response_\n"
+ },
+ {
+  "number": 7,
+  "title": "Name: Test board Net-(D1-1)",
+  "body": "### Board\n\nTest board (tb)\n\n### Net or part (its current name)\n\nNet-(D1-1)\n\n### Suggested name\n\n_ACK (U1 - D1)\n\n### How do you know? (optional)\n\njust know it\n\n### Note (optional)\n\n_No response_\n"
+ },
+ {
+  "number": 8,
+  "title": "Name: Test board Net-(Q9-1)",
+  "body": "### Board\n\nTest board (tb)\n\n### Net or part (its current name)\n\nNet-(Q9-1)\n\n### Suggested name\n\nFOO\n\n### How do you know? (optional)\n\n_No response_\n\n### Note (optional)\n\n_No response_\n"
+ },
+ {
+  "number": 9,
+  "title": "Name: Other Net-(R1-1)",
+  "body": "### Board\n\nNowhere (zz)\n\n### Net or part (its current name)\n\nNet-(R1-1)\n\n### Suggested name\n\nFOO\n\n### How do you know? (optional)\n\n_No response_\n\n### Note (optional)\n\n_No response_\n"
+ },
+ {
+  "number": 10,
+  "title": "Name: Test board CN1",
+  "body": "### Board\n\nTest board (tb)\n\n### Net or part (its current name)\n\nCN1\n\n### Suggested name\n\n_No response_\n\n### How do you know? (optional)\n\n_No response_\n\n### Note (optional)\n\n_No response_\n"
+ },
+ {
+  "number": 11,
+  "title": "Name: Test board Net-(R1-1)",
+  "body": "### Board\n\ntb\n\n### Net or part (its current name)\n\nNet-(R1-1)\n\n### Suggested name\n\nYCLK\n\n### How do you know? (optional)\n\nmeasured\n\n### Note (optional)\n\n_No response_\n"
+ }
+]

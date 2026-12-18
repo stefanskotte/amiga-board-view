@@ -1,0 +1,65 @@
+# Names the schematic suggests for nets a tool named on this board (A500 Rev 8A).
+# Made by tools/net_suggest.py from the schematic A500_R6 (another revision than this board): do not edit by hand, run it again.
+# A suggestion is not a name. To confirm one, check it on the sheet (page, x, y: PDF points, y down), then copy it into
+# boards/a500-r8a/net_names.yaml with where it comes from, e.g.
+#   Net-(D572-1): {name: _ACK (U7 - D572), src: 'schematic A600 Rev 2, page 3'}
+# status: agreed (every reading at the net's pins names the same signal), needs ends (agreed, but a split signal whose
+# two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
+# A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
+# that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
+# Readings: 0 agreed, 1 needs ends, 1 disagree; 73 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 46 of 104 pins.
+Net-(XBT9-3):
+  status: disagree
+  evidence:
+  - pin: XC1.1
+    name: _CCKQ
+    page: 8
+    x: 497.09
+    y: 238.21
+  - pin: XC2.1
+    name: _CCK
+    page: 8
+    x: 461.73
+    y: 238.21
+  - pin: XC3.1
+    name: CDAC
+    page: 8
+    x: 231.9
+    y: 238.21
+Net-(XC1-2):
+  status: needs ends
+  signal: GND
+  suggest: GND (?)
+  pages:
+  - 8
+  evidence:
+  - pin: XC1.2
+    name: GND
+    page: 8
+    x: 497.09
+    y: 261.78
+  - pin: XC2.2
+    name: GND
+    page: 8
+    x: 461.73
+    y: 261.78
+  - pin: XC3.2
+    name: GND
+    page: 8
+    x: 231.9
+    y: 261.78
+  split_with:
+  - GROUND
+  candidates:
+  - XU1
+  - XU2
+  - XU3
+  - XU4
+  - XU5
+  - XU6
+  - XU7
+  - XU8
+  - XU11
+  - XU12
+  - XU13
