@@ -148,6 +148,10 @@ def check(d):
     d_bad=bad
     print(d['id'],'track-ends in pads: match',ok,'mismatch',bad,ex[:8],'| netted pads',len(need),'no track end',len(miss),collections.Counter(m[4] for m in miss).most_common(8))
     return d_bad
+def sheet_bar_met():
+    """True only when sheet_bar.json (tools/schcheck.py) says the reader met its bar; a missing file is not met."""
+    try: return json.load(open(os.path.join(ROOT,'sheet_bar.json'),encoding='utf8')).get('met') is True
+    except (OSError,ValueError): return False
 if __name__=='__main__':
     sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
     from manifest import load_boards, ManifestError, layout_file, gerber_files
@@ -169,7 +173,17 @@ if __name__=='__main__':
             except (sprint_board.BoardError,ManifestError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
         elif L['reader']=='amigapcb':   # Chris's Amiga PCB Explorer data: parts and netlist, copper as artwork
             import amigapcb_board
-            try: B.append(amigapcb_board.convert(path,meta))
+            sheet,settle=None,False
+            sc=m.get('schematic')
+            pdf=os.path.join(S,'schematics',sc['set']+'.pdf') if sc else None
+            if pdf and os.path.exists(pdf):   # the schematic's pins: disputed pins gain what the sheet calls them; the same revision may settle some
+                import schread
+                sheet=schread.read_pdf(pdf,sc['set'],os.path.join(ROOT,'build','sch'))
+                settle=sc['same_revision'] and sheet_bar_met()
+            elif sc: print(m['id'],f'schematic {sc["set"]}.pdf not fetched (tools/fetch_schematics.py): built without a sheet',file=sys.stderr)
+            try:
+                B.append(amigapcb_board.convert(path,meta,sheet=sheet,settle=settle))
+                if sheet is not None: B[-1]['sheet_same_revision']=sc['same_revision']
             except (amigapcb_board.BoardError,OSError,ValueError,KeyError) as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
         elif L['reader']=='easyeda':   # EasyEDA Standard: parts, copper and nets all in one JSON file
             import easyeda_board

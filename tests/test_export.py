@@ -103,3 +103,28 @@ def test_boards_with_3d_models_get_their_meshes_and_credits(out):
     assert {m[1] for m in r17['models']} <= set(meshes)
     assert {c['by'] for c in next(x for x in idx if x['id'] == 'rea1200-r17')['models']} == {'kavanoz', 'KiCad libraries'}
     assert 'models' not in next(x for x in idx if x['id'] == 'a500p')
+
+
+@need_build
+def test_settling_only_on_same_revision_boards():
+    """Chris's boards get the schematic's answer on each disputed pin; only the two on the schematic's own revision settle any."""
+    import yaml
+    bar = os.path.join(ROOT, 'sheet_bar.json')
+    met = os.path.exists(bar) and json.load(open(bar)).get('met') is True
+    boards = {b['id']: b for b in json.load(open(BJ))}
+    checked = 0
+    for bid, b in boards.items():
+        m = yaml.safe_load(open(os.path.join(ROOT, 'boards', bid, 'board.yaml'), encoding='utf8'))
+        sc = m.get('schematic')
+        if m['layout']['reader'] != 'amigapcb': continue
+        if not sc or not os.path.exists(os.path.join(ROOT, 'sources', 'schematics', sc['set'] + '.pdf')):
+            # no schematic, or its PDF is not fetched here (run tools/fetch_schematics.py): the board is built without a sheet
+            assert 'sheet_same_revision' not in b and 'from_sheet' not in b, bid
+            assert all(len(e) == 5 for e in b.get('disputed', [])), bid
+            continue
+        checked += 1
+        assert b['sheet_same_revision'] is sc['same_revision'], bid
+        assert all(len(e) == 6 for e in b.get('disputed', [])), bid
+        if 'from_sheet' in b: assert bid in ('a4000t-r4', 'cd32-r3') and met, bid
+    if checked == 0: pytest.skip('no schematic PDF fetched: run tools/fetch_schematics.py')
+    assert {'a4000t-r4', 'cd32-r3'} >= {k for k, b in boards.items() if 'from_sheet' in b}
