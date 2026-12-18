@@ -401,10 +401,33 @@ def names(pages):
     return {ref: {n: p[0] for n, p in ps.items()} for ref, ps in pins.items()}, problems
 
 def test_same_name_on_two_sheets_is_one_net():
-    out, problems = names([page('U1', [['_STERM', 60, 25, 80, 29.8]]), page('U2', [['~STERM', 60, 25, 80, 29.8]])])
+    # the names come from off-sheet ports: a name from label words alone on two nets is not trusted (see below)
+    p1 = page('U1', [['_STERM', 114, 27, 134, 33]], port(100, 30, 40))
+    p2 = page('U2', [['~STERM', 114, 27, 134, 33]], port(100, 30, 40))
+    out, problems = names([p1, p2])
     assert out == {'U1': {'1': '_STERM'}, 'U2': {'1': '_STERM'}} and problems == []
-    pins, _ = schread.read_pages([page('U1', [['_STERM', 60, 25, 80, 29.8]]), page('U2')])
+    pins, _ = schread.read_pages([p1, page('U2')])
     assert pins['U1']['1'] == ['_STERM', 0, 48, 30] and pins['U2']['1'] == ['', 1, 48, 30]   # no name: no join
+
+def test_a_label_only_name_on_two_separate_nets_is_dropped():
+    # two joysticks' connector text FIRE on two lines that no port joins (A2000 page 3): no join, both ''
+    out, problems = names([page('U1', [['FIRE', 60, 25, 80, 29.8]]), page('U2', [['FIRE', 60, 25, 80, 29.8]])])
+    assert out == {'U1': {'1': ''}, 'U2': {'1': ''}}
+    assert problems == ['FIRE is only a label, on 2 nets not joined by a port, power or ground symbol: '
+                        'page 1 at (60, 25), page 2 at (60, 25); left unnamed']
+    p1 = page('U1', [['_STERM', 114, 27, 134, 33]], port(100, 30, 40))   # with a port giving it, labels join
+    out, problems = names([p1, page('U2', [['~STERM', 60, 25, 80, 29.8]])])
+    assert out == {'U1': {'1': '_STERM'}, 'U2': {'1': '_STERM'}} and problems == []
+
+def test_text_at_a_symbols_edge_or_by_a_pin_number_is_pin_text():
+    # a connector's side (a long line) with its pin's function text just past it, on the wire running through
+    edge = [seg(100, 10, 100, 50, B, (30, 0)), seg(100, 30, 140, 30, W, (9, 1))]
+    out, _ = names([page('U1', [['FIRE', 101.9, 25, 112, 29.8]], edge)])
+    assert out == {'U1': {'1': ''}}
+    out, _ = names([page('U1', [['FIRE', 47.5, 25, 57, 29.8]])])   # 2.5 pt past the pin's number '1' (41 to 45)
+    assert out == {'U1': {'1': ''}}
+    out, _ = names([page('U1', [['FIRE', 60, 25, 80, 29.8]])])   # a label along the wire, away from both
+    assert out == {'U1': {'1': 'FIRE'}}
 
 def test_polarity_stays_apart():
     out, _ = names([page('U1', [['STERM', 60, 25, 80, 29.8]]), page('U2', [['_STERM', 60, 25, 80, 29.8]])])
@@ -492,6 +515,17 @@ def test_read_pdf_reads_once_and_caches(tmp_path, monkeypatch):
     cache = tmp_path / 'sch' / f"X-{hashlib.sha256(b'%PDF-1.4 test').hexdigest()[:12]}-pins.json"
     assert cache.exists()
     assert schread.read_pdf(str(pdf), 'X', str(tmp_path / 'sch')) == first and len(calls) == 1   # from the cache
+
+@needs_a2000
+def test_joystick_connector_text_joins_nothing_on_the_a2000(tmp_path):
+    pdf = next(p for p in (os.path.join(ROOT, d, 'A2000_R6.pdf') for d in ('sources/schematics', 'schematics'))
+               if os.path.exists(p))
+    out = schread.read_pdf(pdf, 'A2000_R6', str(tmp_path))
+    # page 3: CN200 and CN201 both have pin text FIRE and FORWARD on the line to their EMI filters
+    assert out['EMI241']['1'][0] != 'FIRE' and out['EMI238']['1'][0] != 'FIRE'
+    assert out['EMI234']['2'][0] != 'FORWARD' and out['EMI230']['2'][0] != 'FORWARD'
+    named = [v[0] for ps in out.values() for v in ps.values() if v[0] not in ('', 'NC')]
+    assert 'FIRE' not in named and 'FORWARD' not in named
 
 @needs_a4000t
 def test_a4000t_u156(tmp_path):

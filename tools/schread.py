@@ -720,7 +720,24 @@ def _port(ss):
     lo, hi = sorted((b[2] - b[0], b[3] - b[1]))
     return b if hi <= PORT_LONG and lo > 0 and 1.5 <= hi / lo <= 2.6 else None
 
-def _terminal_names(segs, nets, words, tol=0.3):
+PIN_TEXT = 3.0   # points: a word this near a symbol's outline (FIRE just past a joystick connector's side) or past a
+                 # pin's read number, in line with it, is the pin's function text, never a net label
+
+def _inside(w, boxes):
+    cx, cy = (w[1] + w[3]) / 2, (w[2] + w[4]) / 2
+    return any(b[0] < cx < b[2] and b[1] < cy < b[3] for b in boxes)
+
+def _pin_text(w, boxes, numbers):
+    """A word inside or within PIN_TEXT of a symbol outline, or within PIN_TEXT of a read pin number and in line with
+    it: text belonging to a pin (its name or function), never a net label."""
+    if any(max(b[0] - w[3], w[1] - b[2], b[1] - w[4], w[2] - b[3]) <= PIN_TEXT for b in boxes): return True
+    for n in numbers:
+        gap = max(n[1] - w[3], w[1] - n[3], n[2] - w[4], w[2] - n[4])
+        cx, cy = (n[1] + n[3]) / 2, (n[2] + n[4]) / 2
+        if gap <= PIN_TEXT and (w[2] <= cy <= w[4] or w[1] <= cx <= w[3]): return True
+    return False
+
+def _terminal_names(segs, nets, words, tol=0.3, boxes=None):
     """Names that reach a net through a symbol at a wire's end: {net index: [(name, x, y, word index or None)]}.
     - A ground symbol (_ground) whose stem ends on a wire end: 'GND', unless a word is by it (GROUND_NOTE).
     - An off-sheet port (_port) that one net's wire ends on and nothing else touches: the word in line with it past its
@@ -761,10 +778,8 @@ def _terminal_names(segs, nets, words, tol=0.3):
                 if q and abs(t[2] - t[0]) + abs(t[3] - t[1]) < STUB_MAX and abs((q[0] - x) * d[1] - (q[1] - y) * d[0]) <= tol \
                         and (q[0] - x) * d[0] + (q[1] - y) * d[1] > 0:
                     free.append((q, d, wire_net[i]))
-    boxes = _outline_boxes(segs)
-    def inside(w):
-        cx, cy = (w[1] + w[3]) / 2, (w[2] + w[4]) / 2
-        return any(b[0] < cx < b[2] and b[1] < cy < b[3] for b in boxes)
+    if boxes is None: boxes = _outline_boxes(segs)
+    def inside(w): return _inside(w, boxes)
     out = {}
     for pid, got in touch.items():
         if len({k for k, _ in got}) != 1: continue   # a symbol between two nets (a resistor) names neither
@@ -812,25 +827,28 @@ def _terminal_names(segs, nets, words, tol=0.3):
 def read_pages(pages, report=None):
     """pages: [(segs, dots, words)], one per PDF page -> ({ref: {pin: Pin}}, problems). A net's name is the one
     normalised name (pinouts.norm) left among the words on it once pin numbers, NC marks, references, values, part
-    types and words inside a symbol outline are dropped. Same-named nets are one net, on one sheet or across sheets
-    (off-sheet ports name their nets): that is the only join between sheets. A net with two different names is named
-    '' and reported, never one of the two. A pin marked not connected is 'NC'; a pin on no net or an unnamed net is
-    ''. A pin number read on two pages for one part is left out. problems: one line per thing left unnamed or out,
-    also passed to report (e.g. print to stderr) as found."""
+    types and pin text (_pin_text: inside or at a symbol's outline, or by a pin's number) are dropped, together with
+    the names its ground, port and power symbols give it (_terminal_names). Same-named nets are one net, on one sheet
+    or across sheets (off-sheet ports name their nets): that is the only join between sheets. A net with two
+    different names is named '' and reported, never one of the two. A name that only label words give, which no
+    symbol gives anywhere in the PDF, and that lands on two or more nets, is named '' on all of them and reported: a
+    connector's pin text on two connectors (FIRE on both joysticks) must not join their lines. A pin marked not
+    connected is 'NC'; a pin on no net or an unnamed net is ''. A pin number read on two pages for one part is left
+    out. problems: one line per thing left unnamed or out, also passed to report (e.g. print to stderr) as found."""
     import pinouts
     out, problems, twice = {}, [], set()
     def say(line):
         problems.append(line)
         if report: report(line)
+    read = []   # per page: (parts, the name of each net)
+    from_symbol, from_label = set(), {}   # names any symbol gives; name -> [(page, x, y)] of each net only labels name
     for p, (segs, dots, words) in enumerate(pages):
         nets = wire_nets(segs, dots, words)
         parts, claimed, _ = _page_parts(segs, dots, words, p, nets)
+        numbers = [words[i] for i in claimed]
         claimed = set(claimed)
         boxes = _outline_boxes(segs)
-        def inside(w):
-            cx, cy = (w[1] + w[3]) / 2, (w[2] + w[4]) / 2
-            return any(b[0] < cx < b[2] and b[1] < cy < b[3] for b in boxes)
-        terminal = _terminal_names(segs, nets, words)
+        terminal = _terminal_names(segs, nets, words, boxes=boxes)
         # a port's or power symbol's name names only that symbol's net, though it may touch the end of another wire
         # (SCSTATE by the end of the wire to the _STERM port above it)
         by_symbol = {t[3] for ts in terminal.values() for t in ts if t[3] is not None}
@@ -839,17 +857,29 @@ def read_pages(pages, report=None):
             got = {}
             for wi in n['words']:
                 w = words[wi]
-                if wi in claimed or wi in by_symbol or _not_label(w[0]) or inside(w): continue
+                if wi in claimed or wi in by_symbol or _not_label(w[0]) or _pin_text(w, boxes, numbers): continue
                 got.setdefault(pinouts.norm(w[0]), (w[1], w[2]))
-            for name, x, y, _ in terminal.get(k, ()): got.setdefault(pinouts.norm(name), (x, y))
+            sym = set()
+            for name, x, y, _ in terminal.get(k, ()):
+                sym.add(pinouts.norm(name)); got.setdefault(pinouts.norm(name), (x, y))
+            from_symbol |= sym
             if len(got) > 1:
                 say(f'page {p + 1}: a net has {len(got)} names, left unnamed: '
                     + ', '.join(f'{k} at ({x:.0f}, {y:.0f})' for k, (x, y) in sorted(got.items())))
-            names.append(next(iter(got)) if len(got) == 1 else '')
+            name = next(iter(got)) if len(got) == 1 else ''
+            if name and not sym: from_label.setdefault(name, []).append((p, *got[name]))
+            names.append(name)
+        read.append((parts, names))
+    unsure = {n for n, at in from_label.items() if len(at) > 1 and n not in from_symbol}
+    for n in sorted(unsure):
+        say(f'{n} is only a label, on {len(from_label[n])} nets not joined by a port, power or ground symbol: '
+            + ', '.join(f'page {p + 1} at ({x:.0f}, {y:.0f})' for p, x, y in from_label[n]) + '; left unnamed')
+    for p, (parts, names) in enumerate(read):
         for ref, ps in parts.items():
             part = out.setdefault(ref, {})
             for num, pin in ps.items():
                 name = 'NC' if pin['nc'] else '' if pin['net'] is None else names[pin['net']]
+                if name in unsure: name = ''
                 x, y = pin['at']
                 if num in part or (ref, num) in twice:
                     if (ref, num) not in twice:
