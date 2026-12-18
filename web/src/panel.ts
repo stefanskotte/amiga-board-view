@@ -2,7 +2,8 @@ import { FILE_ORDER, pinCount, pinLabel, pinsTitle, powerWords, type Model, type
 import type { Selected } from './render'
 import { natural, search } from './search'
 import type { Star } from './star'
-import type { BoardMeta, Dispute } from './types'
+import { norm } from './schem'
+import type { BoardData, BoardMeta, Dispute, SheetSpot } from './types'
 
 export interface PanelActions {
   go(o: PartM, d?: PadM): void; openPart(o: PartM): void; toggle(n: number): void; pin(o: PartM, d: PadM): void; back(): void
@@ -16,6 +17,8 @@ export interface PanelActions {
   sheets?(n: number): Node | null
   /** Show this chosen signal's pins in the list. */
   openSignal?(n: number): void
+  /** A handler that opens the schematic at this spot, or null where the schematic cannot be shown (the offline file). */
+  sheetAt?(at: SheetSpot): (() => void) | null
 }
 /** What the part view shows of the star: the result, and the switches that made it. */
 export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null; prev: string | null; allRows: boolean }
@@ -115,8 +118,39 @@ const and = (xs: string[]) => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join
 /** For a pin whose netlist name its copper contradicts (Chris's boards: tools/amigapcb_board.py), what each says;
  *  null where they agree. The pin stays without a net: which one is right is for the board to tell. Where no name wins
  *  on the copper, it says what the copper joins, so the rest of the signal and the odd pins out can still be found. */
-export function disputeText(d: { nets: string[]; disputed?: Dispute[] }, ref: string, pin: string): string | null {
+export function disputeText(d: { nets: string[]; disputed?: Dispute[]; sheet_same_revision?: boolean }, ref: string, pin: string): string | null {
   const x = d.disputed?.find(y => y[0] === ref && y[1] === pin); if (!x) return null
+  return copperText(d, x) + sheetSays(x, !!d.sheet_same_revision)
+}
+/** What the schematic has at a disputed pin, as a sentence to add, or '' where the sheet does not know. The sheet's name is
+ *  shown as the data has it (GND for the netlist's GROUND). Same revision: the design; another revision: a suggestion. */
+function sheetSays(x: Dispute, same: boolean): string {
+  const s = x[5]; if (!s || !s[0].trim()) return ''
+  const pg = `page ${s[1] + 1}`, nc = s[0].toUpperCase() === 'NC'
+  if (!same) return nc ? ` The schematic, for another revision (${pg}), has it not connected.` : ` The schematic, for another revision (${pg}), suggests ${s[0]}.`
+  if (nc) return ` The schematic (${pg}) has it not connected.`
+  return norm(s[0]) === norm(x[2]) ? ` The schematic (${pg}) has it on ${s[0]}: designed so, but the copper here goes elsewhere.`
+    : ` The schematic (${pg}) has it on ${s[0]}, not ${x[2]} as the netlist says.`
+}
+/** For a pin the schematic settled (it agrees with the pin's copper and the netlist name): a line saying so; else null. */
+export function sheetText(d: Pick<BoardData, 'nets' | 'parts' | 'from_sheet'>, ref: string, pin: string): string | null {
+  const f = d.from_sheet?.find(y => y[0] === ref && y[1] === pin); if (!f) return null
+  const net = d.parts.find(p => p[0] === ref)?.[3].find(q => q[0] === pin)?.[8] ?? -1; if (net < 0) return null
+  return `On ${d.nets[net]} from the schematic (page ${f[2] + 1}), where it agrees with the copper; the netlist and copper disagreed here.`
+}
+/** Where on the schematic a disputed or settled pin's line points, if anywhere. */
+export function sheetSpot(d: Pick<BoardData, 'disputed' | 'from_sheet'>, ref: string, pin: string): SheetSpot | null {
+  const f = d.from_sheet?.find(y => y[0] === ref && y[1] === pin); if (f) return [f[2], f[3], f[4]]
+  const s = d.disputed?.find(y => y[0] === ref && y[1] === pin)?.[5]; return s && s[0].trim() ? [s[1], s[2], s[3]] : null
+}
+/** A line as a paragraph, its "page N" a button that opens the schematic at the spot where it can be shown. */
+function sheetPara(text: string, at: SheetSpot | null, act: PanelActions): HTMLElement {
+  const p = el('p', 'm'), go = at && act.sheetAt?.(at), k = at ? text.indexOf(`page ${at[0] + 1}`) : -1
+  if (!go || k < 0) { p.textContent = text; return p }
+  const w = `page ${at![0] + 1}`, b = el('button', 'lnk', w); b.setAttribute('aria-label', `Show this pin on the schematic, ${w}`); b.onclick = go
+  p.append(text.slice(0, k), b, text.slice(k + w.length)); return p
+}
+function copperText(d: { nets: string[] }, x: Dispute): string {
   if (x[3] >= 0 || !x[4]?.length) return `The netlist says ${x[2]}, but its copper joins it to ${x[3] >= 0 ? d.nets[x[3]] : 'pins named otherwise'}. Check on the board.`
   const all = (n: number, ps: string[]) => ps.length === n
   const bits = x[4].map(([nm, n, ps]) => nm === x[2] ? `${n} other ${nm} pin${n > 1 ? 's' : ''}${all(n, ps) ? ` (${ps.join(', ')})` : ''}`
@@ -186,6 +220,7 @@ function pinRow(m: Model, p: PartM, d: PadM, colour: string | undefined, cur: bo
     more.append(bar)
     if (d.net < 0) more.append(el('p', 'm', 'No known connection in this board\'s data.'))
     else {
+      const t = sheetText(m.data, p.ref, d.n); if (t) more.append(sheetPara(t, sheetSpot(m.data, p.ref, d.n), act))
       const o = m.nets[d.net].pins.filter(q => q !== d).sort((x, y) => kindOf(x.part.ref) - kindOf(y.part.ref) || natural(x.part.ref, y.part.ref) || natural(x.n, y.n))
       if (!o.length) more.append(el('p', 'm', 'No other ' + m.pin + ' is on this signal.'))
       for (const q of o.slice(0, 40)) more.append(row([q.part.ref + ' ' + m.pin + ' ' + q.n + ' '], cleanValue(q.part.val) || sideOf(q), () => act.openPart(q.part)))
@@ -209,7 +244,8 @@ function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions)
     p.append('Only ' + m.pin + ' ' + pin.n + (pin.net < 0 ? ', no known connection' : ' (' + m.data.nets[pin.net] + ')') + '. ', b); out.append(p)
   }
   const onlyPower = s.unconnected ? `Its connected ${m.pin}s are ${sw2} only.` : `All its ${m.pin}s are ${sw2}.`
-  if (!s.dests.length) out.append(el('p', 'm', pin ? (pin.net < 0 ? (disputeText(m.data, pin.part.ref, pin.n) ?? `This ${m.pin} has no known connection.`) : 'No other part is on this signal.')
+  const dt = pin && pin.net < 0 ? disputeText(m.data, pin.part.ref, pin.n) : null
+  if (!s.dests.length) out.append(dt ? sheetPara(dt, sheetSpot(m.data, pin!.part.ref, pin!.n), act) : el('p', 'm', pin ? (pin.net < 0 ? `This ${m.pin} has no known connection.` : 'No other part is on this signal.')
     : s.left.length ? onlyPower + ` Tick ${sw1} to see those.` : 'No other part shares a signal with it.'))
   const dest = (d: typeof s.dests[number]) => {
     const to = pin ? (d.pads.length === 1 ? m.pin + ' ' : m.pin + 's ') + d.pads.map(q => q.n).join(', ') : plural(d.nets.length, 'signal')

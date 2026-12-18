@@ -3,7 +3,7 @@ import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex } from './data'
 import { hitPad, hitPart, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, type Model, type PadM, type PartM } from './model'
-import { cleanValue, disputeText, el, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
+import { cleanValue, disputeText, el, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, star, type StarDest } from './star'
 import { COLOURS, noteAt, paint, type DrawState } from './render'
 import { BuildUI, partAt } from './buildui'
@@ -320,6 +320,7 @@ const actions: PanelActions = {
   notePin: (o, d) => { const a = { kind: 'pin' as const, part: o.ref, pin: d.n }; nui.edit(nui.on(a)?.[0] ?? null, a, [0, 0]) },
   openSignal: n => { openN = n; render(); out.querySelector<HTMLElement>(`.pill[data-n="${n}"] .pb`)?.focus(); say(`${model?.data.nets[n]}: ${pinCount(model!, model!.nets[n].pins.length)}.`) },
   sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(h, k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
+  sheetAt: ([k, x, y]) => sch.ix && sch.meta ? () => { openSch(true); sch.showAt(k, x, y); syncHash() } : null,
 }
 
 // ---- links in the address (#board=a4000&part=U152&signal=_KBRST&side=bottom)
@@ -439,7 +440,9 @@ function showTip(p: [number, number], h: PadM | null, net: number, card: boolean
   if (!model) return
   const name = net < 0 ? (h && disputeText(model.data, h.part.ref, h.n)) || 'no known connection' : model.data.nets[net]   // no net in the data is unknown, not proof of none
   if (h) {
-    tip.replaceChildren(el('b', '', h.part.ref + ' ' + model!.pin + ' ' + h.n), el('div', '', name)); if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h)))
+    tip.replaceChildren(el('b', '', h.part.ref + ' ' + model!.pin + ' ' + h.n), el('div', '', name))
+    const st_ = net >= 0 && sheetText(model.data, h.part.ref, h.n); if (st_) tip.append(el('div', 'm', st_))
+    if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h)))
     const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }); if (nt) tip.append(el('div', 'ntext', '✎ ' + nt[0].text.slice(0, 200)))
   }
   else tip.replaceChildren(el('b', '', name))

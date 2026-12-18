@@ -28,6 +28,10 @@ export interface BoardData {
   silkscreen?: [number[][], number[][]]
   /** Pins whose netlist name their copper contradicts: [ref, pin, netlist name, the copper's net or -1]. Chris's boards. */
   disputed?: Dispute[]
+  /** Disputed pins the schematic settled, now on their net: [ref, pin, page (0-based), x, y], the spot in PDF points, y down. */
+  from_sheet?: [string, string, number, number, number][]
+  /** The board's linked schematic is of its own revision, so a sheet name is the design, not a suggestion. */
+  sheet_same_revision?: boolean
   /** 'file-order': the source has no pin numbers, so pads are numbered in the order its file lists them (Sprint-Layout). */
   pin_names?: 'file-order'
   /** Connections come only from touching copper in the board's Gerbers: a missing line is not proof of no connection. */
@@ -77,6 +81,9 @@ export type PinStatus = 'agree' | 'differ' | 'noname' | 'open' | 'nopad' | 'nc' 
 export type PortPin = [n: string, signal: string | null, desc: string | null, why: string | null, src: string[], net: string | null, status: PinStatus, note: string | null]
 export interface Port { ref: string; port: string; name: string; connector: Connector; note: string | null; checked: string | null; pins: PortPin[] }
 export interface Pinouts { sources: Record<string, { cite: string; url: string }>; ports: Port[] }
-/** A pin the netlist and its copper disagree on: [ref, pin, netlist name, the copper's net or -1, and what else the copper
- *  joins: [name ('' for none), pins, up to 8 of them], the pin's own name first]. */
-export type Dispute = [string, string, string, number, ([string, number, string[]][])?]
+/** A pin the netlist and its copper disagree on: [ref, pin, netlist name, the copper's net or -1, what else the copper
+ *  joins: [name ('' for none), pins, up to 8 of them], the pin's own name first, and, on a board with a schematic, what the
+ *  sheet has at the pin: [name ('NC' not connected, '' unknown), page (0-based), x, y] or null]. */
+export type Dispute = [string, string, string, number, ([string, number, string[]][])?, ([string, number, number, number] | null)?]
+/** Where on the schematic: page (0-based) and a spot in PDF points, y down. */
+export type SheetSpot = [page: number, x: number, y: number]

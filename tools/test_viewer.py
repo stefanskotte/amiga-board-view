@@ -349,6 +349,12 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a4000t-r4&part=R67&pin=1'); o = g.inner_text('#out')
     check('a disputed pin says where its copper goes: the other pins of its name and the odd ones out',
           '6 other _STERM pins (CN800.21' in o and 'U156.9 (GROUND)' in o and 'They cannot all be right' in o)
+    # what the schematic says: U156.9 is GND on the same-revision sheet, so designed so, but the copper goes elsewhere;
+    # U156.2 was settled by the sheet, where it agrees with the copper
+    g = open_page(b, '#board=a4000t-r4&part=U156&pin=9'); o = g.inner_text('#out')
+    check('a disputed pin says what the same-revision schematic has there', 'The schematic (page 3) has it on GND: designed so, but the copper here goes elsewhere.' in o)
+    g = open_page(b, '#board=a4000t-r4&part=U156&pin=2'); o = g.inner_text('#out')
+    check('a pin the schematic settled says so', 'from the schematic (page 3), where it agrees with the copper' in o)
     g = open_page(b, '#board=a4000&part=U150&pin=999')
     check('an unknown pin is named, and the whole star is shown', 'Pin 999 not found on U150.' in g.inner_text('#out') and len(g.evaluate('window.__abv.star()')['dests']) == len(s0['dests']))
     cap = g.evaluate("""() => { const s = window.__abv.starAll(false), m = window.__abv.model(), P = new Set(m.data.power)
@@ -525,6 +531,12 @@ with sync_playwright() as p:
         dirm = [m for m in st2['marks'] if m['text'] == 'DIR']
         check('DIR inside a chip symbol is only a possible match', dirm and not any(m['exact'] for m in dirm))
         check('...and the panel says possibly', 'possibly' in g2.inner_text('#out').lower())
+        g2.close()
+        # a disputed pin's "page 3" opens the A4000T sheet at the pin, centred
+        g2 = open_page(b, '#board=a4000t-r4&part=U156&pin=9'); g2.wait_for_selector('#out button.lnk:has-text("page 3")', timeout=30000)
+        g2.click('#out button.lnk:has-text("page 3")'); st2 = wait_drawn(g2); g2.wait_for_timeout(300); st2 = g2.evaluate(SCH)
+        sp = st2['spot']
+        check(f'"page 3" opens the schematic at U156 pin 9 ({sp})', st2['open'] and st2['set'] == 'A4000T_R4' and st2['page'] == 2 and sp and sp['page'] == 2 and abs(sp['dx']) < 2 and abs(sp['dy']) < 2 and 'sheet=3' in g2.evaluate('location.hash'))
         g2.close()
         # the drawing fails: say so once, no endless retries
         g2 = b.new_page(viewport={'width': 1400, 'height': 860}); reqs = []

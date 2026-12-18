@@ -48,6 +48,8 @@ export class SchUI {
   private hi: { c: HTMLCanvasElement; k: number; ox: number; oy: number; page: number } | null = null
   private gen = 0; private hiT = 0; private raf = 0; private hot: number | null = null
   private flash: { i: number; t: number } | null = null
+  /** A spot to ring (a pin on the sheet, from the panel), in PDF points: stays until another sheet or spot is shown. */
+  private spot: { page: number; x: number; y: number; t: number } | null = null
   private wz = new WheelZoom()
   private board: { nets: string[]; refs: string[]; netParts: string[][] } | null = null
   /** Each useBoard/useSet call gets a number; a slower, older load never lands over a newer one. */
@@ -151,12 +153,20 @@ export class SchUI {
     this.show(on.page, on.i); return true
   }
 
+  /** Show a sheet (0-based) centred on a spot in PDF points (a pin's stub end), and ring it. */
+  showAt(page: number, x: number, y: number) {
+    this.show(page)
+    if (!this.set) return
+    this.k = Math.max(this.k, this.fitK() * 3); this.ox = this.W / 2 - x * this.k; this.oy = this.H / 2 - y * this.k
+    this.spot = { page: this.page, x, y, t: performance.now() }
+    this.schedule(); this.draw()
+  }
   /** Show a sheet (0-based); with a word, centre it and flash it. */
   show(page: number, word?: number) {
     if (!this.set) { this.pending = page; return }
     page = Math.max(0, Math.min(this.set.pages.length - 1, page))
     const changed = page !== this.page || !this.low || this.low.page !== page
-    this.page = page; this.hi = null; this.tip.style.display = 'none'; this.hot = null; this.flash = null
+    this.page = page; this.hi = null; this.tip.style.display = 'none'; this.hot = null; this.flash = null; this.spot = null
     if (this.keep && this.keep.page !== page) this.keep = null
     if (changed || word == null) this.fit()
     if (word != null) {
@@ -333,6 +343,11 @@ export class SchUI {
     }
     if (this.keep && this.keep.page === this.page && words[this.keep.i]) { const [x, y, w, hh] = this.box(words[this.keep.i]); c.globalAlpha = 0.3; c.fillStyle = pal.hot; c.fillRect(x, y, w, hh); c.globalAlpha = 1; c.strokeStyle = pal.hot; c.lineWidth = 2; c.strokeRect(x, y, w, hh) }
     if (this.hot != null && words[this.hot]) { const [x, y, w, hh] = this.box(words[this.hot]); c.strokeStyle = pal.text; c.lineWidth = 1.5; c.strokeRect(x - 1, y - 1, w + 2, hh + 2) }
+    if (this.spot && this.spot.page === this.page) {   // a ring round the pin, pulsing for a moment so the eye finds it
+      const k = this.k, X = this.spot.x * k + this.ox, Y = this.spot.y * k + this.oy, a = (performance.now() - this.spot.t) / 1200
+      c.strokeStyle = pal.hot; c.lineWidth = 3; c.beginPath(); c.arc(X, Y, Math.max(8, 6 * k) + (a < 1 ? (1 - a) * 24 : 0), 0, Math.PI * 2); c.stroke()
+      if (a < 1) this.draw()
+    }
     if (this.flash) {
       const a = 1 - (performance.now() - this.flash.t) / 1200
       if (a <= 0 || !words[this.flash.i]) this.flash = null
@@ -448,6 +463,7 @@ export class SchUI {
     const add = (hs: Hit[] | undefined, kind: string) => { for (const h of hs ?? []) if (h.page === this.page) marks.push({ text: words[h.i][0], exact: h.exact, box: this.box(words[h.i]), kind }) }
     if (this.ix) { if (this.part) add(this.ix.parts.get(this.part), 'part'); for (const s of this.nets) add(this.ix.nets.get(s.n), 'net:' + s.n) }
     const pg = this.set?.pages[this.page], fitted = !!pg && this.W > 0 && Math.abs(this.k - this.fitK()) < 1e-6 && Math.abs(this.ox - (this.W - pg.w * this.k) / 2) < 1 && Math.abs(this.oy - (this.H - pg.h * this.k) / 2) < 1
-    return { find: { n: this.finds.length, i: this.fi, here: this.finds.filter(([p]) => p === this.page).length }, open: this.open, fitted, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error }
+    return { find: { n: this.finds.length, i: this.fi, here: this.finds.filter(([p]) => p === this.page).length }, open: this.open, fitted, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error,
+      spot: this.spot ? { page: this.spot.page, x: this.spot.x, y: this.spot.y, dx: this.spot.x * this.k + this.ox - this.W / 2, dy: this.spot.y * this.k + this.oy - this.H / 2 } : null }
   }
 }

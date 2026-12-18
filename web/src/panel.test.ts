@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cleanValue, generated, kindOf, openSignal, valueText, disputeText } from './panel'
-import type { Dispute } from './types'
+import { cleanValue, generated, kindOf, openSignal, valueText, disputeText, sheetText } from './panel'
+import type { BoardData, Dispute } from './types'
 import { recolour, type Palette } from './theme'
 
 describe('part values', () => {
@@ -74,4 +74,34 @@ describe('disputeText', () => {
     expect(disputeText(j, 'R67', '1')).toBe('The netlist says _STERM, but its copper joins it to 6 other _STERM pins (CN800.21, U150.73, U300.4, U600.36, U700.13, P652.19), 40 GROUND pins, P652.21 (_IOW) and U156.8 (no name). They cannot all be right: check on the board.')
   })
   it('is nothing for a pin they agree on', () => { expect(disputeText(d, 'R503', '1')).toBeNull(); expect(disputeText({ nets: [] }, 'R1', '1')).toBeNull() })
+})
+
+describe('what the schematic says about a disputed pin', () => {
+  const base = 'The netlist says GROUND, but its copper joins it to pins named otherwise. Check on the board.'
+  const one = (sheet: Dispute[5], name = 'GROUND', same = true) =>
+    disputeText({ nets: [], disputed: [['U156', '9', name, -1, [], sheet]], sheet_same_revision: same }, 'U156', '9')
+  it('same revision, not settled: designed so, but the copper goes elsewhere', () => {
+    expect(one(['GROUND', 2, 180, 491])).toBe(base + ' The schematic (page 3) has it on GROUND: designed so, but the copper here goes elsewhere.')
+  })
+  it("shows the sheet's name as written, GND for the netlist's GROUND", () => {
+    expect(one(['GND', 2, 180, 491])).toBe(base + ' The schematic (page 3) has it on GND: designed so, but the copper here goes elsewhere.')
+  })
+  it('same revision, a sheet name that is not the netlist name: never "designed so"', () => {
+    expect(one(['_IOW', 2, 180, 491])).toBe(base + ' The schematic (page 3) has it on _IOW, not GROUND as the netlist says.')
+  })
+  it('another revision: a suggestion only', () => {
+    expect(one(['GROUND', 2, 180, 491], 'GROUND', false)).toBe(base + ' The schematic, for another revision (page 3), suggests GROUND.')
+  })
+  it('NC: not connected', () => {
+    expect(one(['NC', 2, 180, 491])).toBe(base + ' The schematic (page 3) has it not connected.')
+  })
+  it('says nothing more where the sheet does not know', () => {
+    expect(one(['', 2, 180, 491])).toBe(base); expect(one(null)).toBe(base); expect(one(undefined)).toBe(base)
+  })
+  it('a settled pin: on its net from the schematic', () => {
+    const d = { nets: ['GROUND', '_STERM'], parts: [['R67', '', 0, [['1', 0, 0, 1, 1, 0, 0, 0, 1], ['2', 0, 0, 1, 1, 0, 0, 0, 0]], []]],
+      from_sheet: [['R67', '1', 1, 345.37, 484.5]] } as unknown as BoardData
+    expect(sheetText(d, 'R67', '1')).toBe('On _STERM from the schematic (page 2), where it agrees with the copper; the netlist and copper disagreed here.')
+    expect(sheetText(d, 'R67', '2')).toBeNull()
+  })
 })
