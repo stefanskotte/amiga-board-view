@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupBoards, labelOf, machineOf, originOf, splitName, tagOf, titleOf } from './home'
+import { defaultBoard, groupBoards, labelOf, machineOf, originOf, splitName, tagOf, titleOf } from './home'
 
 describe('machineOf', () => {
   it('puts each board under the machine it is for', () => {
@@ -72,4 +72,16 @@ describe('labelOf', () => {
     expect(labelOf({ name: 'A2000 Rev 6.2', kind: 'Open remake', ports: true })).toBe('A2000 Rev 6.2, Remake, has port pinouts')
     expect(labelOf({ name: 'A500 Rev 8A', kind: 'Original Commodore board' })).toBe('A500 Rev 8A, Original')
   })
+})
+
+describe('defaultBoard', () => {
+  const bs = [
+    { id: 'rea', name: 'ReAmiga 1200 Rev 1.0', kind: 'Open remake' },
+    { id: 'a500', name: 'A500 Rev 8A', kind: 'Original Commodore board' },
+    { id: 'a4000', name: 'A4000 Rev B', kind: 'Open remake' },
+  ]
+  it('is the last board opened', () => { expect(defaultBoard(bs, bs[2])?.id).toBe('a4000') })
+  it('else the first board on the page, not the first in the file', () => { expect(defaultBoard(bs, null)?.id).toBe('a500') })
+  it('ignores a last board that is no longer listed', () => { expect(defaultBoard(bs, { id: 'gone', name: 'X', kind: '' })?.id).toBe('a500') })
+  it('is nothing with no boards', () => { expect(defaultBoard([], null)).toBeNull() })
 })

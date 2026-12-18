@@ -5,7 +5,8 @@ def make_offline(dist, data):
     index = json.load(open(os.path.join(data, 'index.json'), encoding='utf8'))
     boards = {b['id']: json.load(open(os.path.join(data, b['id'] + '.json'), encoding='utf8')) for b in index}
     models = json.load(open(os.path.join(data, 'models.json'), encoding='utf8'))
-    blob = json.dumps({'index': index, 'boards': boards, 'models': models}, separators=(',', ':'), ensure_ascii=False).replace('</', '<\\/')
+    previews = {b['id']: json.load(open(os.path.join(data, 'preview', b['id'] + '.json'), encoding='utf8')) for b in index}   # the start page's drawings
+    blob = json.dumps({'index': index, 'boards': boards, 'models': models, 'previews': previews}, separators=(',', ':'), ensure_ascii=False).replace('</', '<\\/')
     h = open(os.path.join(dist, 'index.html'), encoding='utf8').read()
     i = h.index('<script')
     out = os.path.join(dist, 'Amiga-Board-View.html')

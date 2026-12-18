@@ -69,7 +69,7 @@ export interface BoardMeta {
 }
 
 /** Present only in the offline file: every board embedded, so nothing is fetched. */
-export interface Embedded { index: BoardMeta[]; boards: Record<string, BoardData>; models?: Record<string, MeshData> }
+export interface Embedded { index: BoardMeta[]; boards: Record<string, BoardData>; models?: Record<string, MeshData>; previews?: Record<string, import('./preview').Preview> }
 declare global { var ABV_DATA: Embedded | undefined }
 
 /** How a port's connector is drawn: a D-sub by its standard numbering, a header from the board's pads, or a table only. */

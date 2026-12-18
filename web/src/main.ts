@@ -1,6 +1,6 @@
 import './app.css'
 import { renderPort, type PortView } from './ports'
-import { STALE, latestOnly, loadBoard, loadIndex } from './data'
+import { STALE, latestOnly, loadBoard, loadIndex, loadPreview } from './data'
 import { hitPad, hitPart, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, type Model, type PadM, type PartM } from './model'
 import { cleanValue, disputeText, el, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
@@ -17,7 +17,8 @@ import { SchUI } from './schemui'
 import type { Hit } from './schem'
 import type { View3D } from './three3d'
 import { startStats } from './stats'
-import { renderHome } from './home'
+import { defaultBoard, renderHome } from './home'
+import { HomePreview } from './homepreview'
 declare global { var ABV3D: typeof import('./three3d') | undefined }
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
@@ -28,6 +29,7 @@ const offline = !!globalThis.ABV_DATA
 startStats(offline)
 
 const view = new Viewport()
+const hp = new HomePreview($('hprev'), loadPreview, id => openFromHome(id))   // the start page's board drawing
 const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true, screen: true }, sel: [], hover: null, flash: null, star: null, notes: [], noteHot: null }
 let boards: BoardMeta[] = [], meta: BoardMeta | null = null, model: Model | null = null
 let part: PartM | null = null, mate: PartM | null = null, notice = '', loading = true, raf = 0
@@ -714,7 +716,7 @@ themeSel.value = chosen()
 function onTheme(old: Palette, now: Palette) {
   for (const x of st.sel) x.c = recolour(x.c, old, now)
   if (d3 && model) d3.useBoard(model)   // 3D repaints its board faces in the new colours
-  render(); draw()
+  render(); draw(); hp.redraw()
 }
 themeSel.onchange = () => { applyTheme(themeSel.value as ThemeId, onTheme); say(`Theme: ${themeSel.selectedOptions[0].text}.`) }
 applyTheme(chosen(), onTheme, false); watchSystem(onTheme)
@@ -750,13 +752,17 @@ function showHome() {
   if (solo) { solo = null; document.body.classList.remove('solo'); openSch(false) }
   let last: BoardMeta | null = null
   try { const id = localStorage.getItem('abv-last'); last = id ? findBoard(id) ?? null : null } catch { /* none */ }
-  renderHome($('hboards'), $('hlast'), boards, { last, offline, open: id => { history.pushState(null, '', formatHash({ board: id })); written = location.hash; open(id) } })
+  renderHome($('hboards'), $('hlast'), boards, { last, offline, open: openFromHome, show: b => hp.show(b) })
+  const first = defaultBoard(boards, last); if (first) { hp.meta = null; hp.show(first) }
   ;($('hoff') as HTMLElement).hidden = offline
   home.hidden = false; document.body.classList.add('home'); pick.value = ''; written = location.hash
   document.title = 'Amiga Board View'; say('Start page: choose a board.')
   if (!home.contains(document.activeElement)) $('hh').focus({ preventScroll: true })
+  hp.start()
 }
-function leaveHome() { if (!atHome()) return; home.hidden = true; document.body.classList.remove('home'); size() }
+function leaveHome() { if (!atHome()) return; hp.stop(); home.hidden = true; document.body.classList.remove('home'); size() }
+/** Open a board from the start page, as a new step the browser's Back button undoes. */
+function openFromHome(id: string) { history.pushState(null, '', formatHash({ board: id })); written = location.hash; open(id) }
 /** Go to the start page, as a new step the browser's Back button undoes. */
 function goHome() { if (atHome()) return; history.pushState(null, '', location.pathname + location.search); written = ''; showHome(); home.scrollTop = 0 }
 { const h = $('bar').querySelector('h1')!; h.tabIndex = 0; h.setAttribute('role', 'link'); h.title = 'Start page'; h.onclick = goHome; h.onkeydown = e => { if (e.key === 'Enter') goHome() } }
@@ -840,6 +846,7 @@ const hook = {
   d3pad: (ref: string, pin: string) => { const o = model?.parts.find(x => x.ref === ref), q = o?.pads.find(x => x.n === pin); return q && d3 ? d3.project(q.x, q.y, (q.L === 1 ? 1 : -1) * 82) : null }, schClick: (x: number, y: number) => sch.click([x, y], false), schOpen: openSch,
   starAll: (all: boolean) => model && Object.fromEntries(model.parts.map(p => [p.ref, star(model!, p, { power, withPower: all }).dests.map(d => [d.part.ref, d.nets.map(n => model!.data.nets[n])])])),
   home: () => atHome(),
+  preview: () => hp.state(),
   star: () => st.star && { from: st.star.from.ref, dests: st.star.s.dests.map(d => [d.part.ref, d.nets.length]), hot: st.star.hot?.ref ?? null },
 }
 ;(window as unknown as { __abv: typeof hook }).__abv = hook

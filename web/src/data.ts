@@ -1,4 +1,5 @@
 import type { BoardData, BoardMeta, MeshData } from './types'
+import type { Preview } from './preview'
 
 async function get<T>(path: string): Promise<T> {
   const r = await fetch(path)
@@ -26,6 +27,16 @@ let models: Promise<Record<string, MeshData> | null> | null = null
 function loadModels() {
   const e = globalThis.ABV_DATA
   return models ??= e ? Promise.resolve(e.models ?? null) : get<Record<string, MeshData>>('data/models.json').catch(() => null)
+}
+
+const previews = new Map<string, Promise<Preview>>()
+/** A board's start-page drawing: embedded offline, else data/preview/<id>.json, fetched once (a failed fetch is tried again next time). */
+export function loadPreview(id: string): Promise<Preview> {
+  const e = globalThis.ABV_DATA
+  if (e) return e.previews?.[id] ? Promise.resolve(e.previews[id]) : Promise.reject(new Error(`No preview of ${id} in this file`))
+  let p = previews.get(id)
+  if (!p) { p = get<Preview>(`data/preview/${encodeURIComponent(id)}.json`); p.catch(() => previews.delete(id)); previews.set(id, p) }
+  return p
 }
 
 export const STALE = Symbol('stale')

@@ -55,8 +55,14 @@ export function labelOf(b: { name: string; kind: string; ports?: unknown }): str
   return [b.name, tagOf(b.kind), b.ports ? 'has port pinouts' : ''].filter(Boolean).join(', ')
 }
 
+/** The board the start page draws first: the last one opened, else the first one on the page. */
+export function defaultBoard<T extends { id: string; name: string; kind: string }>(boards: T[], last: T | null): T | null {
+  if (last && boards.some(b => b.id === last.id)) return last
+  return groupBoards(boards)[0]?.[1][0] ?? null
+}
+
 /** Fill the start page: a way back to the last board (in lastBox, beside the title), and one row of board links per machine. */
-export function renderHome(box: HTMLElement, lastBox: HTMLElement, boards: BoardMeta[], o: { last: BoardMeta | null; offline: boolean; open: (id: string) => void }) {
+export function renderHome(box: HTMLElement, lastBox: HTMLElement, boards: BoardMeta[], o: { last: BoardMeta | null; offline: boolean; open: (id: string) => void; show?: (b: BoardMeta) => void }) {
   box.replaceChildren(); lastBox.replaceChildren()
   if (o.last) {
     const c = el('button', 'btn btn-primary btn-sm hcont'); c.append('Continue with ', el('b', '', o.last.name))
@@ -68,6 +74,8 @@ export function renderHome(box: HTMLElement, lastBox: HTMLElement, boards: Board
     for (const b of list) {
       const a = el('a', 'hcard'); a.href = '#board=' + encodeURIComponent(b.id); a.title = titleOf(b, o.offline); a.setAttribute('aria-label', labelOf(b))
       if (o.last && o.last.id === b.id) a.classList.add('hlastc')
+      a.dataset.id = b.id
+      if (o.show) { const show = o.show; a.addEventListener('mouseenter', () => show(b)); a.addEventListener('focus', () => show(b)) }   // the preview follows the pointer and the keyboard, never a timer
       a.onclick = e => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); o.open(b.id) }
       const [nm, sub] = splitName(b.name), name = el('b', '', nm)
       if (sub) name.append(el('small', 'hsub', sub))

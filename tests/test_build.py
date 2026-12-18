@@ -46,3 +46,13 @@ def test_offline_file_has_3d_inside():
     h = read('Amiga-Board-View.html')
     head, _, rest = h.partition('<script>/* 3D */')
     assert rest and 'WebGLRenderer' in rest.partition('</script>')[0], 'the offline file needs no 3d.js beside it'
+
+def test_start_page_previews_on_the_site_and_in_the_offline_file():
+    """Each board has a small drawing for the start page: data/preview/<id>.json on the site, embedded in the offline file."""
+    for i in ids():
+        p = json.load(open(os.path.join(D, 'data', 'preview', i + '.json'), encoding='utf8'))
+        assert p['id'] == i and p['w'] <= 480 and p['h'] <= 480 and max(p['w'], p['h']) >= 470
+        assert os.path.getsize(os.path.join(D, 'data', 'preview', i + '.json')) < 100_000
+        assert p.get('trace'), f'{i}: no signal to trace'
+    data = json.loads(read('Amiga-Board-View.html').partition('<script>window.ABV_DATA=')[2].partition(';</script>')[0].replace('<\\/', '</'))
+    assert sorted(data['previews']) == sorted(ids())

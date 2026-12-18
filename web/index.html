@@ -114,6 +114,25 @@ body.home #more>:not(#morem),body.home #nadd,body.home #clr{display:none!importa
 @media(max-width:600px){.hm{grid-template-columns:1fr;gap:6px}}
 @media(pointer:coarse){.hcard{min-height:44px}.hfoot{gap:12px 18px}.hfoot a,.hfoot .lnk{padding:6px 0}}
 @media(max-height:820px) and (min-width:601px){.hin{padding-top:10px}.hm{padding:3px 0}.hcard{padding:3px 10px}#hh{font-size:19px}}
+/* The preview column (from 1100 px): the title and Continue on top, the boards on the left, the drawing of the board under the pointer or focus on the right */
+#hprev{display:none}
+@media(min-width:1100px){
+.hin{max-width:1440px;display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,33vw,500px);grid-template-areas:"head last" "boards prev" "foot foot";column-gap:28px;align-items:start}
+.hhead{display:contents}.hhead>div:first-child{grid-area:head;margin:0 0 10px}#hlast{grid-area:last;justify-self:end;align-self:end;margin:0 0 10px}
+#hboards{grid-area:boards}.hfoot{grid-area:foot}
+.hcards{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+#hprev{grid-area:prev;display:flex;flex-direction:column;gap:6px;min-width:0;border-top:1px solid var(--line);padding-top:8px}
+.hpfig{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--b-bg)}
+#hprev canvas.hpc{position:static;display:block;width:100%;height:auto;aspect-ratio:3/2;cursor:default;touch-action:auto}
+.hphead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:4px}.hpn{font-size:18px;line-height:1.2}.hpsub{font-size:13px;color:var(--dim)}
+.hpnum{margin-left:auto;font:12px ui-monospace,Menlo,monospace;color:var(--dim);white-space:nowrap}
+.hptr{margin:0;font-size:13px;display:flex;align-items:center;gap:8px;min-height:18px}.hptr:empty{display:none}
+.hpsw{width:22px;height:8px;flex:none}.hpsw path{stroke:var(--tc,var(--acc));stroke-width:2;stroke-dasharray:5 3;fill:none}
+.hpsrc{margin:0;font-size:12px;color:var(--dim)}.hpsrc a{color:var(--acc)}
+.hpgo{align-self:flex-start;font-size:13px;font-weight:600;color:var(--acc)}
+.hcard.hon{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+}
+@media(min-width:1100px) and (max-height:820px){#hprev canvas.hpc{aspect-ratio:16/10}.hpn{font-size:16px}}
 #helpx{position:absolute;top:10px;right:12px}
 @media(min-width:1100px){body.pane{grid-template-columns:minmax(0,1fr) 6px var(--pww,var(--pw))}
 body.pane.schon{grid-template-columns:minmax(0,1fr) 6px minmax(0,var(--spw,1fr)) 6px var(--pww,var(--pw))}
@@ -144,6 +163,7 @@ body.pane #v .zoom,body.pane .ctl3{right:10px}}
 <div class="hhead"><div><h2 id="hh" tabindex="-1">Amiga motherboards and expansions, open for repair and for new builds</h2>
 <p class="hl">Find a part, value or signal and see every place it goes, on both sides, in 2D or 3D, next to the schematic. Free to use, copy and host.</p></div><div id="hlast"></div></div>
 <div id="hboards"></div>
+<section id="hprev" aria-label="Board preview"></section>
 
 <footer class="hfoot"><button type="button" id="hhow" class="lnk" aria-haspopup="dialog">How it works</button><span id="hoff"><a href="Amiga-Board-View.html" download title="Every board in one HTML file that works with no network, for the bench">Download the offline file</a></span><a href="https://github.com/stefanskotte/amiga-board-view/issues" target="_blank" rel="noopener" title="Found a wrong connection or a missing board? Say which board, part and pin.">Report a problem</a><button type="button" id="habout" class="lnk" aria-haspopup="dialog">About, sources and licences</button><a href="https://github.com/stefanskotte/amiga-board-view" target="_blank" rel="noopener">Code (GPL-3.0)</a></footer>
 </div></main>
