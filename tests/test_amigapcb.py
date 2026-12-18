@@ -200,7 +200,7 @@ def test_a_disputed_pin_records_what_the_netlist_and_the_copper_each_say(tmp_pat
     # A500 Rev 8A R503 pin 2 showed "no known connection" where copper plainly reaches it: the netlist and the copper
     # disagree. Both are kept, so the viewer can say so instead of claiming nothing is known.
     d = amigapcb_board.convert(board(tmp_path, PARTS, WIRES, [flash(*p) for p in PINS]), META)
-    assert [[r, p, nm, d['nets'][c]] for r, p, nm, c in d['disputed']] == [['R1', '2', 'C', 'B']]
+    assert [[r, p, nm, d['nets'][c]] for r, p, nm, c, _ in d['disputed']] == [['R1', '2', 'C', 'B']]
 
 def test_a_board_that_mostly_names_its_node_zero_pins_keeps_a_name_that_repeats_the_row_before(tmp_path):
     # A1200 Rev 2B: R632 pin 1 is on node 0 as _IDE_LED, the same as the row before, but the board's other node-0
@@ -209,3 +209,14 @@ def test_a_board_that_mostly_names_its_node_zero_pins_keeps_a_name_that_repeats_
              'U3': ('TOP', {'1': (3, 1, 'D', '0'), '2': (3, 2, 'E', '0')})}
     n = nets(amigapcb_board.convert(board(tmp_path, parts, [], [flash(x, y) for x in (1, 2, 3) for y in (1, 2)]), META))
     assert n['U1', '2'] == 'A'
+
+def test_a_disputed_pin_records_every_name_its_copper_joins(tmp_path):
+    # A4000T Rev 4 _STERM: seven pins named _STERM share copper with P652.21 (_IOW), U156.9 (GROUND) and U156.8 (no
+    # name), so no name wins and every pin is unknown. Each disputed pin keeps what else its copper joins, so the viewer
+    # can say where the rest of the signal goes: [name, count, pins (up to 8)], its own name first, then the most pins.
+    xs = [1 + 0.3 * k for k in range(6)]   # close together, as on a board: lone flashes far apart are taken for film marks
+    parts = {f'U{k + 1}': ('TOP', {'1': (x, 1, nm)}) for k, (x, nm) in enumerate(zip(xs, ('S', 'S', 'G', 'G', '', 'X')))}
+    d = amigapcb_board.convert(board(tmp_path, parts, [trace((a, 1), (b, 1)) for a, b in zip(xs, xs[1:])], [flash(x, 1) for x in xs]), META)
+    got = {(r, p): (nm, c, j) for r, p, nm, c, j in d['disputed']}
+    assert got['U1', '1'] == ('S', -1, [['S', 1, ['U2.1']], ['G', 2, ['U3.1', 'U4.1']], ['', 1, ['U5.1']], ['X', 1, ['U6.1']]])
+    assert got['U6', '1'][2][0] == ['G', 2, ['U3.1', 'U4.1']]

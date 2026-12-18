@@ -27,7 +27,7 @@ export interface BoardData {
   /** The printed silkscreen from the board's Gerbers, top and bottom: [pol, w, x0, y0, ...] items (see src/silk.ts). */
   silkscreen?: [number[][], number[][]]
   /** Pins whose netlist name their copper contradicts: [ref, pin, netlist name, the copper's net or -1]. Chris's boards. */
-  disputed?: [string, string, string, number][]
+  disputed?: Dispute[]
   /** 'file-order': the source has no pin numbers, so pads are numbered in the order its file lists them (Sprint-Layout). */
   pin_names?: 'file-order'
   /** Connections come only from touching copper in the board's Gerbers: a missing line is not proof of no connection. */
@@ -77,3 +77,6 @@ export type PinStatus = 'agree' | 'differ' | 'noname' | 'open' | 'nopad' | 'nc' 
 export type PortPin = [n: string, signal: string | null, desc: string | null, why: string | null, src: string[], net: string | null, status: PinStatus, note: string | null]
 export interface Port { ref: string; port: string; name: string; connector: Connector; note: string | null; checked: string | null; pins: PortPin[] }
 export interface Pinouts { sources: Record<string, { cite: string; url: string }>; ports: Port[] }
+/** A pin the netlist and its copper disagree on: [ref, pin, netlist name, the copper's net or -1, and what else the copper
+ *  joins: [name ('' for none), pins, up to 8 of them], the pin's own name first]. */
+export type Dispute = [string, string, string, number, ([string, number, string[]][])?]

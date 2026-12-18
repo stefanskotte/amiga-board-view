@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cleanValue, generated, kindOf, openSignal, valueText, disputeText } from './panel'
+import type { Dispute } from './types'
 import { recolour, type Palette } from './theme'
 
 describe('part values', () => {
@@ -67,6 +68,10 @@ describe('disputeText', () => {
   it('says what the netlist and the copper each give for a pin they disagree on', () => {
     expect(disputeText(d, 'R503', '2')).toBe('The netlist says -LED, but its copper joins it to GROUND. Check on the board.')
     expect(disputeText(d, 'U9', '1')).toBe('The netlist says A-1, but its copper joins it to pins named otherwise. Check on the board.')
+  })
+  it('names what else the copper joins where no name wins, so the rest of the signal can still be found', () => {
+    const j = { nets: [], disputed: [['R67', '1', '_STERM', -1, [['_STERM', 6, ['CN800.21', 'U150.73', 'U300.4', 'U600.36', 'U700.13', 'P652.19']], ['GROUND', 40, ['C1.2', 'C2.2', 'C3.2', 'C4.2', 'C5.2', 'C6.2', 'C7.2', 'C8.2']], ['_IOW', 1, ['P652.21']], ['', 1, ['U156.8']]]]] as Dispute[] }
+    expect(disputeText(j, 'R67', '1')).toBe('The netlist says _STERM, but its copper joins it to 6 other _STERM pins (CN800.21, U150.73, U300.4, U600.36, U700.13, P652.19), 40 GROUND pins, P652.21 (_IOW) and U156.8 (no name). They cannot all be right: check on the board.')
   })
   it('is nothing for a pin they agree on', () => { expect(disputeText(d, 'R503', '1')).toBeNull(); expect(disputeText({ nets: [] }, 'R1', '1')).toBeNull() })
 })

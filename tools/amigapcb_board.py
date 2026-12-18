@@ -242,6 +242,12 @@ def convert(parts_path, meta, px=0.03175):
         else: stray.append(f'{p[0]}-{p[1]}')   # a pin placed off the board (a slip in the data): left out, counted
     off_board = sorted({ref for ref in comps if ref not in by_ref and any(s.split('-')[0] == ref for s in stray)})
     disputed = []
+    def joined(i, nm):   # every netlist name the pin's copper joins, as [name, pins, up to 8 of them]: its own name first
+        by = collections.defaultdict(list)
+        for o in members.get(root(('pin', i)), []):
+            if o != i: by[pins[o][6]].append(f'{pins[o][0]}.{pins[o][1]}')
+        order = sorted(by, key=lambda n: (n != nm, -len(by[n]), n))
+        return [[n, len(by[n]), sorted(by[n])[:8]] for n in order]
     for ref, c in comps.items():
         ps = by_ref.get(ref)
         if not ps: continue
@@ -252,7 +258,7 @@ def convert(parts_path, meta, px=0.03175):
             if netlist and not nm and pin_net(i) >= 0: from_copper += 1
             if netlist and nm and pin_net(i) < 0:   # the netlist and the copper disagree: keep both for the viewer to show
                 contradicted += 1
-                if final[i] < 0: disputed.append([ref, pn, nm, region_net.get(root(('pin', i)), -1)])
+                if final[i] < 0: disputed.append([ref, pn, nm, region_net.get(root(('pin', i)), -1), joined(i, nm)])
             f = pads_at['BOT' if s and not t else 'TOP'].near(x, y, 0.15)
             if f: _, w, h, rnd = f[2]; x, y = f[0], f[1]
             else: w = h = 1.0; rnd = True

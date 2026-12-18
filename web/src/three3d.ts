@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { pal } from './theme'
-import { TrackballControls } from 'three/addons/controls/TrackballControls.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { arcControl, area, boxOf, copperLayers, faceUV, loops, meshArrays, modelPose, stackZ } from './board3d'
 import { edgeFingers, shapeOf, type Prim } from './packages'
 import { unit } from './pieces'
@@ -61,7 +61,7 @@ export class View3D {
   private r!: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private cam = new THREE.PerspectiveCamera(40, 1, 1, 20000)
-  private ctl!: TrackballControls; private moved = false; private dragging = false
+  private ctl!: OrbitControls; private moved = false; private dragging = false
   private gTurn = new THREE.Group(); private gFlip = new THREE.Group(); private bg = new THREE.Group()
   private model: Model | null = null
   private T = 160   // thickness, board units
@@ -97,15 +97,14 @@ export class View3D {
     this.bg.add(this.arcs); this.bg.add(this.posts)
     this.scene.add(new THREE.AmbientLight(0xffffff, 1.6))
     const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(0.3, 1, 0.6); this.cam.add(sun); this.scene.add(this.cam)   // light from the viewer, so either side is lit
-    // a trackball, not an orbit: it turns on past straight above or below, round and round, with no stop at the poles
-    this.ctl = new TrackballControls(this.cam, canvas)
-    this.ctl.rotateSpeed = 3; this.ctl.zoomSpeed = 1.2; this.ctl.panSpeed = 0.8; this.ctl.dynamicDampingFactor = 0.15
-    this.ctl.keys = ['', '', '']   // A, S and D are the app's to use, not a hidden drag mode
-    // right and middle drags are ours (panBy), as the swipe: the trackball's pan slides along its own up, which on a tilted
-    // board runs toward it, so the board grew or shrank as it moved, and coasted on after the button came up
+    // an orbit: the board stays upright and a drag turns it about the spot looked at; it stops at straight above and
+    // below (Flip shows the other face). A trackball turned on past the poles but felt loose and rolled the view.
+    this.ctl = new OrbitControls(this.cam, canvas)
+    this.ctl.enableDamping = true; this.ctl.dampingFactor = 0.15; this.ctl.rotateSpeed = 0.9
+    // right and middle drags are ours (panBy), as the swipe: the board moves under the pointer, no zoom and no glide after
     this.ctl.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: -1 as THREE.MOUSE, RIGHT: -1 as THREE.MOUSE }
-    this.ctl.noZoom = true   // the wheel is ours (wheelGesture): on a trackpad two fingers move the board and a pinch zooms
-    // the trackball moves the camera only in update(), so frames run while a drag lasts and while it coasts after
+    this.ctl.enableZoom = false   // the wheel is ours (wheelGesture): on a trackpad two fingers move the board and a pinch zooms
+    // the controls move the camera only in update(), so frames run while a drag lasts and while it glides to a stop
     this.ctl.addEventListener('change', () => { this.moved = true; this.draw() })
     this.ctl.addEventListener('start', () => { this.dragging = true; this.draw() })
     this.ctl.addEventListener('end', () => { this.dragging = false; this.draw() })
@@ -119,7 +118,7 @@ export class View3D {
     const b = this.canvas.parentElement!.getBoundingClientRect(); if (!b.width) return
     this.W = b.width; this.H = b.height
     this.r.setPixelRatio(devicePixelRatio || 1); this.r.setSize(b.width, b.height, false)
-    this.cam.aspect = b.width / b.height; this.cam.updateProjectionMatrix(); this.ctl.handleResize(); this.draw()
+    this.cam.aspect = b.width / b.height; this.cam.updateProjectionMatrix(); this.draw()
   }
 
   /** Build the board: the outline as a 1.6 mm slab, a copper picture on each face, a box per part. */
@@ -425,7 +424,7 @@ export class View3D {
     const p0 = this.cam.position.clone(), t0 = this.ctl.target.clone(), u0 = this.cam.up.clone(), U = new THREE.Vector3(0, 1, 0)
     this.anim('cam', 0, 1, a => {
       this.cam.position.lerpVectors(p0, to, a); this.ctl.target.lerpVectors(t0, target, a)
-      if (upright) this.cam.up.lerpVectors(u0, U, a).normalize()   // the trackball may have rolled the view: stand it up again
+      if (upright) this.cam.up.lerpVectors(u0, U, a).normalize()   // the ship's flight tilts the camera: stand it up again
       this.cam.lookAt(this.ctl.target)
     }, now)
   }
@@ -560,7 +559,7 @@ export class View3D {
     const f = this.fly; if (!f) return
     this.fly = null; f.audio?.ctx.close()
     removeEventListener('keydown', this.keyDown, true); removeEventListener('keyup', this.keyUp, true)
-    this.ctl.enabled = true; this.cam.near = 1; this.cam.updateProjectionMatrix()
+    this.ctl.enabled = true; this.cam.near = 1; this.cam.updateProjectionMatrix(); this.cam.up.set(0, 1, 0)   // the orbit turns about the world's up
     if (this.parked) this.placeShip(this.parked, 40)
     this.h.fly?.(null)
     if (!quiet) { this.reset(); this.update() }

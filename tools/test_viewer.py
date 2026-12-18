@@ -344,6 +344,11 @@ with sync_playwright() as p:
     check('a link with a pin opens the narrowed star', 'Only pin 10 (' in g.inner_text('#out') and g.evaluate('window.__abv.star()')['dests'] == s1['dests'])
     g.click('#out h2 button:has-text("Close")'); g.fill('#s', 'U150'); g.press('#s', 'Enter'); g.wait_for_timeout(100)
     check('Close forgets the chosen pin', 'Only pin' not in g.inner_text('#out') and 'pin=' not in g.evaluate('location.hash'))
+    # A4000T Rev 4 R67.1, _STERM: its copper also reaches _IOW and ground pins, so no name wins. The panel names the
+    # other _STERM pins to probe, and the pins that should not be on it (Discord #reamiga, 16 December 2026)
+    g = open_page(b, '#board=a4000t-r4&part=R67&pin=1'); o = g.inner_text('#out')
+    check('a disputed pin says where its copper goes: the other pins of its name and the odd ones out',
+          '6 other _STERM pins (CN800.21' in o and 'U156.9 (GROUND)' in o and 'They cannot all be right' in o)
     g = open_page(b, '#board=a4000&part=U150&pin=999')
     check('an unknown pin is named, and the whole star is shown', 'Pin 999 not found on U150.' in g.inner_text('#out') and len(g.evaluate('window.__abv.star()')['dests']) == len(s0['dests']))
     cap = g.evaluate("""() => { const s = window.__abv.starAll(false), m = window.__abv.model(), P = new Set(m.data.power)
@@ -674,13 +679,12 @@ with sync_playwright() as p:
     g.mouse.move(r3['x'] + pt[0] + 1, r3['y'] + pt[1]); g.wait_for_timeout(150); fresh = tip3()
     check(f'3D: the tooltip follows what is under a still pointer when the board turns ({before[:6]!r} -> {after[:6]!r}, fresh {fresh[:6]!r})', before.startswith('U150') and after == fresh)
     g.click('#t3reset'); g.wait_for_timeout(700)
-    # a drag turns on past straight above: no stop at the poles (Stefan, 17 December 2026: "allow for endless rotations")
+    # an orbit: a drag tilts the board up to straight above and stops there, never over the top (Stefan, 18 December 2026:
+    # "go back to using orbit, it seem janky when you navigate the 3d view")
     r3 = g.locator('#c3').bounding_box(); cx, cy = r3['x'] + r3['width'] / 2, r3['y'] + r3['height'] / 2; ey = [g.evaluate('window.__abv.d3().eye')[1]]
-    # past the pole, the eye comes down on the far side: its y turns from + to - (about 60 degrees from the start; an orbit stops at z 1)
-    for _ in range(16):   # the trackball turns frame by frame: on CI's few frames a second one drag turns less
-        g.mouse.move(cx, cy - 150); g.mouse.down(); g.mouse.move(cx, cy + 150, steps=6); g.mouse.up(); g.wait_for_timeout(250); ey.append(g.evaluate('window.__abv.d3().eye')[1])
-        if ey[-1] < -0.2: break
-    check(f'3D: dragging turns the view on over the top, past the pole (eye y {ey[0]:.2f} -> {ey[-1]:.2f} in {len(ey) - 1} drags)', ey[0] > 0.2 and ey[-1] < -0.2)
+    for _ in range(6):
+        g.mouse.move(cx, cy - 150); g.mouse.down(); g.mouse.move(cx, cy + 150, steps=6); g.mouse.up(); g.wait_for_timeout(400); ey.append(g.evaluate('window.__abv.d3().eye')[1])
+    check(f'3D: dragging tilts the view up to straight above and stops there (eye y {ey[0]:.2f} -> max {max(ey):.2f}, min {min(ey):.2f})', ey[0] > 0.2 and max(ey) > 0.95 and min(ey) >= 0)
     g.click('#t3reset'); g.wait_for_timeout(700)
     # Flip keeps the view on the same spot of the board, not the mirror of it
     g.focus('#c3')

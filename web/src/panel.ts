@@ -2,7 +2,7 @@ import { FILE_ORDER, pinCount, pinLabel, pinsTitle, powerWords, type Model, type
 import type { Selected } from './render'
 import { natural, search } from './search'
 import type { Star } from './star'
-import type { BoardMeta } from './types'
+import type { BoardMeta, Dispute } from './types'
 
 export interface PanelActions {
   go(o: PartM, d?: PadM): void; openPart(o: PartM): void; toggle(n: number): void; pin(o: PartM, d: PadM): void; back(): void
@@ -111,11 +111,18 @@ export function cleanValue(v: string) {
   while (t.length > 1 && NOISE.has(t[0].toUpperCase())) t.shift()
   return t.join(' ')
 }
+const and = (xs: string[]) => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]
 /** For a pin whose netlist name its copper contradicts (Chris's boards: tools/amigapcb_board.py), what each says;
- *  null where they agree. The pin stays without a net: which one is right is for the board to tell. */
-export function disputeText(d: { nets: string[]; disputed?: [string, string, string, number][] }, ref: string, pin: string): string | null {
+ *  null where they agree. The pin stays without a net: which one is right is for the board to tell. Where no name wins
+ *  on the copper, it says what the copper joins, so the rest of the signal and the odd pins out can still be found. */
+export function disputeText(d: { nets: string[]; disputed?: Dispute[] }, ref: string, pin: string): string | null {
   const x = d.disputed?.find(y => y[0] === ref && y[1] === pin); if (!x) return null
-  return `The netlist says ${x[2]}, but its copper joins it to ${x[3] >= 0 ? d.nets[x[3]] : 'pins named otherwise'}. Check on the board.`
+  if (x[3] >= 0 || !x[4]?.length) return `The netlist says ${x[2]}, but its copper joins it to ${x[3] >= 0 ? d.nets[x[3]] : 'pins named otherwise'}. Check on the board.`
+  const all = (n: number, ps: string[]) => ps.length === n
+  const bits = x[4].map(([nm, n, ps]) => nm === x[2] ? `${n} other ${nm} pin${n > 1 ? 's' : ''}${all(n, ps) ? ` (${ps.join(', ')})` : ''}`
+    : all(n, ps) && n <= 3 ? ps.map(p => `${p} (${nm || 'no name'})`).join(', ')
+    : `${n} ${nm || 'unnamed'} pins`)
+  return `The netlist says ${x[2]}, but its copper joins it to ${and(bits)}. They cannot all be right: check on the board.`
 }
 /** Names a tool made up (N$123, Net-(U8-Pad1)) rather than a signal name from the design. */
 export const generated = (name: string) => /^(N\$|Net-\(|unconnected-)/.test(name)
