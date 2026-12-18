@@ -590,7 +590,9 @@ cv.addEventListener('keydown', e => {
 })
 addEventListener('keydown', e => {
   const t = (e.target as HTMLElement).tagName
-  if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open || atHome()) return
+  if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open || $<HTMLDialogElement>('helpd').open) return
+  if (e.key === '?') { e.preventDefault(); return showHelp() }
+  if (atHome()) return
   if (e.key === 'Escape' && $('stip').classList.contains('card')) { $('stip').style.display = 'none'; $('stip').classList.remove('card'); return }
   if ((e.target as HTMLElement).closest('#sp') || solo) { if (e.key === '/') { e.preventDefault(); (solo ? search : $('sfind')).focus() } else if (e.key === '0') sch.fit(); else if (e.key === '+' || e.key === '=') sch.zoomAt(sch.W / 2, sch.H / 2, 1.4); else if (e.key === '-') sch.zoomAt(sch.W / 2, sch.H / 2, 1 / 1.4); return }
   if (in3d) {   // the 3D view has its own keys; the 2D ones that would act on the hidden flat view do nothing
@@ -720,7 +722,7 @@ function showHome() {
   if (solo) { solo = null; document.body.classList.remove('solo'); openSch(false) }
   let last: BoardMeta | null = null
   try { const id = localStorage.getItem('abv-last'); last = id ? findBoard(id) ?? null : null } catch { /* none */ }
-  renderHome($('hboards'), boards, { last, offline, open: id => { history.pushState(null, '', formatHash({ board: id })); written = location.hash; open(id) } })
+  renderHome($('hboards'), $('hlast'), boards, { last, offline, open: id => { history.pushState(null, '', formatHash({ board: id })); written = location.hash; open(id) } })
   ;($('hoff') as HTMLElement).hidden = offline
   home.hidden = false; document.body.classList.add('home'); pick.value = ''; written = location.hash
   document.title = 'Amiga Board View'; say('Start page: choose a board.')
@@ -731,7 +733,13 @@ function leaveHome() { if (!atHome()) return; home.hidden = true; document.body.
 function goHome() { if (atHome()) return; history.pushState(null, '', location.pathname + location.search); written = ''; showHome(); home.scrollTop = 0 }
 { const h = $('bar').querySelector('h1')!; h.tabIndex = 0; h.setAttribute('role', 'link'); h.title = 'Start page'; h.onclick = goHome; h.onkeydown = e => { if (e.key === 'Enter') goHome() } }
 $('homeb').onclick = () => { closeMenus(); goHome() }
-$('abhelp').onclick = e => { e.preventDefault(); $<HTMLDialogElement>('aboutd').close(); goHome(); $('hw').scrollIntoView() }
+const helpd = $<HTMLDialogElement>('helpd')
+/** How it works: the modes, the labels and the keys, as a dialog over whatever is showing. */
+function showHelp() { closeMenus(); $<HTMLDialogElement>('aboutd').close(); if (!helpd.open) helpd.showModal() }
+$('abhelp').onclick = e => { e.preventDefault(); showHelp() }
+$('hhow').onclick = e => { e.preventDefault(); showHelp() }
+$('helpb').onclick = showHelp
+$('habout').onclick = e => { e.preventDefault(); $<HTMLDialogElement>('aboutd').showModal() }
 { // the divider between the details panel and what is left of it, from 1100 px: drag, or arrow keys
   const d = $('pd'), set = (w: number) => { w = Math.round(Math.max(260, Math.min(Math.max(320, innerWidth * 0.55), w))); document.body.style.setProperty('--pww', w + 'px'); try { localStorage.setItem('abv-pw', String(w)) } catch { /* not kept */ } }
   try { const w = +(localStorage.getItem('abv-pw') ?? ''); if (w) document.body.style.setProperty('--pww', w + 'px') } catch { /* defaults */ }

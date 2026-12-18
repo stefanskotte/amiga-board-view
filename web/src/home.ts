@@ -24,14 +24,6 @@ export function originOf(kind: string): string {
   return ''
 }
 
-/** A board's description less what its label already says ("Original Commodore board, marked beta" → "Marked beta"). */
-export function detailOf(kind: string): string {
-  const m = /^(original commodore board|open design)[,:]?\s*/i.exec(kind)
-  if (!m) return kind
-  const r = kind.slice(m[0].length)
-  return r ? r[0].toUpperCase() + r.slice(1) : ''
-}
-
 /** Boards grouped by machine in the usual order; within a machine, Commodore's own boards first, then the list's order. */
 export function groupBoards<T extends { name: string; kind: string }>(boards: T[]): [string, T[]][] {
   const g = new Map<string, T[]>()
@@ -40,28 +32,38 @@ export function groupBoards<T extends { name: string; kind: string }>(boards: T[
   return ORDER.filter(m => g.has(m)).map(m => [m, g.get(m)!.map((b, i) => [b, i] as const).sort((a, c) => rank(a[0]) - rank(c[0]) || a[1] - c[1]).map(x => x[0])])
 }
 
-/** Fill the board part of the start page. */
-export function renderHome(box: HTMLElement, boards: BoardMeta[], o: { last: BoardMeta | null; offline: boolean; open: (id: string) => void }) {
-  box.replaceChildren()
+/** What a board is, in one word for its link: the origin, with "Commodore original" as "Original". */
+export function tagOf(kind: string): string {
+  const o = originOf(kind)
+  return o === 'Commodore original' ? 'Original' : o
+}
+
+/** A board link's tooltip: the board's own description, and what it has beyond the board itself. */
+export function titleOf(b: { kind: string; schematic?: unknown; ports?: unknown }, offline: boolean): string {
+  const has = [b.schematic && !offline ? 'the schematic' : '', b.ports ? 'port pinouts' : ''].filter(Boolean)
+  return b.kind.replace(/\.?$/, '.') + (has.length ? ` Has ${has.join(' and ')}.` : '')
+}
+
+/** Fill the start page: a way back to the last board (in lastBox, beside the title), and one row of board links per machine. */
+export function renderHome(box: HTMLElement, lastBox: HTMLElement, boards: BoardMeta[], o: { last: BoardMeta | null; offline: boolean; open: (id: string) => void }) {
+  box.replaceChildren(); lastBox.replaceChildren()
   if (o.last) {
-    const c = el('button', 'btn btn-primary hcont'); c.append('Continue with ', el('b', '', o.last.name))
-    c.onclick = () => o.open(o.last!.id); box.append(c)
+    const c = el('button', 'btn btn-primary btn-sm hcont'); c.append('Continue with ', el('b', '', o.last.name))
+    c.onclick = () => o.open(o.last!.id); lastBox.append(c)
   }
   for (const [m, list] of groupBoards(boards)) {
-    const sec = el('section', 'hm'), h = el('h3', '', m); sec.append(h)
-    const grid = el('div', 'hcards')
+    const sec = el('section', 'hm'); sec.setAttribute('aria-label', m); sec.append(el('h3', '', m))
+    const row = el('div', 'hcards')
     for (const b of list) {
-      const a = el('a', 'hcard'); a.href = '#board=' + encodeURIComponent(b.id)
+      const a = el('a', 'hcard'); a.href = '#board=' + encodeURIComponent(b.id); a.title = titleOf(b, o.offline)
       a.onclick = e => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); o.open(b.id) }
-      a.append(el('b', '', b.name))
-      const what = originOf(b.kind); if (what) a.append(el('span', 'hk', what))
-      const more = detailOf(b.kind); if (more) a.append(el('span', 'hd', more))
-      const tags = el('span', 'htags')
-      if (b.schematic && !o.offline) tags.append(el('span', 'badge badge-sm', 'Schematic'))
-      if (b.ports) tags.append(el('span', 'badge badge-sm', 'Port pinouts'))
-      if (tags.childNodes.length) a.append(tags)
-      grid.append(a)
+      a.append(el('b', '', b.name))   // every board has a schematic, so that is in the tooltip; the rarer port pinouts are marked
+      const meta = el('span', 'hmeta'), t = tagOf(b.kind)
+      if (b.ports) meta.append(el('span', 'hx', 'pinouts'))
+      if (t) meta.append(el('span', 'hk hk-' + t.split(' ')[0].toLowerCase(), t))
+      a.append(meta)
+      row.append(a)
     }
-    sec.append(grid); box.append(sec)
+    sec.append(row); box.append(sec)
   }
 }

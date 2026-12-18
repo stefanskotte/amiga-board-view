@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detailOf, groupBoards, machineOf, originOf } from './home'
+import { groupBoards, machineOf, originOf, tagOf, titleOf } from './home'
 
 describe('machineOf', () => {
   it('puts each board under the machine it is for', () => {
@@ -35,11 +35,21 @@ describe('groupBoards', () => {
   })
 })
 
-describe('detailOf', () => {
-  it('keeps only what the label does not already say', () => {
-    expect(detailOf('Original Commodore board')).toBe('')
-    expect(detailOf('Open design: a re-creation of the A4091 SCSI-2 card')).toBe('A re-creation of the A4091 SCSI-2 card')
-    expect(detailOf('Original Commodore board, marked beta by its author')).toBe('Marked beta by its author')
-    expect(detailOf('Open remake: some parts differ from the original')).toBe('Open remake: some parts differ from the original')
+describe('tagOf', () => {
+  it('shortens what a board is to one word for its link', () => {
+    expect(tagOf('Original Commodore board, marked beta by its author')).toBe('Original')
+    expect(tagOf('Open remake: some parts differ from the original')).toBe('Remake')
+    expect(tagOf('Clone of the Commodore A1200 Rev 1D.4')).toBe('Clone')
+    expect(tagOf('Open design: a re-creation of the A4091 SCSI-2 card')).toBe('Open design')
+    expect(tagOf('Something else')).toBe('')
+  })
+})
+
+describe('titleOf', () => {
+  it("gives a board link's tooltip: its own description and what it has", () => {
+    expect(titleOf({ kind: 'Open remake: some parts differ from the original', schematic: 'A500', ports: true }, false))
+      .toBe('Open remake: some parts differ from the original. Has the schematic and port pinouts.')
+    expect(titleOf({ kind: 'Original Commodore board' }, false)).toBe('Original Commodore board.')
+    expect(titleOf({ kind: 'Original Commodore board', schematic: 'A500' }, true)).toBe('Original Commodore board.')
   })
 })
