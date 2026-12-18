@@ -1,0 +1,3 @@
+# A4000 mismatches with the A4000 Rev B sheet (tools/schcheck.py), sorted by hand on 18 December 2026: none.
+# The two found (CN175 pin text, an AUDIO ground note) were reader errors, fixed in tools/schread.py.
+known: {}
