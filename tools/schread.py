@@ -1,4 +1,5 @@
-"""Read connections from the AmigaWiki schematic PDFs (redrawn vector sheets). This part: each page's geometry.
+"""Read connections from the AmigaWiki schematic PDFs (redrawn vector sheets): each page's geometry, its wires joined
+into nets, and the part pins on them (page_pins).
 
 pdftocairo -svg writes a page as paths in PDF points (the viewBox is the page's size in points, y down), the same frame
 as the pdftotext -bbox word index in schematics.py. page_geometry() turns its stroked paths into straight segments
@@ -251,3 +252,271 @@ def wire_nets(segs, dots, words, tol=0.3):
         if len(order) > 1 and order[1][1] - order[0][1] < 0.5: continue   # ambiguous: names neither
         out[order[0][0]]['names'].add(text)
     return list(out.values())
+
+
+# ---- parts and pins --------------------------------------------------------------------------------------------------
+PinAt = dict   # {'at': (x, y) the stub's outer end, 'page': int, 'net': index into the page's wire_nets or None, 'nc': bool}
+REF = re.compile(r'^[A-Z]{1,3}\d{1,4}[A-Z]?$')   # a part reference: U156, R150A, CN602
+PACKAGE = re.compile(r'^(SO|SOT|SOJ|SIL|SIP|DIP|PLCC|TO)\d+$')   # a package name written by a part (SO14): not a reference
+PIN_NUM = re.compile(r'^\d{1,3}$')   # a pin number as these sheets write it beside a stub
+STUB = {('33.3,6.7,0.0', 1.2)}   # the body style a pin stub is drawn in (bus entries, width 2, never are)
+REF_GROW = 10.0   # points: a reference belongs to the nearest unit whose box, grown by this, takes in the word
+NUM_REACH = 6.0   # points: a pin number belongs to the nearest stub within this of it
+NC_REACH = 8.0    # points: an NC word marks the nearest free stub end or free wire end within this of it
+BUBBLE = 2.5      # stub lengths: how far past a stub's inner end its body may be, across an inversion bubble
+MARGIN = 0.5      # points: a word (or stub end) nearly as near to a second candidate is ambiguous and claims neither
+
+def _box_pt(b, x, y):
+    """Distance from a box (x0, y0, x1, y1) to a point: 0 inside."""
+    return ((max(b[0] - x, 0, x - b[2])) ** 2 + (max(b[1] - y, 0, y - b[3])) ** 2) ** 0.5
+
+def _nearest(cands):
+    """[(distance, key)] -> the key of the clearly nearest, or None when there is none or a second is about as near."""
+    best = {}
+    for d, k in cands: best[k] = min(best.get(k, 1e9), d)
+    order = sorted(best.items(), key=lambda kv: kv[1])
+    if not order or (len(order) > 1 and order[1][1] - order[0][1] < MARGIN): return None
+    return order[0][0]
+
+def page_pins(segs, dots, words, page, nets=None, tol=0.3):
+    """The part pins drawn on one page: {ref: {pin number: PinAt}}. net is an index into nets, the page's
+    wire_nets(segs, dots, words), worked out here when not given. See _page_parts."""
+    if nets is None: nets = wire_nets(segs, dots, words, tol)
+    return _page_parts(segs, dots, words, page, nets, tol)[0]
+
+def _page_parts(segs, dots, words, page, nets, tol=0.3):
+    """-> (pins as page_pins gives them, indexes of the words claimed as pin numbers, counts of what was left out).
+
+    Stubs. A stub candidate is a STUB-style, axis-aligned segment that is a subpath of its own (its path id is shared by
+    no other segment), that no other body segment ends on the middle of (a capacitor plate is not a stub), and that is
+    not on the body at both ends nor on wires at both ends. Its inner (body) end is the end on another body segment.
+    When neither end is (curves are not segments), it is the end away from a wire, as for a gate output after an
+    inversion bubble: such a candidate needs a body segment straight on past its inner end within BUBBLE stub lengths,
+    or one in its own path, else it is the tail of a power port's circle and no stub. A candidate free at both ends (the
+    straight edge of an OR gate between two curves) counts only when an NC word is by one end, its outer end.
+
+    Numbers. A pin number word belongs to the nearest candidate within NUM_REACH, and a candidate to the nearer of two
+    numbers; a candidate with no number is not a pin. On these sheets every stub of a symbol is a subpath of one path,
+    so a path with a numbered candidate and an unnumbered one whose outer end is on a wire or by an NC word is not
+    trusted at all: a resistor has no pin numbers drawn but can have its value ('680') over a stub. (An unnumbered
+    candidate with a free outer end, such as the lead into a curved capacitor plate, does not count.)
+
+    Units. The numbered stubs, the body segments their inner ends touch, everything joined to those (body segments
+    that end on one another) and every other segment of the same paths (one path per symbol) are one unit: a gate, an
+    IC's power unit, a whole IC. A stub on a bubble with no body in its path joins the body past its bubble.
+
+    References. A reference word (REF, not a PACKAGE) belongs to the unit whose box (body and stubs), grown by
+    REF_GROW, takes in the word and is nearest the word's centre, unless a second is about as near. A pin name is
+    never a reference: a word in line with a pin (a stub, or a wire ending on a body) and within NUM_REACH of where it
+    meets the body, on the body side (A7, GND1). Nor is a word lying on a wire (a net label: D8). A unit with no
+    reference or two different ones (U204 and its type LF347) gives no pins. Units of one part merge by reference; a
+    pin number found twice in one part is left out.
+
+    Nets. A pin's net is the wire net at its outer end, and None if two nets meet there. An NC word marks the nearest
+    free end: a stub's outer end on no wire, or a wire end on no other wire and no stub. A pin is not connected
+    (nc True, net None) when its outer end is marked, or when it is the only pin on its net and a free end of that net
+    is marked (these sheets draw NC as a small circle at the end of a short wire). Nothing ambiguous is guessed."""
+    left = {}
+    def count(k, n=1): left[k] = left.get(k, 0) + n
+    wire_net = {}
+    for k, n in enumerate(nets):
+        for i in n['segs']: wire_net[i] = k
+    shared = {}
+    for s in segs: shared[s[6]] = shared.get(s[6], 0) + 1
+    body = [i for i, s in enumerate(segs) if (s[4], s[5]) in STYLE['body']]
+    grid = {}
+    def cells(x0, y0, x1, y1, pad):
+        for cx in range(int((min(x0, x1) - pad) // GRID), int((max(x0, x1) + pad) // GRID) + 1):
+            for cy in range(int((min(y0, y1) - pad) // GRID), int((max(y0, y1) + pad) // GRID) + 1):
+                yield (cx, cy)
+    for i in body + list(wire_net):
+        for c in cells(*segs[i][:4], tol): grid.setdefault(c, []).append(i)
+    def near(x, y, pad=tol):
+        seen = set()
+        for c in cells(x, y, x, y, pad): seen.update(grid.get(c, ()))
+        return seen
+    def on_body(p, me):
+        return [j for j in near(*p) if j != me and j not in wire_net and _pt_seg(*p, segs[j]) <= tol]
+    def nets_at(p):
+        return {wire_net[j] for j in near(*p) if j in wire_net and _pt_seg(*p, segs[j]) <= tol}
+    def ends(i): s = segs[i]; return (s[0], s[1]), (s[2], s[3])
+    def far(p, q): return abs(p[0] - q[0]) > tol or abs(p[1] - q[1]) > tol
+
+    # stub candidates: {seg: [which end is the inner (body) end, 0 or 1; the body segments at that end]}
+    tee = set()   # body segments with another body segment ending on their middle
+    for i in body:
+        for p in ends(i):
+            for j in on_body(p, i):
+                if all(far(p, q) for q in ends(j)): tee.add(j)
+    nc_words = [w[1:5] for w in words if w[0] == 'NC']
+    def nc_at(p): return any(_box_pt(b, *p) <= NC_REACH for b in nc_words)
+    cand = {}
+    for i in body:
+        s = segs[i]
+        if (s[4], s[5]) not in STUB or shared[s[6]] != 1 or (s[0] != s[2] and s[1] != s[3]) or i in tee: continue
+        a, b = ends(i)
+        ta, tb = on_body(a, i), on_body(b, i)
+        if ta and tb: continue
+        na, nb = nets_at(a), nets_at(b)
+        if na and nb: continue
+        if ta or tb: cand[i] = [0 if ta else 1, ta or tb]
+        elif na or nb: cand[i] = [1 if na else 0, []]
+        else:   # free at both ends: a stub only when an NC word is by one end, else a curved body's straight edge
+            ka, kb = nc_at(a), nc_at(b)
+            if ka != kb: cand[i] = [1 if ka else 0, []]
+
+    # a candidate whose inner end is off the body (on an inversion bubble) meets the body straight on past it, within
+    # BUBBLE stub lengths; with no body there and none in its own path (the tail of a power port's circle), it is no stub
+    fixed = [i for i in body if i not in cand]
+    fixed_set = set(fixed)
+    across = {}   # candidate -> (the point where it meets the body, the body segments there)
+    for i, (k, touch) in cand.items():
+        if touch: continue
+        (px, py), (qx, qy) = ends(i)[k], ends(i)[1 - k]
+        n = abs(px - qx) + abs(py - qy)
+        dx, dy = (px - qx) / n, (py - qy) / n
+        for t in range(1, int(BUBBLE * n / 0.25) + 1):
+            x, y = px + dx * t * 0.25, py + dy * t * 0.25
+            hit = [j for j in near(x, y) if j in fixed_set and _pt_seg(x, y, segs[j]) <= tol]
+            if hit: across[i] = ((x, y), hit); break
+    path_has_body = {segs[i][6][0] for i in fixed} | {segs[i][6][0] for i, (k, touch) in cand.items() if touch}
+    for i in [i for i, (k, touch) in cand.items() if not touch and i not in across and segs[i][6][0] not in path_has_body]:
+        del cand[i]
+
+    # pin numbers onto candidates
+    claims = {}
+    for wi, w in enumerate(words):
+        if not PIN_NUM.match(w[0]): continue
+        b = w[1:5]
+        found = [(_box_seg(b, segs[j]), j) for c in cells(b[0], b[1], b[2], b[3], NUM_REACH) for j in grid.get(c, ()) if j in cand]
+        found = [f for f in found if f[0] <= NUM_REACH]
+        j = _nearest(found)
+        if j is None:
+            if found: count('numbers between two stubs')
+            continue
+        claims.setdefault(j, []).append((min(d for d, k in found if k == j), wi))
+    number = {}
+    for j, cl in claims.items():
+        k = _nearest(cl)
+        if k is None: count('stubs between two numbers'); continue
+        number[j] = k
+    by_path = {}
+    for i in cand: by_path.setdefault(segs[i][6][0], []).append(i)
+    for pid, members in by_path.items():
+        got = [i for i in members if i in number]
+        if got and any(i not in number and (nets_at(ends(i)[1 - cand[i][0]]) or nc_at(ends(i)[1 - cand[i][0]])) for i in members):
+            count('paths numbered in part'); count('stubs in paths numbered in part', len(got))
+            for i in got: del number[i]
+    claimed = sorted(number.values())
+
+    # units: the numbered stubs, the body segments their inner ends touch and everything joined to those, where body
+    # segments join when one ends on another, and any two segments of one path join (one path per symbol)
+    rest = [i for i in body if i not in number]
+    parent = {i: i for i in rest + list(number)}
+    def find(a):
+        while parent[a] != a: parent[a] = parent[parent[a]]; a = parent[a]
+        return a
+    def union(a, b):
+        a, b = find(a), find(b)
+        if a != b: parent[b] = a
+    first = {}
+    for i in parent:
+        touch = cand[i][1] if i in number else [j for p in ends(i) for j in on_body(p, i)]
+        for j in touch:
+            if j in parent: union(i, j)
+        pid = segs[i][6][0]
+        if pid in first: union(first[pid], i)
+        else: first[pid] = i
+    # a stub whose inner end is on an inversion bubble and whose path has no body (a 68000 pin, each its own path):
+    # its body is the first body segment straight on past the inner end, within the bubble (shorter than BUBBLE stub
+    # lengths)
+    bodied = {find(i) for i in rest}
+    for i in number:
+        if i in across and find(i) not in bodied:
+            roots = {find(j) for j in across[i][1]}
+            if len(roots) == 1: union(roots.pop(), i)
+    units = {}
+    for i in number: units.setdefault(find(i), []).append(i)
+    box = {}   # unit -> the box of its body segments and its stubs
+    for i in list(rest) + list(number):
+        r = find(i)
+        if r not in units: continue
+        s = segs[i]; b = box.get(r, (1e9, 1e9, -1e9, -1e9))
+        box[r] = (min(b[0], s[0], s[2]), min(b[1], s[1], s[3]), max(b[2], s[0], s[2]), max(b[3], s[1], s[3]))
+    inner = {i: cand[i][0] for i in number}   # which end of each pin stub is on the body
+
+    # references onto units
+    # where pins meet a body: stub inner ends, and wire ends on a body segment (a pin drawn with no stub), each with
+    # the point it leads out to
+    pin_at = {}
+    def add_pin_at(p, q):
+        for c in cells(*p, *p, 0): pin_at.setdefault(c, []).append((p, q))
+    for i, (k, _) in cand.items():
+        add_pin_at(across[i][0] if i in across else ends(i)[k], ends(i)[1 - k])
+    body_seg = set(rest)
+    for j in wire_net:
+        s = segs[j]
+        if s[0] != s[2] and s[1] != s[3]: continue
+        for p, q in (((s[0], s[1]), (s[2], s[3])), ((s[2], s[3]), (s[0], s[1]))):
+            if any(b in body_seg for b in on_body(p, j)): add_pin_at(p, q)
+    def pin_name(wb):
+        """A word in line with a pin and by its body end, on the body side: the pin's name (A7, D8, GND1)."""
+        for c in cells(*wb, NUM_REACH):
+            for p, q in pin_at.get(c, ()):
+                in_line = wb[1] <= p[1] <= wb[3] if p[1] == q[1] else wb[0] <= p[0] <= wb[2]
+                if in_line and _box_pt(wb, *p) <= NUM_REACH and _box_pt(wb, *p) < _box_pt(wb, *q): return True
+        return False
+    refs = {}
+    for w in words:
+        if not REF.match(w[0]) or PACKAGE.match(w[0]): continue
+        wb = w[1:5]
+        if pin_name(wb): continue
+        if any(j in wire_net and _box_seg(wb, segs[j]) <= tol for c in cells(*wb, tol) for j in grid.get(c, ())):
+            continue   # lying on a wire: a net label (D8), not a reference
+        cx, cy = (wb[0] + wb[2]) / 2, (wb[1] + wb[3]) / 2
+        found = [(_box_pt(b, cx, cy), key) for key, b in box.items()
+                 if b[0] - REF_GROW <= wb[2] and wb[0] <= b[2] + REF_GROW and b[1] - REF_GROW <= wb[3] and wb[1] <= b[3] + REF_GROW]
+        key = _nearest(found)
+        if key is not None: refs.setdefault(key, set()).add(w[0])
+
+    # pins, their nets and NC marks. An NC word marks the nearest free end within NC_REACH (a stub's outer end on no
+    # wire, or a wire end on no other wire and no stub), and marks nothing when two are about as near.
+    outers = {i: ends(i)[1 - k] for i, k in inner.items()}
+    cand_ends = [p for i in cand for p in ends(i)]
+    free_ends = [p for i in number if not nets_at(outers[i]) for p in [outers[i]]]
+    for j in wire_net:
+        for p in ends(j):
+            if (not any(o != j and o in wire_net and _pt_seg(*p, segs[o]) <= tol for o in near(*p))
+                    and all(far(p, q) for q in cand_ends)): free_ends.append(p)
+    marked = set()
+    for b in nc_words:
+        k = _nearest([(_box_pt(b, *p), p) for p in free_ends if _box_pt(b, *p) <= NC_REACH])
+        if k is not None: marked.add(k)
+    pins_on = {}
+    for i in inner:
+        for n in nets_at(outers[i]): pins_on[n] = pins_on.get(n, 0) + 1
+    out = {}
+    for key, members in units.items():
+        r = refs.get(key, set())
+        if len(r) != 1:
+            count('pins of units with no reference' if not r else 'pins of units with two references', len(members))
+            continue
+        part = out.setdefault(next(iter(r)), {})
+        for i in members:
+            outer = outers[i]
+            ns = nets_at(outer)
+            net = next(iter(ns)) if len(ns) == 1 else None
+            if len(ns) > 1: count('pins on two nets')
+            if not ns: nc = outer in marked
+            elif net is not None and pins_on[net] == 1: nc = any(p in marked for j in nets[net]['segs'] for p in ends(j))
+            else: nc = False
+            num = words[number[i]][0]
+            if num in part:
+                count('pin numbers twice in one part')
+                part[num] = None
+            else:
+                part[num] = {'at': outer, 'page': page, 'net': None if nc else net, 'nc': nc}
+    for ref in list(out):
+        out[ref] = {k: v for k, v in out[ref].items() if v is not None}
+        if not out[ref]: del out[ref]
+    return out, claimed, left

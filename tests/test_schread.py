@@ -133,3 +133,134 @@ def test_a_vertical_word_reaches_by_its_width_not_its_length():
     assert schread.wire_nets(segs, [], [['_PRE', 5, 20, 9, 40]])[0]['names'] == set()   # 10 pt away
     assert schread.wire_nets(segs, [], [['_PRE', 5, 8, 9, 28]])[0]['names'] == {'_PRE'}   # lying on it
     assert schread.wire_nets(segs, [], [['GND', 41, 14, 45, 34]])[0]['names'] == set()   # power word, 4 pt off the end
+
+# ---- parts and pins ----
+B = ('33.3,6.7,0.0', 1.2)
+def rect(x0, y0, x1, y1, pid):
+    return [seg(x0, y0, x1, y0, B, pid), seg(x1, y0, x1, y1, B, pid), seg(x1, y1, x0, y1, B, pid), seg(x0, y1, x0, y0, B, pid)]
+
+def unit(x, y, ref, right, left=(), pid=0):
+    """A 20 x 30 pt body at (x, y) labelled ref inside, with 8 pt stubs out of its right side (at y + 10, 20, ...) and
+    left side, numbered just above each stub by the body. Returns (segs, words, outer ends by number)."""
+    segs = rect(x, y, x + 20, y + 30, (pid, 0))
+    words, ends = [[ref, x + 2, y + 12, x + 18, y + 18]], {}
+    for k, (side, nums) in enumerate(((1, right), (-1, left))):
+        for n, num in enumerate(nums):
+            yy = y + 10 * (n + 1)
+            x0 = x + 20 if side > 0 else x
+            x1 = x0 + 8 * side
+            segs.append(seg(x0, yy, x1, yy, B, (pid + 1, 2 * n + k)))
+            words.append([num, min(x0, x1) + 1, yy - 5, min(x0, x1) + 5, yy - 0.5])
+            ends[num] = (x1, yy)
+    return segs, words, ends
+
+def pins(segs, words, dots=()):
+    nets = schread.wire_nets(segs, list(dots), words)
+    return schread.page_pins(segs, list(dots), words, 3), nets
+
+def net_of(nets, seg_index): return next(k for k, n in enumerate(nets) if seg_index in n['segs'])
+
+def test_a_pin_number_by_a_stub_is_that_pins_number():
+    segs, words, ends = unit(20, 20, 'U156', ['8'])
+    segs.append(seg(48, 30, 80, 30, W, (9, 0)))
+    out, nets = pins(segs, words)
+    assert out == {'U156': {'8': {'at': (48, 30), 'page': 3, 'net': net_of(nets, len(segs) - 1), 'nc': False}}}
+
+def test_nc_at_a_pin_marks_it_not_connected():
+    segs, words, ends = unit(20, 20, 'U156', ['8'])
+    words.append(['NC', 51, 27, 57, 33])
+    out, _ = pins(segs, words)
+    assert out['U156']['8'] == {'at': (48, 30), 'page': 3, 'net': None, 'nc': True}
+
+def test_nc_at_the_free_end_of_a_pins_wire_marks_it_not_connected():
+    segs, words, ends = unit(20, 20, 'U156', ['8'])
+    segs.append(seg(48, 30, 58, 30, W, (9, 0)))
+    words.append(['NC', 61, 27, 67, 33])
+    out, _ = pins(segs, words)
+    assert out['U156']['8']['nc'] is True and out['U156']['8']['net'] is None
+
+def test_a_bus_label_is_not_a_pin_number():
+    segs, words, ends = unit(20, 20, 'U156', ['8'])
+    segs.append(seg(48, 30, 90, 30, W, (9, 0)))
+    words.append(['D8', 55, 26, 61, 30.5])   # lying on the wire next to stub '8'
+    out, nets = pins(segs, words)
+    assert out == {'U156': {'8': {'at': (48, 30), 'page': 3, 'net': net_of(nets, len(segs) - 1), 'nc': False}}}
+    _, claimed, _ = schread._page_parts(segs, [], words, 3, nets)
+    assert [words[i][0] for i in claimed] == ['8']   # the stub's number is claimed; the label is left to name the net
+
+def test_units_of_one_part_merge():
+    s1, w1, _ = unit(20, 20, 'U156', ['1', '2', '3'], pid=0)
+    s2, w2, _ = unit(120, 20, 'U156', ['4', '5', '6'], pid=10)
+    out, _ = pins(s1 + s2, w1 + w2)
+    assert sorted(out) == ['U156'] and sorted(out['U156']) == ['1', '2', '3', '4', '5', '6']
+    assert out['U156']['4']['at'] == (148, 30)
+
+def test_a_pin_number_used_twice_in_one_part_is_left_out():
+    s1, w1, _ = unit(20, 20, 'U156', ['1', '2'], pid=0)
+    s2, w2, _ = unit(120, 20, 'U156', ['2', '3'], pid=10)
+    out, _ = pins(s1 + s2, w1 + w2)
+    assert sorted(out['U156']) == ['1', '3']
+
+def test_a_body_with_two_references_gives_no_pins():
+    segs, words, _ = unit(20, 20, 'U156', ['1'])
+    words.append(['U157', 22, 40, 38, 46])
+    assert pins(segs, words)[0] == {}
+
+def test_a_pin_name_inside_the_body_is_not_a_reference():
+    segs, words, _ = unit(20, 20, 'U103', ['11'], left=['9'])
+    words[0][1:] = [22, 11, 38, 17.5]   # the reference above the body
+    words.append(['A7', 21.5, 26, 27, 31])   # the pin name by stub 9's body end, inside the body
+    out, _ = pins(segs, words)
+    assert sorted(out) == ['U103'] and sorted(out['U103']) == ['11', '9']
+
+def test_an_output_after_an_inversion_bubble_is_a_pin_of_its_gate():
+    segs, words, ends = unit(20, 20, 'U156', [], left=['9', '10'])
+    # the bubble (a curve, not a segment) sits from x 40 to 44; the output stub runs on from it, in the same path as
+    # the inputs, and its outer end is on a wire
+    segs += [seg(44, 25, 48, 25, B, (1, 9)), seg(48, 25, 70, 25, W, (9, 0))]
+    words.append(['8', 49, 19, 53, 24.5])
+    out, nets = pins(segs, words)
+    assert sorted(out['U156']) == ['10', '8', '9']
+    assert out['U156']['8']['net'] == net_of(nets, len(segs) - 1) and out['U156']['8']['at'] == (48, 25)
+
+def test_a_value_beside_a_resistor_is_not_a_pin_number():
+    # a resistor: a zigzag body with two stubs in its own path, no pin numbers drawn, and its value '680' over one stub
+    segs = [seg(10, 10, 18, 10, B, (5, 0)), seg(30, 10, 38, 10, B, (5, 1)),
+            seg(18, 10, 22, 6, B, (5, 2)), seg(22, 6, 26, 14, B, (5, 2)), seg(26, 14, 30, 10, B, (5, 2)),
+            seg(0, 10, 10, 10, W, (6, 0)), seg(38, 10, 60, 10, W, (7, 0))]
+    words = [['R65', 0, 0, 12, 8], ['680', 30, 2, 42, 10]]
+    assert pins(segs, words)[0] == {}
+
+def test_an_nc_word_between_two_free_ends_marks_neither():
+    segs, words, ends = unit(20, 20, 'U156', ['8', '9'])
+    words.append(['NC', 50, 32, 56, 38])   # 3.6 pt from stub 8's end (48, 30) and from stub 9's end (48, 40)
+    out, _ = pins(segs, words)
+    assert [(p['nc'], p['net']) for p in out['U156'].values()] == [(False, None), (False, None)]
+
+def test_a_pin_on_a_bubble_in_its_own_path_joins_the_body_past_the_bubble():
+    # a 68000-style pin: the stub runs from a wire to an inversion bubble (a curve) 4 pt off the body's left side,
+    # and is a path of its own
+    segs, words, _ = unit(20, 20, 'U100', ['1'])
+    segs += [seg(8, 40, 16, 40, B, (7, 0)), seg(0, 40, 8, 40, W, (9, 0))]
+    words.append(['22', 9, 34, 13, 39.5])
+    out, nets = pins(segs, words)
+    assert sorted(out['U100']) == ['1', '22'] and out['U100']['22']['at'] == (8, 40)
+
+def test_a_package_name_is_not_a_reference():
+    segs, words, _ = unit(20, 20, 'U141', ['2'])
+    words.append(['SO14', 22, 40, 38, 46])
+    assert sorted(pins(segs, words)[0]) == ['U141']
+
+A4000T_ROOT = os.path.join(ROOT, 'schematics', 'A4000T_R4.pdf')
+
+@pytest.mark.skipif(not (os.path.exists(A4000T) or os.path.exists(A4000T_ROOT)), reason='needs the A4000T schematic')
+def test_u156_on_the_real_sheet():
+    import schematics
+    pdf = A4000T if os.path.exists(A4000T) else A4000T_ROOT
+    segs, dots = schread.page_geometry(schread.svg_pages(pdf)[2])
+    words = schematics.parse_words(schematics._words(pdf))[2]['words']
+    nets = schread.wire_nets(segs, dots, words)
+    u156 = schread.page_pins(segs, dots, words, 2, nets)['U156']
+    assert sorted(u156, key=int) == [str(n) for n in range(1, 15)]   # four gates and the power unit
+    assert u156['8']['nc'] is True and u156['8']['net'] is None
+    assert u156['9']['net'] is not None and u156['9']['net'] == u156['12']['net']   # both inputs tied to ground
