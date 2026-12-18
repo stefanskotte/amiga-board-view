@@ -1,5 +1,6 @@
 """Read connections from the AmigaWiki schematic PDFs (redrawn vector sheets): each page's geometry, its wires joined
-into nets, and the part pins on them (page_pins).
+into nets, the part pins on them (page_pins), and a whole PDF's pins with their nets' names, joined across sheets by
+name and cached (read_pdf).
 
 pdftocairo -svg writes a page as paths in PDF points (the viewBox is the page's size in points, y down), the same frame
 as the pdftotext -bbox word index in schematics.py. page_geometry() turns its stroked paths into straight segments
@@ -172,7 +173,7 @@ def svg_pages(pdf):
 
 
 # ---- wires into nets -------------------------------------------------------------------------------------------------
-WNet = dict   # {'segs': list[int] (indexes into the segs given), 'names': set[str]}
+WNet = dict   # {'segs': list[int] (indexes into the segs given), 'names': set[str], 'words': list[int] (the words naming it)}
 POWER = {'GND', '+5V', '+12V', '-12V', '-5V', 'VCC'}
 GRID = 5.0   # points: cell size of the segment index
 
@@ -232,8 +233,8 @@ def wire_nets(segs, dots, words, tol=0.3):
         for j in hit[1:]: union(hit[0], j)
     nets = {}
     for i in wi: nets.setdefault(find(i), []).append(i)
-    out = {root: {'segs': members, 'names': set()} for root, members in nets.items()}
-    for w in words:
+    out = {root: {'segs': members, 'names': set(), 'words': []} for root, members in nets.items()}
+    for wi, w in enumerate(words):
         text, x0, y0, x1, y1 = w[:5]
         reach = tol + min(x1 - x0, y1 - y0) / 2   # half the text height, also for rotated text
         cand = {}   # net root -> nearest distance
@@ -251,6 +252,7 @@ def wire_nets(segs, dots, words, tol=0.3):
         order = sorted(cand.items(), key=lambda kv: kv[1])
         if len(order) > 1 and order[1][1] - order[0][1] < 0.5: continue   # ambiguous: names neither
         out[order[0][0]]['names'].add(text)
+        out[order[0][0]]['words'].append(wi)
     return list(out.values())
 
 
@@ -603,3 +605,281 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
         out[ref] = {k: v for k, v in out[ref].items() if v is not None}
         if not out[ref]: del out[ref]
     return out, claimed, left
+
+
+# ---- a whole schematic: nets named, joined across sheets by name, cached ---------------------------------------------
+Pin = list   # [name, page, x, y]: the net's name (pinouts.norm), 'NC', or '' (unnamed or unclear); page is the index
+             # into the PDF's pages (0 is the first, as in the word index); x, y the stub's outer end in points, y down
+# Words that touch a wire but never name its net. Being strict here only loses names; a wrong name is a wrong read.
+VALUE = re.compile(r'^\d+(?:[.,]\d+)?[PNUµΜMKGR]?\d*(?:F|H|HZ|A|V|W|OHM|Ω)?$')   # 47, 2.7K, 4K7, 0.1UF, 22PF, 14MHZ
+                                                                              # (and the clocks 7M, 28M: lost, safe)
+TYPE = re.compile(r'^(?:\d+[A-Z]+\d+[A-Z0-9-]*'           # 74F00, 74HCT174, 1N4148, 2N3904
+                  r'|[A-Z]{2,4}\d{3,}[A-Z0-9-]*'          # LF347, MC1488, LM385, MC68030
+                  r'|[A-Z]{1,4}\d+[A-Z]+\d+(?:-\d+)?'     # P16R4-15 (a PAL)
+                  r'|(?:SO|SOJ|SOG|SOIC|DIP|PLCC|QFP|PGA)\d*)$')   # packages: SO14, SOJ28
+LETTER = re.compile(r'[A-Za-z]')
+SOURCES = ('schread.py', 'pinouts.py')   # the reader's own code: a cache written by other code is read again
+
+def _not_label(text):
+    """Why a word on a wire is not its net's name, or None when it may be. Active-low names (~X, _X, X*) are never a
+    reference, value or type, so they are only checked for being an NC mark."""
+    t = text.upper()
+    if t == 'NC': return 'NC'
+    if not LETTER.search(t): return 'no letter'                    # pin numbers (claimed or not), '+', '-'
+    if '(' in t or ':' in t: return 'bus or note'                  # A(31:0), MS(2:0), (X)
+    if t.startswith(('~', '_')) or t.endswith('*'): return None
+    m = REF.match(t)
+    if m and m.group(1) in REF_PREFIX: return 'reference'          # R67, C154A (and so D0..D31, C1..C4: lost, safe)
+    if VALUE.match(t): return 'value'
+    if TYPE.match(t): return 'type'
+    return None
+
+STUB_MAX = 20.0   # points: a body line with a free end and shorter than this is a pin stub or a symbol's lead, not
+                  # part of an outline (pin stubs here are 8 pt; a connector's sides are long and open at one end)
+
+def _outline_boxes(segs, tol=0.3):
+    """The box of each symbol's outline: body segments joined where one ends on another (a slot's sides and ends can be
+    paths of their own), leaving out short ones with a free end (pin stubs, leads, a capacitor's plates, a ground
+    symbol's bars), so a label at a stub's end is outside. A word whose middle is inside a box is a pin's name (A0,
+    GND1, SIZE1 inside a chip; A24, B24 inside a slot) or a note on the symbol, never a net label."""
+    body = [i for i, s in enumerate(segs) if (s[4], s[5]) in STYLE['body']]
+    grid = {}
+    for i in body:
+        s = segs[i]
+        for cx in range(int((min(s[0], s[2]) - tol) // GRID), int((max(s[0], s[2]) + tol) // GRID) + 1):
+            for cy in range(int((min(s[1], s[3]) - tol) // GRID), int((max(s[1], s[3]) + tol) // GRID) + 1):
+                grid.setdefault((cx, cy), []).append(i)
+    def at(x, y, me): return [j for j in grid.get((int(x // GRID), int(y // GRID)), ()) if j != me and _pt_seg(x, y, segs[j]) <= tol]
+    parent = {i: i for i in body}
+    def find(a):
+        while parent[a] != a: parent[a] = parent[parent[a]]; a = parent[a]
+        return a
+    keep = []
+    for i in body:
+        s = segs[i]
+        hits = [at(s[0], s[1], i), at(s[2], s[3], i)]
+        if abs(s[2] - s[0]) + abs(s[3] - s[1]) < STUB_MAX and not (hits[0] and hits[1]): continue
+        keep.append(i)
+    kept = set(keep)
+    for i in keep:
+        s = segs[i]
+        for x, y in ((s[0], s[1]), (s[2], s[3])):
+            for j in at(x, y, i):
+                if j in kept: parent[find(j)] = find(i)
+    box = {}
+    for i in keep:
+        s = segs[i]; r = find(i); b = box.get(r, (1e9, 1e9, -1e9, -1e9))
+        box[r] = (min(b[0], s[0], s[2]), min(b[1], s[1], s[3]), max(b[2], s[0], s[2]), max(b[3], s[1], s[3]))
+    return list(box.values())
+
+PORT_GAP = 8.5     # points: an off-sheet port's name starts this near the port's far end (measured on both PDFs: 0
+                   # to 8, most 1 to 3; the larger gaps are names with an overbar drawn as a leading '_')
+PORT_LONG = 25.0   # points: the longest port drawn (10 to 20 on these sheets)
+POWER_REACH = 2.5  # text heights: a power word (+5V) is this near the free wire end under its circle (a curve, so no
+                   # segment); measured 1.2 to 2 heights, as the sheets are drawn at different scales
+GROUND_NOTE = 3.0  # points: a word this near a ground symbol's bars names another ground (AUDIO under C232 on the
+                   # A2000): such a symbol names nothing
+POWER_WORD = re.compile(r'^(?:[+-]\d+(?:\.\d+)?V[A-Z0-9_]*|VCC|GND|VDD|VSS|VEE)$', re.I)
+
+def _paths(segs, style):
+    """{path id: [segment indexes]} for the segments in style."""
+    out = {}
+    for i, s in enumerate(segs):
+        if (s[4], s[5]) in style: out.setdefault(s[6][0], []).append(i)
+    return out
+
+def _ground(ss, tol=0.3):
+    """The free end of a ground symbol's stem, or None: four straight lines, a stem and three bars across it, centred
+    on it, getting shorter away from it (the longest on the stem's end, the shortest under half of it)."""
+    if len(ss) != 4 or any(s[0] != s[2] and s[1] != s[3] for s in ss): return None
+    for stem in ss:
+        bars = [s for s in ss if s is not stem]
+        v = stem[0] == stem[2]   # a vertical stem has horizontal bars
+        if any((s[1] == s[3]) != v or (s[0] == s[2]) == v for s in bars): continue
+        if v and not all(abs((s[0] + s[2]) / 2 - stem[0]) <= tol for s in bars): continue
+        if not v and not all(abs((s[1] + s[3]) / 2 - stem[1]) <= tol for s in bars): continue
+        a, b = (stem[0], stem[1]), (stem[2], stem[3])
+        ln = lambda s: abs(s[2] - s[0]) + abs(s[3] - s[1])
+        bars.sort(key=ln, reverse=True)
+        for top, free in ((a, b), (b, a)):
+            dist = [_pt_seg(*top, s) for s in bars]
+            if dist[0] <= tol and dist == sorted(dist) and dist[1] > tol and ln(bars[2]) < ln(bars[0]) / 2:
+                return free
+    return None
+
+def _port(ss):
+    """The box of an off-sheet port (a pentagon or a diamond, about twice as long as it is high), or None."""
+    slanted = sum(1 for s in ss if s[0] != s[2] and s[1] != s[3])
+    if not ((len(ss) == 4 and slanted == 4) or (len(ss) == 5 and slanted == 2)): return None
+    ends = {}
+    for s in ss:
+        for p in ((round(s[0], 1), round(s[1], 1)), (round(s[2], 1), round(s[3], 1))): ends[p] = ends.get(p, 0) + 1
+    if any(v < 2 for v in ends.values()): return None   # not closed
+    xs = [v for s in ss for v in (s[0], s[2])]; ys = [v for s in ss for v in (s[1], s[3])]
+    b = (min(xs), min(ys), max(xs), max(ys))
+    lo, hi = sorted((b[2] - b[0], b[3] - b[1]))
+    return b if hi <= PORT_LONG and lo > 0 and 1.5 <= hi / lo <= 2.6 else None
+
+def _terminal_names(segs, nets, words, tol=0.3):
+    """Names that reach a net through a symbol at a wire's end: {net index: [(name, x, y, word index or None)]}.
+    - A ground symbol (_ground) whose stem ends on a wire end: 'GND', unless a word is by it (GROUND_NOTE).
+    - An off-sheet port (_port) that one net's wire ends on and nothing else touches: the word in line with it past its
+      far end (away from the wire), within PORT_GAP, when that word is clearly the nearest such and a label
+      (_not_label). Same-named ports join nets across sheets.
+    - A power word (POWER_WORD) by a free wire end (no other wire, no symbol line there, or only a power symbol's stem
+      straight on, measured from the stem's end) pointing at it, within
+      POWER_REACH text heights, when that end is clearly the nearest such: the +5V symbol is a small circle, which is a curve."""
+    wire_net = {i: k for k, n in enumerate(nets) for i in n['segs']}
+    body = _paths(segs, STYLE['body'])
+    grid = {}
+    for pid, ii in body.items():
+        for i in ii:
+            s = segs[i]
+            for cx in range(int((min(s[0], s[2]) - tol) // GRID), int((max(s[0], s[2]) + tol) // GRID) + 1):
+                for cy in range(int((min(s[1], s[3]) - tol) // GRID), int((max(s[1], s[3]) + tol) // GRID) + 1):
+                    grid.setdefault((cx, cy), []).append(i)
+    wgrid = {}
+    for i in wire_net:
+        s = segs[i]
+        for cx in range(int((min(s[0], s[2]) - tol) // GRID), int((max(s[0], s[2]) + tol) // GRID) + 1):
+            for cy in range(int((min(s[1], s[3]) - tol) // GRID), int((max(s[1], s[3]) + tol) // GRID) + 1):
+                wgrid.setdefault((cx, cy), []).append(i)
+    def at(g, x, y): return [i for i in g.get((int(x // GRID), int(y // GRID)), ()) if _pt_seg(x, y, segs[i]) <= tol]
+    touch, free = {}, []   # path id -> {(net, end)}; free wire ends: (end, the wire's direction into the end)
+    for i in wire_net:
+        s = segs[i]
+        for (x, y), (ox, oy) in (((s[0], s[1]), (s[2], s[3])), ((s[2], s[3]), (s[0], s[1]))):
+            hit = at(grid, x, y)
+            for j in hit: touch.setdefault(segs[j][6][0], set()).add((wire_net[i], (x, y)))
+            if [j for j in at(wgrid, x, y) if j != i]: continue
+            n = abs(x - ox) + abs(y - oy)
+            d = ((x - ox) / n, (y - oy) / n)
+            if not hit: free.append(((x, y), d, wire_net[i]))
+            elif len(hit) == 1 and len(body[segs[hit[0]][6][0]]) == 1:   # a power symbol's stem: a path of one short
+                t = segs[hit[0]]                                         # line on, and in line with, the wire's end
+                q = (t[2], t[3]) if abs(t[0] - x) + abs(t[1] - y) <= tol else (t[0], t[1]) if abs(t[2] - x) + abs(t[3] - y) <= tol else None
+                if q and abs(t[2] - t[0]) + abs(t[3] - t[1]) < STUB_MAX and abs((q[0] - x) * d[1] - (q[1] - y) * d[0]) <= tol \
+                        and (q[0] - x) * d[0] + (q[1] - y) * d[1] > 0:
+                    free.append((q, d, wire_net[i]))
+    boxes = _outline_boxes(segs)
+    def inside(w):
+        cx, cy = (w[1] + w[3]) / 2, (w[2] + w[4]) / 2
+        return any(b[0] < cx < b[2] and b[1] < cy < b[3] for b in boxes)
+    out = {}
+    for pid, got in touch.items():
+        if len({k for k, _ in got}) != 1: continue   # a symbol between two nets (a resistor) names neither
+        (k, p), = list(got)[:1]
+        ss = [segs[i] for i in body[pid]]
+        g = _ground(ss, tol)
+        if g is not None:
+            bx = [v for s in ss for v in (s[0], s[2])]; by = [v for s in ss for v in (s[1], s[3])]
+            bars = (min(bx), min(by), max(bx), max(by))
+            note = any(max(bars[0] - w[3], w[1] - bars[2], bars[1] - w[4], w[2] - bars[3]) <= GROUND_NOTE
+                       and w[0].upper() != 'GND' and not _not_label(w[0]) for w in words)
+            if not note and all(abs(p[0] - g[0]) <= tol and abs(p[1] - g[1]) <= tol for _, p in got):
+                out.setdefault(k, []).append(('GND', *g, None))
+            continue
+        b = _port(ss)
+        if b is None or len(got) != 1: continue
+        horiz = b[2] - b[0] > b[3] - b[1]
+        c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+        ax = 0 if horiz else 1
+        far = 1 if p[ax] < c[ax] else -1   # the name is on the side away from the wire
+        cands = []
+        for wi, w in enumerate(words):
+            if not (w[2 - ax] <= c[1 - ax] <= w[4 - ax]): continue   # in line across the port
+            gap = (w[1 + ax] - b[2 + ax]) if far > 0 else (b[ax] - w[3 + ax])
+            if -tol <= gap <= PORT_GAP: cands.append((gap, wi))
+        cands.sort()
+        if not cands or (len(cands) > 1 and cands[1][0] - cands[0][0] < MARGIN): continue
+        wi = cands[0][1]; w = words[wi]
+        if _not_label(w[0]) or inside(w): continue
+        out.setdefault(k, []).append((w[0], w[1], w[2], wi))
+    for wi, w in enumerate(words):
+        if not POWER_WORD.match(w[0]) or inside(w): continue
+        cands = []
+        for p, (dx, dy), k in free:
+            d = _box_pt(w[1:5], *p)
+            if d > POWER_REACH * min(w[3] - w[1], w[4] - w[2]): continue
+            cx, cy = (w[1] + w[3]) / 2, (w[2] + w[4]) / 2
+            ahead = (cx - p[0]) * dx + (cy - p[1]) * dy > 0
+            in_line = w[1] <= p[0] <= w[3] if dx == 0 else w[2] <= p[1] <= w[4]
+            if ahead and in_line: cands.append((d, k))
+        k = _nearest(cands)
+        if k is not None: out.setdefault(k, []).append((w[0], w[1], w[2], wi))
+    return out
+
+def read_pages(pages, report=None):
+    """pages: [(segs, dots, words)], one per PDF page -> ({ref: {pin: Pin}}, problems). A net's name is the one
+    normalised name (pinouts.norm) left among the words on it once pin numbers, NC marks, references, values, part
+    types and words inside a symbol outline are dropped. Same-named nets are one net, on one sheet or across sheets
+    (off-sheet ports name their nets): that is the only join between sheets. A net with two different names is named
+    '' and reported, never one of the two. A pin marked not connected is 'NC'; a pin on no net or an unnamed net is
+    ''. A pin number read on two pages for one part is left out. problems: one line per thing left unnamed or out,
+    also passed to report (e.g. print to stderr) as found."""
+    import pinouts
+    out, problems, twice = {}, [], set()
+    def say(line):
+        problems.append(line)
+        if report: report(line)
+    for p, (segs, dots, words) in enumerate(pages):
+        nets = wire_nets(segs, dots, words)
+        parts, claimed, _ = _page_parts(segs, dots, words, p, nets)
+        claimed = set(claimed)
+        boxes = _outline_boxes(segs)
+        def inside(w):
+            cx, cy = (w[1] + w[3]) / 2, (w[2] + w[4]) / 2
+            return any(b[0] < cx < b[2] and b[1] < cy < b[3] for b in boxes)
+        terminal = _terminal_names(segs, nets, words)
+        # a port's or power symbol's name names only that symbol's net, though it may touch the end of another wire
+        # (SCSTATE by the end of the wire to the _STERM port above it)
+        by_symbol = {t[3] for ts in terminal.values() for t in ts if t[3] is not None}
+        names = []
+        for k, n in enumerate(nets):
+            got = {}
+            for wi in n['words']:
+                w = words[wi]
+                if wi in claimed or wi in by_symbol or _not_label(w[0]) or inside(w): continue
+                got.setdefault(pinouts.norm(w[0]), (w[1], w[2]))
+            for name, x, y, _ in terminal.get(k, ()): got.setdefault(pinouts.norm(name), (x, y))
+            if len(got) > 1:
+                say(f'page {p + 1}: a net has {len(got)} names, left unnamed: '
+                    + ', '.join(f'{k} at ({x:.0f}, {y:.0f})' for k, (x, y) in sorted(got.items())))
+            names.append(next(iter(got)) if len(got) == 1 else '')
+        for ref, ps in parts.items():
+            part = out.setdefault(ref, {})
+            for num, pin in ps.items():
+                name = 'NC' if pin['nc'] else '' if pin['net'] is None else names[pin['net']]
+                x, y = pin['at']
+                if num in part or (ref, num) in twice:
+                    if (ref, num) not in twice:
+                        say(f'page {p + 1}: {ref} pin {num} is read on pages {part[num][1] + 1} and {p + 1}, left out')
+                    twice.add((ref, num)); part.pop(num, None)
+                    continue
+                part[num] = [name, p, round(x, 2), round(y, 2)]
+    return {r: v for r, v in out.items() if v}, problems
+
+def read_pdf(pdf, sid, cache):
+    """{ref: {pin: [name, page, x, y]}} for a schematic PDF (see read_pages), cached as <cache>/<sid>-<sha12>-pins.json
+    where sha12 starts the PDF's SHA-256. The cache also holds a hash of the reader's own code, and is read again
+    only when that matches. Problems found are written to stderr (only when the PDF is read, not from the cache)."""
+    import hashlib, json, sys
+    import schematics
+    with open(pdf, 'rb') as f: sha = hashlib.sha256(f.read()).hexdigest()
+    here = os.path.dirname(os.path.abspath(__file__))
+    code = hashlib.sha256(b''.join(open(os.path.join(here, n), 'rb').read() for n in SOURCES)).hexdigest()[:12]
+    c = os.path.join(cache, f'{sid}-{sha[:12]}-pins.json')
+    if os.path.exists(c):
+        with open(c, encoding='utf8') as f: got = json.load(f)
+        if got.get('reader') == code: return got['pins']
+    words = schematics.parse_words(schematics._words(pdf))
+    pages = []
+    for p, svg in enumerate(svg_pages(pdf)):
+        segs, dots = page_geometry(svg)
+        pages.append((segs, dots, words[p]['words'] if p < len(words) else []))
+    pins, problems = read_pages(pages, lambda line: print(f'{sid}: {line}', file=sys.stderr))
+    os.makedirs(cache, exist_ok=True)
+    with open(c + '.part', 'w', encoding='utf8') as f:
+        json.dump({'reader': code, 'pins': pins, 'problems': problems}, f, separators=(',', ':'), ensure_ascii=False)
+    os.replace(c + '.part', c)
+    return pins

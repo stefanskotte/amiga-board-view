@@ -388,3 +388,118 @@ def test_no_reference_drifts_to_a_neighbours_unit_on_the_real_sheet():
     assert '3' not in out.get('C242', {})   # an LF347 unit's output, its own reference below the triangle
     assert all(abs(p['at'][1] - 570.66) > 1 for p in out.get('EMI240', {}).values())   # EMI239's pins
     assert all(p['at'] != (715.461, 565.441) for p in real_pins(9, 'A2000_R6').get('U101', {}).values())   # pin 53
+
+# ---- a whole schematic ----
+def page(ref, words=(), extra=(), num='1'):
+    """One page: ref's pin num at (48, 30) with a wire to (100, 30), plus extra segments and words."""
+    segs, w, _ = unit(20, 20, ref, [num])
+    segs = segs + [seg(48, 30, 100, 30, W, (9, 0))] + list(extra)
+    return segs, [], w + [list(x) for x in words]
+
+def names(pages):
+    pins, problems = schread.read_pages(pages)
+    return {ref: {n: p[0] for n, p in ps.items()} for ref, ps in pins.items()}, problems
+
+def test_same_name_on_two_sheets_is_one_net():
+    out, problems = names([page('U1', [['_STERM', 60, 25, 80, 29.8]]), page('U2', [['~STERM', 60, 25, 80, 29.8]])])
+    assert out == {'U1': {'1': '_STERM'}, 'U2': {'1': '_STERM'}} and problems == []
+    pins, _ = schread.read_pages([page('U1', [['_STERM', 60, 25, 80, 29.8]]), page('U2')])
+    assert pins['U1']['1'] == ['_STERM', 0, 48, 30] and pins['U2']['1'] == ['', 1, 48, 30]   # no name: no join
+
+def test_polarity_stays_apart():
+    out, _ = names([page('U1', [['STERM', 60, 25, 80, 29.8]]), page('U2', [['_STERM', 60, 25, 80, 29.8]])])
+    assert out == {'U1': {'1': 'STERM'}, 'U2': {'1': '_STERM'}}
+
+def test_a_net_with_two_names_is_left_unnamed_and_reported():
+    out, problems = names([page('U1', [['_STERM', 55, 25, 70, 29.8], ['_CBACK', 75, 25, 95, 29.8]])])
+    assert out == {'U1': {'1': ''}}
+    assert len(problems) == 1 and 'page 1' in problems[0] and '_CBACK at (75, 25)' in problems[0] and '_STERM' in problems[0]
+
+def test_numbers_marks_references_values_and_types_do_not_name_a_net():
+    for word in ('47', 'NC', 'R67', 'C154A', '680', '2.7k', '0.1uF', '22pF', '1N4148', 'LF347', 'MC1488', '74F00', '+'):
+        out, problems = names([page('U1', [[word, 60, 25, 80, 29.8]])])
+        assert out == {'U1': {'1': ''}} and problems == [], word
+
+def test_a_pin_name_inside_a_body_does_not_name_a_net():
+    extra = rect(100, 20, 130, 50, (30, 0))   # the wire ends on another chip's outline, with its pin's name inside
+    out, _ = names([page('U1', [['A0', 101, 26, 110, 29.9]], extra)])
+    assert out == {'U1': {'1': ''}}
+
+def ground(x, y, pid):
+    """A ground symbol whose stem's free end is at (x, y), pointing down."""
+    return [seg(x - 6, y + 6, x + 6, y + 6, B, (pid, 0)), seg(x - 3.6, y + 8.4, x + 3.6, y + 8.4, B, (pid, 1)),
+            seg(x - 1.2, y + 10.8, x + 1.2, y + 10.8, B, (pid, 2)), seg(x, y + 6, x, y, B, (pid, 3))]
+
+def test_a_ground_symbol_names_its_net():
+    out, _ = names([page('U1', extra=[seg(100, 30, 100, 40, W, (9, 1))] + ground(100, 40, 40))])
+    assert out == {'U1': {'1': 'GND'}}
+    bars = ground(100, 40, 40)[:3] + [seg(100, 46, 100, 40, B, (40, 3))]
+    out, _ = names([page('U1', extra=[seg(100, 30, 100, 46, W, (9, 1))] + bars[:2] + [bars[3]])])   # two bars: no ground
+    assert out == {'U1': {'1': ''}}
+    noted = page('U1', [['AUDIO', 95, 52, 105, 55]], [seg(100, 30, 100, 40, W, (9, 1))] + ground(100, 40, 40))
+    assert names([noted])[0] == {'U1': {'1': ''}}   # a ground with a word by it is another ground (audio)
+
+def port(x, y, pid):
+    """An off-sheet port 12 x 6 pt, its flat end at x, its tip at x + 12, centred on y (a pentagon)."""
+    return [seg(x, y - 3, x + 9, y - 3, B, (pid, 0)), seg(x + 9, y - 3, x + 12, y, B, (pid, 0)),
+            seg(x + 12, y, x + 9, y + 3, B, (pid, 0)), seg(x + 9, y + 3, x, y + 3, B, (pid, 0)),
+            seg(x, y + 3, x, y - 3, B, (pid, 0))]
+
+def test_an_off_sheet_port_names_its_net_and_joins_sheets():
+    p1 = page('U1', [['_STERM', 114, 27, 134, 33]], port(100, 30, 40))   # wire ends on the flat end: name past the tip
+    p2 = page('U2', [['~STERM', 60, 25, 80, 29.8]])
+    out, _ = names([p1, p2])
+    assert out == {'U1': {'1': '_STERM'}, 'U2': {'1': '_STERM'}}
+    far = page('U1', [['_STERM', 124, 27, 144, 33]], port(100, 30, 40))   # 12 pt past the tip: too far
+    assert names([far])[0] == {'U1': {'1': ''}}
+
+def test_a_ports_name_does_not_name_the_wire_ending_beside_it():
+    # a second port, on a shorter wire under the first, has its name past its tip and right by the end of wire 1
+    second = [seg(60, 36, 80, 36, W, (9, 2))] + port(80, 36, 41)
+    p = page('U1', [['_STERM', 114, 27, 134, 33], ['SCSTATE', 94, 31, 118, 37]], port(100, 30, 40) + second)
+    assert schread.wire_nets(p[0], [], p[2])[0]['names'] >= {'SCSTATE'}   # it touches wire 1's end
+    out, problems = names([p])
+    assert out == {'U1': {'1': '_STERM'}} and problems == []
+
+def test_a_power_word_by_a_free_wire_end_names_it():
+    out, _ = names([page('U1', [['+5V', 97, 18, 104, 22]], [seg(100, 30, 100, 26, W, (9, 1))])])   # circle not drawn
+    assert out == {'U1': {'1': '+5V'}}
+    out, _ = names([page('U1', [['+5V', 97, 8, 104, 12]], [seg(100, 30, 100, 26, W, (9, 1))])])   # 14 pt, 3.5 heights: too far
+    assert out == {'U1': {'1': ''}}
+    stem = [seg(100, 30, 100, 26, W, (9, 1)), seg(100, 26, 100, 22, B, (50, 0))]   # a stem drawn as a symbol line
+    out, _ = names([page('U1', [['+5V', 97, 14, 104, 18]], stem)])
+    assert out == {'U1': {'1': '+5V'}}
+
+def test_nc_pins_and_pins_read_on_two_pages():
+    segs, words, _ = unit(20, 20, 'U1', ['8'])
+    out, _ = names([(segs, [], words + [['NC', 51, 27, 57, 33]])])
+    assert out == {'U1': {'8': 'NC'}}
+    out, problems = names([page('U1', [['_STERM', 60, 25, 80, 29.8]]), page('U1')])
+    assert out == {} and problems == ['page 2: U1 pin 1 is read on pages 1 and 2, left out']
+
+def test_read_pdf_reads_once_and_caches(tmp_path, monkeypatch):
+    import schematics
+    pdf = tmp_path / 'x.pdf'; pdf.write_bytes(b'%PDF-1.4 test')
+    p = page('U1', [['_STERM', 60, 25, 80, 29.8]])
+    calls = []
+    monkeypatch.setattr(schread, 'svg_pages', lambda f: calls.append(f) or ['<svg/>'])
+    monkeypatch.setattr(schread, 'page_geometry', lambda s: (p[0], p[1]))
+    monkeypatch.setattr(schematics, '_words', lambda f: '')
+    monkeypatch.setattr(schematics, 'parse_words', lambda h: [{'w': 1, 'h': 1, 'words': p[2]}])
+    first = schread.read_pdf(str(pdf), 'X', str(tmp_path / 'sch'))
+    assert first == {'U1': {'1': ['_STERM', 0, 48, 30]}}
+    import hashlib
+    cache = tmp_path / 'sch' / f"X-{hashlib.sha256(b'%PDF-1.4 test').hexdigest()[:12]}-pins.json"
+    assert cache.exists()
+    assert schread.read_pdf(str(pdf), 'X', str(tmp_path / 'sch')) == first and len(calls) == 1   # from the cache
+
+@needs_a4000t
+def test_a4000t_u156(tmp_path):
+    pdf = next(p for p in (os.path.join(ROOT, d, 'A4000T_R4.pdf') for d in ('sources/schematics', 'schematics'))
+               if os.path.exists(p))
+    out = schread.read_pdf(pdf, 'A4000T_R4', str(tmp_path))
+    assert out['U156']['8'][0] == 'NC'
+    assert out['U156']['9'][0] == 'GND'   # both inputs of the gate to the ground symbol (page 3 of the PDF)
+    # R67 (pull-up on _STERM, page 2) has no pin numbers drawn, so it is not read. P652 pin 19 (I03, page 12) runs
+    # straight to the _STERM off-sheet port; SCSTATE, the port below's name, touches the end of its wire.
+    assert out['P652']['19'][0] == '_STERM' and out['P652']['19'][1] == 11
