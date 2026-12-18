@@ -28,7 +28,7 @@ export interface BoardData {
   silkscreen?: [number[][], number[][]]
   /** Pins whose netlist name their copper contradicts: [ref, pin, netlist name, the copper's net or -1]. Chris's boards. */
   disputed?: Dispute[]
-  /** Disputed pins the schematic settled, now on their net: [ref, pin, page (0-based), x, y], the spot in PDF points, y down. */
+  /** Disputed pins the schematic settled, now on their net: [ref, pin, page (0-based), x, y], x and y the pin stub's outer end in PDF points, y down. */
   from_sheet?: [string, string, number, number, number][]
   /** The board's linked schematic is of its own revision, so a sheet name is the design, not a suggestion. */
   sheet_same_revision?: boolean
@@ -85,5 +85,5 @@ export interface Pinouts { sources: Record<string, { cite: string; url: string }
  *  joins: [name ('' for none), pins, up to 8 of them], the pin's own name first, and, on a board with a schematic, what the
  *  sheet has at the pin: [name ('NC' not connected, '' unknown), page (0-based), x, y] or null]. */
 export type Dispute = [string, string, string, number, ([string, number, string[]][])?, ([string, number, number, number] | null)?]
-/** Where on the schematic: page (0-based) and a spot in PDF points, y down. */
+/** Where on the schematic: page (0-based) and a spot (a pin stub's outer end) in PDF points, y down. */
 export type SheetSpot = [page: number, x: number, y: number]

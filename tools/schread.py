@@ -645,7 +645,7 @@ TYPE = re.compile(r'^(?:\d+[A-Z]+\d+[A-Z0-9-]*'           # 74F00, 74HCT174, 1N4
                   r'|[A-Z]{1,4}\d+[A-Z]+\d+(?:-\d+)?'     # P16R4-15 (a PAL)
                   r'|(?:SO|SOJ|SOG|SOIC|DIP|PLCC|QFP|PGA)\d*)$')   # packages: SO14, SOJ28
 LETTER = re.compile(r'[A-Za-z]')
-SOURCES = ('schread.py', 'pinouts.py')   # the reader's own code: a cache written by other code is read again
+SOURCES = ('schread.py', 'pinouts.py', 'schematics.py')   # the reader's own code (the words come from schematics.py): a cache written by other code is read again
 
 def _not_label(text):
     """Why a word on a wire is not its net's name, or None when it may be. Active-low names (~X, _X, X*) are never a

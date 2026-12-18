@@ -121,9 +121,18 @@ export function disputeText(d: { nets: string[]; disputed?: Dispute[]; sheet_sam
   const x = d.disputed?.find(y => y[0] === ref && y[1] === pin); if (!x) return null
   return copperText(d, x) + sheetSays(x, !!d.sheet_same_revision)
 }
-/** Strictly the same name: case aside, GND and GROUND are the only alias. STERM is not _STERM (the other polarity) and A(1)
- *  is not A1: a looser match would claim "designed so" on more than the data shows. */
-const sameName = (a: string, b: string) => { const f = (n: string) => { n = n.trim().toUpperCase(); return n === 'GROUND' ? 'GND' : n }; return f(a) === f(b) }
+/** Strictly the same name, as tools/pinouts.py norm compares them: the sheet path and case aside, and the active-low marks
+ *  ~X, _X and X* are one polarity (all _X); GND and GROUND are the only alias. STERM is not _STERM (the other polarity)
+ *  and A(1) is not A1: a looser match would claim "designed so" on more than the data shows. */
+const sameName = (a: string, b: string) => {
+  const f = (n: string) => {
+    n = (n.split('/').pop() ?? '').trim()
+    const low = n.startsWith('~') || n.startsWith('_') || n.endsWith('*')
+    n = (low ? '_' : '') + n.replace(/^[~_]+/, '').replace(/\*+$/, '').toUpperCase()
+    return n === 'GROUND' ? 'GND' : n
+  }
+  return f(a) === f(b)
+}
 /** What the schematic has at a disputed pin, as a sentence to add, or '' where the sheet does not know. The sheet's name is
  *  shown as the data has it (GND for the netlist's GROUND). Same revision: the design; another revision: a suggestion. */
 function sheetSays(x: Dispute, same: boolean): string {

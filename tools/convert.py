@@ -152,6 +152,12 @@ def sheet_bar_met():
     """True only when sheet_bar.json (tools/schcheck.py) says the reader met its bar; a missing file is not met."""
     try: return json.load(open(os.path.join(ROOT,'sheet_bar.json'),encoding='utf8')).get('met') is True
     except (OSError,ValueError): return False
+def read_sheet(bid,sc,pdf,cache):
+    """The schematic's pins (schread.read_pdf). No poppler (pdftocairo, pdfinfo, pdftotext) or a damaged PDF stops the
+    build with the board's yaml named, as the other readers' errors do; it never builds on without the sheet quietly."""
+    import schread, subprocess
+    try: return schread.read_pdf(pdf,sc['set'],cache)
+    except (OSError,subprocess.CalledProcessError) as e: sys.exit(f'boards/{bid}/board.yaml: schematic {sc["set"]}.pdf could not be read: {e}')
 if __name__=='__main__':
     sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
     from manifest import load_boards, ManifestError, layout_file, gerber_files
@@ -177,8 +183,7 @@ if __name__=='__main__':
             sc=m.get('schematic')
             pdf=os.path.join(S,'schematics',sc['set']+'.pdf') if sc else None
             if pdf and os.path.exists(pdf):   # the schematic's pins: disputed pins gain what the sheet calls them; the same revision may settle some
-                import schread
-                sheet=schread.read_pdf(pdf,sc['set'],os.path.join(ROOT,'build','sch'))
+                sheet=read_sheet(m['id'],sc,pdf,os.path.join(ROOT,'build','sch'))
                 settle=sc['same_revision'] and sheet_bar_met()
             elif sc: print(m['id'],f'schematic {sc["set"]}.pdf not fetched (tools/fetch_schematics.py): built without a sheet',file=sys.stderr)
             try:

@@ -94,6 +94,12 @@ describe('what the schematic says about a disputed pin', () => {
     expect(one(['A(1)', 2, 1, 1], 'A1')).toBe(base.replace('GROUND', 'A1') + ' The schematic (page 3) has it on A(1), not A1 as the netlist says.')
     expect(one(['_sterm', 11, 345, 484], '_STERM')).toContain('designed so')
   })
+  it('the active-low marks ~X, _X and X* are one polarity, as pinouts.norm has them', () => {
+    expect(one(['_STERM', 11, 345, 484], '~STERM')).toContain('designed so')
+    expect(one(['~STERM', 11, 345, 484], 'STERM*')).toContain('designed so')
+    expect(one(['STERM*', 11, 345, 484], '_STERM')).toContain('designed so')
+    expect(one(['_STERM', 11, 345, 484], 'STERM')).toContain('not STERM as the netlist says')
+  })
   it('another revision: a suggestion only', () => {
     expect(one(['GROUND', 2, 180, 491], 'GROUND', false)).toBe(base + ' The schematic, for another revision (page 3), suggests GROUND.')
   })
