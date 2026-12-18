@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture'
 import { buildModel } from './model'
-import { centre, hitLine, segments, star, weight } from './star'
+import { centre, hitLine, pair, pairStar, segments, star, weight } from './star'
 import type { BoardData, Pad } from './types'
 import { Viewport } from './view'
 
@@ -77,5 +77,30 @@ describe('star view', () => {
     const v = new Viewport(); v.W = 800; v.H = 600; v.fit(m.box)
     const s = star(m, P('U1'), { power, withPower: false })
     expect(hitLine(s, P('U1'), v, ...v.toScreen(...centre(P('U1'))))).toBeNull()
+  })
+})
+
+describe('connections between two parts', () => {
+  const rows = (p: ReturnType<typeof pair>) => p.rows.map(r => board.nets[r.net] + ':' + r.a.map(d => d.n).join('+') + '>' + r.b.map(d => d.n).join('+') + (r.power ? ' (power)' : ''))
+  it('lists each shared signal pin to pin, power last, and counts the unknown pins on each side', () => {
+    const p = pair(m, P('U1'), P('U2'), power)
+    expect(rows(p)).toEqual(['A1:1+5>1', 'B2:2>2'])
+    expect([p.unknownA, p.unknownB]).toEqual([1, 0])
+  })
+  it('includes power and ground, marked, after the signals', () => {
+    expect(rows(pair(m, P('U1'), P('R5'), power))).toEqual(['GND:3>1 (power)'])
+  })
+  it('two parts with nothing in common give no rows', () => {
+    expect(pair(m, P('U2'), P('C1'), power).rows).toEqual([])
+  })
+  it('as a star it has the one other part, and draws a line from each pin to its nearest pin on the other part', () => {
+    const s = pairStar(pair(m, P('U1'), P('U2'), power), false)
+    expect(summary(s)).toEqual(['U2:A1,B2'])
+    expect(segments(s, P('U1')).map(g => g.slice(0, 4))).toEqual([[1000, 1000, 3000, 1000], [1800, 1000, 3000, 1000], [1200, 1000, 3200, 1000]])
+  })
+  it('power lines only when power is shown', () => {
+    const p = pair(m, P('U1'), P('R5'), power)
+    expect(segments(pairStar(p, false), P('U1'))).toEqual([])
+    expect(segments(pairStar(p, true), P('U1')).map(g => g.slice(0, 4))).toEqual([[1400, 1000, 4000, 3000]])
   })
 })

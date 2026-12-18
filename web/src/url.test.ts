@@ -51,3 +51,12 @@ describe('link state in the address', () => {
     expect(formatHash({ board: 'a4000', group: '100nF' })).toBe('#board=a4000')
   })
 })
+
+describe('two parts', () => {
+  it('keeps the second part of a pair, only with a first part', () => {
+    expect(parseHash('#board=a4000&part=U152&with=U200')).toEqual({ board: 'a4000', part: 'U152', with: 'U200' })
+    expect(parseHash('#board=a4000&with=U200')).toEqual({ board: 'a4000' })
+    expect(formatHash({ board: 'a4000', part: 'U152', with: 'U200' })).toBe('#board=a4000&part=U152&with=U200')
+    expect(formatHash({ board: 'a4000', with: 'U200' })).toBe('#board=a4000')
+  })
+})

@@ -271,6 +271,28 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a4000&part=U152')
     check('#part=U152 opens that part', g.inner_text('#out').startswith('U152'))
     g.close()
+    # ---- only the connections between two parts: Shift-click a second part
+    g = open_page(b, '#board=a4000&part=U152')
+    d = g.evaluate("() => window.__abv.model().data")
+    other = g.evaluate("() => window.__abv.star().dests[0][0]")
+    x, y = g.evaluate("r => { const o = window.__abv.model().parts.find(p => p.ref === r); return window.__abv.toScreen((o.bb[0] + o.bb[2]) / 2, (o.bb[1] + o.bb[3]) / 2) }", other)
+    box = g.query_selector('#c').bounding_box()
+    g.keyboard.down('Shift'); g.mouse.click(box['x'] + x, box['y'] + y); g.keyboard.up('Shift'); g.wait_for_timeout(150)
+    got = g.evaluate("() => window.__abv.pair()")
+    pads = {o[0]: o[3] for o in d['parts']}
+    def pair_py(a_, b_):
+        nb = {p_[8] for p_ in pads[b_] if p_[8] >= 0}
+        return sorted({d['nets'][p_[8]] for p_ in pads[a_] if p_[8] >= 0 and p_[8] in nb})
+    check('Shift-click on a connected part shows only the two', got and got['a'] == 'U152' and got['b'] == other and ('U152 ↔ ' + other) in g.inner_text('#out'))
+    check('the pair lists exactly the signals the two share in the data', got and sorted(r[0] for r in got['rows']) == pair_py('U152', other))
+    check('the pair is in the link', f'with={other}' in g.evaluate("location.hash"))
+    check('the pair draws only lines to the other part', g.evaluate("() => window.__abv.star().dests.map(d => d[0])") == [other])
+    g.keyboard.press('Escape'); g.wait_for_timeout(100)
+    check('Escape goes back to all of the part\'s connections', g.evaluate("() => window.__abv.pair()") is None and 'with=' not in g.evaluate("location.hash") and g.inner_text('#out').startswith('U152'))
+    g.close()
+    g = open_page(b, f'#board=a4000&part=U152&with={other}')
+    check('a link with=… opens the pair', (g.evaluate("() => window.__abv.pair()") or {}).get('b') == other)
+    g.close()
     # ---- star view
     def star_py(d, all_):
         """Independent of the viewer: for each part, the other parts sharing a known net, and how many nets."""

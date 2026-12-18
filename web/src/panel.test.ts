@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanValue, generated, kindOf, openSignal, valueText, disputeText, sheetText } from './panel'
+import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, disputeText, sheetText } from './panel'
 import type { BoardData, Dispute } from './types'
 import { recolour, type Palette } from './theme'
 
@@ -114,5 +114,17 @@ describe('what the schematic says about a disputed pin', () => {
       from_sheet: [['R67', '1', 1, 345.37, 484.5]] } as unknown as BoardData
     expect(sheetText(d, 'R67', '1')).toBe('On _STERM from the schematic (page 2), where it agrees with the copper; the netlist and copper disagreed here.')
     expect(sheetText(d, 'R67', '2')).toBeNull()
+  })
+})
+
+describe('what is unknown between two parts', () => {
+  it('counts pins with no known signal on either part, and says nothing when there are none', async () => {
+    const { buildModel } = await import('./model'), { fixture } = await import('./fixture'), { pair } = await import('./star')
+    const pad = (n: string, net: number): BoardData['parts'][number][3][number] => [n, 0, 0, 10, 10, 0, 0, 0, net]
+    const m = buildModel({ ...fixture, nets: ['A'], vias: [], tracks: [], polys: [], parts: [['U1', '', 0, [pad('1', 0), pad('2', -1), pad('3', -1)], []], ['U2', '', 0, [pad('1', 0)], []]] })
+    const [a, b] = m.parts
+    expect(pairUnknown(m, pair(m, a, b, new Set()))).toBe('U1 has 2 pins with no known connection; whether those link the two is unknown.')
+    expect(pairUnknown(m, pair(m, b, a, new Set()))).toBe('U1 has 2 pins with no known connection; whether those link the two is unknown.')
+    expect(pairUnknown(m, pair(m, b, b, new Set()))).toBe('')
   })
 })

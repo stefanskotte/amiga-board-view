@@ -1,6 +1,7 @@
 /** What a shared link can point at. Kept in the # part so it also works from file://. */
 /** sheet: the schematic pane is open on this sheet (1-based). schematic: a schematic shown on its own, without a board. */
-export interface LinkState { board?: string; part?: string; signals?: string[]; side?: 0 | 1; pin?: string; sheet?: number; schematic?: string; view?: '3d'; mode?: 'build'; group?: string }
+/** with: a second part, to show only its connections to part. */
+export interface LinkState { board?: string; part?: string; with?: string; signals?: string[]; side?: 0 | 1; pin?: string; sheet?: number; schematic?: string; view?: '3d'; mode?: 'build'; group?: string }
 
 export function parseHash(hash: string): LinkState {
   const q = new URLSearchParams(hash.replace(/^#/, ''))
@@ -11,6 +12,7 @@ export function parseHash(hash: string): LinkState {
   const sh = q.get('sheet'); if (sh && /^[1-9]\d{0,3}$/.test(sh)) s.sheet = +sh
   if (part) s.part = part
   const pin = q.get('pin'); if (part && pin) s.pin = pin
+  const w = q.get('with'); if (part && w) s.with = w
   if (signals.length) s.signals = signals
   if (side === 'bottom') s.side = 1
   if (side === 'top') s.side = 0
@@ -24,6 +26,7 @@ export function formatHash(s: LinkState): string {
   if (s.board) q.set('board', s.board)
   if (s.part) q.set('part', s.part)
   if (s.part && s.pin) q.set('pin', s.pin)
+  if (s.part && s.with) q.set('with', s.with)
   for (const n of s.signals ?? []) q.append('signal', n)
   if (s.side === 1) q.set('side', 'bottom')
   if (s.schematic) q.set('schematic', s.schematic)

@@ -4,7 +4,7 @@ import { STALE, latestOnly, loadBoard, loadIndex } from './data'
 import { hitPad, hitPart, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, type Model, type PadM, type PartM } from './model'
 import { cleanValue, disputeText, el, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
-import { centre, hitLine, star, type StarDest } from './star'
+import { centre, hitLine, pair, pairStar, star, type StarDest } from './star'
 import { COLOURS, noteAt, paint, type DrawState } from './render'
 import { BuildUI, partAt } from './buildui'
 import { buildBar, buildArrows, minBox } from './buildview'
@@ -30,7 +30,7 @@ startStats(offline)
 const view = new Viewport()
 const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true, screen: true }, sel: [], hover: null, flash: null, star: null, notes: [], noteHot: null }
 let boards: BoardMeta[] = [], meta: BoardMeta | null = null, model: Model | null = null
-let part: PartM | null = null, notice = '', loading = true, raf = 0
+let part: PartM | null = null, mate: PartM | null = null, notice = '', loading = true, raf = 0
 let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = false, power = new Set<number>()   // star view
 /** The parts opened before this one, with the view at the time, for Back. */
 let trail: { part: PartM; pin: PadM | null; k: number; ox: number; oy: number; side: 0 | 1 }[] = []
@@ -102,13 +102,17 @@ async function use3d(on: boolean, quiet = false) {
   }
   set3d(on, quiet)
 }
+/** Shift (or Cmd) held on the last press: a click on another part then shows only what links it to the open part, in 2D and 3D. */
+let held = false
+addEventListener('pointerdown', e => { held = e.shiftKey || e.metaKey }, true)
+const paired = (o: PartM) => held && !!part && o !== part
 function make3d(L: typeof import('./three3d')) {
   return new L.View3D({
     state: () => st, part: () => part, say,
     fly: t => { const f = $('fly'); f.hidden = t == null; f.textContent = t ?? ''; document.body.classList.toggle('flying', t != null) },
     lost: () => { toast('The 3D view ran out of graphics memory and was closed. The 2D view works as before.'); want3d = false; set3d(false, true) },
-    pad: (h, p, touch) => { if (mode === 'build') return build3d(h.part); if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
-    openPart: o => mode === 'build' ? build3d(o) : openPart(o),
+    pad: (h, p, touch) => { if (mode === 'build') return build3d(h.part); if (paired(h.part)) return setMate(h.part); if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
+    openPart: o => mode === 'build' ? build3d(o) : paired(o) ? setMate(o) : openPart(o),
     net: (n, p, click) => { if (mode === 'build') return; if (click) { hideTip(); toggle(n) } else if (!tip.classList.contains('card')) showTip(p, null, n, false) },
     note: (n, p) => { hideTip(); nui.show(n, p) },
     hover: (h, p) => {
@@ -158,7 +162,8 @@ function render() {
   if (mode === 'build') { build.viewSide = view.side; build.render($('build'), search.value, notice); renderNotes(); syncHash(); return '' }
   let found = ''
   if (part) {
-    const s = star(model, part, { power, withPower, pin: pinSel })
+    if (mate === part) mate = null
+    const s = mate ? pairStar(pair(model, part, mate, power), withPower) : star(model, part, { power, withPower, pin: pinSel })
     st.star = starOn ? { from: part, s, hot: null } : null   // the next pointer move sets the hot line again
     const port = model.data.pinouts?.ports.find(q => q.ref === part!.ref)
     renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows },
@@ -221,7 +226,7 @@ function toggle(n: number, ref?: string) {
 }
 /** Show a part in the panel. A new part starts with all its pins and without power and ground. */
 function showPart(p: PartM, focus = false) {
-  if (p !== part) { pinSel = null; withPower = false; allRows = false }
+  if (p !== part) { pinSel = mate = null; withPower = false; allRows = false }
   part = p; render(); draw()
   say(`${p.ref}, ${valueText(p.val)}, ${pinCount(model!, p.pads.length)}, connected to ${st.star?.s.dests.length ?? 0} parts.`)
   if (focus) out.querySelector<HTMLElement>('h2')?.focus()
@@ -272,8 +277,9 @@ function schPart(p: PartM) {
   const h = sch.ix?.parts.get(p.ref)
   return sheetLine(h, n => { openSch(true); const w = h!.find(x => x.page === n)!; sch.show(n, w.i); syncHash() }, p.ref)
 }
-function closePart() { part = pinSel = null; trail = []; notice = ''; search.value = ''; hideTip(); render(); draw() }   // the panel stays, with the board's overview
+function closePart() { part = pinSel = mate = null; trail = []; notice = ''; search.value = ''; hideTip(); render(); draw() }   // the panel stays, with the board's overview
 function backPart() {
+  if (mate) return setMate(null)   // from a pair, back to all of the open part's connections
   const t = trail.pop(); if (!t) return closePart()
   showPart(t.part, true); pinSel = t.pin; render()
   wz.clear(); setSide(t.side); view.k = t.k; view.ox = t.ox; view.oy = t.oy; draw()
@@ -293,6 +299,18 @@ function go(o: PartM, d?: PadM) {
   wz.clear(); view.fit(b, 0.9, 0.6, covered()); if (in3d) d3!.focus(o)
   st.flash = { q: d ? [d.x - d.w / 2, d.y - d.h / 2, d.x + d.w / 2, d.y + d.h / 2] : q, t: performance.now() }; draw()
 }
+/** Show only the connections between the open part and o, with both in view; null shows all of the open part's again. */
+function setMate(o: PartM | null) {
+  if (!model || !part || o === part) return
+  mate = o; pinSel = null; hideTip(); render()
+  if (o) {
+    const a = part.bb, b = o.bb, g = 800
+    wz.clear(); view.fit([Math.min(a[0], b[0]) - g, Math.min(a[1], b[1]) - g, Math.max(a[2], b[2]) + g, Math.max(a[3], b[3]) + g], 0.9, 0.6, covered())
+    const n = st.star?.s.pair?.rows.filter(r => !r.power).length ?? 0
+    say(`${part.ref} and ${o.ref}: ${n} shared signal${n === 1 ? '' : 's'}.`)
+  } else say(`All of ${part.ref}'s connections.`)
+  draw(); out.querySelector<HTMLElement>('h2')?.focus()
+}
 /** Narrow the star to a pin of the open part and follow its signal; choosing the same pin again undoes both. */
 function choosePin(d: PadM, move: boolean) {
   if (!model) return
@@ -308,7 +326,7 @@ function choosePin(d: PadM, move: boolean) {
 }
 const refocus = (sel: string) => out.querySelector<HTMLElement>(sel)?.focus()
 const actions: PanelActions = {
-  go, toggle, openPart,
+  go, toggle, openPart, pair: setMate,
   pin: (_p, d) => { choosePin(d, true); refocus('.r.cur') },
   back: backPart, close: closePart,
   starLines: on => { starOn = on; render(); draw(); refocus('#stl') },
@@ -333,7 +351,7 @@ function syncHash() {
   if (solo) { written = formatHash({ schematic: solo, sheet }); if (location.hash !== written) history.replaceState(null, '', written); written = location.hash; return }
   if (!meta || !model || loading) return
   const names = model.data.nets
-  written = formatHash({ board: meta.id, part: part?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side, sheet, view: in3d ? '3d' : undefined, ...mode === 'build' ? { mode: 'build' as const, group: build.group?.key, part: build.chosen ?? undefined, pin: undefined, signals: [] } : {} })
+  written = formatHash({ board: meta.id, part: part?.ref, with: mate?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side, sheet, view: in3d ? '3d' : undefined, ...mode === 'build' ? { mode: 'build' as const, group: build.group?.key, part: build.chosen ?? undefined, with: undefined, pin: undefined, signals: [] } : {} })
   if (location.hash !== written) history.replaceState(null, '', written)
   written = location.hash   // as the browser keeps it
 }
@@ -364,8 +382,10 @@ function applyLink(l: LinkState, notes: string[] = [], replace = false, keep = f
   if (l.part) { p = model.parts.find(o => lower(o.ref) === lower(l.part!)); if (!p) notes.push(`Part ${l.part} not found on ${meta.name}.`) }
   pinSel = null
   if (p && l.pin) { pinSel = p.pads.find(d => lower(d.n) === lower(l.pin!)) ?? null; if (!pinSel) notes.push(`${pinLabel(model, l.pin)} not found on ${p.ref}.`) }
+  let w: PartM | undefined
+  if (p && l.with) { w = model.parts.find(o => lower(o.ref) === lower(l.with!)); if (!w) notes.push(`Part ${l.with} not found on ${meta.name}.`) }
   notice = notes.join(' ')
-  part = p ?? null
+  part = p ?? null; mate = w && w !== p ? w : null
   trail = []
   if (p || notice || st.sel.length) showPane('d')   // what the link points at is shown, not hidden behind a closed panel
   if (p) go(p, pinSel ?? undefined)
@@ -419,7 +439,7 @@ async function open(id: string, l: LinkState = {}, keep = false) {
     if (has !== hadScreen) { scr.checked = has; ($('sil') as HTMLInputElement).checked = !has; hadScreen = has }
     readLayers()
   }
-  st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = null; loading = false
+  st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = mate = null; loading = false
   power = new Set(data.power ?? []); nui.open(m.id); build.open(m.id, model)
   const forBoard = m.id
   const netParts = model.nets.map(x => [...new Set(x.pins.map(d => d.part.ref))])
@@ -465,7 +485,10 @@ function showLineTip(p: [number, number], d: StarDest, card: boolean) {
   const names = d.nets.map(n => model!.data.nets[n]), more = names.length > 12 ? ` and ${names.length - 12} more` : ''
   tip.replaceChildren(el('b', '', part.ref + ' → ' + d.part.ref), Object.assign(el('div', 'm', valueText(d.part.val)), { title: cleanValue(d.part.val) ? '' : NO_VALUE_WHY }),
     el('div', '', `${names.length} signal${names.length === 1 ? '' : 's'}: ${names.slice(0, 12).join(', ')}${more}`))
-  if (card) { const b = el('button', 'btn btn-sm', 'Open ' + d.part.ref); b.onclick = () => openPart(d.part); tip.append(b) }
+  if (card) {
+    const b = el('button', 'btn btn-sm', 'Open ' + d.part.ref); b.onclick = () => openPart(d.part); tip.append(b)
+    if (!mate) { const c = el('button', 'btn btn-sm', 'Only these'); c.title = `Only the connections between ${part.ref} and ${d.part.ref}`; c.onclick = () => setMate(d.part); tip.append(c) }
+  }
   tip.classList.toggle('card', card); tip.style.display = 'block'
   tip.style.left = Math.max(6, Math.min(p[0] + 14, view.W - tip.offsetWidth - 6)) + 'px'
   tip.style.top = Math.max(6, Math.min(p[1] + 14, view.H - tip.offsetHeight - 6)) + 'px'
@@ -569,6 +592,7 @@ cv.onpointerup = e => {
       if (l) { actions.hot(l.part); showLineTip(p, l, true) }
       else if (h || n >= 0) { st.hover = h; showTip(p, h, n, true); draw() } else if (o) { hideTip(); openPart(o) } else { hideTip(); actions.hot(null); if (st.hover) { st.hover = null; draw() } }
     }
+    else if (part && (e.shiftKey || e.metaKey) && (h?.part ?? o ?? l?.part) && (h?.part ?? o ?? l?.part) !== part) setMate((h?.part ?? o ?? l?.part)!)   // only what links the two
     else if (h && h.part === part) choosePin(h, false)   // a pin of the open part narrows its star, as in the list
     else if (n >= 0) toggle(n, h?.part.ref)
     else if (l) openPart(l.part)
@@ -774,7 +798,7 @@ $('v2d').onclick = () => use3d(false); $('v3d').onclick = () => use3d(true)
 /** Repair (the default) or Build. Switching clears the open part, pin and followed signals; side and 2D/3D stay. */
 function setMode(m: 'repair' | 'build', quiet = false) {
   if (m !== mode) {
-    mode = m; part = pinSel = null; trail = []; st.sel = []; st.star = null; st.hover = null; notice = ''; hideTip()
+    mode = m; part = pinSel = mate = null; trail = []; st.sel = []; st.star = null; st.hover = null; notice = ''; hideTip()
     if (m === 'repair') { build.group = null; build.chosen = null } else out.replaceChildren()   // nothing of Repair's list stays reachable behind Build
   }
   document.body.classList.toggle('building', m === 'build')
@@ -803,6 +827,9 @@ const hook = {
   setSide, fit, redraw: draw, hitPad: (X: number, Y: number, tol?: number) => model && hitPad(model, view, X, Y, tol),
   hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y) : -1,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
+  /** The pair shown: the two parts and each shared signal with its pins on both sides. */
+  pair: () => { const q = st.star?.s.pair; return q ? { a: q.a.ref, b: q.b.ref, rows: q.rows.map(r => [model!.data.nets[r.net], r.a.map(d => d.n), r.b.map(d => d.n), r.power]) } : null },
+  toScreen: (x: number, y: number) => view.toScreen(x, y),
   notes: () => nui.notes, notesShown: () => nui.placed().length,
   build: () => ({ mode, group: build.group?.key ?? null, chosen: build.chosen, placed: build.placedCount, total: build.total, arrows: buildArrows, bar: buildBar, groups: build.groups.map(g => ({ key: g.key, label: g.label, stage: g.stage, refs: g.refs })) }),
   sch: () => sch.state(), d3: () => d3?.state() ?? null, use3d,

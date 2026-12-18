@@ -1,7 +1,7 @@
 import { FILE_ORDER, pinCount, pinLabel, pinsTitle, powerWords, type Model, type PadM, type PartM } from './model'
 import type { Selected } from './render'
 import { natural, search } from './search'
-import type { Star } from './star'
+import type { Pair, Star } from './star'
 import type { BoardData, BoardMeta, Dispute, SheetSpot } from './types'
 
 export interface PanelActions {
@@ -18,6 +18,8 @@ export interface PanelActions {
   openSignal?(n: number): void
   /** A handler that opens the schematic at this spot, or null where the schematic cannot be shown (the offline file). */
   sheetAt?(at: SheetSpot): (() => void) | null
+  /** Show only the connections between the open part and this one; null goes back to all of the open part's. */
+  pair?(o: PartM | null): void
 }
 /** What the part view shows of the star: the result, and the switches that made it. */
 export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null; prev: string | null; allRows: boolean }
@@ -193,6 +195,7 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   out.append(h, el('p', 'psub', (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ' · ' + pinCount(m, p.pads.length)))
   if (extra.note) out.append(extra.note)
   if (sel.length) out.append(pills(m, sel, act, null))
+  if (star?.s.pair) { renderPair(out, m, star.s.pair, star, act); if (extra.sheet) out.append(extra.sheet); return }
   if (extra.port) out.append(extra.port)
   const pads = [...p.pads].sort((a, b) => natural(a.n, b.n)).filter(d => !extra.portPins?.has(d.n))
   if (pads.length) {
@@ -204,6 +207,38 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   }
   if (star) renderStar(out, m, star, act)
   if (extra.sheet) out.append(extra.sheet)
+}
+
+/** What can't be said about two parts: pins of either with no known signal might link them, so they are counted, not guessed. */
+export function pairUnknown(m: Model, p: Pair): string {
+  const one = (o: PartM, n: number) => `${o.ref} has ${plural(n, m.pin)} with no known connection`
+  const parts = [p.unknownA ? one(p.a, p.unknownA) : '', p.unknownB ? one(p.b, p.unknownB) : ''].filter(Boolean)
+  return parts.length ? parts.join(' and ') + '; whether ' + (p.unknownA + p.unknownB === 1 ? 'it links' : 'those link') + ' the two is unknown.' : ''
+}
+/** Only the signals two parts share, pin to pin: a row per signal, power folded away at the end. Nothing is inferred. */
+function renderPair(out: HTMLElement, m: Model, p: Pair, t: StarPanel, act: PanelActions) {
+  const sig = p.rows.filter(r => !r.power), pw = p.rows.filter(r => r.power)
+  const h = el('h2', 'pairh'); h.tabIndex = -1; h.append(`${p.a.ref} ↔ ${p.b.ref} (${plural(sig.length, 'signal')})`)
+  const all = el('button', 'btn btn-xs', 'All of ' + p.a.ref); all.title = `Back to all of ${p.a.ref}'s connections`; all.onclick = () => act.pair?.(null)
+  const open = el('button', 'btn btn-xs', 'Open ' + p.b.ref); open.onclick = () => act.openPart(p.b)
+  const sub = el('p', 'psub'); sub.append(p.b.ref + ': ', valueLabel(p.b.val)); h.append(all, open); out.append(h, sub)
+  const sw = el('div', 'sw2'); sw.append(check('stl', 'Lines on the board', t.on, act.starLines), check('stp', powerWords(m)[0], t.withPower, act.starPower)); out.append(sw)
+  const pins = (ds: PadM[]) => (ds.length === 1 ? m.pin + ' ' : m.pin + 's ') + ds.map(d => d.n).join(', ')
+  const line = (r: Pair['rows'][number]) => {
+    const b = el('button', 'r prow2'), a = el('span'), z = el('span', 'pend')
+    a.append(el('b', '', pins(r.a) + ' '), netLabel(m, r.net)); z.append('→ ' + p.b.ref + ' ' + pins(r.b))
+    b.append(a, z); b.title = 'Follow ' + m.data.nets[r.net]; b.onclick = () => act.toggle(r.net); return b
+  }
+  if (!p.rows.length) out.append(el('p', 'm', `No direct connection between ${p.a.ref} and ${p.b.ref} is known.`))
+  else if (!sig.length) out.append(el('p', 'm', `They share only ${powerWords(m)[1]}.`))
+  for (const r of sig) out.append(line(r))
+  if (pw.length) {
+    const det = el('details', 'grp'); det.open = t.withPower
+    det.append(el('summary', '', powerWords(m)[0] + ' (' + pw.length + '): ' + pw.map(r => m.data.nets[r.net]).join(', ')))
+    for (const r of pw) det.append(line(r)); out.append(det)
+  }
+  const u = pairUnknown(m, p); if (u) out.append(el('p', 'm', u))
+  out.append(el('p', 'm', 'Only direct connections are listed: a link through another part, such as a resistor or a buffer, is not.'))
 }
 
 /** "R400.2, C400A.1, C400B.1 +3": the other ends of a pin's signal. */
@@ -250,6 +285,7 @@ function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions)
   const sw = el('div', 'sw2'), pw = check('stp', sw1 + (s.left.length && !t.withPower ? ' (' + names(s.left) + ' hidden)' : ''), t.withPower, act.starPower)
   if (pin) { pw.querySelector('input')!.disabled = true; pw.title = 'A chosen pin always shows its own signal' }
   sw.append(check('stl', 'Lines on the board', t.on, act.starLines), pw); out.append(sw)
+  if (act.pair && s.dests.length && !pin) out.append(el('p', 'm hint', 'Shift-click another part, here or on the board, to see only the connections between the two.'))
   if (pin) {
     const p = el('p', 'm'), b = el('button', 'lnk', 'Show all ' + m.pin + 's'); b.onclick = act.allPins
     p.append('Only ' + m.pin + ' ' + pin.n + (pin.net < 0 ? ', no known connection' : ' (' + m.data.nets[pin.net] + ')') + '. ', b); out.append(p)
@@ -261,6 +297,7 @@ function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions)
   const dest = (d: typeof s.dests[number]) => {
     const to = pin ? (d.pads.length === 1 ? m.pin + ' ' : m.pin + 's ') + d.pads.map(q => q.n).join(', ') : plural(d.nets.length, 'signal')
     const r = row([d.part.ref + ' ', grey(valueLabel(d.part.val)), ...(act.noted?.(d.part.ref) ? [el('span', 'nmark', ' ✎')] : [])], to, () => act.openPart(d.part))
+    r.onclick = e => act.pair && (e.shiftKey || e.metaKey) ? act.pair(d.part) : act.openPart(d.part)
     r.classList.add('st'); r.title = names(d.nets.slice(0, 40)) + (d.nets.length > 40 ? ' …' : '')
     r.onmouseenter = r.onfocus = () => act.hot(d.part); r.onmouseleave = r.onblur = () => act.hot(null)
     return r
