@@ -1,0 +1,48 @@
+"""The schematic reader: page geometry (stroked segments and junction dots) from pdftocairo's SVG."""
+import os, sys, pytest
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import schread
+
+def svg(body, defs=''):
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+            'width="100pt" height="100pt" viewBox="0 0 100 100"><defs>' + defs + '</defs>' + body + '</svg>')
+
+def test_page_geometry_splits_paths_into_segments():
+    segs, dots = schread.page_geometry(svg(
+        '<g transform="matrix(1,0,0,1,5,5)"><path fill="none" stroke-width="1.2" stroke="rgb(0%,26.7%,0%)" d="M 0 0 L 10 0 L 10 5"/></g>'))
+    assert segs == [(5, 5, 15, 5, '0.0,26.7,0.0', 1.2), (15, 5, 15, 10, '0.0,26.7,0.0', 1.2)]
+    assert dots == []
+
+def circle(cx, cy, r):
+    k = 0.5523 * r   # the four-Bezier circle cairo writes
+    return (f'M {cx + r} {cy} C {cx + r} {cy + k} {cx + k} {cy + r} {cx} {cy + r} C {cx - k} {cy + r} {cx - r} {cy + k} {cx - r} {cy} '
+            f'C {cx - r} {cy - k} {cx - k} {cy - r} {cx} {cy - r} C {cx + k} {cy - r} {cx + r} {cy - k} {cx + r} {cy} Z')
+
+def test_a_small_filled_circle_is_a_dot():
+    segs, dots = schread.page_geometry(svg(
+        f'<path fill="rgb(0%,26.7%,0%)" stroke-width="1.2" stroke="rgb(0%,26.7%,0%)" d="{circle(20, 20, 1.5)}"/>'))
+    assert dots == [(20.0, 20.0, 1.5)]
+    assert segs == []
+
+def test_glyph_paths_are_ignored():
+    glyph = '<path stroke="rgb(0%,0%,0%)" stroke-width="1" d="M 0 0 L 5 5 L 9 0"/>'
+    segs, dots = schread.page_geometry(svg('<use xlink:href="#glyph-0-0" x="10" y="10"/><symbol id="s1">' + glyph + '</symbol>'
+                                           '<g id="glyph-1-0">' + glyph + '</g>',
+                                           defs='<g><g id="glyph-0-0">' + glyph + '</g></g>'))
+    assert segs == [] and dots == []
+
+A4000T = os.path.join(ROOT, 'sources', 'schematics', 'A4000T_R4.pdf')
+
+@pytest.mark.skipif(not os.path.exists(A4000T), reason='needs the fetched A4000T schematic (tools/fetch_sources.py)')
+def test_a_real_page_is_in_the_word_frame_and_every_style_is_known():
+    import schematics
+    segs, dots = schread.page_geometry(schread.svg_pages(A4000T)[1])
+    assert len(dots) == 94   # 92 junction dots and 2 heavier ones on page 2
+    known = set().union(*schread.STYLE.values(), schread.BUS, schread.OTHER)
+    assert {(s[4], s[5]) for s in segs} <= known
+    words = schematics.parse_words(schematics._words(A4000T))[1]['words']
+    _, x0, y0, x1, y1 = next(w for w in words if w[0] == 'R65')
+    # R65's left pin stub starts at the right edge of its reference word, on the word's baseline
+    assert any((s[4], s[5]) in schread.STYLE['pin'] and s[1] == s[3] and abs(min(s[0], s[2]) - x1) < 2 and y0 < s[1] < y1 + 1
+               for s in segs)
