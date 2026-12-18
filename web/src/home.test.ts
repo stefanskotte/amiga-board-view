@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupBoards, machineOf, originOf, tagOf, titleOf } from './home'
+import { groupBoards, labelOf, machineOf, originOf, splitName, tagOf, titleOf } from './home'
 
 describe('machineOf', () => {
   it('puts each board under the machine it is for', () => {
@@ -33,6 +33,11 @@ describe('groupBoards', () => {
       b('r', 'ReAmiga 1200 Rev 1.0', 'Open remake'), b('o', 'A500 Rev 8A', 'Original Commodore board'), b('c', 'CD32 Rev 3', 'Original Commodore board')])
     expect(g.map(([m, l]) => [m, l.map(x => x.id)])).toEqual([['A500', ['o']], ['A1200', ['a', 'r']], ['CD32', ['c', 'x']]])
   })
+  it('puts a clone of an original next to the originals, before the remakes', () => {
+    const b = (id: string, name: string, kind: string) => ({ id, name, kind })
+    const g = groupBoards([b('r', 'ReAmiga 1200 Rev 1.0', 'Open remake'), b('k', 'A1200 Rev 1D.4 clone', 'Clone of the A1200'), b('a', 'A1200 Rev 2B', 'Original Commodore board')])
+    expect(g[0][1].map(x => x.id)).toEqual(['a', 'k', 'r'])
+  })
 })
 
 describe('tagOf', () => {
@@ -51,5 +56,20 @@ describe('titleOf', () => {
       .toBe('Open remake: some parts differ from the original. Has the schematic and port pinouts.')
     expect(titleOf({ kind: 'Original Commodore board' }, false)).toBe('Original Commodore board.')
     expect(titleOf({ kind: 'Original Commodore board', schematic: 'A500' }, true)).toBe('Original Commodore board.')
+  })
+})
+
+describe('splitName', () => {
+  it('keeps a board name whole and puts its bracketed note on a second line', () => {
+    expect(splitName('A1200 Rev 1D.4 clone (John Hertell)')).toEqual(['A1200 Rev 1D.4 clone', 'John Hertell'])
+    expect(splitName('A4770 Cheetah (prototype)')).toEqual(['A4770 Cheetah', 'prototype'])
+    expect(splitName('A500 Rev 8A')).toEqual(['A500 Rev 8A', ''])
+  })
+})
+
+describe('labelOf', () => {
+  it("reads a board link aloud with pauses: name, what it is, port pinouts", () => {
+    expect(labelOf({ name: 'A2000 Rev 6.2', kind: 'Open remake', ports: true })).toBe('A2000 Rev 6.2, Remake, has port pinouts')
+    expect(labelOf({ name: 'A500 Rev 8A', kind: 'Original Commodore board' })).toBe('A500 Rev 8A, Original')
   })
 })

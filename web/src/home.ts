@@ -24,11 +24,11 @@ export function originOf(kind: string): string {
   return ''
 }
 
-/** Boards grouped by machine in the usual order; within a machine, Commodore's own boards first, then the list's order. */
+/** Boards grouped by machine in the usual order; within a machine, Commodore's own boards, then clones of them, remakes and open designs, each in the list's order. */
 export function groupBoards<T extends { name: string; kind: string }>(boards: T[]): [string, T[]][] {
   const g = new Map<string, T[]>()
   for (const b of boards) { const m = machineOf(b.name); g.set(m, [...(g.get(m) ?? []), b]) }
-  const rank = (b: T) => (originOf(b.kind) === 'Commodore original' ? 0 : 1)
+  const order = ['Commodore original', 'Clone', 'Remake', 'Open design'], rank = (b: T) => { const i = order.indexOf(originOf(b.kind)); return i < 0 ? order.length : i }
   return ORDER.filter(m => g.has(m)).map(m => [m, g.get(m)!.map((b, i) => [b, i] as const).sort((a, c) => rank(a[0]) - rank(c[0]) || a[1] - c[1]).map(x => x[0])])
 }
 
@@ -44,6 +44,17 @@ export function titleOf(b: { kind: string; schematic?: unknown; ports?: unknown 
   return b.kind.replace(/\.?$/, '.') + (has.length ? ` Has ${has.join(' and ')}.` : '')
 }
 
+/** A board name and its bracketed note ("A4770 Cheetah (prototype)" → ["A4770 Cheetah", "prototype"]), so the name stays whole on its line. */
+export function splitName(name: string): [string, string] {
+  const m = /^(.*?) \((.*)\)$/.exec(name)
+  return m ? [m[1], m[2]] : [name, '']
+}
+
+/** What a screen reader says for a board link: its name, what it is and whether it has port pinouts. */
+export function labelOf(b: { name: string; kind: string; ports?: unknown }): string {
+  return [b.name, tagOf(b.kind), b.ports ? 'has port pinouts' : ''].filter(Boolean).join(', ')
+}
+
 /** Fill the start page: a way back to the last board (in lastBox, beside the title), and one row of board links per machine. */
 export function renderHome(box: HTMLElement, lastBox: HTMLElement, boards: BoardMeta[], o: { last: BoardMeta | null; offline: boolean; open: (id: string) => void }) {
   box.replaceChildren(); lastBox.replaceChildren()
@@ -52,17 +63,19 @@ export function renderHome(box: HTMLElement, lastBox: HTMLElement, boards: Board
     c.onclick = () => o.open(o.last!.id); lastBox.append(c)
   }
   for (const [m, list] of groupBoards(boards)) {
-    const sec = el('section', 'hm'); sec.setAttribute('aria-label', m); sec.append(el('h3', '', m))
-    const row = el('div', 'hcards')
+    const sec = el('section', 'hm'); sec.append(el('h3', '', m))
+    const row = el('ul', 'hcards'); row.setAttribute('role', 'list')
     for (const b of list) {
-      const a = el('a', 'hcard'); a.href = '#board=' + encodeURIComponent(b.id); a.title = titleOf(b, o.offline)
+      const a = el('a', 'hcard'); a.href = '#board=' + encodeURIComponent(b.id); a.title = titleOf(b, o.offline); a.setAttribute('aria-label', labelOf(b))
+      if (o.last && o.last.id === b.id) a.classList.add('hlastc')
       a.onclick = e => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); o.open(b.id) }
-      a.append(el('b', '', b.name))   // every board has a schematic, so that is in the tooltip; the rarer port pinouts are marked
-      const meta = el('span', 'hmeta'), t = tagOf(b.kind)
+      const [nm, sub] = splitName(b.name), name = el('b', '', nm)
+      if (sub) name.append(el('small', 'hsub', sub))
+      a.append(name)   // every board has a schematic, so that is in the tooltip; the rarer port pinouts are marked
+      const meta = el('span', 'hmeta'), t = tagOf(b.kind); meta.setAttribute('aria-hidden', 'true')
       if (b.ports) meta.append(el('span', 'hx', 'pinouts'))
       if (t) meta.append(el('span', 'hk hk-' + t.split(' ')[0].toLowerCase(), t))
-      a.append(meta)
-      row.append(a)
+      a.append(meta); const li = el('li'); li.append(a); row.append(li)
     }
     sec.append(row); box.append(sec)
   }
