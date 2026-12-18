@@ -183,8 +183,8 @@ def _pt_seg(px, py, s):
     return ((px - x0 - t * dx) ** 2 + (py - y0 - t * dy) ** 2) ** 0.5
 
 def _box_seg(b, s):
-    """Distance from a word box (x0, y0, x1, y1) to a segment: 0 if they touch. Exact for the orthogonal wires of
-    these sheets; for a slanted one it samples the segment finely, which is enough for a label test."""
+    """Distance from a word box (x0, y0, x1, y1) to a segment: 0 if they touch. Samples the segment every 0.25 pt, so it is
+    good to about that, which is enough for a label test."""
     bx0, by0, bx1, by1 = b
     x0, y0, x1, y1 = s[:4]
     n = max(1, int(max(abs(x1 - x0), abs(y1 - y0)) / 0.25))
@@ -234,7 +234,7 @@ def wire_nets(segs, dots, words, tol=0.3):
     out = {root: {'segs': members, 'names': set()} for root, members in nets.items()}
     for w in words:
         text, x0, y0, x1, y1 = w[:5]
-        reach = tol + (y1 - y0) / 2
+        reach = tol + min(x1 - x0, y1 - y0) / 2   # half the text height, also for rotated text
         cand = {}   # net root -> nearest distance
         if text in POWER:
             for i in near((x0 + x1) / 2, (y0 + y1) / 2, reach + (x1 - x0) / 2 + GRID):

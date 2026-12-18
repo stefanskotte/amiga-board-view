@@ -121,9 +121,15 @@ def test_a_word_away_from_any_wire_names_nothing():
 def test_a_power_word_names_a_net_at_its_end_only():
     segs = [seg(0, 10, 40, 10)]
     assert schread.wire_nets(segs, [], [['GND', 41, 6, 55, 12]])[0]['names'] == {'GND'}
-    assert schread.wire_nets(segs, [], [['GND', 15, 2, 29, 7]])[0]['names'] == set()
+    assert schread.wire_nets(segs, [], [['GND', 15, 6.5, 29, 9.5]])[0]['names'] == set()
 
 def test_a_word_between_two_nets_names_neither():
-    segs = [seg(0, 0, 40, 0), seg(0, 10, 40, 10, path=(1, 0))]
-    nets = schread.wire_nets(segs, [], [['X', 5, 3, 15, 7]])
+    segs = [seg(0, 0, 40, 0), seg(0, 6, 40, 6, path=(1, 0))]
+    nets = schread.wire_nets(segs, [], [['X', 5, 1.5, 15, 4.5]])   # 1.5 pt from each, inside its reach of 1.8
     assert [n['names'] for n in nets] == [set(), set()]
+
+def test_a_vertical_word_reaches_by_its_width_not_its_length():
+    segs = [seg(0, 10, 40, 10)]
+    assert schread.wire_nets(segs, [], [['_PRE', 5, 20, 9, 40]])[0]['names'] == set()   # 10 pt away
+    assert schread.wire_nets(segs, [], [['_PRE', 5, 8, 9, 28]])[0]['names'] == {'_PRE'}   # lying on it
+    assert schread.wire_nets(segs, [], [['GND', 41, 14, 45, 34]])[0]['names'] == set()   # power word, 4 pt off the end
