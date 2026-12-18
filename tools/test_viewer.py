@@ -973,6 +973,11 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a4000')
     # let the first frames, which build the board's paths and silkscreen layer, pass: a frame over 200 ms ends the easing in one
     g.evaluate('() => new Promise(r => { let n = 0; const f = () => ++n < 10 ? requestAnimationFrame(f) : r(); requestAnimationFrame(f) })')
+    frame = "() => new Promise(r => { const t = []; const f = n => { t.push(n); window.__abv.view().k *= 1.001; window.__abv.redraw(); t.length < 11 ? requestAnimationFrame(f) : r(Math.round((t[10] - t[0]) / 10)) }; requestAnimationFrame(f) })"
+    on = g.evaluate(frame); g.evaluate("document.getElementById('scr').click()"); off = g.evaluate(frame)
+    print(f'info a frame of the A4000 takes {on} ms with the silkscreen, {off} ms without')
+    # the easing is checked on the lighter board: a frame over 200 ms ends it in one, and CI draws its canvas without a GPU
+    g.evaluate('window.__abv.fit()'); g.wait_for_timeout(300)
     g.mouse.move(500, 400); k0 = g.evaluate('window.__abv.view().k'); g.mouse.wheel(0, 100)
     ks = g.evaluate("""() => new Promise(r => { const k = [], f = () => { k.push(window.__abv.view().k); k.length < 40 ? requestAnimationFrame(f) : r(k) }; requestAnimationFrame(f) })""")
     steps = len({round(k, 9) for k in ks})
