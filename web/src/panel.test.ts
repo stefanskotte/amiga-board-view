@@ -89,6 +89,11 @@ describe('what the schematic says about a disputed pin', () => {
   it('same revision, a sheet name that is not the netlist name: never "designed so"', () => {
     expect(one(['_IOW', 2, 180, 491])).toBe(base + ' The schematic (page 3) has it on _IOW, not GROUND as the netlist says.')
   })
+  it('only GND and GROUND count as the same name: STERM is not _STERM, A(1) is not A1', () => {
+    expect(one(['STERM', 11, 345, 484], '_STERM')).toBe(base.replace('GROUND', '_STERM') + ' The schematic (page 12) has it on STERM, not _STERM as the netlist says.')
+    expect(one(['A(1)', 2, 1, 1], 'A1')).toBe(base.replace('GROUND', 'A1') + ' The schematic (page 3) has it on A(1), not A1 as the netlist says.')
+    expect(one(['_sterm', 11, 345, 484], '_STERM')).toContain('designed so')
+  })
   it('another revision: a suggestion only', () => {
     expect(one(['GROUND', 2, 180, 491], 'GROUND', false)).toBe(base + ' The schematic, for another revision (page 3), suggests GROUND.')
   })

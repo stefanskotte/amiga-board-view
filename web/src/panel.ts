@@ -2,7 +2,6 @@ import { FILE_ORDER, pinCount, pinLabel, pinsTitle, powerWords, type Model, type
 import type { Selected } from './render'
 import { natural, search } from './search'
 import type { Star } from './star'
-import { norm } from './schem'
 import type { BoardData, BoardMeta, Dispute, SheetSpot } from './types'
 
 export interface PanelActions {
@@ -122,6 +121,9 @@ export function disputeText(d: { nets: string[]; disputed?: Dispute[]; sheet_sam
   const x = d.disputed?.find(y => y[0] === ref && y[1] === pin); if (!x) return null
   return copperText(d, x) + sheetSays(x, !!d.sheet_same_revision)
 }
+/** Strictly the same name: case aside, GND and GROUND are the only alias. STERM is not _STERM (the other polarity) and A(1)
+ *  is not A1: a looser match would claim "designed so" on more than the data shows. */
+const sameName = (a: string, b: string) => { const f = (n: string) => { n = n.trim().toUpperCase(); return n === 'GROUND' ? 'GND' : n }; return f(a) === f(b) }
 /** What the schematic has at a disputed pin, as a sentence to add, or '' where the sheet does not know. The sheet's name is
  *  shown as the data has it (GND for the netlist's GROUND). Same revision: the design; another revision: a suggestion. */
 function sheetSays(x: Dispute, same: boolean): string {
@@ -129,7 +131,7 @@ function sheetSays(x: Dispute, same: boolean): string {
   const pg = `page ${s[1] + 1}`, nc = s[0].toUpperCase() === 'NC'
   if (!same) return nc ? ` The schematic, for another revision (${pg}), has it not connected.` : ` The schematic, for another revision (${pg}), suggests ${s[0]}.`
   if (nc) return ` The schematic (${pg}) has it not connected.`
-  return norm(s[0]) === norm(x[2]) ? ` The schematic (${pg}) has it on ${s[0]}: designed so, but the copper here goes elsewhere.`
+  return sameName(s[0], x[2]) ? ` The schematic (${pg}) has it on ${s[0]}: designed so, but the copper here goes elsewhere.`
     : ` The schematic (${pg}) has it on ${s[0]}, not ${x[2]} as the netlist says.`
 }
 /** For a pin the schematic settled (it agrees with the pin's copper and the netlist name): a line saying so; else null. */
@@ -145,8 +147,8 @@ export function sheetSpot(d: Pick<BoardData, 'disputed' | 'from_sheet'>, ref: st
 }
 /** A line as a paragraph, its "page N" a button that opens the schematic at the spot where it can be shown. */
 function sheetPara(text: string, at: SheetSpot | null, act: PanelActions): HTMLElement {
-  const p = el('p', 'm'), go = at && act.sheetAt?.(at), k = at ? text.indexOf(`page ${at[0] + 1}`) : -1
-  if (!go || k < 0) { p.textContent = text; return p }
+  const p = el('p', 'm'), go = at && act.sheetAt?.(at), k = at ? text.lastIndexOf(`(page ${at[0] + 1})`) + 1 : 0
+  if (!go || k < 1) { p.textContent = text; return p }
   const w = `page ${at![0] + 1}`, b = el('button', 'lnk', w); b.setAttribute('aria-label', `Show this pin on the schematic, ${w}`); b.onclick = go
   p.append(text.slice(0, k), b, text.slice(k + w.length)); return p
 }
