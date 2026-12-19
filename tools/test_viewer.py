@@ -1210,8 +1210,37 @@ with sync_playwright() as p:
     # let the first frames, which build the board's paths and silkscreen layer, pass: a frame over 200 ms ends the easing in one
     g.evaluate('() => new Promise(r => { let n = 0; const f = () => ++n < 10 ? requestAnimationFrame(f) : r(); requestAnimationFrame(f) })')
     frame = "() => new Promise(r => { const t = []; const f = n => { t.push(n); window.__abv.view().k *= 1.001; window.__abv.redraw(); t.length < 11 ? requestAnimationFrame(f) : r(Math.round((t[10] - t[0]) / 10)) }; requestAnimationFrame(f) })"
-    on = g.evaluate(frame); g.evaluate("document.getElementById('scr').click()"); off = g.evaluate(frame)
-    print(f'info a frame of the A4000 takes {on} ms with the silkscreen, {off} ms without')
+    pan = frame.replace('window.__abv.view().k *= 1.001', 'window.__abv.view().ox += 3')
+    on = g.evaluate(frame); onp = g.evaluate(pan)
+    g.evaluate('window.__abv.layerCache(false)'); g.wait_for_timeout(300); raw, rawp = g.evaluate(frame), g.evaluate(pan); g.evaluate('window.__abv.layerCache(true)')
+    g.evaluate("document.getElementById('scr').click()"); off = g.evaluate(frame); offp = g.evaluate(pan); g.evaluate("document.getElementById('scr').click()")
+    print(f'info a moving frame of the A4000 takes {on} ms zooming, {onp} ms panning with the silkscreen held as a bitmap; {raw} and {rawp} ms drawing it every frame; {off} and {offp} ms without it')
+    # the held silkscreen: once the board stops, what is drawn is exactly what drawing every layer afresh gives
+    # pixels copied to a canvas of their own, so reading them never changes how Chrome draws the board's canvas; compared in the page
+    SNAP = "() => { const c = document.getElementById('c'), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const x = o.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0); return x.getImageData(0, 0, o.width, o.height).data }"
+    KEEP = f"n => {{ (window.__snaps ??= {{}})[n] = ({SNAP})() }}"
+    DIFF = "([p, q]) => { const a = window.__snaps[p], b = window.__snaps[q]; if (a.length !== b.length) return -1; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n }"
+    def same_as_fresh(what):
+        g.wait_for_timeout(400); g.evaluate(KEEP, 'held')
+        g.evaluate('window.__abv.layerCache(false)'); g.wait_for_timeout(200); g.evaluate(KEEP, 'fresh'); nd = g.evaluate(DIFF, ['held', 'fresh']); g.evaluate('window.__abv.layerCache(true)'); g.wait_for_timeout(200)
+        check(f'held silkscreen: {what}, the board at rest is drawn exactly as without the cache ({nd} bytes differ)', nd == 0)
+    MOVE = "([z, n]) => new Promise(r => { let i = 0; const f = () => { const v = window.__abv.view(); v.zoomAt(v.W / 2, v.H / 2, z); v.ox += 4; v.oy += 2; window.__abv.redraw(); ++i < n ? requestAnimationFrame(f) : requestAnimationFrame(() => requestAnimationFrame(r)) }; requestAnimationFrame(f) })"
+    # a pan: the held bitmap is moved by whole pixels, so the moving frame is nearly the still one (only the far side's faint copy may differ)
+    g.evaluate(MOVE, [1, 15]); g.evaluate(KEEP, 'moving'); g.wait_for_timeout(400); g.evaluate(KEEP, 'still')
+    g.evaluate("document.getElementById('scr').click()"); g.wait_for_timeout(200); g.evaluate(KEEP, 'none'); g.evaluate("document.getElementById('scr').click()")
+    BIG = "([p, q]) => { const a = window.__snaps[p], b = window.__snaps[q]; let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 64) n++; return n }"
+    dm, dn = g.evaluate(BIG, ['moving', 'still']), g.evaluate(BIG, ['none', 'still'])   # pixels far off: a shifted or missing layer, not rounding
+    check(f'held silkscreen: while the board pans it is drawn from the held bitmap, in its place (pixels far off the still frame: {dm}; {dn} with no silkscreen)', dm < dn / 50)
+    g.evaluate(MOVE, [1.03, 15])
+    same_as_fresh('after a zoom and pan')
+    g.mouse.move(600, 400); g.mouse.move(640, 420); same_as_fresh('after hovering')
+    g.click('#bot'); same_as_fresh('turned over'); g.click('#top')
+    g.evaluate("document.getElementById('scr').click()"); g.evaluate("document.getElementById('scr').click()"); same_as_fresh('Silkscreen off and on')
+    g.evaluate("document.getElementById('exp').click()"); same_as_fresh('Exposed metal off'); g.evaluate("document.getElementById('exp').click()")
+    g.click('#mbtn'); g.select_option('#theme', 'light'); g.click('#mbtn'); same_as_fresh('in another theme')
+    g.set_viewport_size({'width': 1100, 'height': 700}); same_as_fresh('after a resize'); g.set_viewport_size({'width': 1400, 'height': 860})
+    g.evaluate("id => window.__abv.load(id)", 'rea3000'); same_as_fresh('on another board')
+    g.click('#mbtn'); g.select_option('#theme', 'dark'); g.click('#mbtn'); g.evaluate("id => window.__abv.load(id)", 'a4000'); g.wait_for_timeout(300)
     # the easing is checked on the lighter board: a frame over 200 ms ends it in one, and CI draws its canvas without a GPU
     g.evaluate('window.__abv.fit()'); g.wait_for_timeout(300)
     g.mouse.move(500, 400); k0 = g.evaluate('window.__abv.view().k'); g.mouse.wheel(0, 100)

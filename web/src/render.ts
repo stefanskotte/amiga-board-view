@@ -7,6 +7,7 @@ import type { Placed } from './notesui'
 import type { Viewport } from './view'
 import { DARK, pal } from './theme'
 import { drawBuild, type BuildDraw } from './buildview'
+import type { LayerCache } from './layercache'
 
 /** Highlight colours, in the order new signals take them (the theme's own; these are the dark theme's). */
 export const COLOURS = DARK.sel
@@ -49,20 +50,25 @@ const cache = new WeakMap<Model, Paths>()
 
 const layer = new WeakMap<object, HTMLCanvasElement>()
 /** One side's silkscreen (or exposed metal, in colour c0): ink and knock-outs drawn in order on a layer of their own (a
- *  clear part erases only the silkscreen under it, not the copper), then laid on the board. */
-function screen(cx: CanvasRenderingContext2D, runs: Screen[], alpha: number, c0 = pal.silk) {
+ *  clear part erases only the silkscreen under it, not the copper), then laid on the board. With a LayerCache (the 2D
+ *  view) the layer is kept as a bitmap under the name `slot` and only moved while the board moves (layercache.ts). */
+function screen(cx: CanvasRenderingContext2D, runs: Screen[], alpha: number, c0 = pal.silk, lc?: LayerCache, slot = '') {
   const c = cx.canvas as HTMLCanvasElement
   if (!runs.length || !c.width || !c.height) return   // a canvas not laid out yet has nothing to draw on
+  const ink = (x: CanvasRenderingContext2D) => {
+    x.lineCap = x.lineJoin = 'round'; x.fillStyle = x.strokeStyle = c0
+    for (const r of runs) {
+      x.globalCompositeOperation = r.pol ? 'source-over' : 'destination-out'
+      if (r.w) { x.lineWidth = r.w; x.stroke(r.p) } else x.fill(r.p)
+    }
+    x.globalCompositeOperation = 'source-over'
+  }
+  if (lc) return lc.layer(slot, cx, [runs, c0], alpha, ink)
   let o = layer.get(c); if (!o) { o = document.createElement('canvas'); layer.set(c, o) }
   if (o.width !== c.width || o.height !== c.height) { o.width = c.width; o.height = c.height }
   const x = o.getContext('2d')!
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, o.width, o.height); x.setTransform(cx.getTransform())
-  x.lineCap = x.lineJoin = 'round'; x.fillStyle = x.strokeStyle = c0
-  for (const r of runs) {
-    x.globalCompositeOperation = r.pol ? 'source-over' : 'destination-out'
-    if (r.w) { x.lineWidth = r.w; x.stroke(r.p) } else x.fill(r.p)
-  }
-  x.globalCompositeOperation = 'source-over'
+  ink(x)
   cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = alpha; cx.drawImage(o, 0, 0); cx.restore()
 }
 
@@ -104,11 +110,13 @@ export function paths(m: Model): Paths {
   cache.set(m, P); return P
 }
 
-/** Draw the board. A port of the original viewer's paint(), with the same colours and alphas. */
-export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: DrawState, dpr: number): boolean {
+/** Draw the board. A port of the original viewer's paint(), with the same colours and alphas. lc: the 2D view's held
+ *  layers (left out for the 3D faces, which draw every layer each time). */
+export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: DrawState, dpr: number, lc?: LayerCache): boolean {
   const P = paths(m), { W, H, k, side } = v, Ly = s.layers
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = pal.bg; cx.fillRect(0, 0, W, H)
   cx.setTransform(dpr * k * v.sx, 0, 0, dpr * k, dpr * v.ox, dpr * v.oy); cx.lineCap = cx.lineJoin = 'round'
+  lc?.begin([dpr * k * v.sx, dpr * k, dpr * v.ox, dpr * v.oy])
   const px = 1 / k, near = side, far = 1 - side, dim = s.sel.length ? 0.38 : 1
   cx.strokeStyle = pal.edge; cx.lineWidth = 1.5 * px; cx.stroke(P.edge)
   const tr = (o: ByWidth, c: string, al: number, mn = 0) => { cx.strokeStyle = c; cx.globalAlpha = al; for (const w in o) { cx.lineWidth = Math.max(+w, mn * px); cx.stroke(o[w]) } cx.globalAlpha = 1 }
@@ -117,11 +125,11 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   if (Ly.inner) { tr(P.tracks[2], pal.copper[2], 0.7 * dim, 0.5); tr(P.tracks[3], pal.copper[3], 0.7 * dim, 0.5) }
   if (Ly.pour) pour(near, 0.25)
   tr(P.tracks[near], pal.copper[near], 0.95 * dim, 0.5)
-  if (Ly.exposed !== false) screen(cx, P.exposed[near], dim, pal.tin)   // bare metal where the solder mask is open: over the copper, under the pads
+  if (Ly.exposed !== false) screen(cx, P.exposed[near], dim, pal.tin, lc, 'exposed')   // bare metal where the solder mask is open: over the copper, under the pads
   cx.globalAlpha = dim; cx.fillStyle = pal.via; cx.fill(P.via); cx.fillStyle = pal.padTh; cx.fill(P.pads[2]); cx.fillStyle = side ? pal.padBot : pal.padTop; cx.fill(P.pads[near]); cx.globalAlpha = 1
   if (Ly.screen !== false && P.screen[0].length + P.screen[1].length) {   // the printed silkscreen, the far side faint
-    if (Ly.other) screen(cx, P.screen[far], 0.22)
-    screen(cx, P.screen[near], 0.9)
+    if (Ly.other) screen(cx, P.screen[far], 0.22, pal.silk, lc, 'far')
+    screen(cx, P.screen[near], 0.9, pal.silk, lc, 'near')
   }
   if (Ly.silk) { cx.strokeStyle = pal.silk; cx.lineWidth = px; if (Ly.other) { cx.globalAlpha = 0.15; cx.stroke(P.silk[far]) } cx.globalAlpha = 0.6; cx.stroke(P.silk[near]); cx.globalAlpha = 1 }
   for (const sel of s.sel) {
