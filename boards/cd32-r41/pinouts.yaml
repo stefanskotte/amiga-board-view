@@ -1,0 +1,10 @@
+# Which reference is which port. `sheet`: the pin names this board's own schematic (CD32 Rev 4) prints at the connector,
+# on that PDF page. `checked`: what was compared by hand. `known`: why a pin differs.
+model: cd32
+ports:
+  CN1: {port: game-db9, name: "Game port CN1", sheet: {page: 6, pins: {}}, checked: "CD32 Rev 4 schematic, page 6 (pin numbers only; the drawing labels CN1 Mouse/Controller #2)"}
+  CN2: {port: game-db9, name: "Game port CN2", sheet: {page: 6, pins: {}}, checked: "CD32 Rev 4 schematic, page 6 (pin numbers only; the drawing labels CN2 Game Controller #1)"}
+  CN13: {port: keyboard-minidin6, name: "Keyboard and serial (AUX)", sheet: {page: 6, pins: {}}, checked: "CD32 Rev 4 schematic, page 6 (pin numbers only)"}
+known:
+  CN13.2: "The CD32 uses pin 2 for serial out: the sheet (page 6) draws it through E644 to _TxD, and this board's pin 2 reaches E644."
+  CN13.6: "The CD32 uses pin 6 for serial in: the sheet (page 6) draws it through E643 to _RxD, and this board's pin 6 reaches E643."

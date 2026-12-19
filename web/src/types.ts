@@ -87,12 +87,15 @@ declare global { var ABV_DATA: Embedded | undefined }
 
 /** How a port's connector is drawn: a D-sub by its standard numbering, a header from the board's pads, or a table only. */
 export type Connector = { type: 'dsub'; pins: number; gender: 'male' | 'female' } | { type: 'pads' } | { type: 'table'; why: string }
-/** agree / differ: the board's named net matches or not; noname: the board's net has only an automatic name;
- *  open: no net on the board's pad; nopad: no such pad; nc: not connected on both; unknown: the pinout's signal is not confirmed. */
-export type PinStatus = 'agree' | 'differ' | 'noname' | 'open' | 'nopad' | 'nc' | 'unknown'
-/** [pin, signal (null: not confirmed; 'NC': not connected), description, why not confirmed, source keys, board net, status, note on a difference] */
-export type PortPin = [n: string, signal: string | null, desc: string | null, why: string | null, src: string[], net: string | null, status: PinStatus, note: string | null]
-export interface Port { ref: string; port: string; name: string; connector: Connector; note: string | null; checked: string | null; pins: PortPin[] }
+/** agree / differ: the board's named net matches (the pinout's or its own sheet's name) or not; noname: the board's net has
+ *  only an automatic name; open: no net on the board's pad; nopad: no such pad; nc: not connected on both; unknown: the
+ *  pinout's signal is not confirmed; disputed: the board's netlist and copper disagree at the pin, so its net is not known. */
+export type PinStatus = 'agree' | 'differ' | 'noname' | 'open' | 'nopad' | 'nc' | 'unknown' | 'disputed'
+/** [pin, signal (null: not confirmed; 'NC': not connected), description, why not confirmed, source keys, board net, status,
+ *  note on a difference, the name the board's own schematic prints at the pin (null: none, or not read)] */
+export type PortPin = [n: string, signal: string | null, desc: string | null, why: string | null, src: string[], net: string | null, status: PinStatus, note: string | null, sheet?: string | null]
+/** sheet: the board's own schematic the pin names were read from: its title, PDF page (1-based) and whether it is the board's revision. */
+export interface Port { ref: string; port: string; name: string; connector: Connector; note: string | null; checked: string | null; sheet?: { page: number; title: string; same_revision: boolean } | null; pins: PortPin[] }
 export interface Pinouts { sources: Record<string, { cite: string; url: string }>; ports: Port[] }
 /** A pin the netlist and its copper disagree on: [ref, pin, netlist name, the copper's net or -1, what else the copper
  *  joins: [name ('' for none), pins, up to 8 of them], the pin's own name first, and, on a board with a schematic, what the

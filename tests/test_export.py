@@ -97,6 +97,15 @@ def test_pinouts_exported_with_their_sources(out):
     assert cn300['pins'][1][:2] == ['2', 'TXD'] and cn300['pins'][1][6] == 'agree'
     assert all(s in f['sources'] for p in f['ports'] for pin in p['pins'] for s in pin[4])
 
+@need_build
+def test_a_port_names_the_schematic_its_pin_names_come_from(out):
+    d, idx = out
+    f = json.load(open(d / 'a600-r2a.json', encoding='utf8'))['pinouts']
+    cn7 = next(p for p in f['ports'] if p['ref'] == 'CN7')
+    assert cn7['sheet'] == {'page': 8, 'title': 'A600 Rev 2', 'same_revision': False}
+    assert next(p for p in cn7['pins'] if p[0] == '14')[8] == '_AUTO'
+    assert next(b for b in idx if b['id'] == 'a600-r2a')['ports']
+
 def test_an_unexplained_pinout_mismatch_stops_the_export(tmp_path, monkeypatch):
     import pinouts, export_data
     real = pinouts.load_board

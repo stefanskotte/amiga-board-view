@@ -1,14 +1,15 @@
-# Which reference is which port. `checked`: what the pins were compared with by hand. `known`: why a pin differs.
+# Which reference is which port. `sheet`: the pin names the A500 Rev 6 schematic prints at the connector, on that PDF page
+# (tests/test_pinouts.py reads them again from the PDF). `checked`: what was compared by hand. `known`: why a pin differs.
 model: a500
 ports:
-  CN1: {port: game-db9, name: "Game port 1 (LEFT_JOY)", checked: "board net names (up1, down1, ...)"}
-  CN2: {port: game-db9, name: "Game port 2 (RIGHT_JOY)", checked: "board net names (up2, down2, ...)"}
-  CN9: {port: video-db23, checked: "A500 Rev 6a/7 schematic, CN9"}
-  CN5: {port: floppy-db23}
-  CN6: {port: serial-db25, checked: "A500 Rev 6a/7 schematic, sheet 6 (RS232), CN6"}
-  CN7: {port: parallel-db25}
-  CN13: {port: keyboard-a500, checked: "A500 Rev 6a/7 schematic, sheet 6, CN13"}
-  CN11: {port: floppy-34}
+  CN1: {port: game-db9, name: "Game port 1 (LEFT_JOY)", sheet: {page: 6, pins: {}}, checked: "board net names (up1, down1, ...); the A500 Rev 6 sheet, page 6, prints pin numbers only"}
+  CN2: {port: game-db9, name: "Game port 2 (RIGHT_JOY)", sheet: {page: 6, pins: {}}, checked: "board net names (up2, down2, ...); the A500 Rev 6 sheet, page 6, prints pin numbers only"}
+  CN9: {port: video-db23, sheet: {page: 6, pins: {1: XCLK, 2: _XCLKEN, 3: R, 4: G, 5: B, 6: DI, 7: DB, 8: DG, 9: DR, 10: CSYNC, 11: HSYNC, 12: VSYNC, 13: DGND, 14: PIXLSW, 15: _CCK, 16: GND, 17: GND, 18: GND, 19: GND, 20: GND, 21: '-5v', 22: '+12', 23: '+5'}}}
+  CN5: {port: floppy-db23, sheet: {page: 8, pins: {1: _RDY, 2: _RD, 8: _MTRX, 9: _SEL2, 10: _RESET, 11: _CHNG, 13: SIDE, 14: _WPROT, 15: _TRK0, 16: _WE, 17: _WD, 18: _STEP, 19: _DIR, 20: _SEL3, 21: _SEL1, 22: _INDEX}}}
+  CN6: {port: serial-db25, sheet: {page: 7, pins: {1: FG, 2: TxD, 3: RxD, 4: RTS, 5: CTS, 6: DSR, 7: SG, 8: CD, 9: '+V', 10: '-V', 11: AO, 12: sCD, 13: sCTS, 14: sTxD, 15: TxC, 16: sRxD, 17: RxC, 18: AI, 19: sRTS, 20: DTR, 21: SQD, 22: RI, 23: SS, 24: CLK, 25: BZ}}}
+  CN7: {port: parallel-db25, sheet: {page: 7, pins: {1: _STROBE, 2: D0, 3: D1, 4: D2, 5: D3, 6: D4, 7: D5, 8: D6, 9: D7, 10: _ACK, 11: BUSY, 12: POUT, 13: SEL, 14: _AUTO, 15: _ERR, 16: _INIT, 17: SELI}}}
+  CN13: {port: keyboard-a500, sheet: {page: 7, pins: {1: CLOCK, 2: DATA, 3: RESET, 4: '+5', 5: KEY, 6: GROUND, 7: STATUS, 8: INUSE}}}
+  CN11: {port: floppy-34, checked: "A500 Rev 6 schematic, page 8, by eye (its pin numbers are not in the text layer): _CHNG 2, MTRON 4 and 16, _INUSE 6, _INDEX 8, SEL0 10, SEL1 12, _SEL2 14, DIR 18, STEP 20, WD 22, WE 24, TRK0 26, WPROT 28, RD 30, SIDE 32, RDY 34; odd pins to ground, 3 open"}
 known:
   CN6.1: "FG (frame ground) on the A500 sheet; this board has no net on pin 1. The connector's shell pads are on GND."
   CN11.3: "Not connected on this board; the manual's table lists GND."

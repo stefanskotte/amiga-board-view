@@ -460,6 +460,10 @@ with sync_playwright() as p:
             if g.evaluate("() => { const o = document.querySelector('#out'); return o.scrollWidth > o.clientWidth + 1 || [...o.querySelectorAll('.pins .r')].some(r => r.scrollWidth > r.clientWidth + 1) }"): wide.append(f'{bid} {ref} {size[0]}')
     check(f'port pin lists wrap long notes and the panel does not scroll sideways ({", ".join(wide) or "none wide"})', not wide)
     g.close()
+    g = open_page(b, '#board=a600-r2a&part=CN7')
+    t = g.inner_text('#out .port')
+    check("parallel port: pins show their own sheet's name where it differs, and the page it is from", 'Pin names from the A600 Rev 2 schematic (another revision), page 8' in t and 'sheet: _AUTO' in g.inner_text('#out .pins .r[data-n="14"]') and 'sheet:' not in g.inner_text('#out .pins .r[data-n="2"]'))
+    check('parallel port: a pin whose netlist and copper disagree reads unsure, never no connection', 'unsure' in g.inner_text('#out .pins .r[data-n="18"]') and g.locator('#out .pins .r.unk[data-n="18"]').count() == 1)
     g = open_page(b, '#board=a4000&part=CN900')
     check('IDE header: unconfirmed pins say so, not a guess', g.locator('#out .pins .r.unk').count() == 4 and 'not confirmed' in g.inner_text('#out .pins .r.unk >> nth=0'))
     g = open_page(b, '#board=a4000&part=CN175')
@@ -994,8 +998,9 @@ with sync_playwright() as p:
     check('pills: on a phone they wrap, nothing runs off sideways', g.evaluate("() => { const o = document.getElementById('out'); return o.scrollWidth <= o.clientWidth + 1 }"))
     g.close()
     # ---- a pad with no net in the data is unknown, never 'not connected'; a board without port pinouts says so
-    g = open_page(b, '#board=cd32-r41'); g.wait_for_timeout(300)
+    g = open_page(b, '#board=a4000t-r4'); g.wait_for_timeout(300)
     check('a board without port pinouts says so', 'No port pinouts for this board yet' in (g.text_content('#out') or ''))
+    g.close(); g = open_page(b, '#board=cd32-r41'); g.wait_for_timeout(300)
     pt = g.evaluate("() => { const a = window.__abv, v = a.view(); for (const p of a.model().parts) for (const d of p.pads) if (d.net < 0 && d.L === 0 && !p.th) { const [x, y] = v.toScreen(d.x, d.y); if (x > 20 && y > 20 && x < v.W - 20 && y < v.H - 20) return [x, y] } return null }")
     if pt:
         g.mouse.move(*page(pt)); g.wait_for_timeout(200); tt = g.inner_text('#tip')

@@ -1,0 +1,16 @@
+# Which reference is which port. `sheet`: the pin names this board's own schematic (A600 Rev 2) prints at the connector,
+# on that PDF page (tests/test_pinouts.py reads them again from the PDF). `checked`: what was compared by hand.
+# `known`: why a pin differs.
+model: a600
+ports:
+  CN1: {port: game-db9, name: "Mouse/Joystick 1", sheet: {page: 6, pins: {}}, checked: "A600 Rev 2 schematic, page 6 (pin numbers only)"}
+  CN2: {port: game-db9, name: "Mouse/Joystick 2", sheet: {page: 6, pins: {}}, checked: "A600 Rev 2 schematic, page 6 (pin numbers only)"}
+  CN9: {port: video-db23, sheet: {page: 7, pins: {1: XCLK, 2: _XCLKEN, 3: R, 4: G, 5: B, 6: DI, 7: DB, 8: DG, 9: DR, 10: CSYNC, 11: HSYNC, 12: VSYNC, 13: DGND, 14: PIXLSW, 15: _CCK, 16: GND, 17: GND, 18: GND, 19: GND, 20: GND, 21: '-5v', 22: '+12', 23: '+5'}}}
+  CN6: {port: serial-db25, sheet: {page: 8, pins: {1: FG, 2: TxD, 3: RxD, 4: RTS, 5: CTS, 6: DSR, 7: SG, 8: CD, 9: '+V', 10: '-V', 11: AO, 12: sCD, 13: sCTS, 14: sTxD, 15: TxC, 16: sRxD, 17: RxC, 18: AI, 19: sRTS, 20: DTR, 21: SQD, 22: RI, 23: SS, 24: CLK, 25: BZ}}}
+  CN7: {port: parallel-db25, sheet: {page: 8, pins: {1: _STROBE, 2: D0, 3: D1, 4: D2, 5: D3, 6: D4, 7: D5, 8: D6, 9: D7, 10: _ACK, 11: BUSY, 12: POUT, 13: SEL, 14: _AUTO, 15: _ERR, 16: _INIT, 17: SELI}}}
+  CN5: {port: floppy-db23, sheet: {page: 9, pins: {1: _RDY, 2: _RD, 8: _MTRX, 9: _SEL2, 10: _RESET, 11: _CHNG, 13: SIDE, 14: _WPROT, 15: _TRK0, 16: _WE, 17: _WD, 18: _STEP, 19: _DIR, 20: _SEL3, 21: _SEL1, 22: _INDEX}}}
+  CN11: {port: floppy-34, name: "Internal floppy drive", sheet: {page: 9, pins: {}}, checked: "A600 Rev 2 schematic, page 9 (pin numbers only: odd pins to ground, 3, 6 and 14 open, 4 joined to 16)"}
+known:
+  CN6.1: "No net on this board. The sheet (page 8) names pin 1 FG but draws no wire to it."
+  CN11.3: "Not connected on this board, and open on the sheet (page 9); the manual's table lists GND."
+  CN11.12: "This board joins pin 12 to the external port's pin 21 (CN5, _SEL1 on the sheet): a second drive select. The manual's table, for one internal drive, lists it as not connected."

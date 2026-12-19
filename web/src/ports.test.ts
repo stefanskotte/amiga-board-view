@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { faceLayout, viewLabel, statusText, netName } from './ports'
+import { faceLayout, viewLabel, statusText, netName, sheetName, sheetLine } from './ports'
+import type { Port } from './types'
 
 const at = (l: ReturnType<typeof faceLayout>, n: string) => { const p = l!.find(q => q.n === n)!; return [p.x, p.y] }
 
@@ -63,5 +64,29 @@ describe('labels', () => {
     expect(statusText('unknown', 'GND')).toBe('board: GND')
     expect(statusText('agree', '/Paula & Audio Stuff/up1')).toBe('board: up1')
     expect(netName('+5V')).toBe('+5V'); expect(netName('/a/b/~FIRE')).toBe('~FIRE')
+  })
+})
+
+describe("the board's own schematic", () => {
+  it('a pin whose netlist and copper disagree says so, never "no connection"', () => {
+    expect(statusText('disputed', null)).toBe('board: unsure (netlist and copper disagree)')
+  })
+  it("shows the sheet's own name for a pin only where it is not the pin's name already", () => {
+    expect(sheetName('+5V pull-up', '_AUTO')).toBe('sheet: _AUTO')
+    expect(sheetName('_STROBE', '_STROBE')).toBeNull()
+    expect(sheetName('FIRE*', 'FIRE')).toBe('sheet: FIRE')   // no active-low mark on the sheet: shown, as it is a different name
+    expect(sheetName('GND', 'GROUND')).toBeNull()
+    expect(sheetName('NC', 'sCD')).toBe('sheet: sCD')
+    expect(sheetName('TXD', null)).toBeNull()
+  })
+  const port = (sheet: Port['sheet'], names: (string | null)[]) => ({ sheet, pins: names.map((x, i) => [String(i + 1), 'S', null, null, [], null, 'agree', null, x]) }) as unknown as Port
+  it('says which schematic page the pin names come from, and when it is another revision', () => {
+    expect(sheetLine(port({ page: 8, title: 'A600 Rev 2', same_revision: false }, ['_STROBE', null])))
+      .toBe('Pin names from the A600 Rev 2 schematic (another revision), page 8.')
+    expect(sheetLine(port({ page: 16, title: 'A4000 Rev B', same_revision: true }, ['FORWARD'])))
+      .toBe('Pin names from the A4000 Rev B schematic, page 16.')
+    expect(sheetLine(port({ page: 6, title: 'A1200 Rev 1', same_revision: false }, [null, null])))
+      .toBe('The A1200 Rev 1 schematic (another revision), page 6, prints pin numbers only here.')
+    expect(sheetLine(port(null, ['X']))).toBeNull()
   })
 })

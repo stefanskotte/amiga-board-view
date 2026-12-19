@@ -1,5 +1,5 @@
 /** Port pinouts: the face drawing and the pin list for a connector that pinouts/*.yaml describes. */
-import { el, link } from './panel'
+import { el, link, sameName } from './panel'
 import type { Connector, PinStatus, Pinouts, PortPin, Port } from './types'
 
 export type PortView = 'face' | 'back'
@@ -47,9 +47,20 @@ export function statusText(st: PinStatus, full: string | null, joins?: string): 
     case 'open': return 'board: no connection'
     case 'nopad': return 'board: no such pin'
     case 'nc': return 'not connected'
+    case 'disputed': return 'board: unsure (netlist and copper disagree)'
   }
 }
-const mark: Record<PinStatus, string> = { agree: 'ok', noname: '', differ: 'bad', open: 'bad', nopad: 'bad', nc: 'nc', unknown: 'unk' }
+/** The name the board's own schematic prints at a pin, where it is not the pin's name already (compared as pinouts.norm does). */
+export function sheetName(signal: string | null, sheet: string | null | undefined): string | null {
+  return sheet && !(signal && sameName(signal, sheet)) ? 'sheet: ' + sheet : null
+}
+/** Which schematic page the port's pin names come from, or that it prints only numbers there. */
+export function sheetLine(port: Port): string | null {
+  const s = port.sheet; if (!s) return null
+  const which = `${s.title} schematic${s.same_revision ? '' : ' (another revision)'}, page ${s.page}`
+  return port.pins.some(p => p[8]) ? `Pin names from the ${which}.` : `The ${which}, prints pin numbers only here.`
+}
+const mark: Record<PinStatus, string> = { agree: 'ok', noname: '', differ: 'bad', open: 'bad', nopad: 'bad', nc: 'nc', unknown: 'unk', disputed: 'unk' }
 const short = (s: string | null) => s == null ? '?' : s === 'NC' ? '' : s.replace(/^_/, '').replace(/\*$/, '').slice(0, 7)
 const describe = (c: Connector) => c.type === 'dsub' ? `D-sub, ${c.pins} pins, ${c.gender} on the machine` : c.type === 'pads' ? 'Board header' : 'Socket'
 
@@ -61,6 +72,7 @@ export interface PortActions { pin(n: string): void; view(v: PortView): void
 export function renderPort(port: Port, all: Pinouts, pads: { n: string; x: number; y: number }[], view: PortView, cur: string | null, act: PortActions): HTMLElement {
   const box = el('section', 'port')
   box.append(el('h2', '', 'Port: ' + port.name), el('p', 'm', describe(port.connector) + (port.checked ? '. Checked against: ' + port.checked + '.' : '.')))
+  const sl = sheetLine(port); if (sl) box.append(el('p', 'm', sl))
   const spots = faceLayout(port.connector, pads, view, port.pins.map(p => p[0])), pins = new Map(port.pins.map(p => [p[0], p]))
   if (spots) {
     const sw = el('div', 'seg pv join')
@@ -77,6 +89,7 @@ export function renderPort(port: Port, all: Pinouts, pads: { n: string; x: numbe
     if (n === cur) { r.classList.add('cur'); r.setAttribute('aria-current', 'true') }
     const a = el('span'); a.append(el('b', '', n + ' '), sig == null ? el('i', '', 'not confirmed') : sig === 'NC' ? el('i', '', 'not connected') : sig)
     if (desc) a.append(el('span', 'sd', ' ' + desc))
+    const sn = sheetName(sig, p[8]); if (sn) a.append(el('span', 'sd', ' (' + sn + ')'))
     const b = el('span', '', sig == null ? (why ?? '') : statusText(st, net, st === 'noname' ? act.joins?.(n) ?? undefined : undefined))
     if (sig == null && net) b.append(el('span', 'sd', ' (board: ' + netName(net) + ')'))
     r.append(a, b); r.title = [net && 'Board net: ' + net, note].filter(Boolean).join('\n')
@@ -112,7 +125,7 @@ function drawing(port: Port, spots: Spot[], pins: Map<string, PortPin>, cur: str
     g.append(svg('circle', { cx, cy, r: 11, class: female ? 'hole' : 'pinc' }))
     const num = svg('text', { x: cx, y: cy + 4, 'text-anchor': 'middle', class: 'pn' }); num.textContent = sp.n
     const lab = svg('text', { x: cx, y: cy + (sp.y === 0 && spots.some(q => q.y > 0) ? -14 : 24), 'text-anchor': 'middle', class: 'ps' }); lab.textContent = short(p?.[1] ?? null)
-    const tip = svg('title', {}); tip.textContent = `Pin ${sp.n}: ${p?.[1] ?? 'not confirmed'}${p?.[2] ? ' (' + p[2] + ')' : ''}`
+    const tip = svg('title', {}); tip.textContent = `Pin ${sp.n}: ${p?.[1] ?? 'not confirmed'}${p?.[2] ? ' (' + p[2] + ')' : ''}${p && sheetName(p[1], p[8]) ? ', ' + sheetName(p[1], p[8]) : ''}`
     g.append(num, lab, tip)
     g.addEventListener('click', () => act.pin(sp.n))
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act.pin(sp.n) } })

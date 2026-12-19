@@ -2,7 +2,7 @@
 Usage: export_data.py   (writes web/public/data/)"""
 import json, os, re, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, R + '/tools')
-from manifest import load_boards
+from manifest import load_boards, load_sets
 from licences import licence_url
 import pinouts
 import models_place, yaml
@@ -35,6 +35,7 @@ def export(root, out):
     meshes = {f[:-5]: json.load(open(os.path.join(root, 'models', 'mesh', f), encoding='utf8')) for f in os.listdir(os.path.join(root, 'models', 'mesh'))}
     authors = {k: v['by'] for k, v in yaml.safe_load(open(os.path.join(root, 'models', 'models.yaml'), encoding='utf8')).items()}
     defs, srcs = pinouts.load_defs(root)
+    titles = {s['id']: s['title'] for s in load_sets(root, include_private=True)}
     for m in load_boards(root):
         b = B[m['id']]
         f = os.path.join(out, m['id'] + '.json')
@@ -52,6 +53,8 @@ def export(root, out):
             bad = pinouts.problems(res, pm.get('known') or {})
             if bad: raise ValueError(f"boards/{m['id']}/pinouts.yaml:\n  " + '\n  '.join(bad))
             ports = pinouts.export(res, srcs)
+            for p in ports['ports']:   # which schematic the pin names were read from, and whether it is this board's own revision
+                if p['sheet'] and m.get('schematic'): p['sheet'] |= {'title': titles[m['schematic']['set']], 'same_revision': bool(m['schematic']['same_revision'])}
         # human names beside tool-made net names (net_names.yaml), the schematic's suggestions for them, and friendly
         # part names (part_names.yaml): checked here, so a bad file stops the build; never in build/boards.json
         named = net_names.load(root, m['id'], b['nets'], b['parts'])

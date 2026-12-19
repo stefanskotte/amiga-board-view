@@ -1,14 +1,15 @@
-# Which reference is which port. `checked`: what the pins were compared with by hand. `known`: why a pin differs.
+# Which reference is which port. `sheet`: the pin names the A2000 Rev 6 schematic prints at the connector, on that PDF page
+# (tests/test_pinouts.py reads them again from the PDF). `checked`: what was compared by hand. `known`: why a pin differs.
 model: a2000
 ports:
-  CN201: {port: game-db9, name: "Game port 0 (LEFT)"}
-  CN200: {port: game-db9, name: "Game port 1 (RIGHT)"}
-  CN202: {port: video-db23, checked: "A2000 Rev 6 schematic, CN202"}
-  CN302: {port: floppy-db23}
-  CN305: {port: serial-db25, checked: "A2000 Rev 6 schematic, CN305 (external serial)"}
-  CN301: {port: parallel-db25, checked: "A2000 Rev 6 schematic, CN301 (Centronics)"}
+  CN201: {port: game-db9, name: "Game port 0 (LEFT)", sheet: {page: 3, pins: {1: FORWARD, 2: BACK, 3: LEFT, 4: RIGHT, 6: FIRE, 7: '+5V', 8: DGND, 9: POTY}}}
+  CN200: {port: game-db9, name: "Game port 1 (RIGHT)", sheet: {page: 3, pins: {1: FORWARD, 2: BACK, 3: LEFT, 4: RIGHT, 6: FIRE, 7: '+5V', 8: DGND, 9: POTY}}}
+  CN202: {port: video-db23, sheet: {page: 12, pins: {1: XCLK, 2: _XCLKEN, 3: RED, 4: GREEN, 5: BLUE, 6: '(B0)', 7: '(B3)', 8: '(G3)', 9: '(R3)', 10: COMPSYNC, 11: _HSYNC, 12: _VSYNC, 14: PIXELSW, 15: _C1, 16: GND, 17: GND, 18: GND, 19: GND, 20: GND, 21: '-5', 22: '+12', 23: '+5'}}}
+  CN302: {port: floppy-db23, checked: "A2000 Rev 6 schematic, page 11, by eye (names printed sideways): RDY 1, DKRD 2, MTRX 8, SEL3 9, DKRST 10, CHNG 11, SIDE 13, WPROT 14, TRK0 15, DKWEB 16, DKWDB 17, STEP 18, DIR 19, SEL2 21, INDEX 22; pin 20 open"}
+  CN305: {port: serial-db25, sheet: {page: 4, pins: {1: FG, 2: TxD, 3: RxD, 4: RTS, 5: CTS, 6: DSR, 7: DG, 8: CD, 9: '+V', 10: '-V', 11: AO, 18: AI, 20: DTR, 22: RI}}}
+  CN301: {port: parallel-db25, sheet: {page: 11, pins: {1: _STROBE, 2: D0, 3: D1, 4: D2, 5: D3, 6: D4, 7: D5, 8: D6, 9: D7, 10: _ACK, 11: BUSY, 12: POUT, 13: SEL, 14: _AUTO, 15: _ERR, 16: _INIT}}}
   CN300: {port: keyboard-din5, checked: "A2000 Rev 6 schematic, CN300"}
-  CN303: {port: floppy-34}
+  CN303: {port: floppy-34, sheet: {page: 11, pins: {2: _CHNG, 3: KEY, 4: _INUSE1, 6: _INUSE0, 8: _INDEX, 10: _SEL0, 12: _SEL1, 16: _MTROD, 18: DIR, 20: _STEP, 22: _DKWDB, 24: _DKWEB, 26: _TRK0, 28: _WPROT, 30: _DKRD, 32: _SIDE, 34: _RDY}}}
   CN400: {port: power-a2000, checked: "A2000 Rev 6 schematic, CN400"}
 known:
   CN303.3: "Not connected on this board (its net reaches no other pad); the manual's table lists GND."

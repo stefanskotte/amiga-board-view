@@ -133,7 +133,7 @@ export function disputeText(d: { nets: string[]; disputed?: Dispute[]; sheet_sam
 /** Strictly the same name, as tools/pinouts.py norm compares them: the sheet path and case aside, and the active-low marks
  *  ~X, _X and X* are one polarity (all _X); GND and GROUND are the only alias. STERM is not _STERM (the other polarity)
  *  and A(1) is not A1: a looser match would claim "designed so" on more than the data shows. */
-const sameName = (a: string, b: string) => {
+export const sameName = (a: string, b: string) => {
   const f = (n: string) => {
     n = (n.split('/').pop() ?? '').trim()
     const low = n.startsWith('~') || n.startsWith('_') || n.endsWith('*')

@@ -1,14 +1,15 @@
-# Which reference is which port. `checked`: what the pins were compared with by hand. `known`: why a pin differs.
+# Which reference is which port. `sheet`: the pin names the A4000 Rev B schematic prints at the connector, on that PDF page
+# (tests/test_pinouts.py reads them again from the PDF). `checked`: what was compared by hand. `known`: why a pin differs.
 model: a4000
 ports:
-  CN975: {port: game-db9}
-  CN976: {port: game-db9}
+  CN975: {port: game-db9, name: "Game port 0 (LEFT)", sheet: {page: 16, pins: {1: FORWARD, 2: BACK, 3: LEFT, 4: RIGHT, 6: FIRE, 7: '+5V', 8: DGND, 9: POTY}}}
+  CN976: {port: game-db9, name: "Game port 1 (RIGHT)", sheet: {page: 16, pins: {1: FORWARD, 2: BACK, 3: LEFT, 4: RIGHT, 6: FIRE, 7: '+5V', 8: DGND, 9: POTY}}}
   CN450: {port: video-db23, checked: "A4000 Rev B schematic, sheet 10 (labels the connector DB23F; the board part and the manual say male)"}
   CN352: {port: floppy-db23, checked: "A4000 Rev B schematic, sheet 8"}
   CN300: {port: serial-db25, checked: "A4000 Rev B schematic, sheet 7"}
-  CN350: {port: parallel-db25, checked: "A4000 Rev B schematic, sheet 8"}
+  CN350: {port: parallel-db25, sheet: {page: 8, pins: {1: _STROBE, 2: D0, 3: D1, 4: D2, 5: D3, 6: D4, 7: D5, 8: D6, 9: D7, 10: _ACK, 11: BUSY, 12: POUT, 13: SEL, 14: _AUTO, 15: _ERR, 16: _INIT}}}
   CN175: {port: keyboard-minidin6, checked: "A4000 Rev B schematic, sheet 4"}
-  CN351: {port: floppy-34}
+  CN351: {port: floppy-34, sheet: {page: 8, pins: {}}, checked: "A4000 Rev B schematic, page 8 (pin numbers only: odd pins to ground, 3 and 14 open)"}
   CN900: {port: ide-40-a4000, checked: "A4000 Rev B schematic, sheet 15"}
   CN160: {port: power-a4000, checked: "A4000 Rev B schematic, sheet 4"}
 known:

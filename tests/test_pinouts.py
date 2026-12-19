@@ -123,3 +123,85 @@ def test_the_a500p_game_ports_agree_pin_for_pin():
     res = P.check(b, P.load_board(ROOT, 'a500p'), defs, src)
     cn1 = next(p for p in res if p['ref'] == 'CN1')
     assert [p['status'] for p in cn1['pins']] == ['agree'] * 9
+
+# The board's own schematic: each port's pin names as its sheet prints them, compared with the board's nets.
+
+def runs(pads, sheet, disputed=(), known=None):
+    b = board(pads); b['disputed'] = [list(d) for d in disputed]
+    r = P.check(b, {'model': 'x', 'ports': {'J1': {'port': 't', 'sheet': {'page': 8, 'pins': sheet}}}, 'known': known or {}}, {'t': DEF}, SRC)
+    return r[0], {p['n']: p for p in r[0]['pins']}
+
+def test_each_pin_carries_the_name_its_own_sheet_gives_it():
+    port, r = runs([('1', 'UP1'), ('2', 'GND')], {1: '_FWD', 3: 'sCD'})
+    assert r['1']['sheet'] == '_FWD' and r['3']['sheet'] == 'sCD' and r['2']['sheet'] is None
+    assert port['sheet'] == {'page': 8}
+
+def test_a_board_net_named_as_the_sheet_names_the_pin_agrees():
+    _, r = runs([('1', 'JOYUP')], {1: 'JOYUP'})
+    assert r['1']['status'] == 'agree'
+    _, r = runs([('1', 'JOYUP')], {1: 'OTHER'})
+    assert r['1']['status'] == 'differ'
+
+def test_ground_is_gnd():
+    assert run([('2', 'GROUND')])['2']['status'] == 'agree'
+    assert P.matches('/x/GROUND', 'GND', 'GND')
+
+def test_a_pin_whose_netlist_and_copper_disagree_is_disputed_not_open():
+    _, r = runs([('2', None)], {}, disputed=[('J1', '2', 'GROUND', -1, [])])
+    assert r['2']['status'] == 'disputed' and r['2']['net'] is None
+    _, r = runs([('3', None)], {}, disputed=[('J1', '3', 'RI', -1, [])])
+    assert r['3']['status'] == 'disputed'   # an NC pin the netlist puts on a net is no 'not connected' either
+
+def test_the_export_has_the_sheet_name_as_the_ninth_field():
+    port, _ = runs([('1', 'UP1')], {1: '_FWD'})
+    e = P.export([port], SRC)
+    assert e['ports'][0]['sheet'] == {'page': 8} and e['ports'][0]['pins'][0][8] == '_FWD'
+
+def test_sheet_name_pairs_are_read_from_a_page_text_layer():
+    # words as pdftotext -bbox gives them: (x0, y0, x1, y1, text); a pin number and its name on one line, side by side
+    words = [(900, 150, 918, 161, 'CN7'), (944, 170.8, 948, 174.9, '1'), (920.8, 170.6, 942, 175, '_STROBE'),
+             (948.5, 175.4, 952.6, 179.5, '14'), (958.5, 175.4, 970, 179.8, '_AUTO'), (944.2, 180.3, 948, 184.4, '2'), (932.2, 180.1, 940, 184.5, 'D0'),
+             (901.9, 171.7, 903.6, 175, '2'), (1500, 170.8, 1504, 174.9, '1'), (1505, 170.6, 1520, 175, 'FAR')]
+    got = P.sheet_pairs(words, 'CN7', 25)
+    assert got[1] == {'_STROBE'} and got[14] == {'_AUTO'} and 'D0' in got[2] and 'FAR' not in got.get(1, set())
+    assert '_STROBE' in got[2]   # the filter's pin 2 beside it reads too: the test only confirms names read by eye
+
+BOARDS = sorted(os.path.basename(os.path.dirname(f)) for f in __import__('glob').glob(os.path.join(ROOT, 'boards', '*', 'pinouts.yaml')))
+
+@pytest.mark.parametrize('bid', BOARDS)
+def test_every_sheet_name_is_on_the_cited_page_beside_its_pin_number(bid):
+    """Each board's sheet names, read again from its own schematic PDF (skipped where the PDF is not here)."""
+    m = P.load_board(ROOT, bid)
+    pdf = P.sheet_pdf(ROOT, bid)
+    if not any('sheet' in u for u in m['ports'].values()): pytest.skip('no sheet names')
+    if not pdf or not os.path.exists(pdf): pytest.skip('schematic PDF not here')
+    defs, _ = P.load_defs(ROOT)
+    for ref, use in m['ports'].items():
+        if 'sheet' not in use: continue
+        got = P.sheet_pairs(P.page_words(pdf, use['sheet']['page']), ref, max(defs[use['port']]['pins']))
+        for n, name in use['sheet']['pins'].items():
+            assert name in got.get(int(n), set()), f'{bid} {ref} pin {n}: {name} not beside pin {n} on page {use["sheet"]["page"]} (read {sorted(got.get(int(n), []))})'
+
+@pytest.mark.skipif(not os.path.exists(BUILT), reason='needs tools/convert.py')
+@pytest.mark.parametrize('bid', BOARDS)
+def test_every_port_pin_agrees_with_its_sheet_or_says_why(bid):
+    """Per board: a pin agrees (its board net is the sheet's or the pinout's name), is not connected on both, is unknown
+    (no name to compare: unconfirmed, a net with no name, or netlist and copper disagree), or has a note saying why."""
+    defs, src = P.load_defs(ROOT)
+    b = next(x for x in json.load(open(BUILT)) if x['id'] == bid)
+    m = P.load_board(ROOT, bid)
+    for r in P.check(b, m, defs, src):
+        assert r['checked'] or r.get('sheet'), f'{bid} {r["ref"]}: not checked against a schematic'
+        for p in r['pins']:
+            assert p['status'] in ('agree', 'nc', 'unknown', 'noname', 'disputed') or p['note'], (bid, r['ref'], p)
+            if p['status'] == 'differ' and p['signal'] != 'NC' and p['sheet'] and P.matches(p['net'], '=' + p['sheet'], p['signal']):
+                raise AssertionError((bid, r['ref'], p['n'], 'agrees with the sheet but marked differ'))
+
+def test_a_board_wide_alias_compares_a_net_as_another_name_and_says_why_once_per_port():
+    why = 'The data names the ground net VIDEO.'
+    r = P.check(board([('2', 'VIDEO'), ('1', 'VIDEO')]), {'model': 'x', 'ports': {'J1': {'port': 't'}}, 'aliases': {'VIDEO': {'is': 'GND', 'why': why}}}, {'t': DEF}, SRC)[0]
+    pins = {p['n']: p for p in r['pins']}
+    assert pins['2']['status'] == 'agree' and pins['1']['status'] == 'differ'   # an alias is only ever the name it stands for
+    assert r['note'].endswith(why)
+    r = P.check(board([('2', 'GND')]), {'model': 'x', 'ports': {'J1': {'port': 't'}}, 'aliases': {'VIDEO': {'is': 'GND', 'why': why}}}, {'t': DEF}, SRC)[0]
+    assert why not in (r['note'] or '')   # said only where it is used
