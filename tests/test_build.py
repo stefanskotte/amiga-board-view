@@ -18,7 +18,9 @@ def test_site_has_per_board_data():
 
 def test_index_html_has_no_embedded_data():
     h = read('index.html')
-    assert 'ABV_DATA=' not in h and len(h.encode()) < 300_000
+    # the app alone is about 300 KB; embedded board data would add megabytes
+    assert 'ABV_DATA=' not in h
+    assert len(h.encode()) < 400_000
 
 def test_offline_file_embeds_every_board():
     h = read('Amiga-Board-View.html')
