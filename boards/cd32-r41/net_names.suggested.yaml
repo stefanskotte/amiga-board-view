@@ -7,21 +7,19 @@
 # two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
 # A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
 # that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
-# Readings: 0 agreed, 0 needs ends, 2 disagree; 304 tool-named nets have no reading.
-# Check of the sheet against this board: its readings agree with the board's own named nets at 234 of 252 pins.
-Net-(E112R-1):
-  status: disagree
+# Readings: 1 agreed, 0 needs ends, 0 disagree; 305 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 306 of 324 pins.
+Net-(R287-1):
+  status: agreed
+  signal: _B_CSYNC
+  suggest: _B_CSYNC (U12 - R287)
+  pages:
+  - 5
   evidence:
-  - pin: U5.73
-    name: E112
-    page: 3
-    x: 844.16
-    y: 638.38
-Net-(E125R-1):
-  status: disagree
-  evidence:
-  - pin: U2.37
-    name: E125
-    page: 3
-    x: 844.16
-    y: 349.97
+  - pin: U12.11
+    name: _B_CSYNC
+    page: 5
+    x: 946.72
+    y: 491.81
+  split_with:
+  - _B_CSYNC

@@ -339,6 +339,31 @@ def _seg_pt(s, x, y):
     t = max(0.0, min(1.0, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
     return (x0 + t * dx, y0 + t * dy)
 
+BARE_STUB = 8.0   # points: the stub these sheets draw (12 drawing units); a pin drawn with no stub gets one this long
+BARE_EDGE = 20.0  # points: a pin with no stub ends on an outline side at least this long (a chip's side, not a port,
+                  # a resistor's zigzag, a capacitor's plate or a ground symbol's bar)
+BARE_CORNER = 2.0 # points: and at least this far from the side's ends (a wire on a corner could belong to either side)
+
+def _bare_stub(segs, j, e, on, tol=0.3):
+    """A pin drawn with no stub (A4000 Paula's LEFT, A4000 U102's taps): wire j's end e lies on the side of a symbol
+    outline. -> the stub such a pin would have, as a Seg: from the outline along the wire for BARE_STUB (or the wire's
+    length, if shorter), in the stub style, its own path; or None when it is not clearly such a pin: the wire is not
+    straight across one outline side (on is the body segments at the end), the side is short (a port, a resistor, a
+    capacitor plate), or the end is on or by a corner."""
+    if len(on) != 1: return None
+    w, b = segs[j], segs[on[0]]
+    if (w[0] != w[2] and w[1] != w[3]) or (b[0] != b[2] and b[1] != b[3]): return None
+    if (w[1] == w[3]) == (b[1] == b[3]): return None   # not across the side
+    if abs(b[2] - b[0]) + abs(b[3] - b[1]) < BARE_EDGE: return None
+    p, q = ((w[0], w[1]), (w[2], w[3])) if e == 0 else ((w[2], w[3]), (w[0], w[1]))
+    if min(abs(p[0] - b[0]) + abs(p[1] - b[1]), abs(p[0] - b[2]) + abs(p[1] - b[3])) < BARE_CORNER: return None
+    n = abs(q[0] - p[0]) + abs(q[1] - p[1])
+    if n <= 2 * tol: return None
+    t = min(BARE_STUB, n) / n
+    o = (round(p[0] + (q[0] - p[0]) * t, 3), round(p[1] + (q[1] - p[1]) * t, 3))
+    st = next(iter(STUB))
+    return (p[0], p[1], o[0], o[1], st[0], st[1], (-1 - 2 * j - e, 0))   # a path of its own (one per symbol: no join)
+
 def page_pins(segs, dots, words, page, nets=None, tol=0.3):
     """The part pins drawn on one page: {ref: {pin number: PinAt}}. net is an index into nets, the page's
     wire_nets(segs, dots, words), worked out here when not given. See _page_parts."""
@@ -362,8 +387,10 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
     number is read as neither if two of them lie on opposite sides of it (a rotated number touching the next stub's
     line, a hair from its own: U200's top edge), else it goes to the one whose body end is clearly nearer, else to
     none. A number read as neither still blocks every candidate it is about as near: those take no number at all, so
-    the next number along (U101's 22, whose own pin has no stub) cannot fall to them. Wire ends on a body outline
-    (pins with no stub) compete too, so their numbers are not handed to a neighbouring stub, but they give no pins.
+    the next number along (U101's 22, whose own pin has no stub) cannot fall to them. A pin drawn with no stub (a wire
+    straight across a long outline side, away from its corners: _bare_stub) is given the stub it would have had, the
+    wire's first BARE_STUB, and takes part like any stub (A4000 Paula, since 19 December 2026); other wire ends on a
+    body outline compete too, so their numbers are not handed to a neighbouring stub, but they give no pins.
     A candidate that two numbers pick (R800C's pin 2, with its value 47 beside it) takes neither, and a candidate
     with no number is not a pin. On these sheets every stub of a symbol is a subpath of one path, so a path with a
     numbered candidate and an unnumbered one whose outer end is on a wire or by an NC word is not trusted at all: a
@@ -393,6 +420,7 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
     ambiguous is guessed."""
     left = {}
     def count(k, n=1): left[k] = left.get(k, 0) + n
+    segs = list(segs)   # pins drawn with no stub get a stub of their own, appended (see _bare_stub)
     wire_net = {}
     for k, n in enumerate(nets):
         for i in n['segs']: wire_net[i] = k
@@ -464,18 +492,26 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
 
     # pin numbers onto candidates. A number belongs to the candidate nearest it, within NUM_REACH, among those whose line
     # does not run through the word's middle, and when two are about as near, to the one whose body end is clearly
-    # nearer. Pins drawn with no stub (a wire ending on a body outline) take part, so that their numbers are not
-    # handed to the stub next to them, but they give no pins.
+    # nearer. Pins drawn with no stub (a wire ending on a body outline) take part: as stubs of their own where
+    # _bare_stub gives one, else only so that their numbers are not handed to the stub next to them.
     def runs_through(b, j):
         """The stub's line crosses the word's middle half: a value printed over the stub (47), not a number by it."""
         x0, y0, x1, y1 = segs[j][:4]
         if y0 == y1: return abs(y0 - (b[1] + b[3]) / 2) < (b[3] - b[1]) / 4 and min(x0, x1) < b[2] and max(x0, x1) > b[0]
         return abs(x0 - (b[0] + b[2]) / 2) < (b[2] - b[0]) / 4 and min(y0, y1) < b[3] and max(y0, y1) > b[1]
-    bare = {}   # cell -> wire ends on a body outline (pins with no stub)
-    for j in wire_net:
-        for p in ends(j):
-            if any(o in fixed_set for o in on_body(p, j)):
+    bare, vgrid = {}, {}   # cell -> wire ends on a body outline that are no pin (they still compete for numbers); cell
+                           # -> the stubs given to pins drawn with none
+    for j in list(wire_net):
+        for e, p in enumerate(ends(j)):
+            on = [o for o in on_body(p, j) if o in fixed_set]
+            if not on: continue
+            v = _bare_stub(segs, j, e, on, tol)
+            if v is None:
                 for c in cells(*p, *p, 0): bare.setdefault(c, []).append(p)
+                continue
+            i = len(segs); segs.append(v); shared[v[6]] = 1   # the pin's stub, as if drawn: the wire's first BARE_STUB
+            cand[i] = [0, on]   # indexed for numbers only: no symbol line may join a unit through it
+            for c in cells(*v[:4], tol): vgrid.setdefault(c, []).append(i)
     claims = {}
     for wi, w in enumerate(words):
         if not PIN_NUM.match(w[0]): continue
@@ -483,7 +519,7 @@ def _page_parts(segs, dots, words, page, nets, tol=0.3):
         found = []
         centre = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
         for c in cells(b[0], b[1], b[2], b[3], NUM_REACH):
-            for j in grid.get(c, ()):
+            for j in [*grid.get(c, ()), *vgrid.get(c, ())]:
                 if j in cand and not runs_through(b, j):
                     d = _box_seg(b, segs[j])
                     if d <= NUM_REACH: found.append((d, _box_pt(b, *ends(j)[cand[j][0]]), j, _seg_pt(segs[j], *centre)))
@@ -645,6 +681,13 @@ TYPE = re.compile(r'^(?:\d+[A-Z]+\d+[A-Z0-9-]*'           # 74F00, 74HCT174, 1N4
                   r'|[A-Z]{1,4}\d+[A-Z]+\d+(?:-\d+)?'     # P16R4-15 (a PAL)
                   r'|(?:SO|SOJ|SOG|SOIC|DIP|PLCC|QFP|PGA)\d*)$')   # packages: SO14, SOJ28
 LETTER = re.compile(r'[A-Za-z]')
+# Reference prefixes a word on a wire is never a net name with, beyond REF_PREFIX (the parts whose pins are read): the
+# other prefixes the boards' own references use. E is an RC or EMI filter (A600 E520: its label sits on the line from
+# U7 pin 26 to D572, and was read as that net's name), TP a test point, RN a resistor network, MT and MH mounting holes.
+# Survey of 19 December 2026 over every sheet read: the only names lost are the E filters'; signals with a longer
+# prefix (PE12, PAD11, BFC0, SIZ0, POT0X) and the E clock (no digits) stay.
+LABEL_REF = set(REF_PREFIX) | {'E', 'TP', 'RN', 'MT', 'MH', 'FD', 'FS', 'FR', 'FU', 'H', 'V', 'VR', 'HY', 'MK', 'TC', 'CL',
+                                'CP', 'CR', 'LF', 'OSC', 'BAT', 'FID'}
 SOURCES = ('schread.py', 'pinouts.py', 'schematics.py')   # the reader's own code (the words come from schematics.py): a cache written by other code is read again
 
 def _not_label(text):
@@ -656,8 +699,8 @@ def _not_label(text):
     if '(' in t or ':' in t: return 'bus or note'                  # A(31:0), MS(2:0), (X)
     if t.startswith(('~', '_')) or t.endswith('*'): return None
     m = REF.match(t)
-    if m and m.group(1) in REF_PREFIX: return 'reference'          # R67, C154A (and so D0..D31, C1..C4: lost, safe)
-    if VALUE.match(t): return 'value'
+    if m and m.group(1) in LABEL_REF: return 'reference'           # R67, C154A, E520 (and so D0..D31, C1..C4: lost, safe)
+    if VALUE.match(t) or (t.count('/') == 1 and all(VALUE.match(v) for v in t.split('/'))): return 'value'   # 10UF/16V
     if TYPE.match(t): return 'type'
     return None
 
@@ -776,6 +819,13 @@ def _pin_text(w, boxes, numbers):
         if gap <= PIN_TEXT and (w[2] <= cy <= w[4] or w[1] <= cx <= w[3]): return True
     return False
 
+def _sideways_stem(t, q, p, d, tol=0.3):
+    """Segment t, from the wire's free end p to q, is short, straight and at a right angle to the wire (direction d
+    into p): a power symbol's stem turned at the wire's end."""
+    if t[0] != t[2] and t[1] != t[3]: return False
+    m = abs(q[0] - p[0]) + abs(q[1] - p[1])
+    return tol < m < STUB_MAX and abs((q[0] - p[0]) * d[0] + (q[1] - p[1]) * d[1]) <= tol
+
 def _terminal_names(segs, nets, words, tol=0.3, boxes=None):
     """Names that reach a net through a symbol at a wire's end: {net index: [(name, x, y, word index or None)]}.
     - A ground symbol (_ground) whose stem ends on a wire end: 'GND', unless a word is by it (GROUND_NOTE).
@@ -783,7 +833,8 @@ def _terminal_names(segs, nets, words, tol=0.3, boxes=None):
       far end (away from the wire), within PORT_GAP, when that word is clearly the nearest such and a label
       (_not_label). Same-named ports join nets across sheets.
     - A power word (POWER_WORD) by a free wire end (no other wire, no symbol line there, or only a power symbol's stem
-      straight on, measured from the stem's end) pointing at it, within
+      straight on, or turned at a right angle with its far end on no other symbol line (_sideways_stem: the symbol and
+      its rotated name drawn sideways), measured from the stem's end along it) pointing at it, within
       POWER_REACH text heights, when that end is clearly the nearest such: the +5V symbol is a small circle, which is a curve."""
     wire_net = {i: k for k, n in enumerate(nets) for i in n['segs']}
     body = _paths(segs, STYLE['body'])
@@ -817,6 +868,12 @@ def _terminal_names(segs, nets, words, tol=0.3, boxes=None):
                 if q and abs(t[2] - t[0]) + abs(t[3] - t[1]) < STUB_MAX and abs((q[0] - x) * d[1] - (q[1] - y) * d[0]) <= tol \
                         and (q[0] - x) * d[0] + (q[1] - y) * d[1] > 0:
                     free.append((q, d, wire_net[i]))
+                elif q and _sideways_stem(t, q, (x, y), d, tol) and not [j for j in at(grid, *q) if j != hit[0]]:
+                    # a power symbol turned sideways at the wire's corner (A4000 page 11: -12V and -5V, their names
+                    # rotated): measured from the stem's end, along the stem; its end touches no other symbol line, so
+                    # it is not a pin stub off a chip's outline
+                    m = abs(q[0] - x) + abs(q[1] - y)
+                    free.append((q, ((q[0] - x) / m, (q[1] - y) / m), wire_net[i]))
     if boxes is None: boxes = _outline_boxes(segs)
     def inside(w): return _inside(w, boxes)
     out = {}

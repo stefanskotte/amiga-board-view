@@ -7,8 +7,8 @@
 # two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
 # A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
 # that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
-# Readings: 18 agreed, 3 needs ends, 5 disagree; 434 tool-named nets have no reading.
-# Check of the sheet against this board: its readings agree with the board's own named nets at 215 of 278 pins.
+# Readings: 25 agreed, 3 needs ends, 0 disagree; 432 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 325 of 402 pins.
 Net-(C214-1):
   status: agreed
   signal: MONO
@@ -153,74 +153,89 @@ Net-(CN15-33):
     page: 12
     x: 872.53
     y: 378.34
-Net-(D572-1):
-  status: disagree
-  evidence:
-  - pin: D572.1
-    name: E520
-    page: 8
-    x: 782.69
-    y: 416.16
-  - pin: R511F.2
-    name: E520
-    page: 8
-    x: 782.69
-    y: 165.57
-  - pin: U7.26
-    name: E520
-    page: 8
-    x: 428.08
-    y: 368.88
-Net-(D573-1):
-  status: disagree
-  evidence:
-  - pin: D573.1
-    name: E511
-    page: 8
-    x: 754.32
-    y: 416.16
-  - pin: R511D.2
-    name: E511
-    page: 8
-    x: 754.32
-    y: 165.57
-  - pin: U7.20
-    name: E511
-    page: 8
-    x: 428.08
-    y: 359.42
-Net-(E114R-1):
-  status: disagree
-  evidence:
-  - pin: U5.28
-    name: E114
-    page: 3
-    x: 844.16
-    y: 529.64
 Net-(E125R-1):
   status: agreed
   signal: _CDAC
   suggest: _CDAC
   pages:
+  - 3
   - 5
   evidence:
+  - pin: U2.37
+    name: _CDAC
+    page: 3
+    x: 863.07
+    y: 392.52
   - pin: U20.91
     name: _CDAC
     page: 5
     x: 314.02
     y: 591.1
+Net-(E126C-1):
+  status: agreed
+  signal: CCK_A
+  suggest: CCK_A
+  pages:
+  - 6
+  evidence:
+  - pin: U34.7
+    name: CCK_A
+    page: 6
+    x: 1008.19
+    y: 208.13
 Net-(E127C-1):
   status: agreed
   signal: CCK
   suggest: CCK
   pages:
   - 3
+  - 5
+  - 6
   evidence:
+  - pin: U5.23
+    name: CCK
+    page: 3
+    x: 871.07
+    y: 553.28
   - pin: XR358.1
     name: CCK
     page: 3
     x: 1118.39
     y: 416.16
+  - pin: U32.4
+    name: CCK
+    page: 5
+    x: 575.52
+    y: 52.09
+  - pin: U3.31
+    name: CCK
+    page: 6
+    x: 282.97
+    y: 558.0
+Net-(E129C-1):
+  status: agreed
+  signal: CCKQ
+  suggest: CCKQ
+  pages:
+  - 6
+  evidence:
+  - pin: U3.32
+    name: CCKQ
+    page: 6
+    x: 282.97
+    y: 567.46
+Net-(E257R-1):
+  status: agreed
+  signal: DI
+  suggest: DI
+  pages:
+  - 5
+  evidence:
+  - pin: U32.3
+    name: DI
+    page: 5
+    x: 638.8
+    y: 113.56
 Net-(E258R-1):
   status: agreed
   signal: AB
@@ -257,34 +272,48 @@ Net-(E260R-1):
     page: 5
     x: 938.13
     y: 170.3
+Net-(E266R-1):
+  status: agreed
+  signal: CCK_B
+  suggest: CCK_B
+  pages:
+  - 5
+  evidence:
+  - pin: U32.16
+    name: CCK_B
+    page: 5
+    x: 638.8
+    y: 52.09
 Net-(E361R-1):
   status: agreed
   signal: _FIRE1
   suggest: _FIRE1
   pages:
   - 3
+  - 8
   evidence:
   - pin: U2.78
     name: _FIRE1
     page: 3
     x: 863.07
     y: 283.77
-Net-(E523C-1):
-  status: disagree
-  evidence:
-  - pin: R511C.2
-    name: E523
+  - pin: U7.11
+    name: _FIRE1
     page: 8
-    x: 811.06
+    x: 431.36
     y: 165.57
-Net-(E558R-1):
-  status: disagree
+Net-(E374C-1):
+  status: agreed
+  signal: MDAT
+  suggest: MDAT
+  pages:
+  - 5
   evidence:
-  - pin: R571.1
-    name: E558
-    page: 8
-    x: 957.63
-    y: 425.62
+  - pin: U4.20
+    name: MDAT
+    page: 5
+    x: 277.65
+    y: 411.43
 Net-(E582R-1):
   status: agreed
   signal: _DKRD
@@ -407,3 +436,27 @@ Net-(P9A-22):
     page: 4
     x: 981.27
     y: 255.41
+Net-(U26-12):
+  status: agreed
+  signal: DKWE
+  suggest: DKWE
+  pages:
+  - 6
+  evidence:
+  - pin: U3.42
+    name: DKWE
+    page: 6
+    x: 393.53
+    y: 510.72
+Net-(U45-18):
+  status: agreed
+  signal: CC_A0
+  suggest: CC_A0
+  pages:
+  - 12
+  evidence:
+  - pin: U5.27
+    name: CC_A0
+    page: 12
+    x: 960.91
+    y: 359.42

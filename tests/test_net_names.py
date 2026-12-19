@@ -112,11 +112,12 @@ def test_committed_suggestions_are_up_to_date():
 
 @pytest.mark.skipif(SKIP, reason='needs build/boards.json and the schematics')
 def test_a600_ack_is_not_named_from_a_filter_label():
-    # On the A600 sheet the reader takes the filter E520's label for the net name at D572.1 and U7.26 (the _ACK line on
-    # the CIA side): a part's label, so nothing is suggested there; the port side, Net-(CN7-10), has no reading at all.
+    # On the A600 sheet the only word on the _ACK line on the CIA side (D572.1, U7.26) is the filter E520's label. Until
+    # 19 December 2026 the reader took it for the net's name (a disagreeing reading here); now it never reads a part's
+    # label, so that net has no reading at all, like the port side, Net-(CN7-10). Nothing is suggested on either.
     y = yaml.safe_load(open(net_names.path(ROOT, 'a600-r2a', True), encoding='utf8'))
-    assert y['Net-(D572-1)']['status'] == 'disagree' and 'suggest' not in y['Net-(D572-1)']
-    assert {x['name'] for x in y['Net-(D572-1)']['evidence']} == {'E520'} and 'Net-(CN7-10)' not in y
+    assert 'Net-(D572-1)' not in y and 'Net-(CN7-10)' not in y
+    assert not [k for k, e in y.items() for x in e['evidence'] if x['name'].startswith('E5')]
 
 # ---- tools/import_names.py, against a saved `gh issue list --json` answer
 def test_import_names_from_issues(tmp_path):

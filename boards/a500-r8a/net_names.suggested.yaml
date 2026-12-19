@@ -8,7 +8,7 @@
 # A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
 # that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
 # Readings: 0 agreed, 1 needs ends, 1 disagree; 73 tool-named nets have no reading.
-# Check of the sheet against this board: its readings agree with the board's own named nets at 46 of 104 pins.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 62 of 125 pins.
 Net-(XBT9-3):
   status: disagree
   evidence:

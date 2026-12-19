@@ -295,7 +295,8 @@ def test_the_number_of_a_pin_drawn_with_no_stub_is_not_given_to_the_stub_beside_
     words = [w for w in words if w[0] != '1']
     segs += [seg(0, 30, 12, 30, W, (9, 0)), seg(0, 40, 20, 40, W, (10, 0))]
     words.append(['26', 13, 34.5, 17, 39.5])
-    assert pins(segs, words)[0] == {}
+    out, nets = pins(segs, words)   # since 19 December 2026 the pin with no stub is read itself: 26, never DS's 1
+    assert out == {'U150': {'26': {'at': (12, 40), 'page': 3, 'net': net_of(nets, len(segs) - 1), 'nc': False}}}
 
 def test_a_number_between_its_stub_and_the_next_is_read_as_neither():
     # A4000T page index 4, U200's top edge: rotated numbers sit 0.93 pt right of their own stub, with the next stub's
@@ -574,3 +575,86 @@ def test_the_a4000_keyboard_pin_text_and_audio_ground_note_name_nothing(tmp_path
     out = schread.read_pdf(pdf, 'A4000_Rb', str(tmp_path))
     assert out['CN175']['5'][0] != '_KBCLK' and out['EC183']['2'][0] != '_KBCLK'   # page 4
     assert out['U402']['7'][0] != 'AUDIO' and out['R403F']['1'][0] != 'AUDIO'       # page 9
+
+# ---- 19 December 2026: pins with no stub, rotated power symbols, part labels ----
+def bare(x, y, ref, side_len=30, pid=0):
+    """A 20 x side_len pt body at (x, y), ref inside, and a wire ending straight on its right side at y + 10 with no
+    stub, its number just above the wire by the body (A4000 Paula's LEFT, RIGHT, P0X)."""
+    segs = rect(x, y, x + 20, y + side_len, (pid, 0)) + [seg(x + 20, y + 10, x + 70, y + 10, W, (9, 0))]
+    return segs, [[ref, x + 2, y + 12, x + 18, y + 18], ['34', x + 21, y + 5, x + 25, y + 9.5]]
+
+def test_a_pin_with_no_stub_is_read():
+    segs, words = bare(20, 20, 'U400')
+    out, nets = pins(segs, words)
+    assert out == {'U400': {'34': {'at': (48, 30), 'page': 3, 'net': net_of(nets, 4), 'nc': False}}}
+    out, _ = names([(segs, [], words + [['LEFT', 70, 25, 85, 29.8]])])
+    assert out == {'U400': {'34': 'LEFT'}}
+
+def test_a_pin_with_no_stub_is_not_read_when_unclear():
+    segs, words = bare(20, 20, 'U400')
+    words.append(['35', 41, 30.5, 45, 35])   # a second number just under the wire: which pin is whose is unclear
+    assert pins(segs, words)[0] == {}
+    segs, words = bare(20, 20, 'U400', side_len=12)   # a short side: a port or a resistor, not a chip
+    assert pins(segs, words)[0] == {}
+    segs, words = bare(20, 20, 'U400')
+    segs[4] = seg(40, 20.5, 90, 20.5, W, (9, 0))   # on a corner: either side's pin
+    words[1][1:] = [41, 15.5, 45, 20]
+    assert pins(segs, words)[0] == {}
+
+def test_a_power_symbol_turned_sideways_names_its_net():
+    # A4000 Rev B page 11: the wire runs up from the connector and the -12V symbol's stem turns right at its end, the
+    # circle and the rotated -12V past it
+    up = [seg(100, 30, 100, 20, W, (9, 1)), seg(100, 20, 103, 20, B, (50, 0))]
+    out, _ = names([page('U1', [['-12V', 106.7, 15, 112.3, 26.4]], up)])
+    assert out == {'U1': {'1': '-12V'}}
+    stub = up + [seg(103, 5, 103, 35, B, (51, 0))]   # the short line ends on an outline: a pin stub, not a stem
+    out, _ = names([page('U1', [['-12V', 106.7, 15, 112.3, 26.4]], stub)])
+    assert out == {'U1': {'1': ''}}
+
+def test_part_references_and_values_never_name_a_net():
+    # A600 page 8: the EMI filter E520's label sits on the line from U7 pin 26 to D572
+    for word in ('E520', 'E321', 'R12', 'C5', 'FB3', 'TP3', 'RN1', '10K', '100nF', '4.7K', '10uF/16V'):
+        out, problems = names([page('U1', [[word, 60, 25, 80, 29.8]])])
+        assert out == {'U1': {'1': ''}} and problems == [], word
+    for word in ('E', 'PE12', 'PAD11', 'BFC0', 'SIZ0'):   # signals: the E clock, Gayle's PE12, Akiko's PAD11
+        out, _ = names([page('U1', [[word, 60, 25, 80, 29.8]])])
+        assert out == {'U1': {'1': word}}, word
+
+needs_a600 = pytest.mark.skipif(not has_pdf('A600_R2'), reason='needs the A600 Rev 2 schematic')
+
+@needs_a600
+def test_no_filter_label_names_a_net_on_the_a600(tmp_path):
+    pdf = next(p for p in (os.path.join(ROOT, d, 'A600_R2.pdf') for d in ('sources/schematics', 'schematics'))
+               if os.path.exists(p))
+    out = schread.read_pdf(pdf, 'A600_R2', str(tmp_path))
+    import re
+    named = {v[0] for ps in out.values() for v in ps.values()}
+    assert not [n for n in named if re.match(r'^E\d+$', n)]
+    assert out['U7']['26'][0] != 'E520' and out['D572']['1'][0] != 'E520'
+
+@needs_a4000
+def test_the_a4000_paula_pins_with_no_stub_are_read(tmp_path):
+    pdf = next(p for p in (os.path.join(ROOT, d, 'A4000_Rb.pdf') for d in ('sources/schematics', 'schematics'))
+               if os.path.exists(p))
+    out = schread.read_pdf(pdf, 'A4000_Rb', str(tmp_path))
+    u400 = out['U400']   # page 9: wires straight onto Paula's sides
+    assert u400['35'][0] == 'POT_0X' and u400['38'][0] == 'POT_1X' and u400['42'][0] == 'DKWE'
+    assert '4' not in out.get('U102', {}) and '6' not in out.get('U102', {})   # numbers overlapping a tap's wire
+
+def test_a_pin_with_no_stub_joins_no_other_part():
+    # A500 Rev 6 page 5: a symbol line ending on a no-stub pin's wire, by the chip, must not join that chip to the part
+    # it belongs to (it made U3, U5 and RP501 one unit with three references, and lost all their pins)
+    segs, words = bare(20, 20, 'U400')
+    s5, w5, _ = unit(46, 60, 'U5', ['1'], pid=20)
+    segs += s5 + [seg(47, 30, 47, 60, B, (20, 1))]   # U5's line up to U400's wire, 7 pt from U400's side
+    out, _ = pins(segs, words + w5)
+    assert sorted(out) == ['U400', 'U5'] and list(out['U400']) == ['34'] and list(out['U5']) == ['1']
+
+def test_a_wire_between_two_chips_with_no_stubs_joins_neither():
+    # A500 Rev 6 page 5: a wire straight from U3's side to U5's: each end a pin of its own chip, the two never one unit
+    segs, words = bare(20, 20, 'U3')
+    segs[4] = seg(40, 30, 70, 30, W, (9, 0))
+    segs += rect(70, 20, 90, 50, (20, 0))   # U5, its left side at the wire's other end
+    words += [['U5', 72, 32, 88, 38], ['7', 65, 25, 69, 29.5]]
+    out, _ = pins(segs, words)
+    assert list(out['U3']) == ['34'] and list(out['U5']) == ['7'] and out['U5']['7']['at'] == (62, 30)
