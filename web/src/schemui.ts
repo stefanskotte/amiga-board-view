@@ -2,6 +2,7 @@ import { el, link, revisionNote } from './panel'
 import { pal } from './theme'
 import { bestHit, findText, netNearPart, indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
 import { WheelZoom } from './view'
+import { SCH_DARK, schDark, setSchDark } from './schdark'
 
 /** What the schematic pane needs from the rest of the app. */
 export interface SchHost {
@@ -67,6 +68,8 @@ export class SchUI {
   private finds: [number, number][] = []
   private fi = -1
   error = ''
+  /** Dark sheet: the page light on dark (schdark.ts), the highlights over it unchanged. */
+  dark = false
 
   constructor(private h: SchHost, readonly offline: boolean) {
     const $ = (i: string) => document.getElementById(i)!
@@ -79,6 +82,10 @@ export class SchUI {
     fin.oninput = () => this.find(fin.value, 0)
     fin.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); this.find(fin.value, e.shiftKey ? -1 : 1) } else if (e.key === 'Escape' && fin.value) { e.preventDefault(); e.stopPropagation(); fin.value = ''; this.find('', 0) } }
     $('sfp').onclick = () => this.find(fin.value, -1); $('sfn').onclick = () => this.find(fin.value, 1)
+    const store = () => { try { return localStorage } catch { return null } }, db = $('spdark')
+    const setDark = (on: boolean) => { this.dark = on; db.setAttribute('aria-pressed', String(on)); this.draw() }
+    setDark(schDark(store()))
+    db.onclick = () => { setDark(!this.dark); setSchDark(store(), this.dark); this.h.say(this.dark ? 'Dark sheet on.' : 'Dark sheet off.') }
     this.input()
     new ResizeObserver(() => this.size()).observe($('spv'))
   }
@@ -296,9 +303,13 @@ export class SchUI {
     if (!this.set || !this.low || this.low.page !== this.page) return
     const p = this.set.pages[this.page], k = this.k
     c.imageSmoothingEnabled = true
+    const css = this.dark && typeof c.filter !== 'string'   // a browser without canvas filters: invert by difference with white (hues turn too)
+    if (this.dark && !css) c.filter = SCH_DARK
     c.drawImage(this.low.c, this.ox, this.oy, p.w * k, p.h * k)
     const hi = this.hi
     if (hi && hi.page === this.page) { const f = k / hi.k; c.drawImage(hi.c, this.ox - hi.ox * f, this.oy - hi.oy * f, hi.c.width / d * f, hi.c.height / d * f) }
+    c.filter = 'none'
+    if (css) { c.globalCompositeOperation = 'difference'; c.fillStyle = '#fff'; c.fillRect(this.ox, this.oy, p.w * k, p.h * k); c.globalCompositeOperation = 'source-over' }
     this.drawMarks()
   }
   /** Find text on every sheet. d 0: the first match on or after the sheet shown; 1 or -1: the next or previous match. */
@@ -463,7 +474,7 @@ export class SchUI {
     const add = (hs: Hit[] | undefined, kind: string) => { for (const h of hs ?? []) if (h.page === this.page) marks.push({ text: words[h.i][0], exact: h.exact, box: this.box(words[h.i]), kind }) }
     if (this.ix) { if (this.part) add(this.ix.parts.get(this.part), 'part'); for (const s of this.nets) add(this.ix.nets.get(s.n), 'net:' + s.n) }
     const pg = this.set?.pages[this.page], fitted = !!pg && this.W > 0 && Math.abs(this.k - this.fitK()) < 1e-6 && Math.abs(this.ox - (this.W - pg.w * this.k) / 2) < 1 && Math.abs(this.oy - (this.H - pg.h * this.k) / 2) < 1
-    return { find: { n: this.finds.length, i: this.fi, here: this.finds.filter(([p]) => p === this.page).length }, open: this.open, fitted, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error,
+    return { dark: this.dark, at: [this.k, this.ox, this.oy], find: { n: this.finds.length, i: this.fi, here: this.finds.filter(([p]) => p === this.page).length }, open: this.open, fitted, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error,
       spot: this.spot ? { page: this.spot.page, x: this.spot.x, y: this.spot.y, dx: this.spot.x * this.k + this.ox - this.W / 2, dy: this.spot.y * this.k + this.oy - this.H / 2 } : null }
   }
 }

@@ -1405,6 +1405,23 @@ with sync_playwright() as p:
     for i in ['opt', 'opp', 'opn']: g.evaluate(SLIDE, [i, 100])
     g.close()
 
+    # dark sheet in the schematic pane (site only): the sheet inverted, the highlights over it in their own colours, remembered
+    if not URL.startswith('file:'):
+        g = open_page(b, '#board=a4000&part=U152'); g.click('#schb')
+        g.wait_for_function("() => { const s = window.__abv.sch(); return s.drawn || s.error }", timeout=30000); g.wait_for_timeout(600)
+        PIX = """() => { const s = window.__abv.sch(), [k, ox, oy] = s.at, m = s.marks.find(x => x.kind === 'part'), c = document.getElementById('sc'), d = devicePixelRatio || 1, x = c.getContext('2d')
+          const at = (X, Y) => Array.from(x.getImageData(Math.round(X * d), Math.round(Y * d), 1, 1).data.slice(0, 3))
+          let n = 0, light = 0   // the share of the sheet on screen that is light: paper is most of it
+          for (let X = Math.max(ox, 0) + 5; X < Math.min(c.width / d, ox + 2000 * k) - 5; X += 13) for (let Y = Math.max(oy, 0) + 5; Y < c.height / d - 5; Y += 13) { const p = at(X, Y); n++; if (p[0] + p[1] + p[2] > 600) light++ }
+          return { paper: Math.round(100 * light / n), mark: at(m.box[0], m.box[1] + m.box[3] / 2) } }"""
+        p0 = g.evaluate(PIX); g.click('#spdark'); g.wait_for_timeout(300); p1 = g.evaluate(PIX)
+        check(f'Dark sheet: the paper turns dark ({p0["paper"]}% of the sheet light -> {p1["paper"]}%)', p0['paper'] > 60 and p1['paper'] < 10)
+        check(f'Dark sheet: a highlight keeps its colour ({p0["mark"]} -> {p1["mark"]})', max(abs(a - c) for a, c in zip(p0['mark'], p1['mark'])) < 40)
+        check('Dark sheet is shown as pressed', g.get_attribute('#spdark', 'aria-pressed') == 'true')
+        g.reload(); g.wait_for_function('window.__abv && window.__abv.ready'); g.wait_for_timeout(300)
+        check('Dark sheet is remembered after a reload', g.evaluate("window.__abv.sch().dark") and g.get_attribute('#spdark', 'aria-pressed') == 'true')
+        g.close()
+
     b.close()
 if srv: srv.shutdown()
 if err or fail: sys.exit(f'FAILED {fail} {err}')
