@@ -37,11 +37,12 @@ export function viewLabel(c: Connector, view: PortView): string {
 /** A net's own name without the schematic sheet path: '/Paula & Audio Stuff/up1' -> 'up1'. */
 export const netName = (n: string) => n.replace(/^.*\/(?=[^/]+$)/, '')
 
-export function statusText(st: PinStatus, full: string | null): string {
+/** What the board has at a port pin. joins: for an unnamed net, the part pins it reaches ("R12 pin 2, U5 pin 14"). */
+export function statusText(st: PinStatus, full: string | null, joins?: string): string {
   const net = full == null ? null : netName(full)
   switch (st) {
     case 'agree': case 'unknown': return net ? 'board: ' + net : 'board: no connection'
-    case 'noname': return 'board: a net with no name'
+    case 'noname': return joins ? `board: unnamed net (${joins})` : 'board: unnamed net'
     case 'differ': return 'board: ' + net + ', differs'
     case 'open': return 'board: no connection'
     case 'nopad': return 'board: no such pin'
@@ -52,7 +53,9 @@ const mark: Record<PinStatus, string> = { agree: 'ok', noname: '', differ: 'bad'
 const short = (s: string | null) => s == null ? '?' : s === 'NC' ? '' : s.replace(/^_/, '').replace(/\*$/, '').slice(0, 7)
 const describe = (c: Connector) => c.type === 'dsub' ? `D-sub, ${c.pins} pins, ${c.gender} on the machine` : c.type === 'pads' ? 'Board header' : 'Socket'
 
-export interface PortActions { pin(n: string): void; view(v: PortView): void }
+export interface PortActions { pin(n: string): void; view(v: PortView): void
+  /** For an unnamed net at this pin: the part pins it reaches, from the board's data ("R12 pin 2, U5 pin 14 +3 more"). */
+  joins?(n: string): string | null }
 
 /** The port's section in the part view: name, orientation switch and label, drawing, pins, differences, sources. */
 export function renderPort(port: Port, all: Pinouts, pads: { n: string; x: number; y: number }[], view: PortView, cur: string | null, act: PortActions): HTMLElement {
@@ -74,7 +77,7 @@ export function renderPort(port: Port, all: Pinouts, pads: { n: string; x: numbe
     if (n === cur) { r.classList.add('cur'); r.setAttribute('aria-current', 'true') }
     const a = el('span'); a.append(el('b', '', n + ' '), sig == null ? el('i', '', 'not confirmed') : sig === 'NC' ? el('i', '', 'not connected') : sig)
     if (desc) a.append(el('span', 'sd', ' ' + desc))
-    const b = el('span', '', sig == null ? (why ?? '') : statusText(st, net))
+    const b = el('span', '', sig == null ? (why ?? '') : statusText(st, net, st === 'noname' ? act.joins?.(n) ?? undefined : undefined))
     if (sig == null && net) b.append(el('span', 'sd', ' (board: ' + netName(net) + ')'))
     r.append(a, b); r.title = [net && 'Board net: ' + net, note].filter(Boolean).join('\n')
     r.onclick = () => act.pin(n); t.append(r)

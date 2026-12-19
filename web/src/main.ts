@@ -19,7 +19,7 @@ import type { View3D } from './three3d'
 import { startStats } from './stats'
 import { defaultBoard, renderHome } from './home'
 import { HomePreview } from './homepreview'
-import { friendlyOn, netText, refText, setFriendly } from './names'
+import { friendlyOn, joinsText, netLong, netText, refText, setFriendly } from './names'
 declare global { var ABV3D: typeof import('./three3d') | undefined }
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
@@ -223,7 +223,7 @@ function select(n: number) {
 /** Show or drop a signal; `ref` is the part whose pin was clicked, so the schematic opens by that part. */
 function toggle(n: number, ref?: string) {
   if (!model || loading) return
-  const i = st.sel.findIndex(s => s.n === n), name = netText(model.data, n)
+  const i = st.sel.findIndex(s => s.n === n), name = netLong(model.data, n)
   if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${pinCount(model, model.nets[n].pins.length)}.`); if (sch.open && !part) sch.revealNet(n, ref) }
   notice = ''; search.value = ''; render(); draw()
   if (i < 0) showPane('d')
@@ -261,6 +261,7 @@ function portSection(p: PartM): Node | null {
   if (!all || !port) return null
   return renderPort(port, all, p.pads, portView, pinSel?.n ?? null, {
     pin: n => { const d = p.pads.find(q => q.n === n); if (d) actions.pin(p, d); else say(`${pinLabel(model!, n)} has no pad on this board.`) },
+    joins: n => { const d = p.pads.find(q => q.n === n); return d && d.net >= 0 ? joinsText(model!.data, d.net, { ref: p.ref, pin: n }) : null },
     view: v => { portView = v; render(); say(v === 'face' ? 'Showing the port as seen looking in.' : 'Showing the port from behind.') },
   })
 }
@@ -326,7 +327,7 @@ function choosePin(d: PadM, move: boolean) {
   notice = ''; render()
   if (move) go(d.part, d); else draw()
   out.querySelector('.r.cur')?.scrollIntoView({ block: 'nearest' })
-  say(`${pinLabel(model, d.n)}${d.net < 0 ? ', no known connection' : ' (' + netText(model.data, d.net) + ')'}: connected to ${st.star?.s.dests.length ?? 0} parts.`)
+  say(`${pinLabel(model, d.n)}${d.net < 0 ? ', no known connection' : ' (' + netLong(model.data, d.net, { ref: d.part.ref, pin: d.n }) + ')'}: connected to ${st.star?.s.dests.length ?? 0} parts.`)
 }
 const refocus = (sel: string) => out.querySelector<HTMLElement>(sel)?.focus()
 const actions: PanelActions = {
@@ -340,7 +341,7 @@ const actions: PanelActions = {
   hot: o => { if (st.star && st.star.hot !== o) { st.star.hot = o; draw() } },
   noted: (ref, pin) => !!nui.on(pin == null ? { kind: 'part', part: ref } : { kind: 'pin', part: ref, pin }),
   notePin: (o, d) => { const a = { kind: 'pin' as const, part: o.ref, pin: d.n }; nui.edit(nui.on(a)?.[0] ?? null, a, [0, 0]) },
-  openSignal: n => { openN = n; render(); out.querySelector<HTMLElement>(`.pill[data-n="${n}"] .pb`)?.focus(); say(`${model ? netText(model.data, n) : ''}: ${pinCount(model!, model!.nets[n].pins.length)}.`) },
+  openSignal: n => { openN = n; render(); out.querySelector<HTMLElement>(`.pill[data-n="${n}"] .pb`)?.focus(); say(`${model ? netLong(model.data, n) : ''}: ${pinCount(model!, model!.nets[n].pins.length)}.`) },
   sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(h, k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
   sheetAt: ([k, x, y]) => sch.ix && sch.meta ? () => { openSch(true); sch.showAt(k, x, y); syncHash() } : null,
   boardName: () => meta?.name ?? model?.data.id ?? '',
@@ -466,7 +467,7 @@ async function open(id: string, l: LinkState = {}, keep = false) {
 function hideTip() { tip.style.display = 'none'; tip.classList.remove('card', 'note') }
 function showTip(p: [number, number], h: PadM | null, net: number, card: boolean) {
   if (!model) return
-  const name = net < 0 ? (h && disputeText(model.data, h.part.ref, h.n)) || 'no known connection' : netText(model.data, net)   // no net in the data is unknown, not proof of none
+  const name = net < 0 ? (h && disputeText(model.data, h.part.ref, h.n)) || 'no known connection' : netLong(model.data, net, h ? { ref: h.part.ref, pin: h.n } : undefined)   // no net in the data is unknown, not proof of none
   if (h) {
     tip.replaceChildren(el('b', '', refText(model.data, h.part.ref) + ' ' + model!.pin + ' ' + h.n), el('div', '', name))
     const st_ = net >= 0 && sheetText(model.data, h.part.ref, h.n); if (st_) tip.append(el('div', 'm', st_))

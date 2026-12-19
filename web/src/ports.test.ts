@@ -54,7 +54,8 @@ describe('labels', () => {
   })
   it('say what the board has on each pin, never more', () => {
     expect(statusText('agree', 'TXD')).toBe('board: TXD')
-    expect(statusText('noname', 'N$1')).toBe('board: a net with no name')
+    expect(statusText('noname', 'N$1')).toBe('board: unnamed net')
+    expect(statusText('noname', 'N$1', 'R12 pin 2, U5 pin 14 +3 more')).toBe('board: unnamed net (R12 pin 2, U5 pin 14 +3 more)')
     expect(statusText('differ', 'TXD')).toBe('board: TXD, differs')
     expect(statusText('open', null)).toBe('board: no connection')
     expect(statusText('nopad', null)).toBe('board: no such pin')

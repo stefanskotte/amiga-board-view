@@ -54,13 +54,47 @@ export function netSearch(d: BoardData, n: number): string {
   const m = ENDS.exec(e[0]), f = m ? [m[2], m[3]].map(r => partName(d, r) ?? '').join(' ') : ''
   return `${d.nets[n]} ${e[0]} ${f}`
 }
-/** A net as a node: the display name, then the original in grey and small; a tool-made name alone is greyed and marked
- *  (unnamed). The caller gives the element maker so this stays free of the panel. */
-export function netNode(d: BoardData, n: number, el: (t: 'span', c?: string, x?: string) => HTMLElement): HTMLElement | Text {
+// ---- Unnamed nets: named by the part pins they join, from the board's own pads only
+type PinAt = [ref: string, pin: string]
+const byNet = new WeakMap<BoardData, { parts: BoardData['parts']; pins: Map<number, PinAt[]> }>()
+const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
+/** Every part pin on a net, chips first, then connectors, then the rest; by reference and pin in natural order. */
+function netPins(d: BoardData, n: number): PinAt[] {
+  let c = byNet.get(d)
+  if (!c || c.parts !== d.parts) {
+    const pins = new Map<number, PinAt[]>()
+    for (const p of d.parts) for (const q of p[3]) if (q[8] >= 0) { const a = pins.get(q[8]); if (a) a.push([p[0], q[0]]); else pins.set(q[8], [[p[0], q[0]]]) }
+    for (const a of pins.values()) a.sort((x, y) => kindOf(x[0]) - kindOf(y[0]) || nat(x[0], y[0]) || nat(x[1], y[1]))
+    c = { parts: d.parts, pins }; byNet.set(d, c)
+  }
+  return c.pins.get(n) ?? []
+}
+/** "R12 pin 2, U5 pin 14 +3 more": the part pins a net joins, leaving out the one it is seen from. Only the board's data. */
+export function joinsText(d: BoardData, n: number, except?: { ref: string; pin: string }, max = 3): string {
+  const w = d.pin_names === 'file-order' ? 'pad' : 'pin'
+  const o = netPins(d, n).filter(([r, p]) => !(except && r === except.ref && p === except.pin))
+  if (!o.length) return except ? `only this ${w}` : `no ${w}s`
+  return o.slice(0, max).map(([r, p]) => `${refText(d, r)} ${w} ${p}`).join(', ') + (o.length > max ? ` +${o.length - max} more` : '')
+}
+/** A tool-named net with no display name, without a name to show. */
+const unnamed = (d: BoardData, n: number) => n >= 0 && generated(d.nets[n]) && !displayName(d, n)
+/** A net as one line where nothing beside it says where it goes: a tool-named net with no display name reads
+ *  "unnamed net: R12 pin 2, U5 pin 14 +3 more · N$652"; any other net as netText. */
+export function netLong(d: BoardData, n: number, except?: { ref: string; pin: string }): string {
+  return unnamed(d, n) ? `unnamed net: ${joinsText(d, n, except)} · ${d.nets[n]}` : netText(d, n)
+}
+
+/** A net as a node: the display name, then the original in grey and small. A tool-made name alone reads "unnamed net",
+ *  greyed, with the part pins it joins (left out with short, where the row already shows them) and the original small.
+ *  The caller gives the element maker so this stays free of the panel. */
+export function netNode(d: BoardData, n: number, el: (t: 'span', c?: string, x?: string) => HTMLElement,
+  o: { short?: boolean; except?: { ref: string; pin: string } } = {}): HTMLElement | Text {
   if (n < 0) return el('span', 'sd', 'no known connection')
   const x = displayName(d, n), name = d.nets[n]
   if (x) { const s = el('span', 'dname'); s.title = 'Name from ' + nameSource(d, n); s.append(x, ' ', el('span', 'orig', name)); return s }
-  return generated(name) ? el('span', 'sd', name + ' (unnamed)') : document.createTextNode(name)
+  if (!generated(name)) return document.createTextNode(name)
+  const s = el('span', 'sd unnamed', o.short ? 'unnamed net' : 'unnamed net: ' + joinsText(d, n, o.except)); s.append(' ', el('span', 'orig', name))
+  s.title = 'This net has no name in the board\'s data, only ' + name + ' made by a tool'; return s
 }
 
 /** What the schematic suggests for a tool-named net that has no display name yet: the sentence, and the spot on the sheet.

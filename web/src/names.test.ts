@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import shared from '../../tests/generated_names.json'
-import { displayName, generated, netSearch, netText, partName, refBoth, refText, setFriendly, suggestion, suggestUrl, nameFormUrl, ISSUES } from './names'
+import { displayName, joinsText, netLong, generated, netSearch, netText, partName, refBoth, refText, setFriendly, suggestion, suggestUrl, nameFormUrl, ISSUES } from './names'
 import { buildModel } from './model'
 import { search } from './search'
 import type { BoardData } from './types'
@@ -93,5 +93,27 @@ describe('friendly names', () => {
   })
   it('search finds a part by its friendly name', () => {
     expect(search(buildModel(board()), 'odd cia').parts.map(p => p.ref)).toEqual(['U7'])
+  })
+})
+
+describe('an unnamed net', () => {
+  const pad = (n: string, net: number) => [n, 0, 0, 10, 10, 0, 0, 0, net] as BoardData['parts'][number][3][number]
+  const wide = () => board({ parts: [...board().parts, ['U5', '', 0, [pad('14', 3), pad('2', 3)], []], ['C9', '', 0, [pad('1', 3)], []], ['R12', '', 0, [pad('2', 3)], []]] })
+  it('is named by the part pins it joins: chips first, a few, then how many more', () => {
+    expect(joinsText(wide(), 3)).toBe('U5 pin 2, U5 pin 14, C9 pin 1 +2 more')
+    expect(netLong(wide(), 3)).toBe('unnamed net: U5 pin 2, U5 pin 14, C9 pin 1 +2 more · Net-(R1-1)')
+  })
+  it('leaves out the pin it is seen from', () => {
+    expect(joinsText(wide(), 3, { ref: 'U5', pin: '2' })).toBe('U5 pin 14, C9 pin 1, R1 pin 1 +1 more')
+    expect(netLong(board(), 3, { ref: 'R1', pin: '1' })).toBe('unnamed net: only this pin · Net-(R1-1)')
+  })
+  it('says pad on boards numbered in file order', () => {
+    expect(joinsText(wide(), 3, undefined, 2).startsWith('U5 pin 2, U5 pin 14 +3')).toBe(true)
+    expect(joinsText({ ...wide(), pin_names: 'file-order' }, 3, undefined, 1)).toBe('U5 pad 2 +4 more')
+  })
+  it('keeps named nets and display names as they are', () => {
+    expect(netLong(wide(), 0)).toBe('_ACK')
+    expect(netLong(wide(), 1)).toBe('_ACK (U7 - D572) · Net-(D572-1)')
+    expect(netLong(wide(), -1)).toBe('no known connection')
   })
 })

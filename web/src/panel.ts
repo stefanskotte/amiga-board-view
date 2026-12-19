@@ -3,7 +3,7 @@ import type { Selected } from './render'
 import { natural, search } from './search'
 import type { Pair, Star } from './star'
 import type { BoardData, BoardMeta, Dispute, SheetSpot } from './types'
-import { displayName, generated, kindOf, netNode, netText, partName, partUrl, refBoth, refText, suggestion, suggestUrl, friendlyOn } from './names'
+import { displayName, generated, joinsText, kindOf, netLong, netNode, netText, partName, partUrl, refBoth, refText, suggestion, suggestUrl, friendlyOn } from './names'
 export { generated, kindOf }
 
 export interface PanelActions {
@@ -60,8 +60,8 @@ export function pills(m: Model, sel: Selected[], act: PanelActions, open: number
   for (const s of [...sel].reverse()) {
     const name = m.data.nets[s.n], on = s.n === open, p = el('span', 'pill' + (on ? ' on' : '')); p.dataset.n = String(s.n)
     p.style.setProperty('--pc', s.c)
-    const disp = displayName(m.data, s.n), gen = !disp && generated(name), shown = disp ? netText(m.data, s.n) : gen ? name + ' (unnamed)' : name, count = pinCount(m, m.nets[s.n].pins.length)
-    const lab = disp ? el('span', 'dname') : el('span', gen ? 'sd' : '', shown); if (disp) lab.append(disp, ' ', el('span', 'orig', name))
+    const disp = displayName(m.data, s.n), gen = !disp && generated(name), shown = netLong(m.data, s.n), count = pinCount(m, m.nets[s.n].pins.length)
+    const lab = disp ? el('span', 'dname') : el('span', gen ? 'sd' : '', gen ? 'unnamed net: ' + joinsText(m.data, s.n, undefined, 2) : name); if (disp) lab.append(disp, ' ', el('span', 'orig', name))
     const b = el('button', 'pb'); b.append(swatch(s.c), lab, el('span', 'pn', String(m.nets[s.n].pins.length)))
     b.title = shown + ', ' + count; b.setAttribute('aria-label', shown + ', ' + count)
     if (open != null) { b.setAttribute('aria-pressed', String(on)); b.onclick = () => act.openSignal?.(s.n) } else { b.tabIndex = -1; p.classList.add('still') }
@@ -179,7 +179,7 @@ function copperText(d: { nets: string[] }, x: Dispute): string {
   return `The netlist says ${x[2]}, but its copper joins it to ${and(bits)}. They cannot all be right: check on the board.`
 }
 /** A signal's name: its display name with the original after it, or the original, greyed when a tool made it. */
-const netLabel = (m: Model, n: number): Node => netNode(m.data, n, el)
+const netLabel = (m: Model, n: number, short = false): Node => netNode(m.data, n, el, { short })
 /** For a tool-named net with no display name: what the schematic suggests (its page a link to the sheet where it can be
  *  shown), and a link to suggest a name in a new GitHub issue. */
 function nameHelp(out: HTMLElement, m: Model, n: number, act: PanelActions) {
@@ -268,7 +268,7 @@ function pinRow(m: Model, p: PartM, d: PadM, colour: string | undefined, cur: bo
   const box = el('div', 'prow' + (cur ? ' open' : ''))
   const r = el('button', 'r'), a = el('span'), b = el('span', 'pend', ends(m, d))
   if (colour) a.append(swatch(colour))
-  a.append(el('b', '', d.n + ' '), netLabel(m, d.net))
+  a.append(el('b', '', d.n + ' '), netLabel(m, d.net, true))   // short: the row's end already says where it goes
   if (act.noted?.(p.ref, d.n)) a.append(el('span', 'nmark', ' ✎'))
   r.append(a, b); r.dataset.n = d.n; r.onclick = () => act.pin(p, d)
   if (cur) { r.classList.add('cur'); r.setAttribute('aria-current', 'true'); r.setAttribute('aria-expanded', 'true') }
@@ -305,7 +305,7 @@ function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions)
   if (act.pair && s.dests.length && !pin) out.append(el('p', 'm hint', 'Shift-click another part, here or on the board, to see only the connections between the two.'))
   if (pin) {
     const p = el('p', 'm'), b = el('button', 'lnk', 'Show all ' + m.pin + 's'); b.onclick = act.allPins
-    p.append('Only ' + m.pin + ' ' + pin.n + (pin.net < 0 ? ', no known connection' : ' (' + netText(m.data, pin.net) + ')') + '. ', b); out.append(p)
+    p.append('Only ' + m.pin + ' ' + pin.n + (pin.net < 0 ? ', no known connection' : ' (' + netLong(m.data, pin.net, { ref: pin.part.ref, pin: pin.n }) + ')') + '. ', b); out.append(p)
   }
   const onlyPower = s.unconnected ? `Its connected ${m.pin}s are ${sw2} only.` : `All its ${m.pin}s are ${sw2}.`
   const dt = pin && pin.net < 0 ? disputeText(m.data, pin.part.ref, pin.n) : null
