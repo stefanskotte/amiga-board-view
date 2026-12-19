@@ -5,7 +5,7 @@ import { hitPad, hitPart, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, pinsTitle, type Box, type Model, type PadM, type PartM } from './model'
 import { cleanValue, disputeText, el, openSignal, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, pair, pairStar, star, type StarDest } from './star'
-import { COLOURS, noteAt, paint, type DrawState } from './render'
+import { COLOURS, paint, type DrawState } from './render'
 import { LayerCache } from './layercache'
 import { minimapDefault } from './minimap'
 import { Minimap } from './minimapui'
@@ -28,7 +28,10 @@ import { HomePreview } from './homepreview'
 import { friendlyOn, joinsText, netLong, netText, refText, setFriendly } from './names'
 import { packWiring, setThroughPref, shared, through, throughPref, type Through } from './through'
 import { MAX_PROJECT_FILE, Projects, fileName, readProject, writeProject, type ProjectMeta } from './project'
-import { notesKey, where } from './notes'
+import { notesKey, where, type Anchor } from './notes'
+import { STEM_2D, STEM_3D, type Flag } from './flags'
+import { anchorOf, type Under } from './quick'
+import { boxOf } from './board3d'
 import { buildKey } from './progress'
 declare global { var ABV3D: typeof import('./three3d') | undefined }
 
@@ -41,7 +44,7 @@ startStats(offline)
 
 const view = new Viewport()
 const hp = new HomePreview($('hprev'), loadPreview, id => openFromHome(id))   // the start page's board drawing
-const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true, screen: true, exposed: true }, sel: [], hover: null, flash: null, star: null, notes: [], noteHot: null }
+const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true, screen: true, exposed: true }, sel: [], hover: null, flash: null, star: null, flags: c => nui.drawFlags(c, view.W, view.H) }
 let boards: BoardMeta[] = [], meta: BoardMeta | null = null, model: Model | null = null
 let part: PartM | null = null, mate: PartM | null = null, notice = '', loading = true, raf = 0
 let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = false, power = new Set<number>()   // star view
@@ -88,9 +91,13 @@ const build = new BuildUI({
 const say = (t: string) => { statusLine.textContent = t }
 let toastT = 0
 /** A short message on the board that everyone can see (the status line is for screen readers). */
-function toast(t: string) {
+function toast(t: string, undo?: () => void) {
   const b = $('toast'); b.textContent = t; b.hidden = false; say(t)
-  clearTimeout(toastT); toastT = window.setTimeout(() => { b.hidden = true }, 5000)
+  if (undo) {   // Undo for 8 seconds (a delete, a move, a note not saved)
+    const u = el('button', 'lnk tundo', 'Undo'); u.onclick = () => { b.hidden = true; undo() }; b.append(' ', u)
+  }
+  b.setAttribute('aria-hidden', String(!undo))
+  clearTimeout(toastT); toastT = window.setTimeout(() => { b.hidden = true }, undo ? 8000 : 5000)
 }
 /** The schematic pane. solo: a schematic shown on its own, with no board. */
 let solo: string | null = null
@@ -101,7 +108,38 @@ const sch = new SchUI({
   onPart: ref => { const p = model?.parts.find(o => o.ref === ref); if (!p) return; boardTab(); openPart(p) },
   onNet: n => { if (!model) return; boardTab(); if (!st.sel.some(s => s.n === n)) toggle(n); else { render(); draw() } },
 }, offline)
-const nui = new NotesUI({ model: () => model, view, tip, draw: () => draw(), render: () => { render() }, say, toast, go: (o, d) => go(o, d), hideTip: () => hideTip(), showNotes: () => showPane('n') })
+const vbox = $('v'), c3 = $<HTMLCanvasElement>('c3'), c3f = $<HTMLCanvasElement>('c3f')
+/** Where a note's point is on screen in the view now shown, and whether it is on the far side or a face turned away. */
+function anchorAt(a: Anchor): [number, number, boolean] | null {
+  if (!model) return null
+  if (a.kind === 'board') { if (in3d) return d3!.anchorScreen(a.x, a.y, d3!.side); const [x, y] = view.toScreen(a.x, a.y); return [x, y, false] }
+  const o = model.parts.find(p => p.ref === a.part); if (!o) return null
+  if (a.kind === 'part') {
+    const b = boxOf(o.body), [x, y] = b ? [b.cx, b.cy] : centre(o)
+    if (in3d) return d3!.anchorScreen(x, y, o.th ? d3!.side : o.side, d3!.bodies && b ? b.h : 0)
+    const [X, Y] = view.toScreen(x, y); return [X, Y, !o.th && o.side !== view.side]
+  }
+  const d = o.pads.find(q => q.n === a.pin); if (!d) return null
+  if (in3d) return d3!.anchorScreen(d.x, d.y, d.L === 2 ? d3!.side : d.L)
+  const [X, Y] = view.toScreen(d.x, d.y); return [X, Y, d.L !== 2 && d.L !== view.side]
+}
+/** What a note would be attached to at a screen point: a pad, a part's body, the board point. */
+function underNote(p: [number, number], touch = false): Under {
+  if (!model) return { pad: null, part: null, spot: null }
+  if (in3d) return d3!.under(...p)
+  const pad = hitPad(model, view, ...p, touch ? 12 : 4), part = pad ? null : hitPart(model, view, ...p), [x, y] = view.toBoard(...p), q = model.box, g = 2000
+  return { pad, part, spot: x > q[0] - g && x < q[2] + g && y > q[1] - g && y < q[3] + g ? [x, y] : null }
+}
+const nui = new NotesUI({
+  model: () => model, box: vbox, tip, screenOf: anchorAt, under: p => underNote(p),
+  partBox: ref => { const o = !in3d && model?.parts.find(x => x.ref === ref); if (!o) return null; const a = view.toScreen(o.bb[0], o.bb[1]), b = view.toScreen(o.bb[2], o.bb[3]); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])] },
+  stem: () => in3d ? STEM_3D : STEM_2D,
+  draw: () => draw(), render: () => { render() }, say, toast, hideTip: () => hideTip(), go: (o, d) => go(o, d),
+  centre: (x, y) => { if (in3d) return; const [X, Y] = view.toScreen(x, y), [cw, ch] = covered(); wz.clear(); view.ox += (view.W - cw) / 2 - X; view.oy += (view.H - ch) / 2 - Y; draw() },
+  focusBoard: () => (in3d ? c3 : cv).focus({ preventScroll: true }),
+  lift: (p, y) => { if (!in3d && p[1] > y) { wz.clear(); view.oy -= p[1] - y + 10; draw() } },
+  showNotes: () => showPane('n'),
+})
 
 // ---- the 3D view: made the first time it is opened; it shares st, part and the side with 2D
 let d3: View3D | null = null, in3d = false, want3d = false, lib3: Promise<typeof import('./three3d')> | null = null
@@ -139,16 +177,25 @@ function make3d(L: typeof import('./three3d')) {
     lost: () => { toast('The 3D view ran out of graphics memory and was closed. The 2D view works as before.'); want3d = false; set3d(false, true) },
     pad: (h, p, touch) => { if (mode === 'build') return build3d(h.part); if (paired(h.part)) return setMate(h.part); if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
     openPart: o => mode === 'build' ? build3d(o) : paired(o) ? setMate(o) : openPart(o),
-    net: (n, p, click) => { if (mode === 'build') return; if (click) { hideTip(); toggle(n) } else if (!tip.classList.contains('card')) showTip(p, null, n, false) },
-    note: (n, p) => { hideTip(); nui.show(n, p) },
+    net: (n, p, click) => { if (mode === 'build' || (!click && (nui.hot || press))) return; if (click) { hideTip(); toggle(n) } else if (!tip.classList.contains('card')) showTip(p, null, n, false) },
+    click: (p, touch) => clickFirst(p, touch),
+    after: () => flags3d(),
     hover: (h, p) => {
+      if (nui.hot || press) return   // a flag under the pointer has the tooltip
       if (!h) { if (!tip.classList.contains('card')) hideTip(); return }
       if (tip.classList.contains('card')) return   // an open card stays until closed
-      if ('at' in h) { tip.classList.remove('note'); tip.replaceChildren(...nui.tipFor(h)); placeTip(p); return }
       if ('pads' in h) { tip.classList.remove('card', 'note'); tip.replaceChildren(el('b', '', h.ref), ` ${valueText(h.val)} · ${pinCount(model!, h.pads.length)} · ${h.th ? 'through-hole' : h.side ? 'bottom' : 'top'}${h.body ? ` · about ${(h.body[6] / 100).toFixed(1)} mm tall (estimated)` : ''}`); placeTip(p) }
       else showTip(p, h, h.net, false)
     },
-  }, $<HTMLCanvasElement>('c3'))
+  }, c3)
+}
+/** The note flags over the 3D view, on a canvas of their own, redrawn after each 3D frame. */
+function flags3d() {
+  if (!in3d || !d3) return
+  const d = devicePixelRatio || 1, W = d3.W, H = d3.H
+  if (c3f.width !== Math.round(W * d) || c3f.height !== Math.round(H * d)) { c3f.width = Math.round(W * d); c3f.height = Math.round(H * d) }
+  const x = c3f.getContext('2d')!; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c3f.width, c3f.height); x.setTransform(d, 0, 0, d, 0, 0)
+  nui.drawFlags(x, W, H)
 }
 /** Build mode in 3D: a click on a part of a group chooses it, a second click ticks it. */
 function build3d(o: PartM) {
@@ -158,8 +205,8 @@ function build3d(o: PartM) {
 }
 function set3d(on: boolean, quiet: boolean) {
   if (on && !d3!.ok) { if (!quiet) toast('The 3D view needs WebGL, which this browser has turned off or does not offer. The 2D view works as before.'); on = false }
-  in3d = on; document.body.classList.toggle('d3', on); hideTip()
-  for (const i of ['oth', 'inn', 'nadd']) { const x = $<HTMLInputElement>(i); x.disabled = on; x.closest('label')?.classList.toggle('off', on) }   // 2D only
+  in3d = on; document.body.classList.toggle('d3', on); hideTip(); c3f.hidden = !on; nui.hot = null
+  for (const i of ['oth', 'inn']) { const x = $<HTMLInputElement>(i); x.disabled = on; x.closest('label')?.classList.toggle('off', on) }   // 2D only
   $('v2d').setAttribute('aria-pressed', String(!on)); $('v3d').setAttribute('aria-pressed', String(on))
   if (on && model) { d3!.setOpen(true); d3!.useBoard(model); d3!.setSide(view.side, true); if (part) d3!.focus(part); if (!d3!.ring) toast('This board\'s outline does not close in the data, so 3D shows its bounding box instead.'); say('3D view. Drag to turn, scroll or pinch to zoom. Click a part or a pin.') }
   else { d3?.setOpen(false); if (!quiet) say('2D view.') }
@@ -167,7 +214,7 @@ function set3d(on: boolean, quiet: boolean) {
 }
 
 // ---- drawing
-function draw() { if (in3d) { mini.update(); st.notes = nui.placed(); st.build = mode === 'build' && model ? build.draw() : null; d3!.update(); return } if (!raf) raf = requestAnimationFrame(frame) }
+function draw() { if (in3d) { mini.update(); st.build = mode === 'build' && model ? build.draw() : null; d3!.update(); return } if (!raf) raf = requestAnimationFrame(frame) }
 let last = 0
 const wz = new WheelZoom()
 const layers2d = new LayerCache(() => draw())   // the silkscreen and exposed metal, kept as bitmaps while the board moves
@@ -175,7 +222,6 @@ function frame(t: number) {
   raf = 0
   const z = wz.step(last ? Math.min(t - last, 100) : 16); last = z ? t : 0
   if (z) { const k = view.k; view.zoomAt(...z); if (view.k === k) wz.clear(); draw() }   // at a zoom limit, drop the rest
-  st.notes = nui.placed()
   st.build = mode === 'build' && model ? { ...build.draw(), cover: covered() } : null
   if (model && paint(cx, model, view, st, devicePixelRatio || 1, layers2d)) draw()
   mini.update(); remember()
@@ -228,7 +274,7 @@ function render() {
 function renderNotes() {
   if (!nui.notes) { $('ncount').textContent = '0'; return }
   const n = nui.count(); $('ncount').textContent = String(n); $('nbtn').title = `Your ${n} note${n === 1 ? '' : 's'} on this board`
-  if (!nui.editing) nui.renderTab($('notes'))
+  nui.renderTab($('notes')); nui.renderLayers($('nsrcs'))
 }
 // ---- the panel: it slides over the board's right side when there is something to show, and closes again
 const pane = $('pane'), paneOpen = () => document.body.classList.contains('pane'), wide = matchMedia('(min-width: 1100px)')
@@ -396,7 +442,7 @@ const actions: PanelActions = {
   allRows: () => { allRows = true; render(); refocus('#out .r.st:nth-of-type(13)') },
   hot: o => { if (st.star && st.star.hot !== o) { st.star.hot = o; draw() } },
   noted: (ref, pin) => !!nui.on(pin == null ? { kind: 'part', part: ref } : { kind: 'pin', part: ref, pin }),
-  notePin: (o, d) => { const a = { kind: 'pin' as const, part: o.ref, pin: d.n }; nui.edit(nui.on(a)?.[0] ?? null, a, [0, 0]) },
+  notePin: (o, d) => nui.quick(null, {}, { kind: 'pin', part: o.ref, pin: d.n }),
   openSignal: n => { openN = n; render(); out.querySelector<HTMLElement>(`.pill[data-n="${n}"] .pb`)?.focus(); say(`${model ? netLong(model.data, n) : ''}: ${pinCount(model!, model!.nets[n].pins.length)}.`) },
   sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(h, k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
   sheetAt: ([k, x, y]) => sch.ix && sch.meta ? () => { openSch(true); sch.showAt(k, x, y); syncHash() } : null,
@@ -673,16 +719,21 @@ function showTip(p: [number, number], h: PadM | null, net: number, card: boolean
     tip.replaceChildren(el('b', '', refText(model.data, h.part.ref) + ' ' + model!.pin + ' ' + h.n), el('div', '', name))
     const st_ = net >= 0 && sheetText(model.data, h.part.ref, h.n); if (st_) tip.append(el('div', 'm', st_))
     if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h)))
-    const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }); if (nt) tip.append(el('div', 'ntext', '✎ ' + nt[0].text.slice(0, 200)))
+    const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }); if (nt) tip.append(el('div', 'ntext', '⚑ ' + nt[0].text.slice(0, 200)))
+    if (!card) tip.append(el('div', 'm', nt ? 'N: add to the note' : 'N: add a note'))
   }
   else tip.replaceChildren(el('b', '', name))
   if (card && net >= 0) {
     const on = st.sel.some(s => s.n === net), b = el('button', 'btn btn-sm', on ? 'Remove signal' : 'Follow signal')
-    b.onclick = () => { toggle(net); hideTip() }; tip.append(b)
+    b.onclick = () => {
+      toggle(net); hideTip()
+      const [, ch] = covered()   // a phone: the panel sheet must not hide the pin just tapped
+      if (!in3d && ch && p[1] > view.H - ch - 40) { wz.clear(); view.oy -= p[1] - (view.H - ch) / 2; draw() }
+    }; tip.append(b)
   }
   if (card && h) {
     const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }), b = el('button', 'btn btn-sm', nt ? 'Edit note' : 'Add note')
-    b.onclick = () => { hideTip(); nui.edit(nt?.[0] ?? null, { kind: 'pin', part: h.part.ref, pin: h.n }, p) }; tip.append(b)
+    b.onclick = () => { hideTip(); nui.quick(null, {}, { kind: 'pin', part: h.part.ref, pin: h.n }) }; tip.append(b)
   }
   tip.classList.toggle('card', card); tip.style.display = 'block'
   tip.style.left = Math.max(6, Math.min(p[0] + 14, view.W - tip.offsetWidth - 6)) + 'px'
@@ -723,15 +774,104 @@ function placeTip(p: [number, number]) {
   tip.style.left = Math.max(6, Math.min(p[0] + 14, view.W - tip.offsetWidth - 6)) + 'px'
   tip.style.top = Math.max(6, Math.min(p[1] + 14, view.H - tip.offsetHeight - 6)) + 'px'
 }
-/** Right-click: a note on the pin under the pointer, on a note, or on the board at that spot. */
+/** Right-click in 2D: a quick note on what is under the pointer (3D keeps right-drag for moving the board). */
 cv.addEventListener('contextmenu', e => {
   if (!model || loading) return
   e.preventDefault(); hideTip()
-  const p = pos(e as unknown as PointerEvent), nh = noteAt(...p), h = nh ? null : hitPad(model, view, ...p)
-  if (nh) return nui.show(nh, p)
-  if (h) { const a = { kind: 'pin' as const, part: h.part.ref, pin: h.n }, had = nui.on(a)?.[0]; return had ? nui.show(had, p) : nui.edit(null, a, p) }
-  const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p)
+  const p = pos(e as unknown as PointerEvent), f = nui.flagAt(p)
+  if (f) return nui.press(f)
+  nui.quick(p, { shift: e.shiftKey, alt: e.altKey })
 })
+
+// ---- notes on the board: flags win over what is under them; drag a flag to attach its note elsewhere; long-press or
+// double-click for a quick note (design 2026-12-19-quick-notes-design.md)
+/** The mouse pointer over the board, for N. */
+let ptr: [number, number] | null = null
+/** A press on a flag: a click opens it, a drag (touch: after a long-press) moves it. */
+let press: { f: Flag; p: [number, number]; id: number; armed: boolean; dragging: boolean; cancelled: boolean; timer: number } | null = null
+/** A finger held still on the board: a quick note after half a second. */
+let lp: { p: [number, number]; id: number; timer: number } | null = null
+/** The long-press took this touch: the tap that ends it does nothing else. */
+let swallow = false
+const onBoard = (t: EventTarget | null) => t === cv || t === c3
+const bpos = (e: PointerEvent): [number, number] => { const r = (in3d ? c3 : cv).getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
+const notesOn = () => !!model && !loading && mode === 'repair' && !atHome() && !solo
+vbox.addEventListener('pointerdown', e => {
+  if (!onBoard(e.target) || !notesOn()) return
+  const p = bpos(e), touch = e.pointerType === 'touch'
+  if (lp) { clearTimeout(lp.timer); lp = null }   // a second finger: a pinch, not a long-press
+  const f = e.button === 0 && e.isPrimary ? nui.flagAt(p, touch) : null
+  if (f) {   // the flag wins over the pin, part or line under it
+    e.stopPropagation(); e.preventDefault(); vbox.setPointerCapture(e.pointerId)
+    press = { f, p, id: e.pointerId, armed: !touch, dragging: false, cancelled: false,
+      timer: touch ? window.setTimeout(() => { if (press && !press.cancelled) { press.armed = true; navigator.vibrate?.(15); say('Now drag the note to a pin, a part or a spot.') } }, 400) : 0 }
+    return
+  }
+  if (touch && e.isPrimary && !nui.drag) lp = { p, id: e.pointerId, timer: window.setTimeout(() => { lp = null; swallow = true; hideTip(); nui.quick(p) }, 500) }
+}, true)
+vbox.addEventListener('pointermove', e => {
+  if (press && e.pointerId === press.id) {
+    e.stopPropagation()
+    const p = bpos(e), d = Math.hypot(p[0] - press.p[0], p[1] - press.p[1])
+    if (press.dragging) nui.dragTo(p)
+    else if (press.armed && d > 5) press.dragging = nui.startDrag(press.f, p)
+    else if (!press.armed && d > 10) { press.cancelled = true; clearTimeout(press.timer) }
+    return
+  }
+  if (lp && e.pointerId === lp.id) { const p = bpos(e); if (Math.hypot(p[0] - lp.p[0], p[1] - lp.p[1]) > 8) { clearTimeout(lp.timer); lp = null } }
+  if (!onBoard(e.target)) return
+  if (e.pointerType !== 'touch') ptr = bpos(e)
+  if (e.buttons || e.pointerType === 'touch' || !notesOn() || tip.classList.contains('card')) return
+  const p = bpos(e)
+  if (nui.hover(nui.flagAt(p), p)) { e.stopPropagation(); (e.target as HTMLElement).style.cursor = 'pointer'; if (st.hover) { st.hover = null; draw() } }
+}, true)
+vbox.addEventListener('pointerup', e => {
+  if (lp && e.pointerId === lp.id) { clearTimeout(lp.timer); lp = null }
+  if (!press || e.pointerId !== press.id) return
+  const pr = press; press = null; clearTimeout(pr.timer); e.stopPropagation()
+  if (pr.dragging) nui.endDrag(true)
+  else if (!pr.cancelled) { hideTip(); nui.press(pr.f) }
+}, true)
+vbox.addEventListener('pointercancel', e => {
+  if (lp && e.pointerId === lp.id) { clearTimeout(lp.timer); lp = null }
+  if (press && e.pointerId === press.id) { clearTimeout(press.timer); press = null; nui.endDrag(false) }
+}, true)
+vbox.addEventListener('pointerleave', () => { ptr = null; if (nui.hot) { nui.hot = null; draw() } })
+/** A double-click (mouse) is a quick note on what the first click was on. The first click has acted already (followed a
+ *  signal, opened a part): that is put back, so a double-click never changes the followed signals or the panel. */
+let lastClick: { t: number; p: [number, number]; a: Anchor | null; back: () => void } | null = null
+function clickFirst(p: [number, number], touch: boolean): boolean {
+  if (swallow) { swallow = false; return true }
+  if (nui.placing && in3d) { hideTip(); nui.place(p); return true }
+  if (touch || !model || mode !== 'repair') { lastClick = null; return false }
+  const now = performance.now(), l = lastClick
+  if (l && now - l.t < 450 && Math.hypot(p[0] - l.p[0], p[1] - l.p[1]) < 8) { lastClick = null; l.back(); nui.quick(null, {}, l.a); return true }
+  lastClick = { t: now, p, a: anchorOf(underNote(p), {}), back: snapshot() }
+  return false
+}
+/** How the board and panel are now, to put back. */
+function snapshot() {
+  const sel = st.sel.map(x => ({ ...x })), was = { pinSel, openN, part, mate, trail: [...trail], k: view.k, ox: view.ox, oy: view.oy, open: paneOpen(), notice }
+  return () => {
+    st.sel = sel; ({ pinSel, openN, part, mate, notice } = was); trail = was.trail
+    if (!in3d) { view.k = was.k; view.ox = was.ox; view.oy = was.oy }
+    render(); if (!was.open) hidePane(); draw()
+  }
+}
+/** N: a note on what is under the pointer; with the pointer off the board, on the chosen pin, the open part, or the middle. */
+function noteKey(shift: boolean, alt: boolean) {
+  if (ptr) return nui.quick(ptr, { shift, alt })
+  if (part && pinSel && !alt) return nui.quick(null, {}, shift ? { kind: 'part', part: part.ref } : { kind: 'pin', part: part.ref, pin: pinSel.n })
+  if (part && !alt) return nui.quick(null, {}, { kind: 'part', part: part.ref })
+  nui.quick([view.W / 2, view.H / 2], { alt: true })
+}
+addEventListener('keydown', e => {
+  if (nui.drag && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (press) { clearTimeout(press.timer); press = null } nui.endDrag(false); return }
+  const t = e.target as HTMLElement
+  if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.closest?.('#sp, dialog') || !notesOn()) return
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && nui.undo.size) { e.preventDefault(); nui.undoLast(); return }
+  if (e.code === 'KeyN' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopImmediatePropagation(); noteKey(e.shiftKey, e.altKey) }
+}, true)
 
 addEventListener('storage', e => {   // another tab ticked parts on this board
   if (build.progress && e.key === build.progress.key) { build.progress.reload(); if (mode === 'build') render(); draw() }
@@ -769,9 +909,6 @@ cv.onpointermove = e => {
   const p = pos(e), o = pt.get(e.pointerId)
   if (!o) {
     if (tip.classList.contains('card')) return
-    const nh = noteAt(...p)
-    if ((nh?.id ?? null) !== st.noteHot) { st.noteHot = nh?.id ?? null; draw() }
-    if (nh) { if (st.hover) { st.hover = null; draw() } actions.hot(null); tip.replaceChildren(...nui.tipFor(nh)); placeTip(p); cv.style.cursor = 'pointer'; return }
     if (mode === 'build') { hideTip(); cv.style.cursor = buildHit(p) || inBar(p) ? 'pointer' : nui.placing ? 'copy' : ''; return }
     const { h, l } = under(p, false)
     if (h !== st.hover) { st.hover = h; draw() }
@@ -788,9 +925,8 @@ cv.onpointerup = e => {
   if (e.pointerType === 'mouse' && e.button !== 0) { pt.delete(e.pointerId); return }   // right-click is the note menu, not a click
   if (pt.delete(e.pointerId) && mv <= 4 && !pt.size && model && !loading) {
     const p = pos(e), touch = e.pointerType === 'touch'
-    if (nui.placing) { const [x, y] = view.toBoard(...p); nui.edit(null, { kind: 'board', x: Math.round(x), y: Math.round(y) }, p); pd = 0; return }
-    const nh = noteAt(...p)
-    if (nh && !(touch && hitPad(model, view, ...p, 12))) { hideTip(); nui.show(nh, p); pd = 0; return }   // on touch a pin wins: its card shows the note
+    if (nui.placing) { hideTip(); nui.place(p, { shift: e.shiftKey, alt: e.altKey }); pd = 0; return }
+    if (clickFirst(p, touch)) { pd = 0; return }
     if (mode === 'build') {
       if (inBar(p)) { setSide(view.side ? 0 : 1); pd = 0; return }
       const o = buildHit(p)
@@ -841,7 +977,6 @@ addEventListener('keydown', e => {
     if (e.key === 'l') return d3!.layFlat()
     if (e.key === '+' || e.key === '=') return d3!.dolly(1 / 1.4)
     if (e.key === '-' || e.key === '_') return d3!.dolly(1.4)
-    if (e.key === 'n') return
   }
   if (mode === 'build' && !nui.placing) {
     if (e.key === ' ' && build.chosen && !(e.target as HTMLElement).closest('button, summary, a, input, [tabindex]:not(canvas)')) { e.preventDefault(); return build.space() }
@@ -853,9 +988,8 @@ addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') zoom(view.W / 2, view.H / 2, 1.4)
   else if (e.key === '-' || e.key === '_') zoom(view.W / 2, view.H / 2, 1 / 1.4)
   else if (e.key === '/') { e.preventDefault(); search.focus() }
-  else if (e.key === 'n') nui.togglePlace()
   else if (e.key === '[' || e.key === ']') nui.step(e.key === ']' ? 1 : -1)
-  else if (e.key === 'Escape') { if (nui.placing) nui.togglePlace(false); else if (tip.classList.contains('card')) { hideTip(); actions.hot(null) } else if (part) backPart(); else if (paneOpen()) hidePane() }
+  else if (e.key === 'Escape') { if (nui.placing) nui.togglePlace(false); else if (nui.card.open) nui.closeCard(true); else if (tip.classList.contains('card')) { hideTip(); actions.hot(null) } else if (part) backPart(); else if (paneOpen()) hidePane() }
 })
 search.addEventListener('keydown', e => {
   const first = (mode === 'build' ? $('build') : out).querySelector<HTMLButtonElement>('.r')
@@ -896,12 +1030,17 @@ search.oninput = () => {
   if (mode === 'build') { const r = search.value.trim().toLowerCase(), o = r && model?.parts.find(x => x.ref.toLowerCase() === r); if (o && build.groupOf(o.ref)) build.choose(o.ref, true); else render(); return }
   notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
 for (const i of ['oth', 'inn', 'pou', 'exp', 'scr', 'sil', 'lab', 'mrk']) $(i).onchange = readLayers
-$('not').onchange = () => { nui.shown = checked('not'); draw() }
+$('not').onchange = () => { nui.setShown(checked('not')) }
 for (const [id, k] of [['opt', 'tracks'], ['opp', 'parts'], ['opn', 'pins']] as const) {   // Layers: how strongly each is drawn
   const r = $<HTMLInputElement>(id); r.value = String(Math.round(opacity[k] * 100))
   r.oninput = () => { opacity[k] = +r.value / 100; saveOpacity(store(), opacity); readLayers(); d3?.setOpacity(opacity.parts) }
 }
 $('nadd').onclick = () => nui.togglePlace()
+$('placex').onclick = () => nui.togglePlace(false)
+$('pnexp').onclick = () => { closeMenus(); nui.exportMine() }
+const pnfile = $<HTMLInputElement>('pnfile')
+$('pnimp').onclick = () => pnfile.click()
+pnfile.onchange = () => { const f = pnfile.files?.[0]; pnfile.value = ''; closeMenus(); if (f) nui.importFile(f) }
 /* The top bar's menus (Layers, More) drop down below it; a click elsewhere or Escape closes them. On a phone the bar
    keeps the board, the search and a menu button that drops down the rest. */
 const bar = $('bar'), menub = $('menub')
@@ -946,7 +1085,9 @@ $('copyimg').onclick = async () => {
   if (!model || !meta || loading) return toast('Open a board first.')
   const name = pictureName(meta.id, part?.ref ?? null, st.sel.map(s => model!.data.nets[s.n]), in3d)
   if (!in3d) { if (raf) { cancelAnimationFrame(raf); raf = 0 } frame(performance.now()) }   // the canvas as it stands, drawn now
-  try { toast(await copyPicture(pngOf(in3d ? d3!.snapshot() : cv), name, browserEnv()) === 'copied' ? 'Picture copied.' : `Picture saved as ${name}.`) }
+  const pic = in3d ? d3!.snapshot() : cv
+  if (in3d) pic.getContext('2d')!.drawImage(c3f, 0, 0, pic.width, pic.height)   // the note flags over the 3D view
+  try { toast(await copyPicture(pngOf(pic), name, browserEnv()) === 'copied' ? 'Picture copied.' : `Picture saved as ${name}.`) }
   catch (e) { toast(`Could not make the picture (${(e as Error).message}).`) }
 }
 /** Open or close the schematic pane. On narrow screens it takes the board's place; Board and Schematic switch between them. */
@@ -1063,7 +1204,12 @@ const hook = {
   /** The pair shown: the two parts and each shared signal with its pins on both sides. */
   pair: () => { const q = st.star?.s.pair; return q ? { a: q.a.ref, b: q.b.ref, rows: q.rows.map(r => [model!.data.nets[r.net], r.a.map(d => d.n), r.b.map(d => d.n), r.power]) } : null },
   toScreen: (x: number, y: number) => view.toScreen(x, y),
-  notes: () => nui.notes, notesShown: () => nui.placed().length,
+  notes: () => nui.notes, notesShown: () => nui.visible().length,
+  /** The note flags as drawn: notes, foot and pennant box on screen, count, far side. */
+  flags: () => nui.flags.map(f => ({ ids: f.ids, x: f.x, y: f.y, l: f.l, t: f.t, r: f.r, b: f.b, count: f.count, far: f.far, mine: f.mine })),
+  /** The note in the card, and a flag being dragged. */
+  noteCard: () => ({ open: nui.card.open, writing: nui.card.writing, id: nui.cur?.id ?? null, at: nui.cur?.at ?? null, drag: nui.drag && { id: nui.drag.id, to: nui.drag.to } }),
+  anchorAt,
   build: () => ({ mode, group: build.group?.key ?? null, chosen: build.chosen, placed: build.placedCount, total: build.total, arrows: buildArrows, bar: buildBar, groups: build.groups.map(g => ({ key: g.key, label: g.label, stage: g.stage, refs: g.refs })) }),
   sch: () => sch.state(), d3: () => d3?.state() ?? null, use3d,
   d3peek: (x: number, y: number, d: number) => d3?.peek(x, y, d),

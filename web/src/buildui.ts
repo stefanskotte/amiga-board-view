@@ -180,7 +180,7 @@ export class BuildUI {
           rb.onpointermove = e => { if (e.pointerType === 'mouse' && this.hover !== r) { this.hover = r; this.h.draw() } }   // moves only: a list redrawn under a resting mouse is not a hover
           rb.onmouseleave = () => { if (this.hover === r) { this.hover = null; this.h.draw() } }
           li.append(c, rb, el('span', 'bside', s === 2 ? 'through-hole' : s ? 'bottom' : 'top'))
-          if (this.h.noted(r)) li.append(el('span', 'bnote', '✎'))
+          if (this.h.noted(r)) li.append(el('span', 'bnote', '⚑'))
           ul.append(li)
         }
         kids.push(ul)

@@ -1,14 +1,15 @@
 import type { Model } from './model'
-import type { Viewport } from './view'
 
 /** Where a note sits: on a pin, on a part, or anywhere on the board (board units, 0.01 mm). */
 export type Anchor = { kind: 'pin'; part: string; pin: string } | { kind: 'part'; part: string } | { kind: 'board'; x: number; y: number }
 /** A bench note: the person's own record, never part of the board data.
  *  t: when it was last edited (for showing only). rev: how many times it was saved; the higher rev wins when copies meet. */
 export interface Note { id: string; at: Anchor; text: string; t: number; rev?: number }
-/** A named set of notes, for example one repair. It can be exported, sent to someone, worked on there and sent back.
- *  deleted: note id -> rev it had when deleted, so a deletion travels too. extra: notes from a newer version, kept as they are. */
-export interface Overlay { id: string; title: string; created: number; notes: Note[]; deleted: Record<string, number>; extra: unknown[] }
+/** A set of notes inside a project: the project's own list ("My notes", where new notes go) or a set that came from a
+ *  file ("overlays" are no longer shown as such: 19 December 2026). It can be exported, sent, worked on and sent back.
+ *  deleted: note id -> rev it had when deleted, so a deletion travels too. extra: notes from a newer version, kept as they are.
+ *  from: where an imported set came from (a file name). hidden: not drawn on the board. */
+export interface Overlay { id: string; title: string; created: number; notes: Note[]; deleted: Record<string, number>; extra: unknown[]; from?: string; hidden?: boolean }
 export interface NoteFile {
   app: 'amiga-board-view'; kind: 'notes'; version: 1; board: string
   overlay: { id: string; title: string; created: number }; notes: Note[]; deleted?: Record<string, number>
@@ -42,7 +43,10 @@ export function readOverlay(o: unknown): Overlay | null {
   const x = o as Record<string, unknown>, id = str(x?.id, 64); if (!id || !Array.isArray(x.notes)) return null
   const notes: Note[] = [], extra: unknown[] = Array.isArray(x.extra) ? x.extra : []
   for (const n of x.notes) { const c = clean(n); if (c) notes.push(c); else if (n && typeof n === 'object') extra.push(n) }
-  return { id, title: (str(x.title, 10_000) ?? 'Notes').slice(0, MAX_TITLE), created: Number(x.created) || 0, notes, deleted: tombs(x.deleted), extra }
+  const r: Overlay = { id, title: (str(x.title, 10_000) ?? 'Notes').slice(0, MAX_TITLE), created: Number(x.created) || 0, notes, deleted: tombs(x.deleted), extra }
+  const from = str(x.from, 10_000); if (from) r.from = from.slice(0, MAX_TITLE)
+  if (x.hidden === true) r.hidden = true
+  return r
 }
 
 interface Count { added: number; updated: number; kept: number; removed: number; conflicts: number }
@@ -88,11 +92,17 @@ export class Notes {
     else if (raw) { this.sets = raw.overlays; this.gone = raw.gone; this.act = raw.active }
     if (!this.sets.length) this.sets = [this.mine()]
     if (!this.sets.some(o => o.id === this.act)) this.act = this.sets[0].id
+    // My notes is the list this browser made, where it has one; otherwise the list that was being written (an opened project)
+    const me = this.me(false); if (me && this.sets.some(o => o.id === 'mine-' + me)) this.act = 'mine-' + me
+  }
+  private me(make: boolean): string {
+    let me = ''
+    try { me = this.kv?.getItem('abv-me') ?? ''; if (!me && make) { me = newId(); this.kv?.setItem('abv-me', me) } } catch { me = '' }
+    return me
   }
   /** "My notes" has one id per browser, so tabs opened at the same time share it, while another person's never matches. */
   private mine(): Overlay {
-    let me = ''
-    try { me = this.kv?.getItem('abv-me') ?? ''; if (!me) { me = newId(); this.kv?.setItem('abv-me', me) } } catch { me = '' }
+    const me = this.me(true)
     return { id: 'mine-' + (me || newId()), title: 'My notes', created: Date.now(), notes: [], deleted: {}, extra: [] }
   }
   get key() { return notesKey(this.board, this.scope) }
@@ -134,16 +144,22 @@ export class Notes {
     try { this.kv.setItem(this.key, JSON.stringify({ active: this.act, overlays: this.sets, gone: this.gone })); this.saved = true } catch { this.saved = false }
   }
   overlays(): Overlay[] { return this.sets }
+  /** My notes: the project's own list, where new notes go. */
   get active(): Overlay { return this.sets.find(o => o.id === this.act)! }
-  setActive(id: string) { if (this.sets.some(o => o.id === id)) { this.act = id; this.persist() } }
-  create(title: string): Overlay {
-    const o: Overlay = { id: newId(), title: title.slice(0, MAX_TITLE), created: Date.now(), notes: [], deleted: {}, extra: [] }
-    this.sets.push(o); this.act = o.id; this.persist(); return o
-  }
-  rename(id: string, title: string) { const o = this.sets.find(x => x.id === id); if (o && title.trim()) { o.title = title.trim().slice(0, MAX_TITLE); this.persist() } }
+  /** The sets that came from files (or from before, when a project could have several). */
+  sources(): Overlay[] { return this.sets.filter(o => o.id !== this.act) }
+  setHidden(id: string, hidden: boolean) { const o = this.sets.find(x => x.id === id); if (o) { if (hidden) o.hidden = true; else delete o.hidden; this.persist() } }
+  /** Remove a source with its notes. My notes is never removed. */
   removeOverlay(id: string) {
-    if (this.sets.length < 2) return
-    this.gone[id] = true; this.sets = this.sets.filter(o => o.id !== id); if (this.act === id) this.act = this.sets[0].id; this.persist()
+    if (id === this.act || !this.sets.some(o => o.id === id)) return
+    this.gone[id] = true; this.sets = this.sets.filter(o => o.id !== id); this.persist()
+  }
+  /** Fold a source into My notes: its notes keep their ids, the source goes. */
+  adopt(id: string) {
+    const o = this.sets.find(x => x.id === id); if (!o || id === this.act) return
+    const mine = this.active, have = new Set(mine.notes.map(n => n.id))
+    for (const n of o.notes) mine.notes.push(have.has(n.id) ? { ...n, id: newId() } : n)
+    o.notes = []; this.removeOverlay(id)
   }
   /** Notes of the active overlay. */
   all(): Note[] { return [...this.active.notes] }
@@ -151,25 +167,35 @@ export class Notes {
   everything(): [Note, Overlay][] { return this.sets.flatMap(o => o.notes.map((n): [Note, Overlay] => [n, o])) }
   find(a: Anchor): Note | undefined { return this.active.notes.find(n => same(n.at, a)) }
   /** Save into the overlay that holds the note already, else into the active one. Each save raises the note's rev. */
-  save(n: Note) {
-    const o = this.sets.find(x => x.notes.some(y => y.id === n.id)) ?? this.active
+  save(n: Note, into?: string) {
+    const o = this.sets.find(x => x.notes.some(y => y.id === n.id)) ?? this.sets.find(x => x.id === into) ?? this.active
     const i = o.notes.findIndex(x => x.id === n.id), rev = (i >= 0 ? o.notes[i].rev ?? 1 : o.deleted[n.id] ?? 0) + 1
     const v: Note = { id: n.id, at: n.at, text: n.text.slice(0, MAX_TEXT), t: n.t, rev }
     if (i >= 0) o.notes[i] = v; else o.notes.push(v)
     this.persist()
   }
-  remove(id: string) {
-    for (const o of this.sets) { const n = o.notes.find(x => x.id === id); if (n) { o.deleted[id] = n.rev ?? 1; o.notes = o.notes.filter(x => x.id !== id) } }
-    this.persist()
+  /** Delete a note. Returns it as it was and the set it was in, for Undo. */
+  remove(id: string): [Note, string] | null {
+    let r: [Note, string] | null = null
+    for (const o of this.sets) { const n = o.notes.find(x => x.id === id); if (n) { o.deleted[id] = n.rev ?? 1; o.notes = o.notes.filter(x => x.id !== id); r = [n, o.id] } }
+    this.persist(); return r
   }
-  exportFile(id: string): string {
+  /** Undo a delete: the same note back in its own set, at a rev above the deletion so it wins wherever they meet. */
+  restore(n: Note, into: string) { this.save(n, into) }
+  /** Attach a note somewhere else; text and date stay. Returns where it was, or null when there is no such note. */
+  move(id: string, at: Anchor): Anchor | null {
+    const n = this.sets.flatMap(o => o.notes).find(x => x.id === id); if (!n) return null
+    this.save({ ...n, at }); return n.at
+  }
+  /** title: the name the file gives the set (My notes goes out under the project's name). */
+  exportFile(id: string, title?: string): string {
     const o = this.sets.find(x => x.id === id) ?? this.active
-    const f: NoteFile = { app: 'amiga-board-view', kind: 'notes', version: 1, board: this.board, overlay: { id: o.id, title: o.title, created: o.created }, notes: o.notes, deleted: o.deleted }
+    const f: NoteFile = { app: 'amiga-board-view', kind: 'notes', version: 1, board: this.board, overlay: { id: o.id, title: (title ?? o.title).slice(0, MAX_TITLE), created: o.created }, notes: o.notes, deleted: o.deleted }
     return JSON.stringify(f, null, 1)
   }
   /** Bring in an exported overlay. A new one is added under its own title; the same overlay coming back is merged
    *  (higher rev wins, both kept when both changed, deletions applied). Malformed notes are skipped, never repaired. */
-  import(text: string): ImportResult {
+  import(text: string, from?: string): ImportResult {
     if (text.length > MAX_FILE) throw new Error('This file is too large to be a notes file.')
     let f: NoteFile
     try { f = JSON.parse(text) } catch { throw new Error(NOT_NOTES) }
@@ -181,12 +207,13 @@ export class Notes {
       o = { id: oid, title: (str(f.overlay.title, 1_000_000) ?? 'Imported notes').slice(0, MAX_TITLE), created: Math.min(Number(f.overlay.created) || Date.now(), Date.now()), notes: [], deleted: {}, extra: [] }
       this.sets.push(o); delete this.gone[oid]
     }
+    if (from && o.id !== this.act) o.from = from.slice(0, MAX_TITLE)
     const taken = new Set(this.sets.filter(x => x !== o).flatMap(x => x.notes.map(n => n.id)))
     const good: Note[] = []; let skipped = Math.max(0, f.notes.length - MAX_NOTES)
     for (const n of f.notes.slice(0, MAX_NOTES)) { const c = clean(n); if (c) good.push(c); else skipped++ }
     const c: Count = { added: 0, updated: 0, kept: 0, removed: 0, conflicts: 0 }
     merge(o, good, tombs(f.deleted), taken, c)
-    this.act = o.id; this.persist()
+    this.persist()
     const r: ImportResult = { overlay: o.title, added: c.added, updated: c.updated, kept: c.kept }
     if (c.removed) r.removed = c.removed
     if (c.conflicts) r.conflicts = c.conflicts
@@ -209,13 +236,3 @@ export function where(n: Note, m: Model): [number, number] | null {
 
 /** word: what a pad is called on the board, 'pad' where pads are numbered in file order (Model.pin). */
 export const label = (n: Note, word: 'pin' | 'pad' = 'pin') => n.at.kind === 'pin' ? n.at.part + ' ' + word + ' ' + n.at.pin : n.at.kind === 'part' ? n.at.part : 'On the board'
-
-/** Pin and part notes sit just above and to the right of their point, so they don't cover the pin. In screen pixels. */
-export const markerOffset = (n: Note): [number, number] => n.at.kind === 'board' ? [0, 0] : [8, -8]
-
-/** The note whose marker is within tol pixels of (x, y). */
-export function hitNote(placed: [Note, number, number, ...unknown[]][], v: Viewport, x: number, y: number, tol = 10): Note | null {
-  let best: Note | null = null, bd = tol
-  for (const [n, bx, by] of placed) { const [X, Y] = v.toScreen(bx, by), [ox, oy] = markerOffset(n), e = Math.hypot(X + ox - x, Y + oy - y); if (e <= bd) { bd = e; best = n } }
-  return best
-}

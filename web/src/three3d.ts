@@ -6,7 +6,6 @@ import { edgeFingers, shapeOf, type Prim } from './packages'
 import { unit } from './pieces'
 import { crash, modelBlock, park, step, type Block, type Ship } from './flight'
 import { hitPad, hitTrack } from './hit'
-import { hitNote, type Note } from './notes'
 import type { Model, PadM, PartM } from './model'
 import { paint, paintLayer, type DrawState } from './render'
 import { centre } from './star'
@@ -18,14 +17,16 @@ export interface Host3D {
   part(): PartM | null
   /** A click or tap on a pad, with the screen point for a card. */
   pad(h: PadM, p: [number, number], touch: boolean): void
-  /** A click or tap on a note's marker. */
-  note(n: Note, p: [number, number]): void
+  /** A click or tap is about to act (before pad, part or net): true takes it (a double-click, a long-press). */
+  click?(p: [number, number], touch: boolean): boolean
+  /** After each frame is drawn: the note flags go on top (notesui.ts). */
+  after?(): void
   /** A click or tap on a part's body. */
   openPart(o: PartM): void
   /** A click (click true) or hover on a trace or via of a signal, away from pads. */
   net(n: number, p: [number, number], click: boolean): void
   /** The pointer is over a pad, a part or nothing (null): show or hide the tooltip. */
-  hover(h: PadM | PartM | Note | null, p: [number, number]): void
+  hover(h: PadM | PartM | null, p: [number, number]): void
   say(t: string): void
   /** The graphics memory was lost (a phone under pressure): go back to 2D. */
   lost(): void
@@ -221,17 +222,14 @@ export class View3D {
   /** The highlights changed: repaint the faces (only when what they show changed), recolour parts, redraw the star. */
   update() { this.dirty = true; this.draw() }
   private dirty = false
-  /** Notes painted on the faces, for the tests. */
-  private notes = 0
   /** Boxes drawn in the build highlight colour, for the tests. */
   private built = 0
   private refresh() {
     if (!this.ok || !this.model || !this.open) return
-    const s = this.h.state(), key = JSON.stringify([s.sel, s.thru?.nets, s.thru?.via.map(x => x.part.ref), s.shared?.map(o => o.ref), s.layers.pour, s.layers.silk, s.layers.screen, s.layers.exposed, s.layers.marks, s.layers.op, s.notes.map(([n, x, y, a]) => [n.id, n.text, x, y, a])])
+    const s = this.h.state(), key = JSON.stringify([s.sel, s.thru?.nets, s.thru?.via.map(x => x.part.ref), s.shared?.map(o => o.ref), s.layers.pour, s.layers.silk, s.layers.screen, s.layers.exposed, s.layers.marks, s.layers.op])
     if (key !== this.painted) {
       this.painted = key
-      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false, screen: s.layers.screen, exposed: s.layers.exposed, marks: s.layers.marks, op: s.layers.op }, sel: s.sel, thru: s.thru, shared: s.shared, hover: null, flash: null, star: null, notes: s.notes, noteHot: null }
-      this.notes = s.notes.length
+      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false, screen: s.layers.screen, exposed: s.layers.exposed, marks: s.layers.marks, op: s.layers.op }, sel: s.sel, thru: s.thru, shared: s.shared, hover: null, flash: null, star: null }
       for (const t of this.tex) { paint(t.c.getContext('2d')!, this.model, t.v, st, 1); t.t.needsUpdate = true }
     }
     const part = this.h.part(), dests = new Map((s.star?.s.dests ?? []).map(d => [d.part, d]))
@@ -462,7 +460,7 @@ export class View3D {
     if (this.fly) this.flyFrame(now)
     else { this.moved = false; this.ctl.update() }
     const changed = this.moved || this.dragging || !!this.fly
-    this.r.render(this.scene, this.cam); this.frames++
+    this.r.render(this.scene, this.cam); this.frames++; this.h.after?.()
     if (moving || changed) { if (!this.stale && this.rest && !this.held) this.h.hover(null, this.rest); this.draw(); this.stale = true }
     else if (this.stale) { this.stale = false; this.rehover() }   // the board moved under a still pointer: name what is there now
   }
@@ -477,25 +475,42 @@ export class View3D {
   }
 
   // ---- pointer: a click on a part opens it; on a face, the pad under it acts as in 2D
-  private pick(X: number, Y: number, touch: boolean): { pad: PadM | null; part: PartM | null; note?: Note; net?: number } {
+  /** What is under a screen point, for notes: a pad, a part's body, and the board point there (or null off the board). */
+  under(X: number, Y: number): { pad: PadM | null; part: PartM | null; spot: [number, number] | null } {
+    const r = this.pick(X, Y, false); return { pad: r.pad, part: r.part, spot: r.spot ?? null }
+  }
+  /** A board point on screen: on face 0 (top) or 1 (bottom), lifted off it by `lift` board units (a part's top). far: the
+   *  face is turned away from the camera. Null when it is behind the camera. With the layers apart, on its outer sheet. */
+  anchorScreen(x: number, y: number, face: 0 | 1, lift = 0): [number, number, boolean] | null {
+    if (!this.ok || !this.model || !this.W) return null
+    let z = (face ? 1 : -1) * (this.T / 2 + lift)
+    if (this.spread > 0 && this.sheets) { const zs = stackZ(this.sheets.length, this.spread, this.T); z = face ? zs[zs.length - 1] : zs[0] }
+    this.scene.updateMatrixWorld(true)
+    const w = this.bg.localToWorld(new THREE.Vector3(x, y, z)), n = this.bg.localToWorld(new THREE.Vector3(x, y, z + (face ? 1 : -1))).sub(w)
+    const toCam = this.cam.position.clone().sub(w), far = n.dot(toCam) < 0
+    const v = w.clone().project(this.cam); if (v.z > 1 || v.z < -1) return null
+    return [(v.x + 1) / 2 * this.W, (1 - v.y) / 2 * this.H, far]
+  }
+  /** The board's thickness (board units), and whether part bodies are drawn (a note on a part stands on its top then). */
+  get thick() { return this.T }
+  get bodies() { return this.showParts && this.spread === 0 }
+  private pick(X: number, Y: number, touch: boolean): { pad: PadM | null; part: PartM | null; net?: number; spot?: [number, number] } {
     if (!this.model) return { pad: null, part: null }
     const ray = new THREE.Raycaster(), n = new THREE.Vector2(X / this.W * 2 - 1, -(Y / this.H) * 2 + 1)
     ray.setFromCamera(n, this.cam)
     const faces = this.spread > 0 ? (this.sheets ?? []).map(x => x.m).filter(x => x.userData.side >= 0) : this.faces   // in the stack-up only the outer sheets have pads to click
     const hits = ray.intersectObjects([...faces, ...this.pieces.filter(pc => pc.m.visible && !pc.m.userData.leads).map(pc => pc.m)], false)
     const hit = hits[0]; if (!hit) return { pad: null, part: null }
-    const pc = this.pieces.find(x => x.m === hit.object)
-    if (pc && hit.instanceId != null) return { pad: null, part: pc.parts[hit.instanceId] }
-    const p = this.bg.worldToLocal(hit.point.clone()), side = hit.object.userData.side as 0 | 1
+    const pc = this.pieces.find(x => x.m === hit.object), p = this.bg.worldToLocal(hit.point.clone()), spot: [number, number] = [p.x, p.y]
+    if (pc && hit.instanceId != null) return { pad: null, part: pc.parts[hit.instanceId], spot }
+    const side = hit.object.userData.side as 0 | 1
     const v = new Viewport(); v.side = side
     v.k = 1 / (hit.distance * 2 * Math.tan(this.cam.fov * Math.PI / 360) / this.H * MM)   // screen pixels per board unit at that spot
-    const tv = this.tex[side]?.v   // a note's marker is where it was painted on the face's texture
-    if (tv && this.spread === 0) { const note = hitNote(this.h.state().notes, tv, ...tv.toScreen(p.x, p.y), touch ? 16 : 10); if (note) return { pad: null, part: null, note } }
     const [sx, sy] = v.toScreen(p.x, p.y)
     const pad = hitPad(this.model, v, sx, sy, touch ? 12 : 4)
-    if (pad) return { pad, part: null }
+    if (pad) return { pad, part: null, spot }
     const net = hitTrack(this.model, v, sx, sy)   // a trace or via on the face that was hit, as in 2D
-    return net >= 0 ? { pad: null, part: null, net } : { pad: null, part: null }
+    return net >= 0 ? { pad: null, part: null, net, spot } : { pad: null, part: null, spot }
   }
   /** Move the board on screen by (dx, dy) pixels at the target, square to the view: no nearer, no farther. */
   private panBy(dx: number, dy: number) {
@@ -519,9 +534,9 @@ export class View3D {
       if (this.fly) { const f = this.fly; if (f.drag) f.pull = [Math.max(-1, Math.min(1, (p[0] - f.drag[0]) / 80)), Math.max(-1, Math.min(1, (f.drag[1] - p[1]) / 80))]; return }
       if (down) { moved = Math.max(moved, Math.hypot(p[0] - down[0], p[1] - down[1])); if (moved > 5) this.h.hover(null, p); return }
       if (e.pointerType === 'touch') return
-      const { pad, part, note, net } = this.pick(...p, false)
-      if (net != null && !pad && !part && !note) this.h.net(net, p, false); else this.h.hover(note ?? pad ?? part, p)
-      c.style.cursor = note || pad || part || net != null ? 'pointer' : 'grab'
+      const { pad, part, net } = this.pick(...p, false)
+      if (net != null && !pad && !part) this.h.net(net, p, false); else this.h.hover(pad ?? part, p)
+      c.style.cursor = pad || part || net != null ? 'pointer' : 'grab'
     })
     c.addEventListener('pointerup', e => {
       if (pan) { pan = null; c.style.cursor = 'grab'; return }
@@ -529,8 +544,10 @@ export class View3D {
       if (this.fly) { this.fly.drag = null; this.fly.pull = [0, 0]; return }
       if (!click) return
       if (this.onShip(...p)) { this.takeOff(); return }
-      const touch = e.pointerType === 'touch', { pad, part, note, net } = this.pick(...p, touch)
-      if (note) this.h.note(note, p); else if (pad) this.h.pad(pad, p, touch); else if (part) this.h.openPart(part); else if (net != null) this.h.net(net, p, true); else this.h.hover(null, p)
+      const touch = e.pointerType === 'touch'
+      if (this.h.click?.(p, touch)) return
+      const { pad, part, net } = this.pick(...p, touch)
+      if (pad) this.h.pad(pad, p, touch); else if (part) this.h.openPart(part); else if (net != null) this.h.net(net, p, true); else this.h.hover(null, p)
     })
     c.addEventListener('pointerleave', e => { this.rest = null; this.held = false; if (e.pointerType !== 'touch') this.h.hover(null, [0, 0]) })
     c.addEventListener('contextmenu', e => e.preventDefault())
@@ -615,7 +632,7 @@ export class View3D {
   state() {
     return { built: this.built, ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
-      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, notes: this.notes, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), dist: Math.round(this.cam.position.distanceTo(this.ctl.target)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, arcEnds: this.arcEnds, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, asModel: [...new Set(this.pieces.filter(pc => pc.m.userData.model).flatMap(pc => pc.parts.map(o => o.ref)))], asBox: [...new Set(this.pieces.filter(pc => !pc.m.userData.model).flatMap(pc => pc.parts.map(o => o.ref)))], faceKey: this.painted, fingers: this.model ? this.model.parts.filter(o => edgeFingers(o.pads)).map(o => o.ref) : [], ship: { parked: this.parked && this.ship?.visible ? [Math.round(this.parked.x), Math.round(this.parked.y)] : null, flying: !!this.fly, hit: this.fly?.hit ?? null, crashes: this.crashes, at: this.fly ? [Math.round(this.fly.s.x), Math.round(this.fly.s.y), Math.round(this.fly.s.h)] : null, bank: this.fly ? +this.fly.s.bank.toFixed(3) : 0 }, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0), partsOpacity: [...new Set(this.pieces.map(pc => (pc.m.material as THREE.Material).opacity))] }
+      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), dist: Math.round(this.cam.position.distanceTo(this.ctl.target)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, arcEnds: this.arcEnds, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, asModel: [...new Set(this.pieces.filter(pc => pc.m.userData.model).flatMap(pc => pc.parts.map(o => o.ref)))], asBox: [...new Set(this.pieces.filter(pc => !pc.m.userData.model).flatMap(pc => pc.parts.map(o => o.ref)))], faceKey: this.painted, fingers: this.model ? this.model.parts.filter(o => edgeFingers(o.pads)).map(o => o.ref) : [], ship: { parked: this.parked && this.ship?.visible ? [Math.round(this.parked.x), Math.round(this.parked.y)] : null, flying: !!this.fly, hit: this.fly?.hit ?? null, crashes: this.crashes, at: this.fly ? [Math.round(this.fly.s.x), Math.round(this.fly.s.y), Math.round(this.fly.s.h)] : null, bank: this.fly ? +this.fly.s.bank.toFixed(3) : 0 }, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0), partsOpacity: [...new Set(this.pieces.map(pc => (pc.m.material as THREE.Material).opacity))] }
   }
 }
 

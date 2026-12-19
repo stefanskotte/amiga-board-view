@@ -96,7 +96,7 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
     const r = search(m, query)
     out.append(el('h2', '', 'Parts (' + r.partCount + ')'))
     const port = new Map((m.data.pinouts?.ports ?? []).map(q => [q.ref, q.name]))
-    for (const x of r.parts) out.append(row([refBoth(m.data, x.ref), ...(act.noted?.(x.ref) ? [el('span', 'nmark', ' ✎')] : [])], port.get(x.ref) ?? valueLabel(x.val), () => { act.go(x); act.openPart(x) }))
+    for (const x of r.parts) out.append(row([refBoth(m.data, x.ref), ...(act.noted?.(x.ref) ? [el('span', 'nmark', ' ⚑')] : [])], port.get(x.ref) ?? valueLabel(x.val), () => { act.go(x); act.openPart(x) }))
     out.append(el('h2', '', 'Signals (' + r.signalCount + ')'))
     for (const [, i] of r.signals) out.append(row([netNode(m.data, i, el)], pinCount(m, m.nets[i].pins.length), () => act.toggle(i)))
     if (r.more) out.append(el('p', 'm', 'Showing the first 80 of each. Type more to narrow it down.'))
@@ -275,7 +275,7 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   const pv = el('span', 'pval' + (val ? '' : ' sd novalue'), val || NO_VALUE); if (!val) pv.title = NO_VALUE_WHY
   const fn = friendlyOn() && partName(m.data, p.ref)
   if (fn) h.append(el('span', 'pref', fn), el('span', 'pref2', p.ref), pv); else h.append(el('span', 'pref', p.ref), pv)
-  if (act.noted?.(p.ref)) h.append(el('span', 'nmark', '✎'))
+  if (act.noted?.(p.ref)) h.append(el('span', 'nmark', '⚑'))
   if (star?.prev) { const b = el('button', 'btn btn-xs', '← ' + star.prev); b.title = 'Back to ' + star.prev; b.setAttribute('aria-label', 'Back to ' + star.prev); b.onclick = act.back; h.append(b) }
   const c = el('button', 'btn btn-xs', 'Close'); c.onclick = act.close; h.append(c)
   out.append(h, el('p', 'psub', (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ' · ' + pinCount(m, p.pads.length)))
@@ -347,7 +347,7 @@ function pinRow(m: Model, p: PartM, d: PadM, colour: string | undefined, cur: bo
   const r = el('button', 'r'), a = el('span'), b = el('span', 'pend', ends(m, d))
   if (colour) a.append(swatch(colour))
   a.append(el('b', '', d.n + ' '), netLabel(m, d.net, true))   // short: the row's end already says where it goes
-  if (act.noted?.(p.ref, d.n)) a.append(el('span', 'nmark', ' ✎'))
+  if (act.noted?.(p.ref, d.n)) a.append(el('span', 'nmark', ' ⚑'))
   r.append(a, b); r.dataset.n = d.n; r.onclick = () => act.pin(p, d)
   if (cur) { r.classList.add('cur'); r.setAttribute('aria-current', 'true'); r.setAttribute('aria-expanded', 'true') }
   box.append(r)
@@ -391,7 +391,7 @@ function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions)
     : s.left.length ? onlyPower + ` Tick ${sw1} to see those.` : 'No other part shares a signal with it.'))
   const dest = (d: typeof s.dests[number]) => {
     const to = pin ? (d.pads.length === 1 ? m.pin + ' ' : m.pin + 's ') + d.pads.map(q => q.n).join(', ') : plural(d.nets.length, 'signal')
-    const r = row([refText(m.data, d.part.ref) + ' ', grey(valueLabel(d.part.val)), ...(act.noted?.(d.part.ref) ? [el('span', 'nmark', ' ✎')] : [])], to, () => act.openPart(d.part))
+    const r = row([refText(m.data, d.part.ref) + ' ', grey(valueLabel(d.part.val)), ...(act.noted?.(d.part.ref) ? [el('span', 'nmark', ' ⚑')] : [])], to, () => act.openPart(d.part))
     r.onclick = e => act.pair && (e.shiftKey || e.metaKey) ? act.pair(d.part) : act.openPart(d.part)
     r.classList.add('st'); r.title = names(d.nets.slice(0, 40)) + (d.nets.length > 40 ? ' …' : '')
     r.onmouseenter = r.onfocus = () => act.hot(d.part); r.onmouseleave = r.onblur = () => act.hot(null)

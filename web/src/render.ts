@@ -3,7 +3,6 @@ import { farDash } from './dash'
 import { silkRuns } from './silk'
 import type { Box, Model, PadM, PartM } from './model'
 import { centre, segments, weight, type Star } from './star'
-import type { Placed } from './notesui'
 import type { Viewport } from './view'
 import { DARK, pal } from './theme'
 import { drawBuild, type BuildDraw } from './buildview'
@@ -21,7 +20,9 @@ export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
 /** Nets reached through series parts from a followed signal, in its colour, drawn dashed and see-through (through.ts);
  *  via: the parts passed through, ringed. */
 export interface ThroughDraw { nets: Selected[]; via: { part: PartM; c: string }[] }
-export interface DrawState { thru?: ThroughDraw | null; shared?: PartM[] | null; layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; notes: Placed[]; noteHot: string | null; build?: BuildDraw | null }
+export interface DrawState { thru?: ThroughDraw | null; shared?: PartM[] | null; layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; build?: BuildDraw | null
+  /** The note flags, drawn last in screen pixels (notesui.ts). */
+  flags?: ((cx: CanvasRenderingContext2D) => void) | null }
 
 function screenBox(v: Viewport, q: Box): Box {
   const a = v.toScreen(q[0], q[1]), b = v.toScreen(q[2], q[3])
@@ -199,7 +200,7 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
     }
   }
   if (s.build && drawBuild(cx, m, v, s.build, dpr)) again = true
-  drawNotes(cx, s, v, dpr)
+  if (s.flags) { cx.setTransform(dpr, 0, 0, dpr, 0, 0); s.flags(cx) }
   return again
 }
 
@@ -236,51 +237,6 @@ function drawShared(cx: CanvasRenderingContext2D, parts: PartM[], v: Viewport, d
     cx.stroke(); cx.lineWidth = 2
   }
   cx.restore()
-}
-
-/** Where each note marker was drawn last, in screen pixels, for clicks: note, left, top, right, bottom. */
-export let noteBoxes: [Placed[0], number, number, number, number][] = []
-/** The note whose marker is under a screen point, if any. */
-export function noteAt(x: number, y: number, tol = 3) {
-  for (let i = noteBoxes.length - 1; i >= 0; i--) { const [n, l, t, r, b] = noteBoxes[i]; if (x >= l - tol && x <= r + tol && y >= t - tol && y <= b + tol) return n }
-  return null
-}
-/** Bench notes on top of everything, the same size at every zoom: a tag "✎ U400" at a part's corner, a ring round a pin
- *  with a tag "✎ 12", a square with the first line for a note on the board. The theme's note colour marks the notes
- *  being edited, a grey the other overlays; no signal uses either. Tags that would overlap merge into "+n". */
-function drawNotes(cx: CanvasRenderingContext2D, s: DrawState, v: Viewport, dpr: number) {
-  noteBoxes = []
-  if (!s.notes.length) return
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.setLineDash([]); cx.globalAlpha = 1; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.font = '600 12px system-ui'
-  const drawn: [number, number, number, number, number][] = []   // tag boxes and how many notes each stands for
-  const tag = (X: number, Y: number, text: string, bg: string, hot: boolean, n: Placed[0]) => {
-    const w = cx.measureText(text).width + 10, h = 18, l = X, t = Y - h
-    const over = drawn.find(d => d[0] < l + w && l < d[2] && d[1] < t + h && t < d[3])
-    if (over) { over[4]++; noteBoxes.push([n, over[0], over[1], over[2], over[3]]); return }
-    drawn.push([l, t, l + w, t + h, 1]); noteBoxes.push([n, l, t, l + w, t + h])
-    cx.fillStyle = bg; cx.strokeStyle = hot ? pal.hot : pal.halo; cx.lineWidth = hot ? 2.5 : 1
-    cx.beginPath(); cx.roundRect(l, t, w, h, 4); cx.fill(); cx.stroke()
-    cx.fillStyle = pal.noteInk; cx.fillText(text, l + 5, t + h / 2 + 0.5)
-  }
-  for (const [n, x, y, act] of s.notes) {
-    const [X, Y] = v.toScreen(x, y)
-    if (X < -200 || Y < -40 || X > v.W + 40 || Y > v.H + 40) continue
-    const bg = act ? pal.note : pal.noteOther, hot = n.id === s.noteHot
-    if (n.at.kind === 'pin') {
-      cx.strokeStyle = bg; cx.lineWidth = hot ? 3 : 2; cx.beginPath(); cx.arc(X, Y, 9, 0, 7); cx.stroke()
-      tag(X + 7, Y - 7, '✎ ' + n.at.pin, bg, hot, n)
-    } else if (n.at.kind === 'part') tag(X + 2, Y - 2, '✎ ' + n.at.part, bg, hot, n)
-    else {
-      const t0 = n.text.split('\n')[0], l = '✎ ' + (t0.length > 32 ? t0.slice(0, 31) + '…' : t0)
-      tag(X - 6, Y + 9, l, bg, hot, n)
-    }
-  }
-  cx.font = '700 11px system-ui'
-  for (const [, t, r, , k] of drawn.map(d => [0, d[1], d[2], d[3], d[4]])) if (k > 1) {   // merged: a count badge
-    const txt = '+' + (k - 1), w = cx.measureText(txt).width + 8
-    cx.fillStyle = pal.hot; cx.beginPath(); cx.roundRect(r - 4, t - 8, w, 15, 7); cx.fill()
-    cx.fillStyle = pal.bg; cx.fillText(txt, r, t - 0.5)
-  }
 }
 
 /** One copper layer on its own, for the 3D stack-up: a see-through sheet with that layer's copper areas, tracks and pads,

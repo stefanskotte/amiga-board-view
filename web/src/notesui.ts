@@ -1,165 +1,300 @@
+/* Bench notes in the viewer (design 2026-12-19-quick-notes-design.md): flags on the board in 2D and 3D, the quick card at
+   the pointer, dragging a flag to attach the note elsewhere, undo, and the Notes tab (one list per project, with the
+   sets imported from files shown or hidden by source). */
 import type { Model, PadM, PartM } from './model'
 import { label, newId, Notes, where, type Anchor, type Note, type Overlay } from './notes'
 import { el } from './panel'
-import type { Viewport } from './view'
+import { flagAt, layout, type Flag, type FlagIn } from './flags'
+import { drawDrag, drawFlags, FLAG_FONT } from './flagdraw'
+import { anchorOf, cardTitle, dropLabel, flagLabel, type Under } from './quick'
+import { NoteCard, phone } from './notecard'
+import { Undo } from './undo'
 
 /** What notes need from the viewer. */
 export interface NotesHost {
-  model(): Model | null; view: Viewport; tip: HTMLElement
-  draw(): void; render(): void; say(t: string): void; toast(t: string): void; go(o: PartM, d?: PadM): void; hideTip(): void
+  model(): Model | null
+  /** Where a note's point is on screen now, and whether it is turned away (3D) or on the far side (2D); null off the view. */
+  screenOf(a: Anchor): [number, number, boolean] | null
+  /** What is under a screen point of the board. */
+  under(p: [number, number]): Under
+  /** A part's box on screen (2D), to outline it while a flag is dragged onto it. */
+  partBox(ref: string): [number, number, number, number] | null
+  /** The stem height of the flags in the view now shown. */
+  stem(): number
+  /** The board area (the card is placed in it). */
+  box: HTMLElement
+  tip: HTMLElement
+  draw(): void; render(): void; say(t: string): void; hideTip(): void
+  /** A short message on the board; with undo, an Undo button for 8 seconds. */
+  toast(t: string, undo?: () => void): void
+  go(o: PartM, d?: PadM): void
+  /** Bring a board point to the middle of the view. */
+  centre(x: number, y: number): void
+  /** Give the keyboard back to the board. */
+  focusBoard(): void
+  /** Move the board so screen point p sits above y (a docked card on a phone). */
+  lift(p: [number, number], y: number): void
   /** Open the panel on its Notes tab. */
   showNotes(): void
 }
-/** A note marker to draw: note, board position, whether its overlay is the one being edited. */
-export type Placed = [Note, number, number, boolean]
 
 const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 const first = (t: string, n = 60) => { const l = t.split('\n')[0]; return l.length > n ? l.slice(0, n - 1) + '…' : l }
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'notes'
 const store = (): Storage | null => { try { const s = globalThis.localStorage; s.getItem('x'); return s } catch { return null } }
+const sameAt = (a: Anchor, b: Anchor) => a.kind === b.kind && (a.kind === 'board' ? a.x === (b as { x: number }).x && a.y === (b as { y: number }).y
+  : a.part === (b as { part: string }).part && (a.kind === 'part' || a.pin === (b as { pin: string }).pin))
+const DRAFT = '~draft'
 
-/** Bench notes in the viewer: the editor card, the Notes panel, the part's note section and the markers. */
 export class NotesUI {
   notes: Notes | null = null
-  editing: Note | null = null
-  placing = false
+  /** My notes drawn (Layers > Notes > My notes). */
   shown = true
-  private err = ''
-  private orig = ''
-  /** Sort order of the notes list. */
+  /** "Add note" under More: the next click opens the card for what is clicked. move: the next tap attaches this note there. */
+  placing: null | { move?: string } = null
+  readonly undo = new Undo()
+  /** The flags as last laid out, for hit tests. */
+  flags: Flag[] = []
+  /** The flag (cluster key) under the pointer, and the cluster fanned out. */
+  hot: string | null = null
+  fan: string | null = null
+  /** The note in the card: its id (DRAFT for a new one), where it is attached, and the text it had when opened. */
+  cur: { id: string; at: Anchor; orig: string; into?: string } | null = null
+  /** A flag being dragged: the note, the pointer, and what it would attach to there. */
+  drag: { id: string; p: [number, number]; to: Anchor | null } | null = null
+  readonly card: NoteCard
   private by: 'date' | 'ref' = 'date'
-  /** The note card (reading or writing a note), at the top of the Notes tab. */
-  readonly card = el('div', 'ncard')
-  constructor(private h: NotesHost) {}
-  /** What a pad is called on the open board. */
+  private filter = ''
+  private err = ''
+  /** Owner of this project's exported file name. */
+  projectName = ''
+  constructor(private h: NotesHost) { this.card = new NoteCard(h.box) }
   private get word() { return this.h.model()?.pin ?? 'pin' }
+  /** "Note on U5 pin 6", "Spot note" (never "Note on On the board"). */
+  private what(n: Note | Anchor) { const a = 'at' in n ? n.at : n; return a.kind === 'board' ? 'Spot note' : 'Note on ' + label({ id: '', at: a, text: '', t: 0 }, this.word) }
 
   /** scope: the project whose notes these are ('' the board's default project). */
-  open(board: string, scope = '') { this.notes = new Notes(board, store(), scope); this.editing = null; this.placing = false }
+  open(board: string, scope = '') { this.closeCard(); this.notes = new Notes(board, store(), scope); this.placing = null; this.drag = null; this.fan = null; this.undo.clear() }
 
-  /** Every note that can be placed on this board, for drawing and hit testing. */
-  placed(): Placed[] {
-    const m = this.h.model(); if (!m || !this.notes || !this.shown) return []
-    const act = this.notes.active.id
-    return this.notes.everything().flatMap(([n, o]) => { const p = where(n, m); return p ? [[n, p[0], p[1], o.id === act] as Placed] : [] })
-  }
-  /** The note on a pin or part in any overlay, the active one first. */
-  on(a: Anchor): [Note, Overlay] | null {
-    if (!this.notes) return null
-    const all = this.notes.everything().filter(([n]) => n.at.kind === a.kind && n.at.kind !== 'board' && n.at.part === (a as { part: string }).part && (a.kind === 'part' || (n.at as { pin: string }).pin === (a as { pin: string }).pin))
-    return all.find(([, o]) => o.id === this.notes!.active.id) ?? all[0] ?? null
+  /** Every note drawn on the board, with its set: My notes when shown, each imported set unless hidden. */
+  visible(): [Note, Overlay][] {
+    if (!this.notes) return []
+    const mine = this.notes.active.id
+    return this.notes.everything().filter(([, o]) => o.id === mine ? this.shown : !o.hidden)
   }
   overlayOf(n: Note) { return this.notes?.everything().find(([x]) => x.id === n.id)?.[1] ?? null }
+  private byId(id: string) { return this.notes?.everything().find(([x]) => x.id === id)?.[0] ?? null }
+  /** The note on a pin or part in any set, My notes first. */
+  on(a: Anchor): [Note, Overlay] | null {
+    if (!this.notes || a.kind === 'board') return null
+    const all = this.notes.everything().filter(([n]) => sameAt(n.at, a))
+    return all.find(([, o]) => o.id === this.notes!.active.id) ?? all[0] ?? null
+  }
+  count() { return this.notes?.everything().length ?? 0 }
+  any() { return !!this.notes?.active.notes.length }
 
-  /** The card for writing or editing a note, at screen point p. */
-  edit(n: Note | null, at: Anchor, p: [number, number]) {
-    if (!this.notes) return
-    this.commit()   // a note being written is saved, never dropped, when another one is opened
-    const note = n ?? { id: newId(), at, text: '', t: Date.now() }, isNew = !n
-    this.editing = note; this.orig = note.text; this.placing = false; this.syncPlace()
-    if (!this.shown) { this.shown = true; const c = document.getElementById('not') as HTMLInputElement | null; if (c) c.checked = true }
-    const ta = el('textarea', 'textarea'); ta.value = note.text; ta.rows = 5; ta.id = 'nte'; ta.setAttribute('aria-label', 'Note text')
-    ta.placeholder = 'What you measured, tried or replaced'
-    const o = isNew ? this.notes.active : this.overlayOf(note)
-    const save = el('button', 'btn btn-sm btn-primary', 'Save'), cancel = el('button', 'btn btn-sm', 'Cancel'), row = el('div', 'nbtn')
-    row.append(save, cancel)
-    if (!isNew) { const del = el('button', 'btn btn-sm', 'Delete'); del.onclick = () => { this.notes!.remove(note.id); this.close(`Note on ${label(note, this.word)} deleted.`) }; row.append(del) }
-    /** Cancel and Escape ask first when the text was changed. */
-    const cancelAsk = () => {
-      if (ta.value.trim() === this.orig.trim()) return this.close('')
-      const q = el('span', 'm', 'Discard your changes? '), yes = el('button', 'btn btn-sm', 'Discard'), no = el('button', 'btn btn-sm btn-primary', 'Keep writing')
-      yes.onclick = () => this.close('Changes discarded.'); no.onclick = () => { row.replaceChildren(...keep); ta.focus() }
-      const keep = [...row.childNodes]; row.replaceChildren(q, yes, no); no.focus()
+  // ---- flags
+  /** Lay out and draw the flags (and a flag being dragged) on a canvas in screen pixels; keeps the card by its note. */
+  drawFlags(cx: CanvasRenderingContext2D, W: number, H: number) {
+    const m = this.h.model(); if (!m || !this.notes) { this.flags = []; return }
+    const mine = this.notes.active.id, items: FlagIn[] = []
+    for (const [n, o] of this.visible()) {
+      if (this.drag?.id === n.id) continue
+      const s = this.h.screenOf(n.at); if (!s) continue
+      items.push({ id: n.id, x: s[0], y: s[1], label: flagLabel(n), mine: o.id === mine, far: s[2] })
     }
-    save.onclick = () => {
-      const t = ta.value.trim()
-      if (!t) { if (!isNew) this.notes!.remove(note.id); this.close(isNew ? '' : `Note on ${label(note, this.word)} deleted.`); return }
-      this.notes!.save({ ...note, text: t, t: Date.now() })
-      this.close(`Note on ${label(note, this.word)} saved${this.notes!.saved ? '' : ', but this browser is not keeping notes: export them before you close the page'}.`)
+    if (this.cur?.id === DRAFT) { const s = this.h.screenOf(this.cur.at); if (s) items.push({ id: DRAFT, x: s[0], y: s[1], label: '', mine: true }) }
+    cx.save(); cx.font = FLAG_FONT
+    this.flags = layout(items, { stem: this.h.stem(), measure: t => cx.measureText(t).width, open: this.fan, W, H })
+    cx.restore()
+    drawFlags(cx, this.flags, this.hot, this.cur?.id ?? null)
+    if (this.drag) {
+      const t = this.drag.to, s = t && t.kind !== 'part' ? this.h.screenOf(t) : null
+      const box = t?.kind === 'part' ? this.h.partBox(t.part) : null, ring = t?.kind === 'part' && !box ? this.h.screenOf(t) : s
+      drawDrag(cx, this.drag.p, t ? dropLabel(t, m) : 'Not on the board', ring ? [ring[0], ring[1]] : null, box)
     }
-    cancel.onclick = cancelAsk
-    ta.oninput = () => { if (this.editing) this.draft = ta.value }
-    this.draft = note.text
-    ta.onkeydown = e => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelAsk() }
-      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click() }
-    }
-    this.card.replaceChildren(this.head(note, cancelAsk), el('div', 'm', (o?.title ?? '') + (isNew ? '' : ' · last edited ' + day(note.t))), ta, row)
-    this.h.showNotes(); this.h.render(); ta.focus(); this.h.draw()
+    if (this.cur) { const s = this.h.screenOf(this.cur.at); if (s) this.card.place([s[0], s[1]]) }
+  }
+  /** The flag under a screen point. */
+  flagAt(p: [number, number], touch = false): Flag | null { return flagAt(this.flags, p[0], p[1], touch ? 8 : 3) }
+  /** The pointer is over flag f (or nothing): highlight it and show its note in the tooltip. Returns whether it is a flag. */
+  hover(f: Flag | null, p: [number, number]): boolean {
+    const k = f?.key ?? null; if (k !== this.hot) { this.hot = k; this.h.draw() }
+    if (!f) return false
+    const tip = this.h.tip
+    if (f.count > 1) tip.replaceChildren(el('b', '', `${f.count} notes here`), el('div', 'm', 'Click to show each one'))
+    else { const n = this.byId(f.ids[0]); if (!n) return false; tip.replaceChildren(...this.tipFor(n)) }
+    tip.classList.remove('card'); tip.classList.add('note'); tip.style.display = 'block'
+    tip.style.left = Math.max(6, Math.min(p[0] + 14, this.h.box.clientWidth - tip.offsetWidth - 6)) + 'px'
+    tip.style.top = Math.max(6, Math.min(p[1] + 14, this.h.box.clientHeight - tip.offsetHeight - 6)) + 'px'
+    return true
+  }
+  /** A click or tap on a flag: a cluster fans out (or folds again), one note opens in the card. */
+  press(f: Flag) {
+    if (f.count > 1) { this.fan = f.key; this.h.draw(); this.h.say(`${f.count} notes here, shown one above the other.`); return }
+    if (this.fan && f.key !== this.fan) this.fan = null
+    const n = this.byId(f.ids[0]); if (n) this.read(n)
   }
 
-  /** An existing note, shown to read: an X closes it, Edit and Delete wait behind "…". */
-  show(n: Note, p: [number, number]) {
-    if (!this.notes) return
+  // ---- the card
+  /** A quick note at screen point p on what is there (or on `at`): a note already on that pin or part opens to write more. */
+  quick(p: [number, number] | null, mod: { shift?: boolean; alt?: boolean } = {}, at?: Anchor | null) {
+    const m = this.h.model(); if (!m || !this.notes) return
+    const a = at ?? (p ? anchorOf(this.h.under(p), mod) : null)
+    if (!a) { this.h.say('Point at the board to add a note there.'); return }
+    const had = this.on(a)
+    if (had) return this.write(had[0], true)
+    this.write({ id: DRAFT, at: a, text: '', t: Date.now() }, false)
+  }
+  /** Write a note in the card: a new one (id DRAFT), or an existing one with the caret at its end. */
+  write(n: Note, caretEnd: boolean, text = n.text) {
+    const m = this.h.model(); if (!m) return
     this.commit()
-    const o = this.overlayOf(n)
-    const more = el('button', 'nx', '…'), menu = el('div', 'nbtn')
-    more.setAttribute('aria-label', 'More actions'); more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false')
-    const ed = el('button', 'btn btn-sm', 'Edit'), del = el('button', 'btn btn-sm', 'Delete')
-    ed.onclick = () => this.edit(n, n.at, p)
-    del.onclick = () => { this.notes!.remove(n.id); this.close(`Note on ${label(n, this.word)} deleted.`) }
-    menu.append(ed, del); menu.hidden = true
-    more.onclick = () => { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) ed.focus() }
-    this.card.replaceChildren(this.head(n, () => this.close(''), more), el('div', 'ntext nfull', n.text), el('div', 'm', (o?.title ?? '') + ' · last edited ' + day(n.t)), menu)
-    this.card.onkeydown = e => { if (e.key === 'Escape' && !this.editing) { e.preventDefault(); e.stopPropagation(); this.close('') } }
-    this.showing = n.id; this.h.showNotes(); this.h.render(); (this.card.querySelector('[aria-label="Close note"]') as HTMLElement | null)?.focus(); this.h.draw()
+    this.h.hideTip()
+    this.placing = null; this.syncPlace()
+    const isNew = n.id === DRAFT, o = isNew ? null : this.overlayOf(n)
+    if (!isNew && !this.visible().some(([x]) => x.id === n.id)) { if (o && o.id !== this.notes!.active.id) this.notes!.setHidden(o.id, false); else this.setShown(true) }
+    this.cur = { id: n.id, at: n.at, orig: n.text, into: o?.id }
+    const [title, sub] = cardTitle(n.at, m), p = this.pointOf(n.at)
+    this.card.show({ at: p, title, sub, text, mode: 'write', caretEnd: caretEnd || text !== n.text,
+      save: t => this.saveText(t), cancel: t => this.cancel(t) })
+    this.dock(p); this.h.draw()
+    this.h.say(`${title}${sub ? ', ' + sub : ''}. Type, then Enter to save, Escape to cancel.`)
   }
-  /** A note card's title with its X. */
-  private head(n: Note, onX: () => void, ...extra: HTMLElement[]) {
-    const x = el('button', 'nx', '×'); x.setAttribute('aria-label', 'Close note'); x.onclick = onX
-    const h = el('div', 'nhead'); h.append(el('b', '', 'Note: ' + label(n, this.word)), ...extra, x); return h
+  /** Show a note in the card to read: Edit, + Add line, Move, Delete. */
+  read(n: Note) {
+    const m = this.h.model(); if (!m || !this.notes) return
+    this.commit(); this.h.hideTip()
+    const o = this.overlayOf(n), [title, sub] = cardTitle(n.at, m), p = this.pointOf(n.at)
+    this.cur = { id: n.id, at: n.at, orig: n.text, into: o?.id }
+    this.card.show({ at: p, title, sub, text: n.text, mode: 'read', meta: (o && o.id !== this.notes.active.id ? 'From ' + (o.title) : 'My notes') + ' · ' + day(n.t),
+      edit: () => this.write(n, true), addLine: () => this.write(n, true, n.text.replace(/\s+$/, '') + '\n' + day(Date.now()) + ': '),
+      move: () => this.startPlace(n.id), remove: () => this.remove(n.id), save: () => {}, cancel: () => this.closeCard(true) })
+    this.dock(p); this.h.draw(); this.h.say(`${title}: ${first(n.text, 120)}`)
   }
-  /** The note shown in the card, if one is being read. */
-  showing: string | null = null
-  /** The text in the open note box, kept so it can be saved if the box has to go. */
-  private draft = ''
-  /** Save the open note if its text changed (board switch, another note opened). */
+  private pointOf(a: Anchor): [number, number] { const s = this.h.screenOf(a); return s ? [s[0], s[1]] : [this.h.box.clientWidth / 2, this.h.box.clientHeight / 2] }
+  /** On a phone the card docks at the bottom: move the board so the noted point stays above it. */
+  private dock(p: [number, number]) { if (phone()) this.h.lift(p, this.card.top - 50) }
+  private saveText(t: string) {
+    const c = this.cur; if (!c || !this.notes) return
+    const text = t.trim(), isNew = c.id === DRAFT
+    if (!text) {
+      this.closeCard(true)
+      if (!isNew) this.remove(c.id)
+      return
+    }
+    const n: Note = { id: isNew ? newId() : c.id, at: c.at, text, t: Date.now() }
+    this.notes.save(n, c.into)
+    this.closeCard(true); this.h.render()
+    this.h.toast(`${this.what(n)} saved${this.notes.saved ? '' : ', but this browser is not keeping notes: save the project before you close the page'}.`)
+  }
+  private cancel(t: string) {
+    const c = this.cur; this.closeCard(true)
+    if (c && t.trim() && t.trim() !== c.orig.trim()) {
+      const n: Note = c.id === DRAFT ? { id: DRAFT, at: c.at, text: '', t: Date.now() } : this.byId(c.id) ?? { id: DRAFT, at: c.at, text: '', t: Date.now() }
+      this.h.toast('Note not saved.', () => this.write(n, true, t))
+    }
+  }
+  /** Close the card; keyboard back to the board if it was in the card. */
+  closeCard(focus = false) {
+    const had = this.card.close(); this.cur = null
+    if (had || focus) this.h.focusBoard()
+    this.h.draw()
+  }
+  /** Save the note being written if its text changed (board switch, another note opened). */
   commit() {
-    const n = this.editing; if (!n || !this.notes) return
-    const t = this.draft.trim()
-    if (t && t !== this.orig.trim()) { this.notes.save({ ...n, text: t, t: Date.now() }); this.h.toast(`Note on ${label(n, this.word)} saved.`) }
-    this.editing = null; this.showing = null; this.card.replaceChildren()
+    const c = this.cur; if (!c) return
+    if (this.card.writing && this.notes) {
+      const t = this.card.text.trim()
+      if (t && t !== c.orig.trim()) { const n: Note = { id: c.id === DRAFT ? newId() : c.id, at: c.at, text: t, t: Date.now() }; this.notes.save(n, c.into); this.h.toast(`${this.what(n)} saved.`) }
+    }
+    this.card.close(); this.cur = null
   }
-  close(msg: string) {
-    const had = this.card.contains(document.activeElement)
-    this.editing = null; this.showing = null; this.card.replaceChildren()
-    if (had) (document.getElementById('c') as HTMLElement | null)?.focus({ preventScroll: true })   // an emptied card must not keep the keyboard
-    this.h.render(); this.h.draw(); if (msg) this.h.toast(msg) }
+  get editing() { return this.card.writing }
 
-  /** Bring an existing note into view and show it, or open it in the editor. */
-  goTo(n: Note, mode: 'show' | 'edit' = 'show') {
+  // ---- delete and move, each with Undo
+  remove(id: string) {
+    if (!this.notes) return
+    const r = this.notes.remove(id); if (!r) return
+    if (this.cur?.id === id) this.closeCard(true)
+    const [n, into] = r, msg = `${this.what(n)} deleted.`
+    this.undo.push(msg, () => { this.notes!.restore(n, into); this.h.render(); this.h.draw(); this.h.say(`${this.what(n)} back.`) })
+    this.h.render(); this.h.draw(); this.h.toast(msg, () => this.undoLast())
+  }
+  /** Attach a note somewhere else; text and date stay. */
+  moveTo(id: string, to: Anchor) {
+    const m = this.h.model(); if (!this.notes || !m) return
+    const n = this.byId(id); if (!n || sameAt(n.at, to)) return
+    const was = this.notes.move(id, to)!, msg = `Note moved ${dropLabel(to, m)}.`
+    this.undo.push(msg, () => { this.notes!.move(id, was); this.h.render(); this.h.draw(); this.h.say('Note moved back.') })
+    this.h.render(); this.h.draw(); this.h.toast(msg, () => this.undoLast())
+  }
+  /** Undo the last delete or move. */
+  undoLast() { const l = this.undo.undo(); if (l) this.h.toast('Undone: ' + l.replace(/\.$/, '') + '.'); else this.h.say('Nothing to undo.') }
+
+  // ---- dragging a flag onto another pin, part or spot
+  startDrag(f: Flag, p: [number, number]) {
+    if (f.count > 1 || !this.byId(f.ids[0])) return false
+    if (this.cur) this.commit()
+    this.card.close(); this.cur = null; this.h.tip.style.display = 'none'
+    this.drag = { id: f.ids[0], p, to: null }; this.dragTo(p); return true
+  }
+  dragTo(p: [number, number]) {
+    const d = this.drag; if (!d) return
+    d.p = p; d.to = anchorOf(this.h.under(p), {})
+    const m = this.h.model(); if (m) this.h.say(d.to ? dropLabel(d.to, m) : 'Not on the board')
+    this.h.draw()
+  }
+  /** Let go: the note is attached to what is under the pointer. Esc (ok false) puts it back. */
+  endDrag(ok: boolean) {
+    const d = this.drag; if (!d) return
+    this.drag = null
+    if (ok && d.to) this.moveTo(d.id, d.to); else { this.h.draw(); if (!ok) this.h.say('Move cancelled.') }
+  }
+
+  // ---- "Add note" under More, and Move on touch: the next click or tap says where
+  togglePlace(on = !this.placing) { this.placing = on ? {} : null; this.syncPlace(); if (on) this.h.say('Click a pin, a part or the board where the note goes. Escape cancels.') }
+  startPlace(id: string) {
+    this.closeCard(); this.placing = { move: id }; this.syncPlace()
+    this.h.say('Tap the pin, part or spot to attach the note to. Escape cancels.')
+  }
+  /** A click while placing: a new note there, or the note being moved attached there. */
+  place(p: [number, number], mod: { shift?: boolean; alt?: boolean } = {}) {
+    const pl = this.placing; if (!pl) return false
+    this.placing = null; this.syncPlace()
+    if (pl.move) { const to = anchorOf(this.h.under(p), mod); if (to) this.moveTo(pl.move, to); return true }
+    this.quick(p, mod); return true
+  }
+  syncPlace() {
+    document.getElementById('nadd')?.setAttribute('aria-pressed', String(!!this.placing && !this.placing.move))
+    const c = document.getElementById('c'); if (c) c.style.cursor = this.placing ? 'copy' : ''
+    const h = document.getElementById('placing')
+    if (h) { h.hidden = !this.placing; const t = h.querySelector('span'); if (t) t.textContent = this.placing?.move ? 'Tap where the note goes' : 'Click where the note goes' }
+  }
+
+  /** Go to a note: bring it into view and open it in the card. */
+  goTo(n: Note) {
     const m = this.h.model(); if (!m) return
     const p = where(n, m); if (!p) return
     if (n.at.kind !== 'board') { const o = m.parts.find(x => x.ref === (n.at as { part: string }).part)!; this.h.go(o, n.at.kind === 'pin' ? o.pads.find(d => d.n === (n.at as { pin: string }).pin) : undefined) }
-    else { const v = this.h.view; v.ox += v.W / 2 - v.toScreen(p[0], p[1])[0]; v.oy += v.H / 2 - v.toScreen(p[0], p[1])[1]; this.h.draw() }
-    const q = this.h.view.toScreen(p[0], p[1])
-    mode === 'edit' ? this.edit(n, n.at, q) : this.show(n, q)
-  }
-  togglePlace(on = !this.placing) { this.placing = on; this.syncPlace(); if (on) this.h.say('Click the board where the note goes. Escape cancels.') }
-  private syncPlace() {
-    document.getElementById('nadd')?.setAttribute('aria-pressed', String(this.placing))
-    const c = document.getElementById('c'); if (c) c.style.cursor = this.placing ? 'copy' : ''
-    const h = document.getElementById('placing'); if (h) h.hidden = !this.placing
+    else this.h.centre(p[0], p[1])
+    this.read(n)
   }
   /** Go to the next (1) or previous (-1) note on this board, in board order (parts and pins by reference). */
   step(d: 1 | -1) {
     const m = this.h.model(); if (!m || !this.notes) return
     const key = (n: Note) => n.at.kind === 'board' ? '~' + n.id : n.at.part + (n.at.kind === 'pin' ? '.' + n.at.pin : '')
-    const list = this.notes.everything().map(([n]) => n).filter(n => where(n, m)).sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true }))
+    const list = this.visible().map(([n]) => n).filter(n => where(n, m)).sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true }))
     if (!list.length) { this.h.say('This board has no notes yet.'); return }
-    const i = list.findIndex(n => n.id === this.showing), n = list[(i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length)]
+    const i = list.findIndex(n => n.id === this.cur?.id), n = list[(i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length)]
     this.goTo(n)
   }
-  /** How many notes this board has, in every overlay. */
-  count() { return this.notes?.everything().length ?? 0 }
-  /** The Notes tab: the note card, the overlays and every note. */
-  renderTab(box: HTMLElement) { box.replaceChildren(this.card, this.panel()) }
+  setShown(on: boolean) { this.shown = on; const c = document.getElementById('not') as HTMLInputElement | null; if (c) c.checked = on; this.h.draw() }
 
   /** A note's text for a hover tooltip. */
   tipFor(n: Note): Node[] {
-    const o = this.overlayOf(n), t = n.text.length > 300 ? n.text.slice(0, 299) + '…' : n.text
-    const body = el('div', 'ntext', t)
-    return [el('b', '', 'Note: ' + label(n, this.word)), body, el('div', 'm', (o?.title ?? '') + ' · ' + day(n.t))]
+    const o = this.overlayOf(n), t = n.text.length > 300 ? n.text.slice(0, 299) + '…' : n.text, mine = o?.id === this.notes?.active.id
+    return [el('b', '', this.what(n).replace(/^Note on /, '')), el('div', 'ntext', t), el('div', 'm', (mine ? '' : 'From ' + o?.title + ' · ') + day(n.t) + ' · click to open, drag to move')]
   }
 
   /** The note section of the part view: the part's note and, with a chosen pin, the pin's note. */
@@ -168,10 +303,10 @@ export class NotesUI {
     const one = (a: Anchor, what: string) => {
       const hit = this.on(a), r = el('div', 'nrow')
       if (hit) {
-        const [n, o] = hit, b = el('button', 'btn btn-xs', 'Edit'); b.onclick = () => this.edit(n, n.at, [0, 0])
-        r.classList.add('nbox'); r.append(el('div', 'ntext', '✎ ' + n.text), el('div', 'm', what + ' · ' + o.title + ' · ' + day(n.t) + ' '), b)
+        const [n, o] = hit, b = el('button', 'btn btn-xs', 'Edit'); b.onclick = () => this.write(n, true)
+        r.classList.add('nbox'); r.append(el('div', 'ntext', n.text), el('div', 'm', what + ' · ' + (o.id === this.notes!.active.id ? 'My notes' : 'From ' + o.title) + ' · ' + day(n.t) + ' '), b)
       } else {
-        const b = el('button', 'btn btn-xs', '+ Note on ' + what); b.onclick = () => this.edit(null, a, [0, 0])
+        const b = el('button', 'btn btn-xs', '+ Note on ' + what); b.title = 'Or point at it on the board and press N'; b.onclick = () => this.quick(null, {}, a)
         r.append(b)
       }
       box.append(r)
@@ -180,89 +315,96 @@ export class NotesUI {
     if (pin) one({ kind: 'pin', part: p.ref, pin: pin.n }, this.word + ' ' + pin.n)
     return box
   }
-
-  /** Notes whose text, place or overlay title matches a search, in every overlay. */
+  /** Notes whose text, place or set matches a search. */
   searchSection(q: string): HTMLElement | null {
     const t = q.trim().toLowerCase(), m = this.h.model(); if (!t || !this.notes || !m) return null
     const hits = this.notes.everything().filter(([n, o]) => (n.text + ' ' + label(n, this.word) + ' ' + o.title).toLowerCase().includes(t))
     if (!hits.length) return null
     const box = el('div'); box.append(el('h2', '', 'Notes (' + hits.length + ')'))
-    for (const [n, o] of hits.slice(0, 80)) {
-      const r = el('button', 'r nr'), l = el('span'); l.append(label(n, this.word) + ' ', el('span', 'sd', o.title))
-      r.append(l, el('span', '', first(n.text))); r.onclick = () => this.goTo(n); r.disabled = !where(n, m); box.append(r)
-    }
+    for (const [n, o] of hits.slice(0, 80)) box.append(this.row(n, o, m))
     return box
   }
-  /** Does the overlay being edited have notes? (The Notes panel then comes first.) */
-  any() { return !!this.notes?.active.notes.length }
+  private row(n: Note, o: Overlay, m: Model) {
+    const r = el('button', 'r nr' + (n.id === this.cur?.id ? ' cur' : '')), l = el('span'), here = where(n, m), mine = o.id === this.notes!.active.id
+    l.append('⚑ ' + (n.at.kind === 'board' ? 'Board spot' : label(n, this.word)) + ' ', el('span', 'sd', day(n.t) + (mine ? '' : ' · from ' + o.title)))
+    r.append(l, el('span', '', here ? first(n.text) : first(n.text) + ' (not on this board)'))
+    r.onclick = () => this.goTo(n); r.disabled = !here
+    return r
+  }
 
-  /** The Notes panel: overlays, sharing, and the notes of the active overlay, newest first. */
+  /** Layers > Notes: My notes, and one switch per imported set. */
+  renderLayers(box: HTMLElement) {
+    const N = this.notes; box.replaceChildren(); if (!N) return
+    for (const o of N.sources()) {
+      const l = el('label', 'c'), c = el('input'); c.type = 'checkbox'; c.className = 'toggle toggle-xs toggle-primary'; c.checked = !o.hidden; c.dataset.src = o.id
+      c.onchange = () => { N.setHidden(o.id, !c.checked); this.h.render(); this.h.draw() }
+      l.append(c, 'From ' + o.title); l.title = `${o.notes.length} notes${o.from ? ', from the file ' + o.from : ''}`; box.append(l)
+    }
+  }
+  /** The Notes tab: every note of the project, the imported sets, export and import. */
+  renderTab(box: HTMLElement) { box.replaceChildren(this.panel()) }
+  exportMine() {
+    const N = this.notes; if (!N) return
+    const title = this.projectName || 'My notes', a = el('a'); a.href = URL.createObjectURL(new Blob([N.exportFile(N.active.id, title)], { type: 'application/json' }))
+    a.download = `${N.board}-${slug(title)}-${new Date().toISOString().slice(0, 10)}.notes.json`; a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000); this.h.toast(`Exported your ${N.active.notes.length} notes. Send the file with the board.`)
+  }
+  async importFile(f: File) {
+    const N = this.notes; if (!N) return
+    try {
+      if (f.size > 2_000_000) throw new Error('This file is too large to be a notes file.')
+      const r = N.import(await f.text(), f.name)
+      this.h.showNotes(); this.h.render(); this.h.draw()
+      const parts = [`${r.added} new`, `${r.updated} updated`, `${r.kept} unchanged`]
+      if (r.removed) parts.push(`${r.removed} deleted there`)
+      if (r.conflicts) parts.push(`${r.conflicts} changed on both sides, both versions kept`)
+      if (r.skipped) parts.push(`${r.skipped} unreadable skipped`)
+      this.h.toast(`Imported "${r.overlay}": ${parts.join(', ')}.` + (N.saved ? '' : ' This browser could not keep them: save the project before closing.'))
+    } catch (e) { this.err = (e as Error).message; this.h.toast(this.err); this.h.showNotes(); this.h.render() }
+  }
   panel(): HTMLElement {
-    const N = this.notes!, box = el('div', 'npanel'), act = N.active
-    box.append(el('h2', '', 'Notes'))
-    if (this.err) { box.append(el('p', 'm notice', this.err)); this.err = '' }
-    const sel = el('select', 'select select-sm'); sel.id = 'ovl'; sel.setAttribute('aria-label', 'Notes overlay being edited')
-    for (const o of N.overlays()) sel.add(new Option(o.title + ' (' + o.notes.length + ')', o.id, false, o.id === act.id))
-    sel.onchange = () => { N.setActive(sel.value); this.h.render(); this.h.draw() }
-    const title = el('input', 'input input-sm'); title.id = 'ovt'; title.value = act.title; title.setAttribute('aria-label', 'Overlay title')
-    title.onchange = () => { N.rename(act.id, title.value); const o = sel.selectedOptions[0]; if (o) o.text = N.active.title + ' (' + N.active.notes.length + ')' }   // no redraw: a click on Export right after must still land
-    const r1 = el('div', 'nbar'); r1.append(sel); box.append(r1)
-    const r2 = el('label', 'nbar'); r2.append('Title ', title); box.append(r2)
-    const nw = el('button', 'btn btn-sm', 'New overlay'); nw.onclick = () => { N.create('Repair ' + day(Date.now())); this.h.render(); this.h.draw(); (document.getElementById('ovt') as HTMLInputElement | null)?.select() }
-    const ex = el('button', 'btn btn-sm', 'Export'); ex.id = 'nexp'; ex.title = 'Save this overlay to a file to keep it or send it to someone'
-    ex.onclick = () => {
-      const a = el('a'); a.href = URL.createObjectURL(new Blob([N.exportFile(act.id)], { type: 'application/json' }))
-      a.download = `${N.board}-${slug(act.title)}-${new Date().toISOString().slice(0, 10)}.notes.json`; a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000); this.h.toast(`Exported "${N.active.title}", ${N.active.notes.length} notes. Send the file with the board.`)
-    }
-    const im = el('button', 'btn btn-sm', 'Import'); im.title = 'Open a notes file someone sent you'
-    const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.id = 'nimp'; file.hidden = true
-    im.onclick = () => file.click()
-    file.onchange = async () => {
-      const f = file.files?.[0]; file.value = ''; if (!f) return
-      try {
-        if (f.size > 2_000_000) throw new Error('This file is too large to be a notes file.')
-        const r = N.import(await f.text())
-        this.h.showNotes(); this.h.render(); this.h.draw()
-        const parts = [`${r.added} new`, `${r.updated} updated`, `${r.kept} unchanged`]
-        if (r.removed) parts.push(`${r.removed} deleted there`)
-        if (r.conflicts) parts.push(`${r.conflicts} changed on both sides, both versions kept`)
-        if (r.skipped) parts.push(`${r.skipped} unreadable skipped`)
-        this.h.toast(`Imported "${r.overlay}": ${parts.join(', ')}.` + (N.saved ? '' : ' This browser could not keep them: export before closing.'))
-      } catch (e) { this.err = (e as Error).message; this.h.toast(this.err); this.h.showNotes(); this.h.render() }
-    }
-    const r3 = el('div', 'nbar'); r3.append(nw, ex, im, file)
-    if (N.overlays().length > 1) {
-      const del = el('button', 'btn btn-sm', 'Delete overlay')
-      del.onclick = () => {
-        const q = el('span', 'm', `Delete "${act.title}" and its ${act.notes.length} notes? Export it first to keep a copy. `), y = el('button', 'btn btn-sm', 'Delete'), n = el('button', 'btn btn-sm', 'Keep')
-        y.onclick = () => { N.removeOverlay(act.id); this.h.render(); this.h.draw(); this.h.toast('Overlay deleted.') }; n.onclick = () => this.h.render()
-        r3.replaceChildren(q, ex, y, n); n.focus()
-      }
-      r3.append(del)
-    }
-    box.append(r3)
-    if (!N.saved) box.append(el('p', 'm notice', 'This browser is not keeping notes. Export them before you close the page.'))
-    if (N.warning) box.append(el('p', 'm notice', N.warning))
-    if (N.overlays().length > 1) box.append(el('p', 'm', 'On the board, grey tags are notes in the other overlays.'))
-    const m = this.h.model()!, all = N.everything()
-    const key = (n: Note) => n.at.kind === 'board' ? '~' : n.at.part + (n.at.kind === 'pin' ? '.' + n.at.pin : '')
-    const list = [...all].sort(this.by === 'date' ? (a, b) => b[0].t - a[0].t : (a, b) => key(a[0]).localeCompare(key(b[0]), undefined, { numeric: true }))
-    const hd = el('h2', '', 'All notes (' + all.length + ')')
-    if (all.length > 1) {
-      const sb = el('button', 'btn btn-xs', this.by === 'date' ? 'Sort by part' : 'Sort by date')
-      sb.onclick = () => { this.by = this.by === 'date' ? 'ref' : 'date'; this.h.render() }; hd.append(sb)
-    }
+    const N = this.notes!, box = el('div', 'npanel'), m = this.h.model()!, all = N.everything()
+    const hd = el('h2', '', 'Notes (' + all.length + ')')
+    if (all.length > 1) { const sb = el('button', 'btn btn-xs', this.by === 'date' ? 'Sort by part' : 'Sort by date'); sb.onclick = () => { this.by = this.by === 'date' ? 'ref' : 'date'; this.h.render() }; hd.append(sb) }
     box.append(hd)
-    if (!all.length) box.append(el('p', 'm', 'No notes yet. Choose ✎ Add note under More and click the board, right-click a pin, or use + Note on an open part.'))
-    for (const [n, o] of list) {
-      const r = el('button', 'r nr' + (n.id === this.showing ? ' cur' : '')), l = el('span'), here = where(n, m)
-      l.append('✎ ' + label(n, this.word) + ' ', el('span', 'sd', day(n.t) + (all.length > act.notes.length ? ' · ' + o.title : '')))
-      r.append(l, el('span', '', here ? first(n.text) : first(n.text) + ' (not on this board)'))
-      r.onclick = () => this.goTo(n); r.disabled = !here
-      box.append(r)
+    if (this.err) { box.append(el('p', 'm notice', this.err)); this.err = '' }
+    if (!N.saved) box.append(el('p', 'm notice', 'This browser is not keeping notes. Save the project before you close the page.'))
+    if (N.warning) box.append(el('p', 'm notice', N.warning))
+    if (!all.length) box.append(el('p', 'm', 'No notes yet. Point at a pin, a part or any spot of the board and press N, or double-click it (long-press on a touch screen). Type, then Enter.'))
+    else {
+      const f = el('input', 'input input-sm nfilt'); f.type = 'search'; f.id = 'nfilter'; f.placeholder = 'Filter notes'; f.value = this.filter; f.setAttribute('aria-label', 'Filter notes by text, part or pin')
+      f.oninput = () => { this.filter = f.value; const pos = f.selectionStart; this.h.render(); const g = document.getElementById('nfilter') as HTMLInputElement | null; g?.focus(); if (g && pos != null) g.setSelectionRange(pos, pos) }
+      if (all.length > 3 || this.filter) box.append(f)
     }
-    box.append(el('p', 'm', 'Keys: [ and ] go to the previous and next note.'))
+    const key = (n: Note) => n.at.kind === 'board' ? '~' : n.at.part + (n.at.kind === 'pin' ? '.' + n.at.pin : '')
+    const q = this.filter.trim().toLowerCase()
+    const list = all.filter(([n, o]) => !q || (n.text + ' ' + label(n, this.word) + ' ' + o.title).toLowerCase().includes(q))
+      .sort(this.by === 'date' ? (a, b) => b[0].t - a[0].t : (a, b) => key(a[0]).localeCompare(key(b[0]), undefined, { numeric: true }))
+    for (const [n, o] of list) box.append(this.row(n, o, m))
+    const srcs = N.sources()
+    if (srcs.length) {
+      box.append(el('h2', '', 'Notes from files'))
+      for (const o of srcs) {
+        const r = el('div', 'nsrc'), sw = el('label', 'c'), c = el('input'); c.type = 'checkbox'; c.className = 'toggle toggle-xs toggle-primary'; c.checked = !o.hidden
+        c.onchange = () => { N.setHidden(o.id, !c.checked); this.h.render(); this.h.draw() }
+        sw.append(c, `${o.title} (${o.notes.length})`); sw.title = 'Shown on the board' + (o.from ? '. From the file ' + o.from : '')
+        const ad = el('button', 'btn btn-xs', 'Move into my notes'); ad.onclick = () => { N.adopt(o.id); this.h.render(); this.h.draw(); this.h.toast(`"${o.title}" is now part of your notes.`) }
+        const rm = el('button', 'btn btn-xs', 'Remove')
+        rm.onclick = () => {
+          const y = el('button', 'btn btn-xs btn-error', 'Remove'), k = el('button', 'btn btn-xs', 'Keep')
+          y.onclick = () => { N.removeOverlay(o.id); this.h.render(); this.h.draw(); this.h.toast(`Removed "${o.title}".`) }; k.onclick = () => this.h.render()
+          r.replaceChildren(el('span', 'm', `Remove "${o.title}" and its ${o.notes.length} notes? `), y, k); k.focus()
+        }
+        r.append(sw, ad, rm); box.append(r)
+      }
+    }
+    const bar = el('div', 'nbar'), ex = el('button', 'btn btn-sm', 'Export my notes'); ex.id = 'nexp'; ex.title = 'Save your notes on this board to a file, to send to someone (Save project keeps everything)'
+    ex.onclick = () => this.exportMine()
+    const im = el('button', 'btn btn-sm', 'Import notes'); im.title = 'Open a notes file someone sent you: its notes are shown beside yours'
+    const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.id = 'nimp'; file.hidden = true
+    im.onclick = () => file.click(); file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (f) this.importFile(f) }
+    bar.append(ex, im, file); box.append(bar)
+    box.append(el('p', 'm', 'N adds a note where you point (Shift+N: the part, Alt+N: the board spot). Drag a flag to attach it elsewhere. [ and ] go through the notes; Ctrl+Z undoes a delete or move.'))
     return box
   }
 }

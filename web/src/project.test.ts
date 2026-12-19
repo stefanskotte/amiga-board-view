@@ -26,6 +26,11 @@ describe('project file', () => {
     expect(d.followed).toEqual({ signals: ['_RESET', 'CLK'], through: { on: true, depth: 2 } })
     expect(d.view).toEqual({ dim: '3d', side: 1, k: 0.5, x: 1000, y: 2000, mode: 'repair' })
   })
+  it('keeps where imported notes came from and whether they are hidden', () => {
+    const d0 = sample(); d0.notes.overlays.push({ id: 'o2', title: 'Pete', from: 'pete.notes.json', hidden: true, created: 2, notes: [note('n2', 'U2', 'his')], deleted: {}, extra: [] })
+    const d = readProject(writeProject(d0), BOARDS)
+    expect(d.notes.overlays.map(o => [o.id, o.from, o.hidden])).toEqual([['o1', undefined, undefined], ['o2', 'pete.notes.json', true]])
+  })
   it('keeps unknown top-level keys for the next save', () => {
     const f = JSON.parse(writeProject(sample())); f.repairLog = [{ when: 1, what: 'replaced C1' }]
     const d = readProject(JSON.stringify(f), BOARDS)

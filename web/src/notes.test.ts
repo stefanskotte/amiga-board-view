@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture'
 import { buildModel } from './model'
-import { hitNote, label, Notes, where, type Note } from './notes'
-import { Viewport } from './view'
+import { label, Notes, notesKey, where, type Note } from './notes'
 
 const mem = () => { const d = new Map<string, string>(); return { getItem: (k: string) => d.get(k) ?? null, setItem: (k: string, v: string) => { d.set(k, v) }, d } }
 const pinNote: Note = { id: 'a', at: { kind: 'pin', part: 'U1', pin: '2' }, text: 'measured 4.9 V', t: 1000 }
 const boardNote: Note = { id: 'b', at: { kind: 'board', x: 2500, y: 2000 }, text: 'tried reflowing the Gary socket', t: 2000 }
 const m = buildModel(fixture)
+const every = (n: Notes) => n.everything().map(([x]) => x)
 
 describe('bench notes', () => {
   it('are kept per board and survive a reload', () => {
@@ -44,29 +44,69 @@ describe('bench notes', () => {
     expect(label({ ...pinNote, at: { kind: 'part', part: 'U1' } })).toBe('U1')
     expect(label(boardNote)).toBe('On the board')
   })
-  it('starts with one overlay, My notes; new overlays become the one being edited', () => {
+  it('starts with one list, My notes, where new notes always go', () => {
     const kv = mem(), n = new Notes('fx', kv)
     expect(n.overlays().map(o => o.title)).toEqual(['My notes'])
-    n.save(pinNote); const o = n.create("Pete's A4000"); n.save(boardNote)
-    expect(n.active.id).toBe(o.id)
+    n.save(pinNote); n.save(boardNote)
     const again = new Notes('fx', kv)
-    expect(again.overlays().map(x => [x.title, x.notes.length])).toEqual([['My notes', 1], ["Pete's A4000", 1]])
-    expect(again.active.id).toBe(o.id)
-    again.rename(o.id, 'Pete, December'); again.setActive(again.overlays()[0].id)
-    expect(new Notes('fx', kv).overlays()[1].title).toBe('Pete, December')
-    expect(again.all().map(x => x.id)).toEqual(['a'])
+    expect(again.overlays().map(x => [x.title, x.notes.length])).toEqual([['My notes', 2]])
+    expect(again.sources()).toEqual([])
   })
-  it('a shared overlay comes in as its own overlay, with its title, and goes back merged', () => {
-    const mine = new Notes('fx', mem()); const job = mine.create("Pete's A4000"); mine.save(pinNote)
-    const file = mine.exportFile(job.id)
+  it('notes from a file come in as a source of their own, named after the file, and never become where new notes go', () => {
+    const mine = new Notes('fx', mem()); mine.save(pinNote)
+    const file = mine.exportFile(mine.active.id, "Pete's A4000")
     const pete = new Notes('fx', mem()); pete.save({ ...boardNote, id: 'p1' })
-    const r = pete.import(file)
+    const r = pete.import(file, 'pete.notes.json')
     expect(r).toEqual({ overlay: "Pete's A4000", added: 1, updated: 0, kept: 0 })
-    expect(pete.overlays().map(o => o.title)).toEqual(['My notes', "Pete's A4000"])
-    expect(pete.active.title).toBe("Pete's A4000")
+    expect(pete.active.title).toBe('My notes')
+    expect(pete.sources().map(o => [o.title, o.from])).toEqual([["Pete's A4000", 'pete.notes.json']])
     pete.save({ id: 'p2', at: { kind: 'part', part: 'R5' }, text: 'replaced', t: 9000 })
-    expect(mine.import(pete.exportFile(job.id))).toEqual({ overlay: "Pete's A4000", added: 1, updated: 0, kept: 1 })
-    expect(mine.overlays().find(o => o.id === job.id)!.notes.map(n => n.id)).toEqual(['a', 'p2'])
+    expect(pete.active.notes.map(n => n.id)).toEqual(['p1', 'p2'])
+    // an edit to an imported note stays in its source, so it can go back and merge
+    pete.save({ ...pinNote, text: 'measured again: 5.0 V', t: 9500 })
+    expect(mine.import(pete.exportFile(pete.sources()[0].id))).toEqual({ overlay: 'My notes', added: 0, updated: 1, kept: 0 })
+    expect(mine.active.notes.map(n => n.text)).toEqual(['measured again: 5.0 V'])
+  })
+  it('My notes is the list this browser made, even if another one was being edited before', () => {
+    const kv = mem(), n = new Notes('fx', kv); n.save(pinNote)
+    const mineId = n.active.id
+    const raw = JSON.parse(kv.getItem(notesKey('fx', ''))!)
+    raw.overlays.push({ id: 'job', title: 'Repair 18 Dec', created: 1, notes: [boardNote], deleted: {} }); raw.active = 'job'
+    kv.setItem(notesKey('fx', ''), JSON.stringify(raw))
+    const again = new Notes('fx', kv)
+    expect(again.active.id).toBe(mineId)
+    expect(again.everything().map(([x]) => x.id).sort()).toEqual(['a', 'b'])   // nothing lost
+    expect(again.sources().map(o => o.title)).toEqual(['Repair 18 Dec'])
+  })
+  it('a project opened from someone else keeps the list that was being written as My notes', () => {
+    const kv = mem()
+    kv.setItem(notesKey('fx', 'p1'), JSON.stringify({ active: 'mine-other', overlays: [{ id: 'mine-other', title: 'My notes', created: 1, notes: [pinNote], deleted: {} }] }))
+    expect(new Notes('fx', kv, 'p1').active.id).toBe('mine-other')
+  })
+  it('a source can be hidden, moved into my notes, or removed', () => {
+    const kv = mem(), a = new Notes('fx', mem()); a.save(pinNote)
+    const n = new Notes('fx', kv); n.save(boardNote); n.import(a.exportFile(a.active.id, 'Pete'), 'p.notes.json')
+    const src = n.sources()[0]
+    n.setHidden(src.id, true); expect(new Notes('fx', kv).sources()[0].hidden).toBe(true)
+    n.adopt(src.id)
+    expect(n.sources()).toEqual([]); expect(n.active.notes.map(x => x.id).sort()).toEqual(['a', 'b'])
+    expect(new Notes('fx', kv).active.notes.length).toBe(2)
+  })
+  it('moving a note keeps its id, text and date and raises its rev', () => {
+    const n = new Notes('fx', mem()); n.save(pinNote)
+    const was = n.move('a', { kind: 'pin', part: 'U1', pin: '3' })
+    expect(was).toEqual(pinNote.at)
+    expect(n.all()).toEqual([{ ...pinNote, at: { kind: 'pin', part: 'U1', pin: '3' }, rev: 2 }])
+    expect(n.move('nope', { kind: 'part', part: 'U1' })).toBeNull()
+  })
+  it('a deleted note can be restored with its id, in its own list, at rev + 1, and stays after a reload', () => {
+    const kv = mem(), a = new Notes('fx', mem()); a.save(pinNote)
+    const n = new Notes('fx', kv); n.import(a.exportFile(a.active.id, 'Pete'))
+    const gone = n.remove('a')!
+    expect(gone[0].rev).toBe(1); expect(n.everything()).toEqual([])
+    n.restore(gone[0], gone[1])
+    expect(n.sources()[0].notes).toEqual([{ ...pinNote, rev: 2 }])
+    expect(new Notes('fx', kv).everything().map(([x]) => [x.id, x.rev])).toEqual([['a', 2]])
   })
   it('an edit made by the other person wins when the overlay comes back', () => {
     const a = new Notes('fx', mem()); a.save(pinNote); const id = a.active.id
@@ -85,16 +125,10 @@ describe('bench notes', () => {
     const f = JSON.stringify({ app: 'amiga-board-view', kind: 'notes', version: 1, board: 'fx', overlay: { id: 'o1', title: 'T', created: 1 }, notes: [pinNote, { id: 'x', at: { kind: 'pin' }, text: 'no part', t: 1 }, { id: 'y', text: 5 }] })
     expect(b.import(f)).toEqual({ overlay: 'T', added: 1, updated: 0, kept: 0, skipped: 2 })
   })
-  it('removing an overlay keeps at least one', () => {
-    const n = new Notes('fx', mem()); const o = n.create('Job'); n.removeOverlay(o.id)
+  it('removing a source never removes My notes', () => {
+    const a = new Notes('fx', mem()); a.save(pinNote)
+    const n = new Notes('fx', mem()); n.import(a.exportFile(a.active.id, 'Job')); n.removeOverlay(n.sources()[0].id)
     expect(n.overlays().length).toBe(1); n.removeOverlay(n.active.id); expect(n.overlays().length).toBe(1)
-  })
-  it('finds the note marker under the pointer', () => {
-    const v = new Viewport(); v.W = 800; v.H = 600; v.fit(m.box)
-    const placed: [Note, number, number][] = [[boardNote, 2500, 2000]]
-    const [x, y] = v.toScreen(2500, 2000)
-    expect(hitNote(placed, v, x + 3, y - 3)?.id).toBe('b')
-    expect(hitNote(placed, v, x + 30, y)).toBeNull()
   })
 })
 
@@ -112,17 +146,17 @@ describe('bench notes, sharing safely', () => {
     expect(a.import(b.exportFile(id))).toMatchObject({ removed: 1 })
     expect(a.all().map(n => n.id)).toEqual(['b'])
     expect(b.import(a.exportFile(id))).toMatchObject({ added: 0 })
-    expect(b.all().map(n => n.id)).toEqual(['b'])
+    expect(every(b).map(n => n.id)).toEqual(['b'])
   })
   it('the later edit wins by revision, not by the clock', () => {
     const a = new Notes('fx', mem()); a.save({ ...pinNote, t: 9_000_000 }); const id = a.active.id
-    const b = new Notes('fx', mem()); b.import(a.exportFile(id)); b.save({ ...b.all()[0], text: 'edited by Pete', t: 10 })   // Pete's clock is behind
+    const b = new Notes('fx', mem()); b.import(a.exportFile(id)); b.save({ ...every(b)[0], text: 'edited by Pete', t: 10 })   // Pete's clock is behind
     expect(a.import(b.exportFile(id))).toMatchObject({ updated: 1 })
     expect(a.find(pinNote.at)!.text).toBe('edited by Pete')
   })
   it('when both sides changed the same note, both versions are kept', () => {
     const a = new Notes('fx', mem()); a.save(pinNote); const id = a.active.id
-    const b = new Notes('fx', mem()); b.import(a.exportFile(id)); b.save({ ...b.all()[0], text: 'theirs' })
+    const b = new Notes('fx', mem()); b.import(a.exportFile(id)); b.save({ ...every(b)[0], text: 'theirs' })
     a.save({ ...a.all()[0], text: 'mine' })
     expect(a.import(b.exportFile(id))).toMatchObject({ conflicts: 1 })
     expect(a.all().map(n => n.text).sort()).toEqual(['mine', 'theirs'])
