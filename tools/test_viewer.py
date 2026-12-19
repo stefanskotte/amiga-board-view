@@ -1210,6 +1210,58 @@ with sync_playwright() as p:
     g.fill('#s', ref); g.click(f'#out .r >> nth=0'); g.wait_for_timeout(200)
     check('with Friendly names off the heading is the reference alone', g.evaluate("() => [document.querySelector('#out .pref')?.textContent, document.querySelector('#out .pref2')]") == [ref, None])
     g.close()
+    # ---- the minimap: at the top of the details panel (never over the board) once zoomed in; a click or drag moves there
+    g = open_page(b, '#board=a4000'); g.wait_for_timeout(300)
+    MM = 'window.__abv.minimap()'
+    # where the minimap says the view is, and where the board view's free area really is centred, in board units
+    MID = """() => { const a = window.__abv, s = a.minimap(), v = a.view(), f = s.fit, r = s.rect
+      const [mx, my] = [r[0] + r[2] / 2, r[1] + r[3] / 2], c = v.toBoard(v.W / 2, v.H / 2)
+      return [[f.bx + (mx - f.x0) / (f.sx * f.s), f.by + (my - f.y0) / f.s], c, 1 / f.s] }"""
+    ZOOM = "z => { const v = window.__abv.view(); v.zoomAt(v.W / 2, v.H / 2, z); window.__abv.redraw() }"
+    g.click('#pbtn'); g.wait_for_timeout(300)
+    check('minimap: on by default on a computer, and hidden while the whole board is on screen', g.evaluate("document.getElementById('minion').checked") and not g.evaluate(MM)['shown'] and not g.is_visible('#mm'))
+    g.evaluate(ZOOM, 5); g.wait_for_timeout(300)
+    mb, cb, pb = g.locator('#mm').bounding_box(), g.locator('#c').bounding_box(), g.locator('#pane').bounding_box()
+    over = mb['x'] < cb['x'] + cb['width'] and cb['x'] < mb['x'] + mb['width'] and mb['y'] < cb['y'] + cb['height'] and cb['y'] < mb['y'] + mb['height']
+    check(f'minimap: zoomed in it shows at the top of the panel, not over the board ({mb})', g.evaluate(MM)['shown'] and g.is_visible('#mm') and not over and mb['x'] >= pb['x'] and mb['y'] < pb['y'] + 120)
+    (mx, my), (vx, vy), tol = g.evaluate(MID)
+    check(f'minimap: its rectangle is where the board view is ({mx:.0f},{my:.0f} vs {vx:.0f},{vy:.0f})', abs(mx - vx) < 2 * tol and abs(my - vy) < 2 * tol)
+    def mini_at(x, y):   # page coordinates of board point (x, y) on the minimap
+        f = g.evaluate(MM)['fit']; return mb['x'] + f['x0'] + f['sx'] * (x - f['bx']) * f['s'], mb['y'] + f['y0'] + (y - f['by']) * f['s']
+    box = g.evaluate('window.__abv.model().box'); bx, by = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    k0 = g.evaluate('window.__abv.view().k'); g.mouse.click(*mini_at(bx, by)); g.wait_for_timeout(300)
+    cx_, cy_ = g.evaluate('(() => { const v = window.__abv.view(); return v.toBoard(v.W / 2, v.H / 2) })()'); tol = 1.5 / g.evaluate(MM)['fit']['s']
+    check(f'minimap: a click moves the view there, at the same zoom ({cx_:.0f},{cy_:.0f} vs {bx:.0f},{by:.0f})', abs(cx_ - bx) < tol and abs(cy_ - by) < tol and g.evaluate('window.__abv.view().k') == k0)
+    tx, ty = box[0] + (box[2] - box[0]) * 0.25, box[1] + (box[3] - box[1]) * 0.7
+    g.mouse.move(*mini_at(bx, by)); g.mouse.down(); g.mouse.move(*mini_at((bx + tx) / 2, (by + ty) / 2)); g.mouse.move(*mini_at(tx, ty)); g.mouse.up(); g.wait_for_timeout(300)
+    cx_, cy_ = g.evaluate('(() => { const v = window.__abv.view(); return v.toBoard(v.W / 2, v.H / 2) })()')
+    check(f'minimap: a drag takes the view along ({cx_:.0f},{cy_:.0f} vs {tx:.0f},{ty:.0f})', abs(cx_ - tx) < tol and abs(cy_ - ty) < tol)
+    PIX = "() => Array.from(document.getElementById('mm').getContext('2d').getImageData(0, 0, 40, 40).data.slice(0, 4))"
+    p0 = g.evaluate(PIX); g.click('#bot'); g.wait_for_timeout(300); (mx, my), (vx, vy), tol = g.evaluate(MID)
+    check(f'minimap: turned over, it mirrors with the board and still marks the view ({mx:.0f},{my:.0f} vs {vx:.0f},{vy:.0f})', g.evaluate(MM)['fit']['sx'] == -1 and abs(mx - vx) < 2 * tol and abs(my - vy) < 2 * tol)
+    g.click('#top'); g.click('#mbtn'); g.select_option('#theme', 'light' if g.evaluate("document.documentElement.dataset.theme") != 'light' else 'dark'); g.click('#mbtn'); g.wait_for_timeout(300)
+    check(f'minimap: it follows the theme ({p0} -> {g.evaluate(PIX)})', g.evaluate(PIX) != p0)
+    g.evaluate("window.__abv.fit()"); g.wait_for_timeout(300)
+    check('minimap: fitting the board hides it again', not g.evaluate(MM)['shown'])
+    g.evaluate(ZOOM, 5); g.wait_for_timeout(300); g.click('#v3d'); g.wait_for_function('(() => { const s = window.__abv.d3(); return s && s.open })()', timeout=30000); g.wait_for_timeout(300)
+    check('minimap: hidden in 3D', not g.is_visible('#mm'))
+    g.click('#v2d'); g.wait_for_timeout(300)
+    check('minimap: back in 2D it shows again', g.is_visible('#mm'))
+    g.click('#px'); g.wait_for_timeout(200)
+    check('minimap: closing the panel takes it along', not g.is_visible('#mm'))
+    g.click('#pbtn'); g.wait_for_timeout(200); g.click('#mmx'); g.wait_for_timeout(200)
+    check('minimap: its × hides it and turns the switch under More off', not g.is_visible('#mm') and not g.evaluate("document.getElementById('minion').checked"))
+    g.reload(); g.wait_for_function('window.__abv && window.__abv.ready'); g.wait_for_timeout(300)
+    check('minimap: the choice is kept after a reload', not g.evaluate("document.getElementById('minion').checked"))
+    g.click('#mbtn'); g.check('#minion'); g.click('#mbtn'); g.click('#pbtn'); g.evaluate(ZOOM, 5); g.wait_for_timeout(300)
+    check('minimap: More turns it on again', g.is_visible('#mm'))
+    g.set_viewport_size({'width': 900, 'height': 800}); g.wait_for_timeout(300)
+    (mx, my), _, tol = g.evaluate(MID); vx, vy = g.evaluate("(() => { const v = window.__abv.view(), w = document.getElementById('pane').offsetWidth; return v.toBoard((v.W - w) / 2, v.H / 2) })()")
+    check(f'minimap: where the panel lies over the board, the rectangle is the part left free ({mx:.0f},{my:.0f} vs {vx:.0f},{vy:.0f})', g.is_visible('#mm') and abs(mx - vx) < 2 * tol and abs(my - vy) < 2 * tol)
+    g.close()
+    ph = open_page(b, '#board=a4000', size=(390, 844)); ph.wait_for_timeout(300)
+    check('minimap: off by default on a phone, where the panel is a sheet over the board', not ph.evaluate("document.getElementById('minion').checked"))
+    ph.close()
     # ---- smooth wheel zoom
     g = open_page(b, '#board=a4000')
     # let the first frames, which build the board's paths and silkscreen layer, pass: a frame over 200 ms ends the easing in one

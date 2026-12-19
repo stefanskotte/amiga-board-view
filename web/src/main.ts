@@ -7,6 +7,8 @@ import { cleanValue, disputeText, el, sheetText, NO_VALUE_WHY, valueText, render
 import { centre, hitLine, pair, pairStar, star, type StarDest } from './star'
 import { COLOURS, noteAt, paint, type DrawState } from './render'
 import { LayerCache } from './layercache'
+import { minimapDefault } from './minimap'
+import { Minimap } from './minimapui'
 import { BuildUI, partAt } from './buildui'
 import { buildBar, buildArrows, minBox } from './buildview'
 import { applyTheme, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
@@ -145,7 +147,7 @@ function set3d(on: boolean, quiet: boolean) {
 }
 
 // ---- drawing
-function draw() { if (in3d) { st.notes = nui.placed(); st.build = mode === 'build' && model ? build.draw() : null; d3!.update(); return } if (!raf) raf = requestAnimationFrame(frame) }
+function draw() { if (in3d) { mini.update(); st.notes = nui.placed(); st.build = mode === 'build' && model ? build.draw() : null; d3!.update(); return } if (!raf) raf = requestAnimationFrame(frame) }
 let last = 0
 const wz = new WheelZoom()
 const layers2d = new LayerCache(() => draw())   // the silkscreen and exposed metal, kept as bitmaps while the board moves
@@ -156,6 +158,7 @@ function frame(t: number) {
   st.notes = nui.placed()
   st.build = mode === 'build' && model ? { ...build.draw(), cover: covered() } : null
   if (model && paint(cx, model, view, st, devicePixelRatio || 1, layers2d)) draw()
+  mini.update()
 }
 let hadScreen: boolean | null = null   // whether the last board opened had a silkscreen (null: none opened yet)
 let hadExposed: boolean | null = null   // and exposed metal
@@ -201,17 +204,32 @@ function covered(): [number, number] {
 function showPane(tab?: 'd' | 'n') {
   if (tab) setTab(tab)
   if (paneOpen()) return
-  document.body.classList.add('pane'); $('pbtn').setAttribute('aria-pressed', 'true')
+  document.body.classList.add('pane'); $('pbtn').setAttribute('aria-pressed', 'true'); draw()
 }
 function hidePane() {
   if (!paneOpen()) return
-  nui.commit(); document.body.classList.remove('pane'); $('pbtn').setAttribute('aria-pressed', 'false')
+  nui.commit(); document.body.classList.remove('pane'); $('pbtn').setAttribute('aria-pressed', 'false'); draw()
   if (pane.contains(document.activeElement)) cv.focus({ preventScroll: true })
 }
 function setTab(t: 'd' | 'n') {
   const d = t === 'd'; $('tabd').setAttribute('aria-selected', String(d)); $('tabn').setAttribute('aria-selected', String(!d))
   out.hidden = !d || mode === 'build'; $('build').hidden = !d || mode !== 'build'; $('notes').hidden = d; $('nbtn').setAttribute('aria-pressed', String(!d && paneOpen()))
 }
+// ---- the minimap: at the top of the panel when zoomed in (nothing floats over the board). On by default except on a
+// phone, where the panel is a sheet over the board with no room to spare; the choice is kept in this browser.
+const MINI = 'abv-minimap', miniBox = $<HTMLInputElement>('minion')
+miniBox.checked = minimapDefault((() => { try { return localStorage.getItem(MINI) } catch { return null } })(), matchMedia('(max-width: 760px)').matches)
+const mini = new Minimap($('mini'), {
+  model: () => solo ? null : model, view, moved: () => { wz.clear(); draw() },
+  free: () => { const [cw, ch] = covered(); return [view.W - cw, view.H - ch] },
+  allowed: () => miniBox.checked && !in3d && !loading && paneOpen() && !document.body.classList.contains('home'),
+})
+function setMini(on: boolean) {
+  miniBox.checked = on; try { localStorage.setItem(MINI, on ? '1' : '0') } catch { /* not kept */ }
+  draw(); say(on ? 'Minimap on: it shows at the top of the panel when you zoom in.' : 'Minimap off. Turn it on again under More.')
+}
+miniBox.onchange = () => setMini(miniBox.checked)
+$('mmx').onclick = () => { setMini(false); toast('Minimap off. Turn it on again under More.') }
 $('tabd').onclick = () => setTab('d'); $('tabn').onclick = () => setTab('n')
 $('px').onclick = hidePane
 $('pbtn').onclick = () => paneOpen() ? hidePane() : showPane()
@@ -844,6 +862,7 @@ const hook = {
   boards: () => boards, load: (id: string) => open(id), model: () => model, view: () => view,
   setSide, fit, redraw: draw,
   /** Off: every layer is drawn each frame, as before the layer cache, to compare pixels with. */
+  minimap: () => mini.state(),
   layerCache: (on: boolean) => { layers2d.on = on; draw() }, rerender: () => { render(); draw() }, hitPad: (X: number, Y: number, tol?: number) => model && hitPad(model, view, X, Y, tol),
   hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y) : -1,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
