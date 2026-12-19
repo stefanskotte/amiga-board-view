@@ -1,0 +1,4 @@
+# How the resistor packs are wired inside, from the part values in the board's source (tools/packs.py).
+- refs: [RP300A, RP300B, RP300C]
+  wiring: terminator
+  src: 'part value "220/330 Term": a SCSI terminator, each signal pin to +5V through 220 ohms and to ground through 330 ohms'

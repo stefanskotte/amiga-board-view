@@ -6,7 +6,7 @@ from manifest import load_boards, load_sets
 from licences import licence_url
 import pinouts
 import models_place, yaml
-import net_names
+import net_names, packs
 
 # who made the 3D models, as the board's Source and licence says it
 CREDIT = {'kavanoz': {'by': 'kavanoz', 'licence': 'free to use, says their author'},
@@ -60,7 +60,10 @@ def export(root, out):
         named = net_names.load(root, m['id'], b['nets'], b['parts'])
         sugg = net_names.load_suggested(root, m['id'], b['nets'])
         friendly = net_names.load_parts(root, m['id'], [p[0] for p in b['parts']])
-        extra = {**({'net_names': [[i, n, s] for i, (n, s) in sorted(named.items())]} if named else {}),
+        # how resistor packs are wired inside (packs.yaml): only these are followed through, pin to pin
+        pk = packs.load(root, m['id'], {p[0]: [q[0] for q in p[3]] for p in b['parts']}, b.get('pin_names') == 'file-order')
+        extra = {**({'packs': pk} if pk else {}),
+                 **({'net_names': [[i, n, s] for i, (n, s) in sorted(named.items())]} if named else {}),
                  **({'suggest': sugg, 'suggest_same_revision': bool(m['schematic']['same_revision'])} if sugg else {}),
                  **({'part_names': [[r, n, s] for r, (n, s) in sorted(friendly.items())]} if friendly else {})}
         with open(f, 'w', encoding='utf8') as h:

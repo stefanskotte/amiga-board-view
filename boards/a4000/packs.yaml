@@ -1,0 +1,4 @@
+# How the resistor packs are wired inside, from the parts list values in the board's source (tools/packs.py).
+- refs: [RP176, RP351, RP461, RP462, RP463]
+  wiring: bussed
+  src: 'parts list: "Res. Netwk., SIP, 8 Pin, 7 Element" (9 Pin, 8 Element; 10 Pin, 9 Element): one resistor fewer than pins, so all share pin 1'

@@ -1,0 +1,12 @@
+# How the resistor packs are wired inside, as the board's KiCad symbols (Raemixx500-cache.lib, libs/r_pack05.lib) name
+# their pins. The viewer follows a signal through a pack only where its wiring is listed here as adjacent or opposite
+# (tools/packs.py). tests/test_packs.py reads every entry again from the source.
+- refs: [RP103, RP402, RP403]
+  wiring: adjacent
+  src: 'KiCad symbol r_pack05:R_Pack05, pins named R1.1 R1.2 (1, 2), R2.1 R2.2 (3, 4) ... R5.1 R5.2 (9, 10)'
+- refs: [RP201, RP202, RP203]
+  wiring: adjacent
+  src: 'KiCad symbol Device:R_Pack05_SIP, pins named R1.1 R1.2 (1, 2), R2.1 R2.2 (3, 4) ... R5.1 R5.2 (9, 10)'
+- refs: [RP101, RP102, RP104, RP105, RP106, RP107, RP108, RP109, RP110, RP111, RP401, RP501]
+  wiring: bussed
+  src: 'KiCad symbol Device:R_Network09, pin 1 named common'

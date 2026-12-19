@@ -16,7 +16,10 @@ export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: b
 export interface Selected { n: number; c: string }
 /** The star view of the open part: lines to every part it shares a signal with. hot: the line under the cursor or list row. */
 export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
-export interface DrawState { layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; notes: Placed[]; noteHot: string | null; build?: BuildDraw | null }
+/** Nets reached through series parts from a followed signal, in its colour, drawn dashed and see-through (through.ts);
+ *  via: the parts passed through, ringed. */
+export interface ThroughDraw { nets: Selected[]; via: { part: PartM; c: string }[] }
+export interface DrawState { thru?: ThroughDraw | null; shared?: PartM[] | null; layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; notes: Placed[]; noteHot: string | null; build?: BuildDraw | null }
 
 function screenBox(v: Viewport, q: Box): Box {
   const a = v.toScreen(q[0], q[1]), b = v.toScreen(q[2], q[3])
@@ -145,6 +148,8 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
     for (const q of n.vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 * px), 0, 7); cx.fill() }
     for (const d of n.pins) { cx.fill(P.pad.get(d)!); if (k * Math.min(d.w, d.h) < 5) { cx.beginPath(); cx.arc(d.x, d.y, 3 * px, 0, 7); cx.fill() } }
   }
+  if (s.thru) drawThrough(cx, m, P, s.thru, k, side)
+  if (s.shared?.length) drawShared(cx, s.shared, v, dpr)
   if (s.hover) { cx.strokeStyle = pal.text; cx.lineWidth = 2 * px; cx.stroke(P.pad.get(s.hover)!) }
   let again = false
   if (s.flash) {
@@ -179,6 +184,41 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   if (s.build && drawBuild(cx, m, v, s.build, dpr)) again = true
   drawNotes(cx, s, v, dpr)
   return again
+}
+
+/** A net reached through a series part: its tracks in long dashes, its copper areas faint and its pads as rings, in the
+ *  followed signal's colour, so it never reads as the signal itself. The parts passed through get a dashed box. */
+function drawThrough(cx: CanvasRenderingContext2D, m: Model, P: Paths, t: ThroughDraw, k: number, side: 0 | 1) {
+  const px = 1 / k
+  for (const sel of t.nets) {
+    const np = P.net[sel.n], n = m.nets[sel.n]
+    for (const L of [1 - side, 2, 3, side]) {
+      for (const [l, p] of np.poly) if (l === L) { cx.fillStyle = sel.c; cx.globalAlpha = 0.1; cx.fill(p) }
+      cx.strokeStyle = sel.c; cx.globalAlpha = L === side ? 0.85 : 0.5
+      for (const w in np.t[L]) { const lw = Math.max(+w, 1.5 * px); cx.lineWidth = lw; cx.setLineDash([6 * px + 2 * lw, 4 * px + 2 * lw]); cx.stroke(np.t[L][w]) }
+    }
+    cx.setLineDash([]); cx.globalAlpha = 1; cx.strokeStyle = sel.c; cx.lineWidth = 1.5 * px
+    for (const q of n.vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 * px), 0, 7); cx.stroke() }
+    for (const d of n.pins) { cx.stroke(P.pad.get(d)!); if (k * Math.min(d.w, d.h) < 5) { cx.beginPath(); cx.arc(d.x, d.y, 3 * px, 0, 7); cx.stroke() } }
+  }
+  cx.lineWidth = 1.5 * px
+  for (const { part, c } of t.via) {
+    const q = part.bb, e = 4 * px
+    cx.strokeStyle = c; cx.setLineDash([4 * px, 3 * px]); cx.strokeRect(q[0] - e, q[1] - e, q[2] - q[0] + 2 * e, q[3] - q[1] + 2 * e)
+  }
+  cx.setLineDash([]); cx.globalAlpha = 1
+}
+/** The parts every followed signal touches: a box with corner marks, the same size at every zoom. */
+function drawShared(cx: CanvasRenderingContext2D, parts: PartM[], v: Viewport, dpr: number) {
+  cx.save(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.setLineDash([]); cx.globalAlpha = 1; cx.strokeStyle = pal.hot; cx.lineWidth = 2
+  for (const o of parts) {
+    const q = screenBox(v, o.bb), l = q[0] - 5, t = q[1] - 5, r = q[2] + 5, b = q[3] + 5, c = Math.min(10, (r - l) / 3, (b - t) / 3)
+    if (r < 0 || b < 0 || l > v.W || t > v.H) continue
+    cx.globalAlpha = 0.45; cx.strokeRect(l, t, r - l, b - t); cx.globalAlpha = 1; cx.lineWidth = 3; cx.beginPath()
+    for (const [x, y, dx, dy] of [[l, t, 1, 1], [r, t, -1, 1], [l, b, 1, -1], [r, b, -1, -1]]) { cx.moveTo(x + dx * c, y); cx.lineTo(x, y); cx.lineTo(x, y + dy * c) }
+    cx.stroke(); cx.lineWidth = 2
+  }
+  cx.restore()
 }
 
 /** Where each note marker was drawn last, in screen pixels, for clicks: note, left, top, right, bottom. */

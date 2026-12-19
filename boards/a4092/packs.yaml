@@ -1,0 +1,9 @@
+# How the resistor arrays are wired inside, from the board's KiCad schematic. The viewer follows a signal through a pack
+# only where its wiring is listed here as adjacent or opposite (tools/packs.py). tests/test_packs.py reads every entry
+# again from the source.
+- refs: [RN6, RN7, RN10, RN14, RN15, RN16, RN17]
+  wiring: opposite
+  src: 'KiCad symbol YC324-FK-071KL (a 4-resistor chip array) draws each resistor between pin i and pin 9 - i (1-8, 2-7, 3-6, 4-5); footprint CAY16'
+- refs: [RN1, RN8]
+  wiring: unfitted
+  src: 'KiCad schematic: marked do not populate'

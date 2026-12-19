@@ -39,7 +39,7 @@ def test_board_file_matches_boards_json(out):
         f = json.load(open(d / (b['id'] + '.json'), encoding='utf8'))
         assert f.pop('format') == 1 and f.pop('id') == b['id']
         f.pop('power'); f.pop('pinouts', None); f.pop('models', None)
-        for k in ('net_names', 'suggest', 'suggest_same_revision', 'part_names'): f.pop(k, None)   # from boards/<id>/*.yaml, not boards.json
+        for k in ('net_names', 'suggest', 'suggest_same_revision', 'part_names', 'packs'): f.pop(k, None)   # from boards/<id>/*.yaml, not boards.json
         assert f == {k: v for k, v in b.items() if k not in ('id', 'name', 'kind', 'src', 'lic', 'silkscreen_from', 'exposed_from')}
         assert next(x for x in idx if x['id'] == b['id'])['bytes'] == os.path.getsize(d / (b['id'] + '.json'))
 
@@ -149,3 +149,10 @@ def test_settling_only_on_same_revision_boards():
     if checked == 0: pytest.skip('no schematic PDF fetched: run tools/fetch_schematics.py')
     assert {'a4000t-r4', 'cd32-r3', 'a4000-rb-chris'} <= same   # the yaml files as they stand (18 December 2026)
     assert same >= {k for k, b in boards.items() if 'from_sheet' in b}
+
+@need_build
+def test_pack_wiring_goes_to_the_board_file_not_boards_json(out):
+    d, _ = out
+    f = json.load(open(d / 'a2000.json', encoding='utf8'))
+    assert ['RP500', 'adjacent'] in [p[:2] for p in f['packs']] and all(p[2] for p in f['packs'])
+    assert all('packs' not in b for b in json.load(open(BJ, encoding='utf8')))

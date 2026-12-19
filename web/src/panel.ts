@@ -2,6 +2,8 @@ import { FILE_ORDER, pinCount, pinLabel, pinsTitle, powerWords, type Model, type
 import type { Selected } from './render'
 import { natural, search } from './search'
 import type { Pair, Star } from './star'
+import type { Through } from './through'
+import { shared } from './through'
 import type { BoardData, BoardMeta, Dispute, SheetSpot } from './types'
 import { displayName, generated, joinsText, kindOf, netLong, netNode, netText, partName, partUrl, refBoth, refText, suggestion, suggestUrl, friendlyOn } from './names'
 export { generated, kindOf }
@@ -24,7 +26,12 @@ export interface PanelActions {
   pair?(o: PartM | null): void
   /** The board's name, for the "Suggest a name" issue. */
   boardName?(): string
+  /** Turn following through series parts on or off, and how many parts deep. */
+  through?(on: boolean, depth: number): void
 }
+/** What the signal list shows of following through series parts: the switch, the hops, and the result for the open signal
+ *  (null when it is off, or the open signal is power or ground: power). */
+export interface ThroughPanel { on: boolean; depth: number; t: Through | null; power: boolean }
 /** What the part view shows of the star: the result, and the switches that made it. */
 export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null; prev: string | null; allRows: boolean }
 const STAR_ROWS = 12
@@ -81,7 +88,7 @@ const check = (id: string, text: string, on: boolean, f: (on: boolean) => void) 
 }
 
 /** The search results, the chosen signals, or the help text. */
-export function renderList(out: HTMLElement, m: Model, query: string, sel: Selected[], act: PanelActions, notice = '', open: number | null = null): string {
+export function renderList(out: HTMLElement, m: Model, query: string, sel: Selected[], act: PanelActions, notice = '', open: number | null = null, thru: ThroughPanel | null = null): string {
   out.replaceChildren()
   if (notice) out.append(el('p', 'm notice', notice))
   const names = m.data.nets
@@ -104,15 +111,73 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
   }
   open = openSignal(sel, open)
   out.append(pills(m, sel, act, open))
+  if (sel.length > 1) renderShared(out, m, sel, act)
   const s = sel.find(q => q.n === open)!, n = m.nets[s.n], h = el('h2', 'sigh')
   const lab = el('span'); lab.append(netNode(m.data, s.n, el), ' (' + pinCount(m, n.pins.length) + ')')
   h.append(swatch(s.c), lab); out.append(h)
   nameHelp(out, m, s.n, act)
   const sh = act.sheets?.(s.n); if (sh) out.append(sh)
+  if (thru && act.through) renderThrough(out, m, s, thru, act)
   for (const d of [...n.pins].sort((a, b) => natural(a.part.ref, b.part.ref) || natural(a.n, b.n)).slice(0, 400))
     out.append(row([refText(m.data, d.part.ref) + ' ' + m.pin + ' ' + d.n + ' ', el('span', 'sd', sideOf(d))], valueLabel(d.part.val), () => act.go(d.part, d)))
   if (n.pins.length > 400) out.append(el('p', 'm', 'Showing the first 400.'))
   return ''
+}
+
+/** The parts every followed signal touches, with their pins on each, marked on the board. Direct connections only. */
+function renderShared(out: HTMLElement, m: Model, sel: Selected[], act: PanelActions) {
+  const ss = [...sel].reverse(), on = shared(m, ss.map(x => x.n))   // in the order the pills show
+  const det = el('details', 'grp shared'); det.open = true
+  det.append(el('summary', '', `Parts on all ${sel.length} signals (${on.length})`))
+  if (!on.length) det.append(el('p', 'm', `No part is on all ${sel.length} signals.`))
+  for (const x of on.slice(0, 60)) {
+    const r = el('button', 'r prow2 st'), a = el('span'), z = el('span', 'pend')
+    a.append(el('b', '', refText(m.data, x.part.ref) + ' '), grey(valueLabel(x.part.val)))
+    x.pins.forEach((ps, i) => { z.append(swatch(ss[i].c), (ps.length === 1 ? m.pin + ' ' : m.pin + 's ') + ps.map(d => d.n).join(', ') + ' ') })
+    r.append(a, z); r.title = ss.map((q, i) => netText(m.data, q.n) + ': ' + x.pins[i].map(d => d.n).join(', ')).join('; ')
+    r.onclick = () => act.openPart(x.part)
+    det.append(r)
+  }
+  if (on.length > 60) det.append(el('p', 'm', `and ${on.length - 60} more`))
+  if (on.length) det.append(el('p', 'm', 'Marked on the board. Only direct connections: a link through another part is not counted.'))
+  out.append(det)
+}
+
+/** The switch for following the open signal through series parts, and where it leads: "through R123" and the net beyond,
+ *  each a button that follows that net as a signal of its own; then what stopped it, and why. */
+function renderThrough(out: HTMLElement, m: Model, s: Selected, t: ThroughPanel, act: PanelActions) {
+  const sw = el('div', 'sw2 thru'), c = check('thru', 'Through series parts', t.on, on => act.through!(on, t.depth))
+  c.title = 'Follow the signal on through resistors, ferrites, inductors, diodes and resistor packs whose wiring is known, to the net beyond'
+  sw.append(c)
+  if (t.on) {
+    const l = el('label', 'c'), q = el('select', 'select select-xs'); q.id = 'thrud'; q.setAttribute('aria-label', 'How many parts deep')
+    for (const k of [1, 2, 3]) q.append(new Option(k === 1 ? 'one part deep' : k + ' parts deep', String(k)))
+    q.value = String(t.depth); q.onchange = () => act.through!(true, +q.value); l.append(q); sw.append(l)
+  }
+  out.append(sw)
+  if (!t.on) return
+  if (t.power || !t.t) { out.append(el('p', 'm', 'Power and ground are not followed through parts.')); return }
+  const { hops, stops } = t.t, by = new Map(hops.map(h => [h.net, h]))
+  if (!hops.length) out.append(el('p', 'm', 'No series part passes this signal on' + (stops.length ? ' (see why below).' : '.')))
+  else {
+    out.append(el('h3', 'gh', `Beyond series parts (${new Set(hops.map(h => h.net)).size})`))
+    for (const h of hops) {
+      const r = el('button', 'r st thop'), a = el('span'), via = refText(m.data, h.via.ref)
+      a.append(swatch(s.c), el('b', '', 'through ' + via + ' '))
+      if (h.depth > 1) { const back = by.get(h.fromNet); a.append(el('span', 'sd', `(after ${back ? refText(m.data, back.via.ref) : '…'}) `)) }
+      a.append('→ ', netLabel(m, h.net))
+      r.append(a, el('span', 'pend', `${m.pin} ${h.from.n} → ${h.to.n} · ${pinCount(m, m.nets[h.net].pins.length)}`))
+      r.dataset.n = String(h.net); r.title = `Follow ${netText(m.data, h.net)}, reached through ${via} (${m.pin} ${h.from.n} to ${h.to.n})`
+      r.onclick = () => act.toggle(h.net)
+      out.append(r)
+    }
+    out.append(el('p', 'm hint', 'Dashed on the board. Click one to follow it as a signal of its own.'))
+  }
+  if (stops.length) {
+    const det = el('details', 'grp thstop'); det.append(el('summary', '', `Not followed (${stops.length}): ` + stops.slice(0, 6).map(x => x.part.ref).join(', ') + (stops.length > 6 ? ' …' : '')))
+    for (const x of stops) { const r = row([el('b', '', refText(m.data, x.part.ref) + ' ')], x.why, () => act.openPart(x.part)); r.classList.add('st'); det.append(r) }
+    out.append(det)
+  }
 }
 
 /** A part's value without the catalogue prefixes ("IC, SM, LSI, CIA 8520A-1" -> "CIA 8520A-1"). */

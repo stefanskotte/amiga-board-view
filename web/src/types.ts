@@ -51,6 +51,9 @@ export interface BoardData {
   suggest_same_revision?: boolean
   /** Friendly names for chips and connectors (boards/<id>/part_names.yaml): [ref, name, where it comes from]. */
   part_names?: [string, string, string][]
+  /** How resistor packs are wired inside (boards/<id>/packs.yaml): [ref, wiring, where that comes from]. Only adjacent
+   *  (1-2, 3-4 ...) and opposite (i to N + 1 - i) packs pass a signal; any pack not listed is not known. */
+  packs?: [string, 'adjacent' | 'opposite' | 'bussed' | 'terminator' | 'unfitted', string][]
   /** The meshes those name, added when the board is loaded (data/models.json). */
   meshes?: Record<string, MeshData>
 }

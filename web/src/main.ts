@@ -3,7 +3,7 @@ import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex, loadPreview } from './data'
 import { hitPad, hitPart, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, type Model, type PadM, type PartM } from './model'
-import { cleanValue, disputeText, el, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
+import { cleanValue, disputeText, el, openSignal, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, pair, pairStar, star, type StarDest } from './star'
 import { COLOURS, noteAt, paint, type DrawState } from './render'
 import { LayerCache } from './layercache'
@@ -23,6 +23,7 @@ import { startStats } from './stats'
 import { defaultBoard, renderHome } from './home'
 import { HomePreview } from './homepreview'
 import { friendlyOn, joinsText, netLong, netText, refText, setFriendly } from './names'
+import { packWiring, setThroughPref, shared, through, throughPref, type Through } from './through'
 declare global { var ABV3D: typeof import('./three3d') | undefined }
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
@@ -43,7 +44,20 @@ let trail: { part: PartM; pin: PadM | null; k: number; ox: number; oy: number; s
 const latest = latestOnly<BoardData>(), models = new Map<string, Model>()
 let mode: 'repair' | 'build' = 'repair'
 let openN: number | null = null   // the chosen signal whose pins the list shows
+/** Following the chosen signals through series parts: each one's result, drawn dashed in its colour; the panel shows the open one's. */
+function updateThrough(): Map<number, Through> {
+  const all = new Map<number, Through>(); st.thru = null
+  if (!model || !thruPref.on) return all
+  const packs = packWiring(model.data), nets: { n: number; c: string }[] = [], via: { part: PartM; c: string }[] = [], chosen = new Set(st.sel.map(s => s.n))
+  for (const s of st.sel) {
+    const t = through(model, s.n, { power, packs, depth: thruPref.depth }); all.set(s.n, t)
+    for (const n of t.nets) if (!chosen.has(n) && !nets.some(x => x.n === n)) nets.push({ n, c: s.c })
+    for (const h of t.hops) if (!via.some(x => x.part === h.via)) via.push({ part: h.via, c: s.c })
+  }
+  st.thru = { nets, via }; return all
+}
 const store = () => { try { return localStorage } catch { return null } }
+let thruPref = throughPref(store())   // following through series parts: off by default
 const build = new BuildUI({
   centre: o => {
     if (!o.th && o.side !== view.side) setSide(o.side)
@@ -170,6 +184,8 @@ function render() {
   if (!model || loading) return ''
   if (mode === 'build') { build.viewSide = view.side; build.render($('build'), search.value, notice); renderNotes(); syncHash(); return '' }
   let found = ''
+  const thr = updateThrough()
+  st.shared = null
   if (part) {
     if (mate === part) mate = null
     const s = mate ? pairStar(pair(model, part, mate, power), withPower) : star(model, part, { power, withPower, pin: pinSel })
@@ -178,7 +194,11 @@ function render() {
     renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows },
       { note: nui.partSection(part, null), port: portSection(part), sheet: schPart(part), portPins: port ? new Set(port.pins.map(q => q[0])) : undefined })
   } else {
-    st.star = null; found = renderList(out, model, search.value, st.sel, actions, notice, openN)
+    st.star = null
+    const on = openSignal(st.sel, openN)
+    found = renderList(out, model, search.value, st.sel, actions, notice, openN,
+      on == null ? null : { on: thruPref.on, depth: thruPref.depth, t: thr.get(on) ?? null, power: power.has(on) })
+    if (!search.value.trim() && st.sel.length > 1) st.shared = shared(model, st.sel.map(s => s.n)).map(x => x.part)
     if (search.value.trim()) { const n = nui.searchSection(search.value); if (n) out.append(n) }
     if (!search.value.trim() && !st.sel.length) { const pl = portList(model); if (pl) out.append(pl) }
   }
@@ -365,6 +385,12 @@ const actions: PanelActions = {
   sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(h, k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
   sheetAt: ([k, x, y]) => sch.ix && sch.meta ? () => { openSch(true); sch.showAt(k, x, y); syncHash() } : null,
   boardName: () => meta?.name ?? model?.data.id ?? '',
+  through: (on, depth) => {
+    const was = document.activeElement?.id === 'thrud' ? '#thrud' : '#thru'
+    thruPref = { on, depth }; setThroughPref(store(), thruPref); render(); draw(); refocus(on ? was : '#thru')
+    const n = model && openSignal(st.sel, openN), t = n != null ? st.thru : null
+    say(on ? `Following through series parts, ${depth === 1 ? 'one part' : depth + ' parts'} deep${t ? `: ${t.nets.length} net${t.nets.length === 1 ? '' : 's'} beyond` : ''}.` : 'No longer following through series parts.')
+  },
 }
 
 // ---- links in the address (#board=a4000&part=U152&signal=_KBRST&side=bottom)
@@ -880,6 +906,11 @@ const hook = {
   starAll: (all: boolean) => model && Object.fromEntries(model.parts.map(p => [p.ref, star(model!, p, { power, withPower: all }).dests.map(d => [d.part.ref, d.nets.map(n => model!.data.nets[n])])])),
   home: () => atHome(),
   preview: () => hp.state(),
+  /** Following through series parts: the nets drawn dashed (by name) and the parts passed; the parts every signal shares. */
+  thru: () => st.thru && { nets: st.thru.nets.map(x => model!.data.nets[x.n]), via: st.thru.via.map(x => x.part.ref) },
+  shared: () => st.shared?.map(o => o.ref) ?? null,
+  /** Following one net (by index) through series parts, as [part, pin in, pin out, net reached, depth]; and the stops. */
+  throughOf: (n: number, depth = 1) => { if (!model) return null; const t = through(model, n, { power, packs: packWiring(model.data), depth }); return { hops: t.hops.map(h => [h.via.ref, h.from.n, h.to.n, h.net, h.depth]), stops: t.stops.map(x => [x.part.ref, x.why]) } },
   star: () => st.star && { from: st.star.from.ref, dests: st.star.s.dests.map(d => [d.part.ref, d.nets.length]), hot: st.star.hot?.ref ?? null },
 }
 ;(window as unknown as { __abv: typeof hook }).__abv = hook

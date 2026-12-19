@@ -1,0 +1,12 @@
+# How the resistor packs are wired inside, as the board's KiCad netlist (amiga2000.xml) names their symbol's pins.
+# The viewer follows a signal through a pack only where its wiring is listed here as adjacent or opposite (tools/packs.py).
+# tests/test_packs.py reads every entry again from the netlist.
+- refs: [RP102, RP201, RP203, RP204, RP902, RP907]
+  wiring: adjacent
+  src: 'KiCad netlist: symbol R_Pack04_SIP, pins named R1.1 R1.2 (1, 2), R2.1 R2.2 (3, 4) ...; parts list: isolated pack, SIP8'
+- refs: [RP500, RP501, RP502, RP802]
+  wiring: adjacent
+  src: 'KiCad netlist: symbol R_Pack05_SIP, pins named R1.1 R1.2 (1, 2), R2.1 R2.2 (3, 4) ...; parts list: isolated pack, SIP10'
+- refs: [RP100, RP101, RP200, RP205, RP300, RP301, RP503, RP600, RP601, RP602, RP603, RP604, RP605, RP607, RP700, RP701, RP702, RP703, RP704, RP705, RP800, RP801, RP903, RP904, RP905, RP906, RP908, RPF603, RPF604]
+  wiring: bussed
+  src: 'KiCad netlist: symbols R_Network05, 07 and 09, pin 1 named common'

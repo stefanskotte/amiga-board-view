@@ -1262,6 +1262,54 @@ with sync_playwright() as p:
     ph = open_page(b, '#board=a4000', size=(390, 844)); ph.wait_for_timeout(300)
     check('minimap: off by default on a phone, where the panel is a sheet over the board', not ph.evaluate("document.getElementById('minion').checked"))
     ph.close()
+    # ---- following a signal through series parts, and the parts followed signals share
+    g = open_page(b, '#board=a2000&signal=/chipram/DRAB0'); g.wait_for_timeout(300)
+    check('Through series parts is off by default, and draws nothing extra', g.locator('#thru').count() == 1 and not g.is_checked('#thru') and g.evaluate('window.__abv.thru()') is None)
+    SNAPC = "() => { const c = document.getElementById('c'), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const x = o.getContext('2d'); x.drawImage(c, 0, 0); return Array.from(x.getImageData(0, 0, o.width, o.height).data.filter((_, i) => i % 4 === 0)) }"
+    g.evaluate("""() => { const a = window.__abv, v = a.view(), o = a.model().parts.find(p => p.ref === 'RP500'); v.k = 0.25; v.ox = v.W / 2 - (o.bb[0] + o.bb[2]) / 2 * v.k * v.sx; v.oy = v.H / 2 - (o.bb[1] + o.bb[3]) / 2 * v.k; a.redraw() }""")
+    g.wait_for_timeout(400); before = g.evaluate(SNAPC)
+    g.check('#thru'); g.wait_for_timeout(400); after = g.evaluate(SNAPC)
+    t = g.evaluate('window.__abv.thru()'); o = g.inner_text('#out')
+    check(f'on: the data bus goes on through its isolated pack RP500, pin 1 to 2 ({t})', t == {'nets': ['Net-(RP500-Pad2)'], 'via': ['RP500']} and 'through RP500' in o and 'pin 1 → 2' in o)
+    check('the net beyond is drawn on the board', sum(1 for x, y in zip(before, after) if x != y) > 200)
+    g.click('#out .thstop summary'); stop = g.locator('#out .thstop .r', has_text='RP503').inner_text()
+    check(f'a bussed pack is not passed through, and says why ({stop!r})', 'bussed' in stop)
+    check('the switch is kept out of links', 'thru' not in g.evaluate('location.hash'))
+    g.reload(); g.wait_for_function('window.__abv && window.__abv.ready'); g.wait_for_timeout(300)
+    check('the switch stays on after a reload', g.is_checked('#thru') and g.evaluate('window.__abv.thru()') is not None)
+    g.select_option('#thrud', '2'); g.wait_for_timeout(200)
+    check('the depth can be raised, and stays', g.evaluate("JSON.parse(localStorage.getItem('abv-through')).depth") == 2 and g.evaluate("document.getElementById('thrud').value") == '2')
+    g.click('#out .r.thop >> nth=0'); g.wait_for_timeout(200)
+    check(f'a net beyond can be followed as a signal of its own ({g.evaluate("location.hash")})', g.locator('#out .pill').count() == 2 and g.evaluate("decodeURIComponent(location.hash)").count('Net-(RP500-Pad2)') == 1)
+    # the parts both followed signals touch, against the data
+    d = g.evaluate("() => { const m = window.__abv.model(); return m.parts.map(p => [p.ref, p.pads.map(q => q.net)]) }")
+    g.goto(URL.split('#')[0] + '#board=a2000&signal=/chipram/DRAB0&signal=/chipram/DRAB1'); g.wait_for_function('window.__abv && window.__abv.ready'); g.wait_for_timeout(300)
+    nets = g.evaluate("() => { const m = window.__abv.model(); return ['/chipram/DRAB0', '/chipram/DRAB1'].map(n => m.data.nets.indexOf(n)) }")
+    want = [r for r, ns in d if all(n in ns for n in nets)]
+    got = g.evaluate('window.__abv.shared()')
+    check(f'Parts on all 2 signals lists exactly the parts on both ({got})', sorted(got or []) == sorted(want) and len(want) >= 2 and f'Parts on all 2 signals ({len(want)})' in g.inner_text('#out'))
+    g.click('#out .pill .px >> nth=0'); g.wait_for_timeout(200)
+    check('one signal: no shared parts', g.evaluate('window.__abv.shared()') is None and 'Parts on all' not in g.inner_text('#out'))
+    g.fill('#s', 'GND'); g.click('#out .r:has-text("GND") >> nth=0'); g.wait_for_timeout(200)
+    check('power and ground are never followed through parts', 'Power and ground are not followed' in g.inner_text('#out'))
+    # every pack whose wiring a source states is passed pin to pin, exactly as listed, on every board with packs
+    for bid in ('a2000', 'a500p', 'a4092'):
+        g.evaluate("id => window.__abv.load(id)", bid); g.wait_for_timeout(200)
+        d = g.evaluate("() => { const m = window.__abv.model(); return { nets: m.data.nets, power: m.data.power, packs: m.data.packs, parts: m.parts.map(p => [p.ref, p.pads.map(q => [q.n, q.net])]) } }")
+        P, power, bad, n = {r: dict(ps) for r, ps in d['parts']}, set(d['power']), [], 0
+        for ref, w, _ in d['packs']:
+            pins = P[ref]; N = len(pins)
+            mate = lambda i: (i + 1 if i % 2 else i - 1) if w == 'adjacent' else N + 1 - i if w == 'opposite' else None
+            for a in sorted({x for x in pins.values() if x >= 0 and x not in power}):
+                hops = g.evaluate("n => window.__abv.throughOf(n)", a)
+                mine = sorted(tuple(h) for h in hops['hops'] if h[0] == ref)
+                exp = sorted((ref, str(i), str(mate(i)), pins[str(mate(i))], 1) for i in range(1, N + 1)
+                             if pins[str(i)] == a and mate(i) and pins[str(mate(i))] >= 0 and pins[str(mate(i))] not in power and pins[str(mate(i))] != a)
+                n += 1
+                if mine != exp: bad.append(f'{ref} from {d["nets"][a]}: {mine} want {exp}')
+                if w not in ('adjacent', 'opposite') and not any(s[0] == ref for s in hops['stops']): bad.append(f'{ref}: no reason given')
+        check(f'{bid}: the packs pass {n} nets on exactly as their wiring says ({bad[:3]})', n > 0 and not bad)
+    g.close()
     # ---- smooth wheel zoom
     g = open_page(b, '#board=a4000')
     # let the first frames, which build the board's paths and silkscreen layer, pass: a frame over 200 ms ends the easing in one
