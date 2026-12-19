@@ -171,9 +171,9 @@ In the viewer (`web/src/panel.ts`): a disputed pin's text ends with what the she
   - Guided checks drawn on the board: step by step, probe here, expect this, and if not, go there. This is where the fault finder, the readings and the expected voltages come together.
   - Follow a signal through series parts: through a series resistor, resistor pack, ferrite, inductor or diode to the net beyond, marked as "through R123". Example: the data bus through its resistor packs.
   - Parts two followed signals share: with two or more signals followed, list the parts that touch all of them.
-  - A photo of a real board laid over the drawing, lined up on a few pads, with a slider or swipe between the two: shows rework, missing parts and corrosion against the layout.
   - A minimap of the whole board when zoomed in.
   - A repair log per project: what was measured, replaced and found, with dates (fits the project files).
+  - Dropped (owner, 19 December 2026): a photo of a real board laid over the drawing.
 - Port pinouts on every board we can, as the A4000 Rev B has them (18 December 2026, owner: "map ports like they are shown on A4000 rev b across all boards possible, remember to account for the actual pin name and function"). For each port: the socket drawing (looking in, from behind), each pin's own name and function (e.g. parallel 14 +5V pull-up, 16 _RESET), the net the board puts it on, and where the sheets differ (14 AUTO, 15 _ERR, 16 INIT on the A2000 and A4000 sheets). Each port checked against that board's own schematic page; a pin that cannot be checked stays unknown. Today only the A500+, A2000 and A4000 have port pinouts. Two things seen with it: a long red note in the pin list is cut off and the panel scrolls sideways, and "board: a net with no name" says little: name the part pin the net reaches instead.
 
 ## Next steps
