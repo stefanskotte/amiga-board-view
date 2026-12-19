@@ -13,7 +13,7 @@ export interface NoteFile {
   app: 'amiga-board-view'; kind: 'notes'; version: 1; board: string
   overlay: { id: string; title: string; created: number }; notes: Note[]; deleted?: Record<string, number>
 }
-export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void }
+export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem?(k: string): void }
 export interface ImportResult { overlay: string; added: number; updated: number; kept: number; removed?: number; conflicts?: number; skipped?: number }
 
 export const MAX_TEXT = 4000, MAX_TITLE = 100, MAX_NAME = 32, MAX_NOTES = 5000, MAX_FILE = 2_000_000
@@ -38,7 +38,7 @@ function clean(n: unknown): Note | null {
 const same = (a: Anchor, b: Anchor) => a.kind === b.kind && (a.kind === 'board' ? a.x === (b as { x: number }).x && a.y === (b as { y: number }).y
   : a.part === (b as { part: string }).part && (a.kind === 'part' || a.pin === (b as { pin: string }).pin))
 const tombs = (d: unknown) => { const r: Record<string, number> = {}; if (d && typeof d === 'object') for (const [k, v] of Object.entries(d)) if (k.length <= 64 && Number.isInteger(v)) r[k] = v as number; return r }
-function readOverlay(o: unknown): Overlay | null {
+export function readOverlay(o: unknown): Overlay | null {
   const x = o as Record<string, unknown>, id = str(x?.id, 64); if (!id || !Array.isArray(x.notes)) return null
   const notes: Note[] = [], extra: unknown[] = Array.isArray(x.extra) ? x.extra : []
   for (const n of x.notes) { const c = clean(n); if (c) notes.push(c); else if (n && typeof n === 'object') extra.push(n) }
@@ -80,7 +80,8 @@ export class Notes {
   private act = ''
   saved: boolean
   warning = ''
-  constructor(readonly board: string, private kv: KV | null) {
+  /** scope: the project these notes belong to; '' is the board's default project, stored as before projects. */
+  constructor(readonly board: string, private kv: KV | null, readonly scope = '') {
     this.saved = !!kv
     const raw = this.read()
     if (raw === undefined) this.keepAside()
@@ -94,7 +95,7 @@ export class Notes {
     try { me = this.kv?.getItem('abv-me') ?? ''; if (!me) { me = newId(); this.kv?.setItem('abv-me', me) } } catch { me = '' }
     return { id: 'mine-' + (me || newId()), title: 'My notes', created: Date.now(), notes: [], deleted: {}, extra: [] }
   }
-  private get key() { return 'abv-notes:' + this.board }
+  get key() { return notesKey(this.board, this.scope) }
   /** What is stored: null when nothing, undefined when it can't be read. */
   private read(): { overlays: Overlay[]; gone: Record<string, true>; active: string } | null | undefined {
     let t: string | null = null
@@ -193,6 +194,9 @@ export class Notes {
     return r
   }
 }
+
+/** Where a project's notes are stored. The default project ('') keeps the key used before projects. */
+export const notesKey = (board: string, scope: string) => 'abv-notes:' + board + (scope ? '@' + scope : '')
 
 /** Where a note is drawn, in board units: a pin at its pad, a part at its top-right corner. Null when the pin or part is not on this board. */
 export function where(n: Note, m: Model): [number, number] | null {

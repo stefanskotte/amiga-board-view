@@ -42,8 +42,9 @@ export class BuildUI {
   private warned = false
   constructor(private h: BuildHost) {}
 
-  open(board: string, m: Model) {
-    this.model = m; this.progress = new Progress(board, this.h.storage())
+  /** scope: the project whose ticks these are ('' the board's default project). */
+  open(board: string, m: Model, scope = '') {
+    this.model = m; this.progress = new Progress(board, this.h.storage(), Date.now, scope)
     const g = groupParts(m.parts.map(o => ({ ref: o.ref, val: o.val })))
     this.groups = g.groups; this.skipped = g.skipped; this.byRef.clear()
     for (const x of this.groups) for (const r of x.refs) this.byRef.set(r, x)

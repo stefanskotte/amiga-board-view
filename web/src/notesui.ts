@@ -34,7 +34,8 @@ export class NotesUI {
   /** What a pad is called on the open board. */
   private get word() { return this.h.model()?.pin ?? 'pin' }
 
-  open(board: string) { this.notes = new Notes(board, store()); this.editing = null; this.placing = false }
+  /** scope: the project whose notes these are ('' the board's default project). */
+  open(board: string, scope = '') { this.notes = new Notes(board, store(), scope); this.editing = null; this.placing = false }
 
   /** Every note that can be placed on this board, for drawing and hit testing. */
   placed(): Placed[] {

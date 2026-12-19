@@ -2,16 +2,21 @@
    wins, across tabs and on import, so an untick or a reset never comes back from another tab or an older export. */
 import type { KV } from './notes'
 
+/** Where a project's build ticks are stored. The default project ('') keeps the key used before projects. */
+export const buildKey = (board: string, scope: string) => 'abv-build:' + board + (scope ? '@' + scope : '')
+export type Ticks = Record<string, [on: 0 | 1, time: number]>
+
 interface Stored { format: 1; board: string; at: Record<string, [on: 0 | 1, time: number]> }
 
 export class Progress {
   private at: Stored['at'] = {}
   saved: boolean
-  constructor(readonly board: string, private kv: KV | null, private now: () => number = Date.now) {
+  /** scope: the project; '' is the board's default project, stored as before projects. */
+  constructor(readonly board: string, private kv: KV | null, private now: () => number = Date.now, readonly scope = '') {
     this.saved = !!kv
     this.merge(this.read())
   }
-  private get key() { return 'abv-build:' + this.board }
+  get key() { return buildKey(this.board, this.scope) }
   private read(): Stored['at'] {
     try { const t = this.kv?.getItem(this.key); const s = t ? JSON.parse(t) as Stored : null; return s?.format === 1 && s.at ? s.at : {} }
     catch { return {} }

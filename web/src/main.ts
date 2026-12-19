@@ -27,6 +27,9 @@ import { defaultBoard, renderHome } from './home'
 import { HomePreview } from './homepreview'
 import { friendlyOn, joinsText, netLong, netText, refText, setFriendly } from './names'
 import { packWiring, setThroughPref, shared, through, throughPref, type Through } from './through'
+import { MAX_PROJECT_FILE, Projects, fileName, readProject, writeProject, type ProjectMeta } from './project'
+import { notesKey, where } from './notes'
+import { buildKey } from './progress'
 declare global { var ABV3D: typeof import('./three3d') | undefined }
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
@@ -175,7 +178,7 @@ function frame(t: number) {
   st.notes = nui.placed()
   st.build = mode === 'build' && model ? { ...build.draw(), cover: covered() } : null
   if (model && paint(cx, model, view, st, devicePixelRatio || 1, layers2d)) draw()
-  mini.update()
+  mini.update(); remember()
 }
 /** The Layers opacity sliders, remembered in this browser. */
 const opacity = loadOpacity(store())
@@ -419,6 +422,7 @@ function syncHash() {
   written = formatHash({ board: meta.id, part: part?.ref, with: mate?.ref, pin: pinSel?.n, signals: [...st.sel].reverse().map(s => names[s.n]), side: view.side, sheet, view: in3d ? '3d' : undefined, ...mode === 'build' ? { mode: 'build' as const, group: build.group?.key, part: build.chosen ?? undefined, with: undefined, pin: undefined, signals: [] } : {} })
   if (location.hash !== written) history.replaceState(null, '', written)
   written = location.hash   // as the browser keeps it
+  remember()
 }
 const lower = (s: string) => s.toLowerCase()
 const findBoard = (id: string) => boards.find(b => lower(b.id) === lower(id))
@@ -461,26 +465,156 @@ function applyLink(l: LinkState, notes: string[] = [], replace = false, keep = f
   if (notice) say(notice)
 }
 
+// ---- projects: one per physical board, each with its own notes, ticks, followed signals and view (project.ts)
+const memKV = (() => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } })()
+const projects = new Projects(store() ?? memKV)
+let proj: ProjectMeta | null = null
+const projSel = $<HTMLSelectElement>('proj')
+/** Work in project p on the board that is open: its notes, its ticks, its "through series parts" setting. */
+function useProject(p: ProjectMeta) {
+  proj = p; projects.setCurrent(p.id)
+  nui.open(p.board, p.scope); if (model) build.open(p.board, model, p.scope)
+  thruPref = p.followed?.through ?? throughPref(store())
+  renderProjects()
+}
+/** What a project puts back when it is chosen: its followed signals, side, 2D or 3D and mode (the zoom is set after). */
+function linkOf(p: ProjectMeta): LinkState {
+  const v = p.view
+  return { board: p.board, signals: p.followed?.signals ?? [], ...v ? { side: v.side, view: v.dim === '3d' ? '3d' as const : undefined, mode: v.mode === 'build' ? 'build' as const : undefined } : {} }
+}
+let rememberT = 0
+/** Keep where the open project is: soon after a change, or now (before leaving it). */
+function remember(now = false) {
+  if (!now) { if (!rememberT) rememberT = window.setTimeout(() => remember(true), 400); return }
+  clearTimeout(rememberT); rememberT = 0
+  if (!proj || !model || !meta || loading || solo || atHome() || proj.board !== meta.id) return
+  const [x, y] = view.toBoard(view.W / 2, view.H / 2), names = model.data.nets
+  const followed = { signals: mode === 'build' ? proj.followed?.signals ?? [] : [...st.sel].reverse().map(s => names[s.n]), through: { ...thruPref } }
+  const v = { dim: in3d ? '3d' as const : '2d' as const, side: view.side, k: view.k, x: Math.round(x), y: Math.round(y), mode }
+  if (!Number.isFinite(v.k) || !Number.isFinite(x) || !Number.isFinite(y)) return
+  proj = { ...proj, followed, view: v }; projects.update(proj.id, { followed, view: v })
+}
+addEventListener('pagehide', () => remember(true))
+addEventListener('storage', e => { if (e.key === 'abv-projects') renderProjects() })   // another tab made, renamed or deleted one
+/** Does a board's default project hold anything? Only then is it listed (every board opened has one). */
+const holds = (p: ProjectMeta) => { try { const kv = store(); return !!kv?.getItem(notesKey(p.board, p.scope)) || !!kv?.getItem(buildKey(p.board, p.scope)) } catch { return false } }
+/** The project picker: every project, grouped by board, and the actions. Names are set as text, never as HTML. */
+function renderProjects() {
+  const all = projects.list(), cur = proj && all.find(p => p.id === proj!.id)
+  if (proj && cur) proj = { ...cur, followed: proj.followed, view: proj.view }
+  projSel.replaceChildren()
+  if (!proj) { const o = new Option('No project open', ''); o.disabled = true; projSel.add(o) }
+  for (const b of boards) {
+    const ps = all.filter(p => p.board === b.id && (p.scope !== '' || p.id === proj?.id || holds(p))); if (!ps.length) continue
+    const g = document.createElement('optgroup'); g.label = b.name
+    for (const p of ps) g.append(new Option(p.name, p.id, false, p.id === proj?.id))
+    projSel.append(g)
+  }
+  projSel.value = proj?.id ?? ''
+  $('projn').textContent = proj?.name ?? 'Project'
+  $('projb').title = proj ? `Project: ${proj.name} (${findBoard(proj.board)?.name ?? proj.board}). Its own notes, build ticks and view.` : 'Projects: one physical board each, with its own notes, build ticks and view'
+  const on = !!proj && !!meta && proj.board === meta.id && !atHome()
+  for (const i of ['pnew', 'pren', 'pdel', 'psave']) $<HTMLButtonElement>(i).disabled = !on
+}
+/** Open a project from the picker: its board, where it was left. At the start page this is a step Back undoes. */
+function openProject(id: string) {
+  const p = projects.get(id); if (!p) return renderProjects()
+  closeMenus()
+  if (atHome()) { history.pushState(null, '', formatHash({ board: p.board })); written = location.hash }
+  return open(p.board, {}, false, p.id)
+}
+projSel.onchange = () => { if (projSel.value) openProject(projSel.value) }
+/** The name box under the picker, for New and Rename. */
+let pform: 'new' | 'rename' | null = null
+function askName(what: 'new' | 'rename') {
+  if (!proj || !meta) return
+  pform = what; $('pask').hidden = true; $('pform').hidden = false
+  const n = $<HTMLInputElement>('pname'); n.value = what === 'rename' ? proj.name : ''; $('pok').textContent = what === 'new' ? 'Create' : 'Rename'
+  n.placeholder = what === 'new' ? `For example: Peter's ${meta.name}, no video` : ''; n.focus(); n.select()
+}
+function nameDone(ok: boolean) {
+  const n = $<HTMLInputElement>('pname'), what = pform; pform = null; $('pform').hidden = true
+  if (!ok || !what || !proj || !meta) return
+  if (what === 'rename') { const was = proj.name, now = projects.rename(proj.id, n.value); proj = { ...proj, name: now }; renderProjects(); if (now !== was) toast(`Project renamed to "${now}".`); return }
+  remember(true); nui.commit()
+  const p = projects.create(n.value.trim() || `${meta.name}, new`, meta.id)
+  useProject(p); remember(true); render(); draw(); closeMenus()
+  toast(`New project "${p.name}": its own notes and build ticks, starting empty.`)
+}
+$('pnew').onclick = () => askName('new'); $('pren').onclick = () => askName('rename')
+$('pok').onclick = () => nameDone(true); $('pcancel').onclick = () => nameDone(false)
+$('pname').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); nameDone(true) } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); nameDone(false); $('pnew').focus() } }
+$('pdel').onclick = () => {
+  if (!proj || !meta) return
+  const p = proj, a = $('pask'), y = el('button', 'btn btn-sm btn-error', 'Delete'), n = el('button', 'btn btn-sm', 'Keep')
+  $('pform').hidden = true; pform = null
+  a.replaceChildren(el('span', '', `Delete "${p.name}" with its ${nui.count()} notes and ${build.progress?.placed().size ?? 0} ticks? Save it first to keep a copy.`), y, n); a.hidden = false; n.focus()
+  n.onclick = () => { a.hidden = true; $('pdel').focus() }
+  y.onclick = () => {
+    a.hidden = true; nui.commit(); projects.remove(p.id); proj = null
+    useProject(projects.forBoard(meta!.id, meta!.name)); render(); draw(); closeMenus()
+    toast(`Project "${p.name}" deleted. Now in "${proj!.name}".`)
+  }
+}
+$('psave').onclick = () => {
+  if (!proj) return
+  nui.commit(); remember(true)
+  const d = projects.dataOf(proj.id); if (!d) return
+  const name = fileName(proj.name), a = el('a'); a.href = URL.createObjectURL(new Blob([writeProject(d)], { type: 'application/json' })); a.download = name; a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); closeMenus()
+  toast(`Saved "${proj.name}" as ${name}.`)
+}
+const pfile = $<HTMLInputElement>('pfile')
+$('popen').onclick = () => pfile.click()
+pfile.onchange = () => { const f = pfile.files?.[0]; pfile.value = ''; if (f) openProjectFile(f) }
+/** An .abv file opened or dropped: always a new project, never merged into one that exists. Nothing changes if it is refused. */
+async function openProjectFile(f: File) {
+  closeMenus()
+  let p: ProjectMeta
+  try {
+    if (!boards.length) throw new Error('The board list is not loaded yet. Try again in a moment.')
+    if (f.size > MAX_PROJECT_FILE) throw new Error('This file is too large to be a project file (over 5 MB).')
+    p = projects.add(readProject(await f.text(), boards.map(b => b.id)))
+  } catch (e) { toast(`Could not open ${f.name}: ${(e as Error).message}`); return }
+  renderProjects()
+  if (atHome()) { history.pushState(null, '', formatHash({ board: p.board })); written = location.hash }
+  await open(p.board, {}, false, p.id)
+  if (proj?.id !== p.id || !model) return
+  const n = nui.count(), off = nui.notes?.everything().filter(([x]) => !where(x, model!)).length ?? 0, ticks = build.progress?.placed().size ?? 0
+  toast(`Opened "${p.name}" as a new project: ${n} note${n === 1 ? '' : 's'}, ${ticks} part${ticks === 1 ? '' : 's'} ticked.` + (off ? ` ${off} note${off === 1 ? ' is' : 's are'} on a part or pin not on this board; kept and marked "not on this board".` : '') + (notice ? ' ' + notice : ''))
+}
+// drop an .abv file anywhere on the page to open it
+const dropping = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
+addEventListener('dragover', e => { if (dropping(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; document.body.classList.add('dropping') } })
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping') })
+addEventListener('drop', e => {
+  document.body.classList.remove('dropping')
+  if (!dropping(e)) return
+  e.preventDefault(); const f = e.dataTransfer!.files[0]; if (f) openProjectFile(f)
+})
+
 // ---- loading a board
 async function openSolo(id: string, l: LinkState) {
   leaveHome()
   nui.commit(); hideTip(); solo = id; meta = null; model = null; part = pinSel = null; st.sel = []; loading = false
   document.body.classList.add('solo'); pick.value = 'sch:' + id; $('kind').textContent = 'Schematic only'
   $('infob').replaceChildren(el('div', '', 'Schematic only: no open board layout for this machine yet.'))
-  openSch(true); search.value = ''; render()
+  openSch(true); search.value = ''; render(); renderProjects()
   await sch.useSet(id, l.sheet ? l.sheet - 1 : undefined)   // the sheet applies to this set, not the one on screen
   if (solo !== id) return
   if (!l.sheet) sch.fit()
   render(); say(`${sch.meta?.title ?? id} schematic loaded.`)
 }
-async function open(id: string, l: LinkState = {}, keep = false) {
+/** pid: open the board in this project and put it back where it was left; otherwise in the board's last-used project. */
+async function open(id: string, l: LinkState = {}, keep = false, pid?: string) {
   if (l.schematic || id.startsWith('sch:')) return openSolo(l.schematic ?? id.slice(4), l)
   if (solo) { solo = null; document.body.classList.remove('solo'); openSch(false) }
   const notes: string[] = []
+  remember(true)   // the project being left keeps where it was
   leaveHome()
   let m = findBoard(id)
   if (m) try { localStorage.setItem('abv-last', m.id) } catch { /* not kept */ }
-  if (!m) { m = boards[0]; notes.push(`Board ${id} not found; showing ${m.name}.`); l = {} }   // never apply another board's part or signals
+  if (!m) { m = boards[0]; notes.push(`Board ${id} not found; showing ${m.name}.`); l = {}; pid = undefined }   // never apply another board's part or signals
   pick.value = m.id; loading = true; nui.commit(); hideTip(); clr.disabled = true
   out.replaceChildren(el('p', 'm', `Loading ${m.name}…`)); say(`Loading ${m.name}.`)
   let data: BoardData | typeof STALE
@@ -509,7 +643,9 @@ async function open(id: string, l: LinkState = {}, keep = false) {
     readLayers()
   }
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = mate = null; loading = false
-  power = new Set(data.power ?? []); nui.open(m.id); build.open(m.id, model)
+  power = new Set(data.power ?? [])
+  const pj = (pid ? projects.get(pid) : undefined) ?? projects.forBoard(m.id, m.name)
+  useProject(pj)
   const forBoard = m.id
   const netParts = model.nets.map(x => [...new Set(x.pins.map(d => d.part.ref))])
   sch.useBoard(m.schematic ?? null, data.nets, model.parts.map(p => p.ref), netParts).then(linked => {
@@ -519,7 +655,12 @@ async function open(id: string, l: LinkState = {}, keep = false) {
   })
   if (in3d) d3!.useBoard(model)
   fit(); say(`${m.name} loaded.`)
+  if (pid && pj.id === pid) l = { ...l, ...linkOf(pj) }
   applyLink(l, notes, false, keep)
+  if (pid && pj.id === pid && pj.view?.dim === '2d') {   // back where it was left: the same zoom, the same spot in the middle
+    const v = pj.view; if (in3d) use3d(false, true)
+    wz.clear(); view.k = v.k; view.ox = view.W / 2 - v.x * view.k * view.sx; view.oy = view.H / 2 - v.y * view.k; draw()
+  }
 }
 
 // ---- the pin card (hover with a mouse; a tap on touch, with a button to follow the signal)
@@ -593,10 +734,10 @@ cv.addEventListener('contextmenu', e => {
 })
 
 addEventListener('storage', e => {   // another tab ticked parts on this board
-  if (build.progress && e.key === 'abv-build:' + build.progress.board) { build.progress.reload(); if (mode === 'build') render(); draw() }
+  if (build.progress && e.key === build.progress.key) { build.progress.reload(); if (mode === 'build') render(); draw() }
 })
 addEventListener('storage', e => {   // another tab saved notes for this board
-  if (nui.notes && e.key === 'abv-notes:' + nui.notes.board) { nui.notes.reload(); if (!nui.editing) render(); draw() }
+  if (nui.notes && e.key === nui.notes.key) { nui.notes.reload(); if (!nui.editing) render(); draw() }
 })
 
 // ---- input on the board
@@ -839,6 +980,7 @@ function showHome() {
   ;($('hoff') as HTMLElement).hidden = offline
   home.hidden = false; document.body.classList.add('home'); pick.value = ''; written = location.hash
   document.title = 'Amiga Board View'; say('Start page: choose a board.')
+  renderProjects()
   if (!home.contains(document.activeElement)) $('hh').focus({ preventScroll: true })
   hp.start()
 }
@@ -931,6 +1073,8 @@ const hook = {
   d3pad: (ref: string, pin: string) => { const o = model?.parts.find(x => x.ref === ref), q = o?.pads.find(x => x.n === pin); return q && d3 ? d3.project(q.x, q.y, (q.L === 1 ? 1 : -1) * 82) : null }, schClick: (x: number, y: number) => sch.click([x, y], false), schOpen: openSch,
   starAll: (all: boolean) => model && Object.fromEntries(model.parts.map(p => [p.ref, star(model!, p, { power, withPower: all }).dests.map(d => [d.part.ref, d.nets.map(n => model!.data.nets[n])])])),
   home: () => atHome(),
+  /** The open project, and every project in this browser. */
+  project: () => proj && { id: proj.id, name: proj.name, board: proj.board, scope: proj.scope }, projects: () => projects.list(),
   preview: () => hp.state(),
   /** Following through series parts: the nets drawn dashed (by name) and the parts passed; the parts every signal shares. */
   thru: () => st.thru && { nets: st.thru.nets.map(x => model!.data.nets[x.n]), via: st.thru.via.map(x => x.part.ref) },
@@ -952,6 +1096,7 @@ loadIndex().then(async list => {
     if (only.length) { const g = document.createElement('optgroup'); g.label = 'Schematics only'; for (const x of only) g.append(new Option(x.title + ' (schematic)', 'sch:' + x.id)); pick.append(g) }
   }
   renderAbout($('abb'), boards)
+  projects.migrate(boards); renderProjects()
   const l = parseHash(location.hash)
   if (!l.schematic && !l.board) { showHome(); return }
   await open(l.schematic ? 'sch:' + l.schematic : l.board ?? boards[0].id, l)
