@@ -11,6 +11,7 @@ import { minimapDefault } from './minimap'
 import { Minimap } from './minimapui'
 import { GND_COLOUR, NC_COLOUR, pinMarks } from './pinmarks'
 import { loadOpacity, saveOpacity } from './opacity'
+import { browserEnv, copyPicture, pictureName, pngOf } from './picture'
 import { BuildUI, partAt } from './buildui'
 import { buildBar, buildArrows, minBox } from './buildview'
 import { applyTheme, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
@@ -777,7 +778,7 @@ addEventListener('keydown', e => {
   const m = bar.querySelector('.menu.open') ?? (bar.classList.contains('open') ? bar : null)
   if (m) { e.stopImmediatePropagation(); closeMenus(); (m === bar ? menub : m.querySelector<HTMLElement>(':scope>button'))?.focus() }
 }, true)
-for (const id of ['nadd', 'clr', 'about']) $(id).addEventListener('click', () => closeMenus())
+for (const id of ['nadd', 'clr', 'about', 'copyimg']) $(id).addEventListener('click', () => closeMenus())
 /* Themes: picked in More, remembered in this browser; "Match system" follows the system's light or dark setting. */
 const themeSel = $<HTMLSelectElement>('theme')
 for (const [id, name] of THEMES) themeSel.add(new Option(name, id))
@@ -797,6 +798,14 @@ $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); t.textContent = 'Copied'; say('Link copied.') }
   catch { t.textContent = 'Copy from the address bar'; say('Could not copy; copy the link from the address bar.') }
   setTimeout(() => { t.textContent = 'Copy link' }, 1800)
+}
+/** Copy picture: the 2D or 3D view as drawn, highlights included, named after the board and the open part or newest signal. */
+$('copyimg').onclick = async () => {
+  if (!model || !meta || loading) return toast('Open a board first.')
+  const name = pictureName(meta.id, part?.ref ?? null, st.sel.map(s => model!.data.nets[s.n]), in3d)
+  if (!in3d) { if (raf) { cancelAnimationFrame(raf); raf = 0 } frame(performance.now()) }   // the canvas as it stands, drawn now
+  try { toast(await copyPicture(pngOf(in3d ? d3!.snapshot() : cv), name, browserEnv()) === 'copied' ? 'Picture copied.' : `Picture saved as ${name}.`) }
+  catch (e) { toast(`Could not make the picture (${(e as Error).message}).`) }
 }
 /** Open or close the schematic pane. On narrow screens it takes the board's place; Board and Schematic switch between them. */
 function openSch(on: boolean) {

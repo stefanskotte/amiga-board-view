@@ -1422,6 +1422,29 @@ with sync_playwright() as p:
         check('Dark sheet is remembered after a reload', g.evaluate("window.__abv.sch().dark") and g.get_attribute('#spdark', 'aria-pressed') == 'true')
         g.close()
 
+    # Copy picture (More): the view as drawn, highlights included, on the clipboard; saved as a file where there is none
+    g = open_page(b, '#board=a4000&part=U152&signal=_KBRST'); g.wait_for_timeout(4000)   # the part's flash is over
+    STUB = "() => { window.__clip = null; navigator.clipboard.write = async items => { window.__clip = await items[0].getType('image/png') } }"
+    SAME = """async id => { const b = window.__clip; if (!b) return 'nothing copied'; const im = await createImageBitmap(b), c = document.getElementById(id)
+      if (im.width !== c.width || im.height !== c.height) return `size ${im.width}x${im.height}, canvas ${c.width}x${c.height}`
+      const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const x = o.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const a = x.getImageData(0, 0, o.width, o.height).data
+      if (id === 'c3') { const s = new Set(); for (let i = 0; i < a.length; i += 4000) s.add(a[i] + ',' + a[i + 1] + ',' + a[i + 2]); return s.size > 20 ? 0 : 'one colour' }
+      x.clearRect(0, 0, o.width, o.height); x.drawImage(c, 0, 0); const q = x.getImageData(0, 0, o.width, o.height).data; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== q[i]) n++; return n }"""
+    g.evaluate(STUB); g.click('#mbtn'); g.click('#copyimg'); g.wait_for_function('window.__clip', timeout=10000)
+    r2 = g.evaluate(SAME, 'c')
+    check(f'Copy picture: the clipboard gets the 2D view exactly as drawn, highlights included ({r2})', r2 == 0)
+    check(f'Copy picture says it copied ({g.inner_text("#toast")})', g.inner_text('#toast') == 'Picture copied.')
+    g.evaluate("() => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })")
+    with g.expect_download() as dl:
+        g.click('#mbtn'); g.click('#copyimg')
+    check(f'without a clipboard the picture is saved, named after the board and part ({dl.value.suggested_filename})', dl.value.suggested_filename == 'a4000-U152.png')
+    g.evaluate("() => { delete navigator.clipboard }")
+    g.click('#v3d'); g.wait_for_function("(() => { const s = window.__abv.d3(); return s && s.open && s.painted })()", timeout=30000); g.wait_for_timeout(700)
+    g.evaluate(STUB); g.click('#mbtn'); g.click('#copyimg'); g.wait_for_function('window.__clip', timeout=10000)
+    r3 = g.evaluate(SAME, 'c3')
+    check(f'Copy picture in 3D copies the 3D view ({r3})', r3 == 0)
+    g.close()
+
     b.close()
 if srv: srv.shutdown()
 if err or fail: sys.exit(f'FAILED {fail} {err}')

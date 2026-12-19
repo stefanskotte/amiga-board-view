@@ -347,6 +347,12 @@ export class View3D {
 
   // ---- the controls on the pane
   setParts(on: boolean) { this.showParts = on; this.update() }
+  /** The view as it is now, for Copy picture: drawn afresh and copied at once, before the browser clears the WebGL canvas. */
+  snapshot(): HTMLCanvasElement {
+    if (this.dirty) { this.dirty = false; this.refresh() }
+    this.r.render(this.scene, this.cam)
+    const c = document.createElement('canvas'), g = this.r.domElement; c.width = g.width; c.height = g.height; c.getContext('2d')!.drawImage(g, 0, 0); return c
+  }
   /** The Parts opacity slider: part bodies and models see-through below 1 (picking is unchanged). */
   setOpacity(v: number) { this.partsOp = v; this.applyOpacity(); this.draw() }
   private partsOp = 1
