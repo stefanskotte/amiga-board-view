@@ -9,6 +9,7 @@ import { COLOURS, noteAt, paint, type DrawState } from './render'
 import { LayerCache } from './layercache'
 import { minimapDefault } from './minimap'
 import { Minimap } from './minimapui'
+import { GND_COLOUR, NC_COLOUR, pinMarks } from './pinmarks'
 import { BuildUI, partAt } from './buildui'
 import { buildBar, buildArrows, minBox } from './buildview'
 import { applyTheme, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
@@ -176,7 +177,15 @@ function frame(t: number) {
 }
 let hadScreen: boolean | null = null   // whether the last board opened had a silkscreen (null: none opened yet)
 let hadExposed: boolean | null = null   // and exposed metal
-function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab'), screen: checked('scr'), exposed: checked('exp') }; draw() }
+function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab'), screen: checked('scr'), exposed: checked('exp'), marks: checked('mrk') }; markLegend(); draw() }
+/** Under the Ground and unconnected pins switch, while it is on: the two colours and how many pins each marks on this board. */
+function markLegend() {
+  const g = $('mlegend'); g.hidden = !st.layers.marks || !model; if (g.hidden) return
+  const k = pinMarks(model!), row = (c: string, cross: boolean, t: string) => { const d = el('span', 'k'), i = el('i'); if (cross) { i.style.border = '2px solid ' + c } else i.style.background = c; d.append(i, t); return d }
+  g.replaceChildren(row(GND_COLOUR, false, `Ground: ${pinCount(model!, k.gnd.length)}`),
+    k.ncKnown ? row(NC_COLOUR, true, `Unconnected: ${pinCount(model!, k.nc.length)}`) : el('span', '', 'Unconnected: not marked, as connections here come only from the copper.'),
+    el('span', '', k.unknown ? `${pinCount(model!, k.unknown)} with no known connection are not marked: unknown is not unconnected.` : 'Every pin has a known net.'))
+}
 
 // ---- panel: the part view when a part is open, else search results or the chosen signals
 function render() {
@@ -740,7 +749,7 @@ search.oninput = () => {
   if (search.value.trim()) showPane('d'); if (solo) { render(); return } if (loading) return
   if (mode === 'build') { const r = search.value.trim().toLowerCase(), o = r && model?.parts.find(x => x.ref.toLowerCase() === r); if (o && build.groupOf(o.ref)) build.choose(o.ref, true); else render(); return }
   notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
-for (const i of ['oth', 'inn', 'pou', 'exp', 'scr', 'sil', 'lab']) $(i).onchange = readLayers
+for (const i of ['oth', 'inn', 'pou', 'exp', 'scr', 'sil', 'lab', 'mrk']) $(i).onchange = readLayers
 $('not').onchange = () => { nui.shown = checked('not'); draw() }
 $('nadd').onclick = () => nui.togglePlace()
 /* The top bar's menus (Layers, More) drop down below it; a click elsewhere or Escape closes them. On a phone the bar

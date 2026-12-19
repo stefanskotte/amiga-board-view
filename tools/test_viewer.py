@@ -1362,6 +1362,27 @@ with sync_playwright() as p:
     for _ in range(3): g.mouse.wheel(0, 13); g.wait_for_timeout(400)
     check(f'2D: a mouse wheel turned slowly (lone 13 px notches) zooms out ({k1} -> {g.evaluate("window.__abv.view().k")})', g.evaluate('window.__abv.view().k') < k1 * 0.97)
 
+    # ---- view options (19 December 2026): ground and unconnected pins
+    g = open_page(b, '#board=a2000'); g.wait_for_timeout(300)
+    gk = g.evaluate("""() => { const m = window.__abv.model(), d = m.data, gnd = [], nc = [], unk = []
+      for (const o of m.parts) for (const q of o.pads) (q.net < 0 ? unk : /^GND/.test(d.nets[q.net]) ? gnd : m.nets[q.net].pins.length === 1 ? nc : []).push(o.ref + '.' + q.n)
+      return [gnd.length, nc.length, unk.length] }""")
+    g.click('#laybtn'); g.check('#mrk'); g.wait_for_timeout(200)
+    leg = g.inner_text('#mlegend')
+    check(f'Ground and unconnected pins: the legend counts this board\'s pins ({leg!r}, data {gk})', f'Ground: {gk[0]} pins' in leg and f'Unconnected: {gk[1]} pins' in leg and f'{gk[2]} pins with no known connection are not marked' in leg)
+    px = g.evaluate("""([ref, pin]) => { const a = window.__abv, m = a.model(), o = m.parts.find(x => x.ref === ref), q = o.pads.find(x => x.n === pin), v = a.view()
+      v.k = 1.2; v.ox = v.W / 2 - q.x * v.k * v.sx; v.oy = v.H / 2 - q.y * v.k; a.redraw()
+      return new Promise(r => requestAnimationFrame(() => { const c = document.getElementById('c'), d = devicePixelRatio || 1, x = c.getContext('2d').getImageData(Math.round(c.width / 2), Math.round(c.height / 2), 1, 1).data; r([x[0], x[1], x[2]]) })) }""",
+        g.evaluate("() => { const m = window.__abv.model(); for (const o of m.parts) for (const q of o.pads) if (q.net >= 0 && m.data.nets[q.net] === 'GND' && (q.L === 2 || q.L === 0) && q.w > 100 && q.h > 100) return [o.ref, q.n] }"))
+    check(f'a ground pin is drawn in the ground colour ({px})', abs(px[0] - 0x22) < 30 and abs(px[1] - 0xa3) < 30 and abs(px[2] - 0x5a) < 30)
+    hp = g.evaluate("() => { const v = window.__abv.view(), h = window.__abv.hitPad(v.W / 2, v.H / 2); return h && window.__abv.model().data.nets[h.net] }")
+    check(f'marks change no hit-testing: the pin under the centre is still on GND ({hp})', hp == 'GND')
+    g.uncheck('#mrk'); g.wait_for_timeout(200)
+    check('switching it off hides the legend', g.evaluate("document.getElementById('mlegend').hidden"))
+    g.evaluate("id => window.__abv.load(id)", 'rea3000'); g.check('#mrk'); g.wait_for_timeout(200)
+    check('on a copper-only board nothing is called unconnected', 'Unconnected: not marked' in g.inner_text('#mlegend'))
+    g.close()
+
     b.close()
 if srv: srv.shutdown()
 if err or fail: sys.exit(f'FAILED {fail} {err}')

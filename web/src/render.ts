@@ -8,11 +8,12 @@ import type { Viewport } from './view'
 import { DARK, pal } from './theme'
 import { drawBuild, type BuildDraw } from './buildview'
 import type { LayerCache } from './layercache'
+import { GND_COLOUR, NC_COLOUR, pinMarks } from './pinmarks'
 
 /** Highlight colours, in the order new signals take them (the theme's own; these are the dark theme's). */
 export const COLOURS = DARK.sel
 
-export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean; screen?: boolean; exposed?: boolean }
+export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean; screen?: boolean; exposed?: boolean; marks?: boolean }
 export interface Selected { n: number; c: string }
 /** The star view of the open part: lines to every part it shares a signal with. hot: the line under the cursor or list row. */
 export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
@@ -75,6 +76,19 @@ function screen(cx: CanvasRenderingContext2D, runs: Screen[], alpha: number, c0 
   cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = alpha; cx.drawImage(o, 0, 0); cx.restore()
 }
 
+/** Ground pins filled in the ground colour, unconnected pins ringed and crossed, on this side and through-hole. Not dimmed
+ *  by chosen signals. A pin too small to see gets a dot or a small cross of a few pixels. */
+function drawMarks(cx: CanvasRenderingContext2D, m: Model, P: Paths, side: 0 | 1, k: number) {
+  const { gnd, nc } = pinMarks(m), px = 1 / k, on = (d: PadM) => d.L === 2 || d.L === side
+  cx.globalAlpha = 1; cx.setLineDash([]); cx.fillStyle = GND_COLOUR
+  for (const d of gnd) if (on(d)) { cx.fill(P.pad.get(d)!); if (k * Math.min(d.w, d.h) < 5) { cx.beginPath(); cx.arc(d.x, d.y, 2.5 * px, 0, 7); cx.fill() } }
+  cx.strokeStyle = NC_COLOUR; cx.lineWidth = 1.5 * px
+  for (const d of nc) if (on(d)) {
+    const r = Math.max(Math.min(d.w, d.h) / 2, 4 * px) * 0.8
+    cx.stroke(P.pad.get(d)!); cx.beginPath(); cx.moveTo(d.x - r, d.y - r); cx.lineTo(d.x + r, d.y + r); cx.moveTo(d.x + r, d.y - r); cx.lineTo(d.x - r, d.y + r); cx.stroke()
+  }
+}
+
 function ring(p: Path2D, a: number[]) { p.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) p.lineTo(a[i], a[i + 1]) }
 
 /** Build the Path2D shapes once per board (the slow part of drawing). */
@@ -130,6 +144,7 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   tr(P.tracks[near], pal.copper[near], 0.95 * dim, 0.5)
   if (Ly.exposed !== false) screen(cx, P.exposed[near], dim, pal.tin, lc, 'exposed')   // bare metal where the solder mask is open: over the copper, under the pads
   cx.globalAlpha = dim; cx.fillStyle = pal.via; cx.fill(P.via); cx.fillStyle = pal.padTh; cx.fill(P.pads[2]); cx.fillStyle = side ? pal.padBot : pal.padTop; cx.fill(P.pads[near]); cx.globalAlpha = 1
+  if (Ly.marks) drawMarks(cx, m, P, side, k)
   if (Ly.screen !== false && P.screen[0].length + P.screen[1].length) {   // the printed silkscreen, the far side faint
     if (Ly.other) screen(cx, P.screen[far], 0.22, pal.silk, lc, 'far')
     screen(cx, P.screen[near], 0.9, pal.silk, lc, 'near')
