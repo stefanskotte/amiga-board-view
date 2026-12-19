@@ -41,14 +41,14 @@ const row = (a: string | (string | Node)[], b: string | Node, f: () => void) => 
 }
 export const link = (text: string, href: string) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a }
 export const sideOf = (d: PadM) => d.L === 2 ? 'through-hole' : d.L ? 'bottom' : 'top'
-export const NO_VALUE = 'no value listed'
-export const NO_VALUE_WHY = "This board's data gives no value for this part. Check the marking on the part or the schematic."
-/** A part's value for a list, or "no value listed", greyed, with why on hover. Never a guess. */
+export const NO_VALUE = 'no value in the source data'
+export const NO_VALUE_WHY = "The source data for this board gives no value for this part. Check the marking on the part or the schematic."
+/** A part's value for a list, or "no value in the source data", greyed, with why on hover. Never a guess. */
 export function valueLabel(v: string): Node {
   const t = cleanValue(v); if (t) return document.createTextNode(t)
   const s = el('span', 'sd novalue', NO_VALUE); s.title = NO_VALUE_WHY; return s
 }
-/** A part's value as plain text (tips, spoken text): the value, or "no value listed" when there is none or it is blank. */
+/** A part's value as plain text (tips, spoken text): the value, or "no value in the source data" when there is none or it is blank. */
 export const valueText = (v: string) => cleanValue(v) || NO_VALUE
 /** The open signal: the one asked for while it is still chosen, else the most recently chosen. */
 export function openSignal(sel: Selected[], open: number | null): number | null {

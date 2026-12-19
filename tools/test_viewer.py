@@ -998,7 +998,7 @@ with sync_playwright() as p:
     check(f'the start page lists every board as a card ({g.locator(".hcard").count()} of {nb})', g.locator('.hcard').count() == nb)
     check('the start page links to how it works', g.is_visible('#hhow'))
     g.click('#hhow'); g.wait_for_timeout(200)
-    check('How it works opens as a dialog that explains the modes and labels', g.evaluate("document.getElementById('helpd').open") and all(t in g.inner_text('#helpd') for t in ('Repair mode', 'Build mode', 'No known connection', 'No value listed', 'Keys')))
+    check('How it works opens as a dialog that explains the modes and labels', g.evaluate("document.getElementById('helpd').open") and all(t in g.inner_text('#helpd') for t in ('Repair mode', 'Build mode', 'No known connection', 'No value in the source data', 'Keys')))
     g.keyboard.press('Escape'); g.wait_for_timeout(150)
     g.keyboard.press('?'); g.wait_for_timeout(150)
     check('? opens How it works', g.evaluate("document.getElementById('helpd').open"))
@@ -1124,7 +1124,7 @@ with sync_playwright() as p:
     if nv:
         g.fill('#s', nv); g.wait_for_timeout(300)
         t = g.evaluate("r => { const row = [...document.querySelectorAll('#out .r')].find(x => x.textContent.startsWith(r)); const e = row?.querySelector('.novalue'); return e && [e.textContent, e.title] }", nv)
-        check(f'a part without a value reads "no value listed" and says why ({nv})', bool(t) and t[0] == 'no value listed' and 'gives no value' in t[1])
+        check(f'a part without a value reads "no value in the source data" and says why ({nv})', bool(t) and t[0] == 'no value in the source data' and 'gives no value' in t[1])
     else: check('a board without values to test the label on', False)
     g.close()
     # ---- net names: a schematic suggestion, "Suggest a name", a display name before the original, friendly part names

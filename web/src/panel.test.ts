@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, disputeText, sheetText } from './panel'
+import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, NO_VALUE_WHY, disputeText, sheetText } from './panel'
 import type { BoardData, Dispute } from './types'
 import { recolour, type Palette } from './theme'
 
@@ -56,9 +56,10 @@ describe('a blank value', () => {
     expect(cleanValue(' , ')).toBe('')
     expect(cleanValue(' 10K ')).toBe('10K')
   })
-  it('reads "no value listed" in tips and spoken text', () => {
-    expect(valueText('  ')).toBe('no value listed')
-    expect(valueText('')).toBe('no value listed')
+  it('reads "no value in the source data" in tips and spoken text, and says why on hover', () => {
+    expect(valueText('  ')).toBe('no value in the source data')
+    expect(valueText('')).toBe('no value in the source data')
+    expect(NO_VALUE_WHY).toBe("The source data for this board gives no value for this part. Check the marking on the part or the schematic.")
     expect(valueText('IC, PAULA 8364R7')).toBe('PAULA 8364R7')
   })
 })
