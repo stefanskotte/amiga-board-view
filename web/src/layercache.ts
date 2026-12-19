@@ -33,7 +33,8 @@ export function plan(h: Held | null, w: Want, moving: boolean): Plan {
   if (ok) {
     const s = w.xf[0] / h!.xf[0], x = w.xf[2] - s * (h!.xf[2] + h!.mx), y = w.xf[3] - s * (h!.xf[3] + h!.my)
     const covers = x <= 0 && y <= 0 && x + s * (h!.w + 2 * h!.mx) >= w.w && y + s * (h!.h + 2 * h!.my) >= w.h
-    if (s > 0 && s <= MAX_GROW && Math.abs(w.xf[1] / h!.xf[1] - s) < 1e-9 * s && covers) return { do: 'blit', s, x, y }
+    // at scale 1 (a pan) lay it on whole pixels: a fraction would blur the whole layer, and it is off by under half a pixel only while moving
+    if (s > 0 && s <= MAX_GROW && Math.abs(w.xf[1] / h!.xf[1] - s) < 1e-9 * s && covers) return s === 1 ? { do: 'blit', s, x: Math.round(x), y: Math.round(y) } : { do: 'blit', s, x, y }
   }
   return { do: 'draw', mx: Math.ceil(w.w * MARGIN), my: Math.ceil(w.h * MARGIN) }
 }
@@ -55,14 +56,14 @@ interface Slot extends Held { c: HTMLCanvasElement }
 /** The held layers of one canvas, by name, and the timer that draws them crisply once the view is still. */
 export class LayerCache {
   private slots = new Map<string, Slot>()
-  private motion = new Motion(); private timer = 0; private moving = false; private now = 0
+  private motion = new Motion(); private timer = 0; private moving = false; private now = 0; private xf: Xf = [1, 1, 0, 0]
   /** wake: asks for a redraw (the app's draw()). on: false draws every layer each frame, as before the cache (for tests). */
   constructor(private wake: () => void, public on = true) {}
-  /** Called once a frame before the layers, with the board's transform. */
-  begin(xf: Xf, now = performance.now()) { this.now = now; this.moving = this.on && this.motion.update(xf, now) }
+  /** Called once a frame before the layers, with the board's transform (in doubles: the canvas's own is rounded to float32). */
+  begin(xf: Xf, now = performance.now()) { this.now = now; this.xf = xf; this.moving = this.on && this.motion.update(xf, now) }
   /** Lay one layer on cx (whose transform is the board's): draw(x) draws it on x, already cleared and transformed. */
   layer(name: string, cx: CanvasRenderingContext2D, key: readonly unknown[], alpha: number, draw: (x: CanvasRenderingContext2D) => void) {
-    const c = cx.canvas as HTMLCanvasElement, t = cx.getTransform(), xf: Xf = [t.a, t.d, t.e, t.f]
+    const c = cx.canvas as HTMLCanvasElement, t = cx.getTransform(), xf = this.xf
     const old = this.slots.get(name) ?? null
     const p = plan(this.on ? old : null, { key, xf, w: c.width, h: c.height }, this.moving)
     if (p.do === 'none') return

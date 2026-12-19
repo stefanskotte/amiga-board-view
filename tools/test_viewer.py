@@ -1233,9 +1233,9 @@ with sync_playwright() as p:
     # a pan: the held bitmap is moved by whole pixels, so the moving frame is nearly the still one (only the far side's faint copy may differ)
     g.evaluate(MOVE, [1, 15]); g.evaluate(KEEP, 'moving'); g.wait_for_timeout(400); g.evaluate(KEEP, 'still')
     g.evaluate("document.getElementById('scr').click()"); g.wait_for_timeout(200); g.evaluate(KEEP, 'none'); g.evaluate("document.getElementById('scr').click()")
-    SAD = "([p, q]) => { const a = window.__snaps[p], b = window.__snaps[q]; let n = 0; for (let i = 0; i < a.length; i++) n += Math.abs(a[i] - b[i]); return n }"
-    dm, dn = g.evaluate(SAD, ['moving', 'still']), g.evaluate(SAD, ['none', 'still'])
-    check(f'held silkscreen: while the board pans it is drawn from the held bitmap, in its place (difference from the still frame {dm}; {dn} with no silkscreen)', dm < dn / 50)
+    BIG = "([p, q]) => { const a = window.__snaps[p], b = window.__snaps[q]; let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 64) n++; return n }"
+    dm, dn = g.evaluate(BIG, ['moving', 'still']), g.evaluate(BIG, ['none', 'still'])   # pixels far off: a shifted or missing layer, not rounding
+    check(f'held silkscreen: while the board pans it is drawn from the held bitmap, in its place (pixels far off the still frame: {dm}; {dn} with no silkscreen)', dm < dn / 50)
     g.evaluate(MOVE, [1.03, 15])
     same_as_fresh('after a zoom and pan')
     g.mouse.move(600, 400); g.mouse.move(640, 420); same_as_fresh('after hovering')

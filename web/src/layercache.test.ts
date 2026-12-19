@@ -33,6 +33,9 @@ describe('plan: while moving', () => {
     const p = plan(held([1, 1, 0, 0]), want([2, 2, -500, -300]), true)
     expect(p).toEqual({ do: 'blit', s: 2, x: -500, y: -300 })
   })
+  it('a pan lays the layer on whole pixels, so it is not blurred', () => {
+    expect(plan(held([2, 2, 10, 20], 250, 150), want([2, 2, 50.3, 49.6]), true)).toEqual({ do: 'blit', s: 1, x: -210, y: -120 })
+  })
   it('the bottom side, drawn mirrored, scales the same way', () => {
     expect(plan(held([-2, 2, 900, 20], 250, 150), want([-2, 2, 910, 20]), true)).toEqual({ do: 'blit', s: 1, x: -240, y: -150 })
   })
