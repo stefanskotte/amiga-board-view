@@ -452,6 +452,14 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a4000&part=CN350')
     pt = g.inner_text('#out .pins .r.pr[data-n="1"]')
     check(f'parallel port: a pin on an unnamed net names the part pins it reaches ({pt!r})', 'board: unnamed net (' in pt and 'no name' not in pt)
+    # long port notes wrap, and the panel never scrolls sideways (desktop and phone)
+    wide = []
+    for bid, ref in [('a4000', 'CN350'), ('a4000', 'CN352'), ('a4000', 'CN160'), ('a2000', 'CN301'), ('a2000', 'CN302'), ('a2000', 'CN400'), ('a500p', 'CN7')]:
+        for size in [(1400, 860), (390, 844)]:
+            g.close(); g = open_page(b, f'#board={bid}&part={ref}', size=size); g.wait_for_timeout(150)
+            if g.evaluate("() => { const o = document.querySelector('#out'); return o.scrollWidth > o.clientWidth + 1 || [...o.querySelectorAll('.pins .r')].some(r => r.scrollWidth > r.clientWidth + 1) }"): wide.append(f'{bid} {ref} {size[0]}')
+    check(f'port pin lists wrap long notes and the panel does not scroll sideways ({", ".join(wide) or "none wide"})', not wide)
+    g.close()
     g = open_page(b, '#board=a4000&part=CN900')
     check('IDE header: unconfirmed pins say so, not a guess', g.locator('#out .pins .r.unk').count() == 4 and 'not confirmed' in g.inner_text('#out .pins .r.unk >> nth=0'))
     g = open_page(b, '#board=a4000&part=CN175')
