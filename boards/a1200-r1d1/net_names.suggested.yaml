@@ -7,8 +7,20 @@
 # two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
 # A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
 # that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
-# Readings: 12 agreed, 1 needs ends, 5 disagree; 307 tool-named nets have no reading.
-# Check of the sheet against this board: its readings agree with the board's own named nets at 312 of 319 pins.
+# Readings: 15 agreed, 1 needs ends, 0 disagree; 309 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 431 of 440 pins.
+Net-(C629-1):
+  status: agreed
+  signal: _PWR_BAD
+  suggest: _PWR_BAD
+  pages:
+  - 11
+  evidence:
+  - pin: U9.2
+    name: _PWR_BAD
+    page: 11
+    x: 316.07
+    y: 624.2
 Net-(CN1-6):
   status: needs ends
   signal: GND
@@ -44,42 +56,6 @@ Net-(CN7-2):
   split_with:
   - GROUND
   - Net-(CN1-6)
-Net-(D572-1):
-  status: disagree
-  evidence:
-  - pin: D572.1
-    name: E520
-    page: 8
-    x: 801.61
-    y: 416.16
-  - pin: R511F.2
-    name: E520
-    page: 8
-    x: 801.61
-    y: 165.57
-  - pin: U7.26
-    name: E520
-    page: 8
-    x: 447.0
-    y: 368.88
-Net-(D573-1):
-  status: disagree
-  evidence:
-  - pin: D573.1
-    name: E511
-    page: 8
-    x: 773.24
-    y: 416.16
-  - pin: R511D.2
-    name: E511
-    page: 8
-    x: 773.24
-    y: 165.57
-  - pin: U7.20
-    name: E511
-    page: 8
-    x: 447.0
-    y: 359.42
 Net-(E113C-1):
   status: agreed
   signal: _ROMEN
@@ -106,35 +82,20 @@ Net-(E114C-1):
     y: 614.74
   split_with:
   - _OEB
-Net-(E125R-1):
-  status: disagree
+Net-(E376C-1):
+  status: agreed
+  signal: SCLK
+  suggest: SCLK (U2 - E376R)
+  pages:
+  - 3
   evidence:
-  - pin: U2.37
-    name: E125
+  - pin: U2.34
+    name: SCLK
     page: 3
-    x: 886.71
-    y: 137.2
-  - pin: U20.91
-    name: E125
-    page: 3
-    x: 886.71
-    y: 89.92
-Net-(E523C-1):
-  status: disagree
-  evidence:
-  - pin: R511C.2
-    name: E523
-    page: 8
-    x: 829.97
-    y: 165.57
-Net-(E558R-1):
-  status: disagree
-  evidence:
-  - pin: R571.1
-    name: E558
-    page: 8
-    x: 976.55
-    y: 425.62
+    x: 889.98
+    y: 170.3
+  split_with:
+  - SCLK
 Net-(R102-1):
   status: agreed
   signal: _CDIS
@@ -234,6 +195,18 @@ Net-(R954C-1):
     page: 3
     x: 891.44
     y: 747.13
+Net-(R954D-1):
+  status: agreed
+  signal: XRDY
+  suggest: XRDY
+  pages:
+  - 3
+  evidence:
+  - pin: U5.25
+    name: XRDY
+    page: 3
+    x: 894.71
+    y: 756.59
 Net-(R954E-1):
   status: agreed
   signal: _ZORRO

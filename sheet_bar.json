@@ -8,22 +8,22 @@
    "rate": 1.0,
    "groups": {
     "all": {
-     "named": 372,
-     "agree": 310,
+     "named": 420,
+     "agree": 358,
      "unsorted": 0,
-     "lb95": 0.9904
+     "lb95": 0.9917
     },
     "signal": {
-     "named": 140,
-     "agree": 123,
+     "named": 183,
+     "agree": 166,
      "unsorted": 0,
-     "lb95": 0.9759
+     "lb95": 0.9821
     },
     "multi_pin": {
-     "named": 197,
-     "agree": 197,
+     "named": 245,
+     "agree": 245,
      "unsorted": 0,
-     "lb95": 0.9849
+     "lb95": 0.9878
     }
    },
    "orientation": {
@@ -38,22 +38,22 @@
    "rate": 1.0,
    "groups": {
     "all": {
-     "named": 345,
-     "agree": 345,
+     "named": 437,
+     "agree": 437,
      "unsorted": 0,
-     "lb95": 0.9914
+     "lb95": 0.9932
     },
     "signal": {
-     "named": 141,
-     "agree": 141,
+     "named": 202,
+     "agree": 202,
      "unsorted": 0,
-     "lb95": 0.979
+     "lb95": 0.9853
     },
     "multi_pin": {
-     "named": 177,
-     "agree": 177,
+     "named": 269,
+     "agree": 269,
      "unsorted": 0,
-     "lb95": 0.9832
+     "lb95": 0.9889
     }
    },
    "orientation": {
@@ -65,22 +65,22 @@
   },
   "pooled": {
    "all": {
-    "named": 717,
-    "agree": 655,
+    "named": 857,
+    "agree": 795,
     "unsorted": 0,
-    "lb95": 0.9954
+    "lb95": 0.9962
    },
    "signal": {
-    "named": 281,
-    "agree": 264,
+    "named": 385,
+    "agree": 368,
     "unsorted": 0,
-    "lb95": 0.9887
+    "lb95": 0.9919
    },
    "multi_pin": {
-    "named": 374,
-    "agree": 374,
+    "named": 514,
+    "agree": 514,
     "unsorted": 0,
-    "lb95": 0.992
+    "lb95": 0.9942
    }
   }
  }

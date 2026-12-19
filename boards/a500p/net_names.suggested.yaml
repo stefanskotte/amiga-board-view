@@ -7,8 +7,8 @@
 # two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
 # A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
 # that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
-# Readings: 5 agreed, 1 needs ends, 8 disagree; 183 tool-named nets have no reading.
-# Check of the sheet against this board: its readings agree with the board's own named nets at 61 of 97 pins.
+# Readings: 5 agreed, 2 needs ends, 0 disagree; 190 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 90 of 126 pins.
 Net-(C33-Pad1):
   status: needs ends
   signal: GND
@@ -57,70 +57,6 @@ Net-(E105-Pad1):
   split_with:
   - GND
   - Net-(C33-Pad1)
-Net-(E411-Pad1):
-  status: disagree
-  evidence:
-  - pin: U15.3
-    name: E413
-    page: 6
-    x: 691.56
-    y: 138.02
-Net-(E412-Pad1):
-  status: disagree
-  evidence:
-  - pin: U15.6
-    name: E414
-    page: 6
-    x: 691.56
-    y: 161.6
-Net-(E413-Pad1):
-  status: disagree
-  evidence:
-  - pin: U15.2
-    name: E411
-    page: 6
-    x: 691.56
-    y: 126.24
-Net-(E414-Pad1):
-  status: disagree
-  evidence:
-  - pin: U15.5
-    name: E412
-    page: 6
-    x: 691.56
-    y: 149.81
-Net-(E421-Pad1):
-  status: disagree
-  evidence:
-  - pin: U15.10
-    name: E423
-    page: 6
-    x: 691.56
-    y: 185.17
-Net-(E422-Pad1):
-  status: disagree
-  evidence:
-  - pin: U15.13
-    name: E424
-    page: 6
-    x: 691.56
-    y: 208.74
-Net-(E423-Pad1):
-  status: disagree
-  evidence:
-  - pin: U15.11
-    name: E421
-    page: 6
-    x: 691.56
-    y: 173.38
-Net-(E424-Pad1):
-  status: disagree
-  evidence:
-  - pin: U15.14
-    name: E422
-    page: 6
-    x: 691.56
-    y: 196.96
 Net-(FB101-Pad3):
   status: agreed
   signal: XCLK
@@ -163,3 +99,26 @@ Net-(Q503-Pad2):
     y: 167.49
   split_with:
   - ~MTR0
+Net-(R109-Pad1):
+  status: needs ends
+  signal: E
+  suggest: E (?)
+  pages:
+  - 7
+  evidence:
+  - pin: U7.25
+    name: E
+    page: 7
+    x: 388.91
+    y: 291.24
+  - pin: U8.25
+    name: E
+    page: 7
+    x: 388.91
+    y: 703.75
+  split_with:
+  - E
+  candidates:
+  - R109
+  - U7
+  - U8
