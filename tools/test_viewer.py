@@ -1127,6 +1127,14 @@ with sync_playwright() as p:
         check(f'a part without a value reads "no value in the source data" and says why ({nv})', bool(t) and t[0] == 'no value in the source data' and 'gives no value' in t[1])
     else: check('a board without values to test the label on', False)
     g.close()
+    # ---- a schematic of another revision says so in the board's source description
+    g = open_page(b, '#board=a500-r8a'); g.wait_for_timeout(300)
+    rn = g.evaluate("() => document.querySelector('#infob .revnote')?.textContent ?? ''")
+    check(f'A500 Rev 8A: the source description says the schematic is the Rev 6 set and names may differ ({rn[:60]}...)', 'A500_R6' in rn and 'may differ from this board' in rn)
+    g.close()
+    g = open_page(b, '#board=a4000-rb-chris'); g.wait_for_timeout(300)
+    check('A4000 Rev B (Chris): a schematic of its own revision adds no such note', g.evaluate("() => !document.querySelector('#infob .revnote')"))
+    g.close()
     # ---- net names: a schematic suggestion, "Suggest a name", a display name before the original, friendly part names
     # A1200 Rev 2B Net-(P1A-92): every reading at its pins (U0.20, U1.24, U5.34 on page 3, U20.13, R951G.1) names _DS.
     g = open_page(b, '#board=a1200-r2b&signal=Net-(P1A-92)'); g.wait_for_timeout(400)

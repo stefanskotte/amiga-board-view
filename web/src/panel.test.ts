@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, NO_VALUE_WHY, disputeText, sheetText } from './panel'
+import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, NO_VALUE_WHY, disputeText, revisionNote, sheetText } from './panel'
 import type { BoardData, Dispute } from './types'
 import { recolour, type Palette } from './theme'
 
@@ -127,5 +127,21 @@ describe('what is unknown between two parts', () => {
     expect(pairUnknown(m, pair(m, a, b, new Set()))).toBe('U1 has 2 pins with no known connection; whether those link the two is unknown.')
     expect(pairUnknown(m, pair(m, b, a, new Set()))).toBe('U1 has 2 pins with no known connection; whether those link the two is unknown.')
     expect(pairUnknown(m, pair(m, b, b, new Set()))).toBe('')
+  })
+})
+
+describe('revisionNote', () => {
+  it('says nothing for a schematic of the board\'s own revision, or none', () => {
+    expect(revisionNote({ set: 'A4000_Rb', same_revision: true })).toBe(null)
+    expect(revisionNote(null)).toBe(null)
+    expect(revisionNote(undefined)).toBe(null)
+  })
+  it('gives the board\'s own note for another revision, and warns that names and numbers may differ', () => {
+    expect(revisionNote({ set: 'A500_R6', same_revision: false, note: 'This schematic is the A500 Rev 6; this board is the Rev 8A.' }))
+      .toBe('This schematic is the A500 Rev 6; this board is the Rev 8A. Pin names and part numbers on the sheets may differ from this board.')
+  })
+  it('falls back to a plain line when the board has no note', () => {
+    expect(revisionNote({ set: 'X', same_revision: false }))
+      .toBe('This schematic is for another revision of the board. Pin names and part numbers on the sheets may differ from this board.')
   })
 })

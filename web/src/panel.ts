@@ -334,6 +334,13 @@ function renderStar(out: HTMLElement, m: Model, t: StarPanel, act: PanelActions)
   if (s.unconnected && !pin) out.append(el('p', 'm', plural(s.unconnected, m.pin) + (s.unconnected === 1 ? ' has' : ' have') + ' no known connection, so ' + (s.unconnected === 1 ? 'it draws' : 'they draw') + ' no line.'))
 }
 
+/** For a board whose linked schematic is of another revision: the board's own note on it, and that names and numbers on the
+ *  sheets may differ; null for a schematic of the board's own revision, or none. Never says what differs: only that it may. */
+export function revisionNote(s: { set: string; same_revision: boolean; note?: string } | null | undefined): string | null {
+  if (!s || s.same_revision) return null
+  return (s.note ?? 'This schematic is for another revision of the board.') + ' Pin names and part numbers on the sheets may differ from this board.'
+}
+
 /** Where the board comes from and under what licence, with links. */
 export function renderInfo(info: HTMLElement, b: BoardMeta) {
   const src = el('div', '', 'Source: ')
@@ -343,6 +350,7 @@ export function renderInfo(info: HTMLElement, b: BoardMeta) {
   if (b.exposed) info.append(el('div', '', `Exposed metal: the solder mask openings in ${b.exposed}, those on pads left out.`))
   if (b.schematic_url) info.append(link('Original schematics on AmigaWiki', b.schematic_url))
   if (b.note) info.append(el('div', '', b.note))
+  const rn = revisionNote(b.schematic); if (rn) info.append(el('div', 'revnote', rn))
   if (b.models?.length) {   // credit for the 3D models drawn on this board
     const d = el('div', '', 'Some 3D parts are models by ')
     b.models.forEach((x, i) => {
@@ -362,6 +370,7 @@ export function renderAbout(box: HTMLElement, boards: BoardMeta[]) {
     const r = el('tr'), src = el('td')
     src.append(link(b.credit, b.source_url), ' (', link(b.licence, b.licence_url), ')')
     const what = el('td', '', b.kind); if (b.note) what.append(el('div', 'm', b.note))
+    const rn = revisionNote(b.schematic); if (rn) what.append(el('div', 'm', rn))
     r.append(el('td', '', b.name), what, src); t.append(r)
   }
   box.replaceChildren(t)

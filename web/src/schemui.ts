@@ -1,4 +1,4 @@
-import { el, link } from './panel'
+import { el, link, revisionNote } from './panel'
 import { pal } from './theme'
 import { bestHit, findText, netNearPart, indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
 import { WheelZoom } from './view'
@@ -214,7 +214,7 @@ export class SchUI {
     if (this.error) {
       const p = el('p', 'notice', this.error + ' '), b = el('button', 'btn btn-sm', 'Try again'); b.onclick = () => this.retry(); p.append(b); ban.append(p)
     }
-    if (this.link && !this.link.same_revision) ban.append(el('p', 'notice', (this.link.note ?? 'This schematic is another revision of the board.') + ' Every highlight is only a possible match.'))
+    const rn = revisionNote(this.link); if (rn) ban.append(el('p', 'notice', rn + ' Every highlight is only a possible match.'))
     cr.append(el('span', 'lg', 'Schematic '), this.meta.title, ' from ', link(this.meta.credit, this.meta.credit_url), ', ', link(this.meta.licence, this.meta.licence_url),
       el('span', 'lg', ' (as stated on its schematics page)'), ', shown unchanged. ', link('Original PDF', this.meta.pdf_url), '.')
     if (this.ix) cr.append(' ', el('span', 'lg', 'Solid mark: the same name. '), 'Dashed: only a possible match; check it.')
