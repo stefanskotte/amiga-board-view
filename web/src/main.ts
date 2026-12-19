@@ -6,6 +6,7 @@ import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, ty
 import { cleanValue, disputeText, el, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, pair, pairStar, star, type StarDest } from './star'
 import { COLOURS, noteAt, paint, type DrawState } from './render'
+import { LayerCache } from './layercache'
 import { BuildUI, partAt } from './buildui'
 import { buildBar, buildArrows, minBox } from './buildview'
 import { applyTheme, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
@@ -147,13 +148,14 @@ function set3d(on: boolean, quiet: boolean) {
 function draw() { if (in3d) { st.notes = nui.placed(); st.build = mode === 'build' && model ? build.draw() : null; d3!.update(); return } if (!raf) raf = requestAnimationFrame(frame) }
 let last = 0
 const wz = new WheelZoom()
+const layers2d = new LayerCache(() => draw())   // the silkscreen and exposed metal, kept as bitmaps while the board moves
 function frame(t: number) {
   raf = 0
   const z = wz.step(last ? Math.min(t - last, 100) : 16); last = z ? t : 0
   if (z) { const k = view.k; view.zoomAt(...z); if (view.k === k) wz.clear(); draw() }   // at a zoom limit, drop the rest
   st.notes = nui.placed()
   st.build = mode === 'build' && model ? { ...build.draw(), cover: covered() } : null
-  if (model && paint(cx, model, view, st, devicePixelRatio || 1)) draw()
+  if (model && paint(cx, model, view, st, devicePixelRatio || 1, layers2d)) draw()
 }
 let hadScreen: boolean | null = null   // whether the last board opened had a silkscreen (null: none opened yet)
 let hadExposed: boolean | null = null   // and exposed metal
@@ -839,7 +841,9 @@ new ResizeObserver(size).observe($('v')); size()
 const hook = {
   ready: false,
   boards: () => boards, load: (id: string) => open(id), model: () => model, view: () => view,
-  setSide, fit, redraw: draw, rerender: () => { render(); draw() }, hitPad: (X: number, Y: number, tol?: number) => model && hitPad(model, view, X, Y, tol),
+  setSide, fit, redraw: draw,
+  /** Off: every layer is drawn each frame, as before the layer cache, to compare pixels with. */
+  layerCache: (on: boolean) => { layers2d.on = on; draw() }, rerender: () => { render(); draw() }, hitPad: (X: number, Y: number, tol?: number) => model && hitPad(model, view, X, Y, tol),
   hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y) : -1,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
   /** The pair shown: the two parts and each shared signal with its pins on both sides. */
