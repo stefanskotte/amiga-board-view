@@ -43,3 +43,32 @@ describe('exposed metal colour', () => {
     expect(DARK.tin).toBe(T.dark.tin)
   })
 })
+
+/** The daisyUI colours each theme sets in app.css (--color-base-100 -> base-100). */
+function ui(): Record<string, Record<string, string>> {
+  const css: string = readFileSync(new URL('./app.css', import.meta.url), 'utf8'), out: Record<string, Record<string, string>> = {}
+  for (const m of css.matchAll(/name: "(\w+)";([^}]*)\}/g)) out[m[1]] = Object.fromEntries([...m[2].matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(x => [x[1], x[2]]))
+  return out
+}
+/** The muted (grey) text colour each theme sets in app.css. */
+function dims(): Record<string, string> {
+  const css: string = readFileSync(new URL('./app.css', import.meta.url), 'utf8')
+  return Object.fromEntries([...css.matchAll(/\[data-theme=(\w+)\]\s*\{([^}]*)\}/g)].map(m => [m[1], /--dim:\s*(#[0-9a-f]{6})/i.exec(m[2])?.[1] ?? '']))
+}
+
+describe('muted text', () => {
+  const U = ui(), D = dims()
+  it('meets WCAG AA (4.5:1) on every background colour in every theme', () => {
+    for (const [id] of THEMES.filter(([t]) => t !== 'auto')) {
+      expect(D[id], id).toMatch(/^#[0-9a-f]{6}$/i)
+      for (const bg of ['base-100', 'base-200', 'base-300']) expect(contrast(D[id], U[id][bg]), `${id} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it('meets WCAG AAA (7:1) on every background colour in the high-contrast theme', () => {
+    for (const bg of ['base-100', 'base-200', 'base-300']) expect(contrast(D.contrast, U.contrast[bg]), bg).toBeGreaterThanOrEqual(7)
+  })
+  it('is set by the theme only, not mixed in the page', () => {
+    const html: string = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+    expect(/--dim\s*:/.test(html)).toBe(false)
+  })
+})
