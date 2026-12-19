@@ -191,6 +191,16 @@ function nameHelp(out: HTMLElement, m: Model, n: number, act: PanelActions) {
   const p = el('p', 'm'); p.append(a); out.append(p)
 }
 
+/** Two-pin passives (resistors, capacitors, inductors, ferrites, fuses, diodes) by their reference's letters. */
+const PASSIVE = new Set(['R', 'C', 'L', 'LF', 'FB', 'F', 'D'])
+/** The net both pins of a two-pin passive are on, or -1. Only a known net counts: an unknown or disputed pin (-1) never does.
+ *  Such a part would be shorted, so the data is likely wrong there, or the part is a link: the panel says so, nothing more. */
+export function sameNetPassive(p: { ref: string; pads: { net: number }[] }): number {
+  const k = /^([A-Za-z]+)\d/.exec(p.ref)?.[1].toUpperCase()
+  if (!k || !PASSIVE.has(k) || p.pads.length !== 2) return -1
+  const [a, b] = p.pads; return a.net >= 0 && a.net === b.net ? a.net : -1
+}
+
 /** One part: a header, its note, its port, its pins with where each goes, and the parts it connects to. */
 export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[], act: PanelActions, notice = '', star: StarPanel | null = null,
   extra: { note?: Node | null; port?: Node | null; sheet?: Node | null; portPins?: Set<string> } = {}) {
@@ -204,6 +214,9 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   if (star?.prev) { const b = el('button', 'btn btn-xs', '← ' + star.prev); b.title = 'Back to ' + star.prev; b.setAttribute('aria-label', 'Back to ' + star.prev); b.onclick = act.back; h.append(b) }
   const c = el('button', 'btn btn-xs', 'Close'); c.onclick = act.close; h.append(c)
   out.append(h, el('p', 'psub', (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ' · ' + pinCount(m, p.pads.length)))
+  const same = sameNetPassive(p)
+  if (same >= 0) out.append(el('p', 'm warn samenet', `Both ${m.pin}s are on the same net (${netLong(m.data, same)}) in this board's data. `
+    + `A part like this is not normally wired that way, so the source data may be wrong here, or the part may be a jumper or link. Check it on the board.`))
   if (extra.note) out.append(extra.note)
   if (kindOf(p.ref) < 2 && !partName(m.data, p.ref)) {   // a chip or connector with no friendly name yet: anyone can suggest one
     const a = link('Suggest a friendly name', partUrl(m.data, act.boardName?.() ?? m.data.id, p.ref, cleanValue(p.val))); a.className = 'sname'

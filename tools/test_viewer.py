@@ -1138,6 +1138,14 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a4000-rb-chris'); g.wait_for_timeout(300)
     check('A4000 Rev B (Chris): a schematic of its own revision adds no such note', g.evaluate("() => !document.querySelector('#infob .revnote')"))
     g.close()
+    # ---- a two-pin passive with both pins on one net gets a calm warning; others do not
+    g = open_page(b, '#board=recd32&part=R371'); g.wait_for_timeout(300)
+    w = g.evaluate("() => document.querySelector('#out .samenet')?.textContent ?? ''")
+    check(f'ReCD32 R371 (pads in file order): both pads on one net is flagged as possibly wrong data or a link ({w[:50]}...)', w.startswith('Both pads are on the same net (') and 'may be wrong' in w and 'jumper or link' in w)
+    g.close()
+    g = open_page(b, '#board=a4000&part=R465'); g.wait_for_timeout(300)
+    check('A4000 R465: a resistor between two nets has no such warning', g.locator('#out .samenet').count() == 0 and g.locator('#out .phead').count() == 1)
+    g.close()
     # ---- net names: a schematic suggestion, "Suggest a name", a display name before the original, friendly part names
     # A1200 Rev 2B Net-(P1A-92): every reading at its pins (U0.20, U1.24, U5.34 on page 3, U20.13, R951G.1) names _DS.
     g = open_page(b, '#board=a1200-r2b&signal=Net-(P1A-92)'); g.wait_for_timeout(400)

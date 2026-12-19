@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, NO_VALUE_WHY, disputeText, revisionNote, sheetText } from './panel'
+import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, NO_VALUE_WHY, disputeText, sameNetPassive, revisionNote, sheetText } from './panel'
 import type { BoardData, Dispute } from './types'
 import { recolour, type Palette } from './theme'
 
@@ -143,5 +143,22 @@ describe('revisionNote', () => {
   it('falls back to a plain line when the board has no note', () => {
     expect(revisionNote({ set: 'X', same_revision: false }))
       .toBe('This schematic is for another revision of the board. Pin names and part numbers on the sheets may differ from this board.')
+  })
+})
+
+describe('sameNetPassive', () => {
+  const p = (ref: string, ...nets: number[]) => ({ ref, pads: nets.map(net => ({ net })) })
+  it('finds a two-pin resistor, capacitor, inductor, ferrite, fuse or diode with both pins on one known net', () => {
+    for (const r of ['R247', 'C66', 'L3', 'LF1A', 'FB402D', 'F1', 'D501', 'R180F']) expect(sameNetPassive(p(r, 4, 4)), r).toBe(4)
+  })
+  it('says nothing when the pins are on different nets', () => { expect(sameNetPassive(p('R1', 4, 5))).toBe(-1) })
+  it('does not count an unknown or disputed pin as the same net', () => {
+    expect(sameNetPassive(p('R1', -1, -1))).toBe(-1)
+    expect(sameNetPassive(p('C2', -1, 3))).toBe(-1)
+  })
+  it('leaves out chips, connectors, packs and parts with other pin counts', () => {
+    for (const r of ['U5', 'CN1', 'JP2', 'RN3', 'RP1', 'Q4', 'TP6', 'X1']) expect(sameNetPassive(p(r, 4, 4)), r).toBe(-1)
+    expect(sameNetPassive(p('R1', 4, 4, 4))).toBe(-1)
+    expect(sameNetPassive(p('C1', 4))).toBe(-1)
   })
 })
