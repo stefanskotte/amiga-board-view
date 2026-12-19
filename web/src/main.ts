@@ -10,6 +10,7 @@ import { LayerCache } from './layercache'
 import { minimapDefault } from './minimap'
 import { Minimap } from './minimapui'
 import { GND_COLOUR, NC_COLOUR, pinMarks } from './pinmarks'
+import { loadOpacity, saveOpacity } from './opacity'
 import { BuildUI, partAt } from './buildui'
 import { buildBar, buildArrows, minBox } from './buildview'
 import { applyTheme, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
@@ -118,7 +119,7 @@ async function use3d(on: boolean, quiet = false) {
     let L: typeof import('./three3d')
     try { L = await load3d() } catch (e) { toast(`Could not load the 3D view (${(e as Error).message}). Check your connection and try again.`); return }
     finally { $('v3d').removeAttribute('aria-busy') }
-    if (!d3) d3 = make3d(L)
+    if (!d3) { d3 = make3d(L); d3.setOpacity(opacity.parts) }
     if (!want3d) return
   }
   set3d(on, quiet)
@@ -175,9 +176,11 @@ function frame(t: number) {
   if (model && paint(cx, model, view, st, devicePixelRatio || 1, layers2d)) draw()
   mini.update()
 }
+/** The Layers opacity sliders, remembered in this browser. */
+const opacity = loadOpacity(store())
 let hadScreen: boolean | null = null   // whether the last board opened had a silkscreen (null: none opened yet)
 let hadExposed: boolean | null = null   // and exposed metal
-function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab'), screen: checked('scr'), exposed: checked('exp'), marks: checked('mrk') }; markLegend(); draw() }
+function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab'), screen: checked('scr'), exposed: checked('exp'), marks: checked('mrk'), op: opacity }; markLegend(); draw() }
 /** Under the Ground and unconnected pins switch, while it is on: the two colours and how many pins each marks on this board. */
 function markLegend() {
   const g = $('mlegend'); g.hidden = !st.layers.marks || !model; if (g.hidden) return
@@ -751,6 +754,10 @@ search.oninput = () => {
   notice = ''; part = pinSel = null; trail = []; const found = render(); if (found) say(found) }
 for (const i of ['oth', 'inn', 'pou', 'exp', 'scr', 'sil', 'lab', 'mrk']) $(i).onchange = readLayers
 $('not').onchange = () => { nui.shown = checked('not'); draw() }
+for (const [id, k] of [['opt', 'tracks'], ['opp', 'parts'], ['opn', 'pins']] as const) {   // Layers: how strongly each is drawn
+  const r = $<HTMLInputElement>(id); r.value = String(Math.round(opacity[k] * 100))
+  r.oninput = () => { opacity[k] = +r.value / 100; saveOpacity(store(), opacity); readLayers(); d3?.setOpacity(opacity.parts) }
+}
 $('nadd').onclick = () => nui.togglePlace()
 /* The top bar's menus (Layers, More) drop down below it; a click elsewhere or Escape closes them. On a phone the bar
    keeps the board, the search and a menu button that drops down the rest. */

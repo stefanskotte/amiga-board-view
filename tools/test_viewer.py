@@ -11,6 +11,7 @@ EXPECT = {'a4000': 5458, 'a500p': 4268, 'a2000': 7674,   # pads checked per boar
           'rea1200-r10': 3573, 'rea1200-r11': 3567, 'rea1200-r12': 3568, 'rea1200-r14': 3536, 'rea1200-r141': 3536, 'rea1200-r15': 3632,
           'rea1200-r17': 3526, 'a1200-clone': 3248, 'rea3000': 10072, 'rea4000cr': 5620, 'recd32': 2357}
 GPL = 'https://www.gnu.org/licenses/gpl-3.0.html'
+SLIDE = "([i, v]) => { const r = document.getElementById(i); r.value = String(v); r.dispatchEvent(new Event('input')) }"
 
 # Put each pad at the centre of the canvas and ask the app what is there.
 PADS = """async id => { const a = window.__abv; await a.load(id); const m = a.model(), v = a.view(); let ok = 0; const bad = [];
@@ -1342,6 +1343,7 @@ with sync_playwright() as p:
     g.click('#bot'); same_as_fresh('turned over'); g.click('#top')
     g.evaluate("document.getElementById('scr').click()"); g.evaluate("document.getElementById('scr').click()"); same_as_fresh('Silkscreen off and on')
     g.evaluate("document.getElementById('exp').click()"); same_as_fresh('Exposed metal off'); g.evaluate("document.getElementById('exp').click()")
+    g.evaluate(SLIDE, ['opp', 40]); same_as_fresh('Parts opacity at 40%'); g.evaluate(SLIDE, ['opp', 100])
     g.click('#mbtn'); g.select_option('#theme', 'light'); g.click('#mbtn'); same_as_fresh('in another theme')
     g.set_viewport_size({'width': 1100, 'height': 700}); same_as_fresh('after a resize'); g.set_viewport_size({'width': 1400, 'height': 860})
     g.evaluate("id => window.__abv.load(id)", 'rea3000'); same_as_fresh('on another board')
@@ -1363,6 +1365,8 @@ with sync_playwright() as p:
     check(f'2D: a mouse wheel turned slowly (lone 13 px notches) zooms out ({k1} -> {g.evaluate("window.__abv.view().k")})', g.evaluate('window.__abv.view().k') < k1 * 0.97)
 
     # ---- view options (19 December 2026): ground and unconnected pins
+    KEEP0 = "n => { const c = document.getElementById('c'), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const x = o.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0); (window.__snaps ??= {})[n] = x.getImageData(0, 0, o.width, o.height).data }"
+    DIFF0 = "([p, q]) => { const a = window.__snaps[p], b = window.__snaps[q]; if (a.length !== b.length) return -1; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n }"
     g = open_page(b, '#board=a2000'); g.wait_for_timeout(300)
     gk = g.evaluate("""() => { const m = window.__abv.model(), d = m.data, gnd = [], nc = [], unk = []
       for (const o of m.parts) for (const q of o.pads) (q.net < 0 ? unk : /^GND/.test(d.nets[q.net]) ? gnd : m.nets[q.net].pins.length === 1 ? nc : []).push(o.ref + '.' + q.n)
@@ -1381,6 +1385,24 @@ with sync_playwright() as p:
     check('switching it off hides the legend', g.evaluate("document.getElementById('mlegend').hidden"))
     g.evaluate("id => window.__abv.load(id)", 'rea3000'); g.check('#mrk'); g.wait_for_timeout(200)
     check('on a copper-only board nothing is called unconnected', 'Unconnected: not marked' in g.inner_text('#mlegend'))
+    g.close()
+
+    # opacity sliders: drawn lighter, remembered, and hit-testing unchanged
+    g = open_page(b, '#board=a4000'); g.wait_for_timeout(400)
+    g.evaluate(KEEP0, 'full'); g.evaluate(SLIDE, ['opt', 0]); g.wait_for_timeout(300); g.evaluate(KEEP0, 'notr')
+    nd = g.evaluate(DIFF0, ['full', 'notr'])
+    check(f'Traces opacity at 0 changes the drawing ({nd} bytes differ)', nd > 10000)
+    g.evaluate(SLIDE, ['opn', 0]); g.evaluate(SLIDE, ['opp', 0]); g.wait_for_timeout(200)
+    hit = g.evaluate("""() => { const a = window.__abv, m = a.model(), v = a.view(), o = m.parts.find(x => x.pads.some(q => q.net >= 0 && q.L !== 1)), q = o.pads.find(q => q.net >= 0 && q.L !== 1)
+      v.k = .6; v.ox = v.W / 2 - q.x * v.k * v.sx; v.oy = v.H / 2 - q.y * v.k; a.redraw(); const h = a.hitPad(v.W / 2, v.H / 2); return h && h.net === q.net }""")
+    check('with traces, parts and pins at 0 a pin is still found under the pointer', hit)
+    g.evaluate(SLIDE, ['opt', 35]); g.reload(); g.wait_for_function('window.__abv && window.__abv.ready'); g.wait_for_timeout(300)
+    vals = g.evaluate("['opt', 'opp', 'opn'].map(i => document.getElementById(i).value)")
+    check(f'the opacity sliders are remembered after a reload ({vals})', vals == ['35', '0', '0'])
+    g.click("#v3d"); g.wait_for_function("(() => { const s = window.__abv.d3(); return s && s.open && s.painted })()", timeout=30000)
+    g.evaluate(SLIDE, ['opp', 50]); g.wait_for_timeout(300)
+    check(f'3D: the Parts slider makes the part bodies see-through ({g.evaluate("window.__abv.d3().partsOpacity")})', g.evaluate("window.__abv.d3().partsOpacity") == [0.5])
+    for i in ['opt', 'opp', 'opn']: g.evaluate(SLIDE, [i, 100])
     g.close()
 
     b.close()

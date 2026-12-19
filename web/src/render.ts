@@ -9,11 +9,12 @@ import { DARK, pal } from './theme'
 import { drawBuild, type BuildDraw } from './buildview'
 import type { LayerCache } from './layercache'
 import { GND_COLOUR, NC_COLOUR, pinMarks } from './pinmarks'
+import { FULL, type Opacity } from './opacity'
 
 /** Highlight colours, in the order new signals take them (the theme's own; these are the dark theme's). */
 export const COLOURS = DARK.sel
 
-export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean; screen?: boolean; exposed?: boolean; marks?: boolean }
+export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean; screen?: boolean; exposed?: boolean; marks?: boolean; op?: Opacity }
 export interface Selected { n: number; c: string }
 /** The star view of the open part: lines to every part it shares a signal with. hot: the line under the cursor or list row. */
 export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
@@ -135,21 +136,22 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   cx.setTransform(dpr * k * v.sx, 0, 0, dpr * k, dpr * v.ox, dpr * v.oy); cx.lineCap = cx.lineJoin = 'round'
   lc?.begin([dpr * k * v.sx, dpr * k, dpr * v.ox, dpr * v.oy])
   const px = 1 / k, near = side, far = 1 - side, dim = s.sel.length ? 0.38 : 1
+  const { tracks: oT, parts: oP, pins: oN } = Ly.op ?? FULL   // the Layers sliders; highlights stay as they are
   cx.strokeStyle = pal.edge; cx.lineWidth = 1.5 * px; cx.stroke(P.edge)
   const tr = (o: ByWidth, c: string, al: number, mn = 0) => { cx.strokeStyle = c; cx.globalAlpha = al; for (const w in o) { cx.lineWidth = Math.max(+w, mn * px); cx.stroke(o[w]) } cx.globalAlpha = 1 }
   const pour = (L: number, al: number) => { cx.fillStyle = pal.copper[L]; cx.globalAlpha = al * dim; cx.fill(P.pour[L]); cx.globalAlpha = 1 }
-  if (Ly.other) { if (Ly.pour) pour(far, 0.12); tr(P.tracks[far], pal.copper[far], 0.45 * dim, 0.5); cx.fillStyle = pal.copper[far]; cx.globalAlpha = 0.5 * dim; cx.fill(P.pads[far]); cx.globalAlpha = 1 }
-  if (Ly.inner) { tr(P.tracks[2], pal.copper[2], 0.7 * dim, 0.5); tr(P.tracks[3], pal.copper[3], 0.7 * dim, 0.5) }
-  if (Ly.pour) pour(near, 0.25)
-  tr(P.tracks[near], pal.copper[near], 0.95 * dim, 0.5)
+  if (Ly.other) { if (Ly.pour) pour(far, 0.12 * oT); tr(P.tracks[far], pal.copper[far], 0.45 * dim * oT, 0.5); cx.fillStyle = pal.copper[far]; cx.globalAlpha = 0.5 * dim * oN; cx.fill(P.pads[far]); cx.globalAlpha = 1 }
+  if (Ly.inner) { tr(P.tracks[2], pal.copper[2], 0.7 * dim * oT, 0.5); tr(P.tracks[3], pal.copper[3], 0.7 * dim * oT, 0.5) }
+  if (Ly.pour) pour(near, 0.25 * oT)
+  tr(P.tracks[near], pal.copper[near], 0.95 * dim * oT, 0.5)
   if (Ly.exposed !== false) screen(cx, P.exposed[near], dim, pal.tin, lc, 'exposed')   // bare metal where the solder mask is open: over the copper, under the pads
-  cx.globalAlpha = dim; cx.fillStyle = pal.via; cx.fill(P.via); cx.fillStyle = pal.padTh; cx.fill(P.pads[2]); cx.fillStyle = side ? pal.padBot : pal.padTop; cx.fill(P.pads[near]); cx.globalAlpha = 1
+  cx.globalAlpha = dim * oT; cx.fillStyle = pal.via; cx.fill(P.via); cx.globalAlpha = dim * oN; cx.fillStyle = pal.padTh; cx.fill(P.pads[2]); cx.fillStyle = side ? pal.padBot : pal.padTop; cx.fill(P.pads[near]); cx.globalAlpha = 1
   if (Ly.marks) drawMarks(cx, m, P, side, k)
   if (Ly.screen !== false && P.screen[0].length + P.screen[1].length) {   // the printed silkscreen, the far side faint
-    if (Ly.other) screen(cx, P.screen[far], 0.22, pal.silk, lc, 'far')
-    screen(cx, P.screen[near], 0.9, pal.silk, lc, 'near')
+    if (Ly.other) screen(cx, P.screen[far], 0.22 * oP, pal.silk, lc, 'far')   // the held bitmap is laid down at this alpha: a slider needs no redraw of it
+    screen(cx, P.screen[near], 0.9 * oP, pal.silk, lc, 'near')
   }
-  if (Ly.silk) { cx.strokeStyle = pal.silk; cx.lineWidth = px; if (Ly.other) { cx.globalAlpha = 0.15; cx.stroke(P.silk[far]) } cx.globalAlpha = 0.6; cx.stroke(P.silk[near]); cx.globalAlpha = 1 }
+  if (Ly.silk) { cx.strokeStyle = pal.silk; cx.lineWidth = px; if (Ly.other) { cx.globalAlpha = 0.15 * oP; cx.stroke(P.silk[far]) } cx.globalAlpha = 0.6 * oP; cx.stroke(P.silk[near]); cx.globalAlpha = 1 }
   for (const sel of s.sel) {
     const np = P.net[sel.n], n = m.nets[sel.n]
     for (const L of [far, 2, 3, near]) {
