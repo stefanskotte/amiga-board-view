@@ -2,7 +2,7 @@ import './app.css'
 import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex, loadPreview } from './data'
 import { hitPad, hitPart, hitTrack } from './hit'
-import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, type Box, type Model, type PadM, type PartM } from './model'
+import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, pinsTitle, type Box, type Model, type PadM, type PartM } from './model'
 import { cleanValue, disputeText, el, openSignal, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, pair, pairStar, star, type StarDest } from './star'
 import { COLOURS, noteAt, paint, type DrawState } from './render'
@@ -497,6 +497,7 @@ async function open(id: string, l: LinkState = {}, keep = false) {
   meta = m; renderInfo($('infob'), m); $('kind').textContent = m.kind
   $('copper').hidden = !data.copper_only; $('copper').replaceChildren(...data.copper_only ? [el('span', 'lg', COPPER_ONLY), el('span', 'ph', COPPER_SHORT)] : [])   // never claim a missing line means no connection
   model = models.get(m.id) ?? buildModel(data); models.set(m.id, model)
+  $('mrkt').textContent = `Ground and unconnected ${model.pin}s`; $('opnt').textContent = pinsTitle(model)   // a Sprint board has pads
   {   // the printed silkscreen, on when the board has one; then its footprint outlines are part of it and start off
     // set only when this board differs from the last in having one, so a choice made in Layers stays from board to board
     const has = !!data.silkscreen && data.silkscreen[0].length + data.silkscreen[1].length > 0, scr = $('scr') as HTMLInputElement
