@@ -37,9 +37,8 @@ def open_page(browser, hash='', size=(1400, 860), **kw):
     return g
 
 def lay(g, sel, how='click', *a):
-    """The 3D view's buttons sit in the Layers menu: open it, use the control, close it again."""
-    if not g.is_visible(sel): g.click('#laybtn' if g.is_visible('#laybtn') else '#menub')
-    getattr(g, how)(sel, *a); g.keyboard.press('Escape')
+    """The 3D view's buttons sit in the corner of the board (owner, 20 December 2026: back by default)."""
+    getattr(g, how)(sel, *a)
 
 
 def check(name, cond):
@@ -923,6 +922,10 @@ with sync_playwright() as p:
     fl3 = lambda: g.evaluate("window.__abv.flags().find(f => f.ids.includes('n3d'))")
     f3 = fl3(); r3 = g.locator('#c3').bounding_box()
     check(f'3D: a note has a flag over the board ({f3})', f3 is not None and g.is_visible('#c3f'))
+    # the flag must be seen, not only drawn: the 3D canvas may not cover the flags' own canvas
+    fb = {'x': r3['x'] + f3['l'], 'y': r3['y'] + f3['t'], 'width': max(4, f3['r'] - f3['l']), 'height': max(4, f3['b'] - f3['t'])}
+    seen = g.screenshot(clip=fb); g.evaluate("document.getElementById('c3f').style.visibility = 'hidden'"); bare = g.screenshot(clip=fb); g.evaluate("document.getElementById('c3f').style.visibility = ''")
+    check('3D: the flag shows on screen, above the 3D board', seen != bare)
     fc = lambda f: (r3['x'] + (f['l'] + f['r']) / 2, r3['y'] + (f['t'] + f['b']) / 2)
     g.mouse.click(*fc(f3)); g.wait_for_timeout(200)
     check('3D: clicking a flag opens the note on the board', g.is_visible('#qcard .qtext') and 'seen in 3D' in g.inner_text('#qcard'))
@@ -1043,11 +1046,9 @@ with sync_playwright() as p:
     g.close()
     ph = open_page(b, '#board=a4000&view=3d', size=(390, 844), has_touch=True, is_mobile=True); d3_ready(ph)
     hb = ph.locator('#bar').bounding_box(); cb = ph.locator('#c3').bounding_box()
-    over = ph.evaluate("() => { const v = document.getElementById('v').getBoundingClientRect(); return [...document.querySelectorAll('#v button, #v .ctl3')].filter(e => e.offsetParent && !e.closest('#toast, #placing, #qcard, #tip')).map(e => e.id || e.className) }")
-    check(f'phone: nothing but zoom floats over the 3D board ({over})', not [x for x in over if 'zoom' not in str(x) and x not in ('zin', 'zout', 'zfit')])
-    ph.click('#menub'); ph.wait_for_timeout(200)
-    check(f'phone: 3D fits ({cb["width"]:.0f}x{cb["height"]:.0f}), top bar {hb["height"]:.0f} px, the 3D buttons are in the menu', hb['height'] <= 90 and cb['width'] >= 380 and cb['height'] >= 300 and ph.is_visible('#t3flip') and ph.is_visible('#v2d'))
-    ph.click('#menub')
+    pc = ph.locator('.ctl3').bounding_box()
+    check(f'phone: the 3D controls leave the board room ({pc["height"]:.0f} of {cb["height"]:.0f} px)', pc['height'] <= 0.25 * cb['height'])
+    check(f'phone: 3D fits ({cb["width"]:.0f}x{cb["height"]:.0f}), top bar {hb["height"]:.0f} px, controls on screen', hb['height'] <= 90 and cb['width'] >= 380 and cb['height'] >= 300 and ph.is_visible('#t3flip') and ph.is_visible('#v2d'))
     ph.close()
     if not offline:
         rq = b.new_page(viewport={'width': 1200, 'height': 800}); got = []

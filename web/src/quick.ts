@@ -43,3 +43,14 @@ export function flagLabel(n: Note): string {
   if (n.at.kind === 'part') return n.at.part
   const t = n.text.split('\n')[0].trim(); return t.length > 19 ? t.slice(0, 18).trimEnd() + '…' : t
 }
+
+/** Whether a focused element takes typed keys itself, so the board's keys (N, 1 2 3, f, arrows) leave them alone.
+    A switch, box or button just clicked does not: after clicking Parts, N still adds a note. A slider keeps its
+    arrow keys only when `slider` is set. */
+export function typesText(tag: string, type = '', slider = false): boolean {
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true
+  if (tag !== 'INPUT') return false
+  const k = type.toLowerCase()
+  if (k === 'range') return slider
+  return !['checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file', 'image'].includes(k)
+}

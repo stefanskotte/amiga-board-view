@@ -30,7 +30,7 @@ import { packWiring, setThroughPref, shared, through, throughPref, type Through 
 import { MAX_PROJECT_FILE, Projects, fileName, readProject, writeProject, type ProjectMeta } from './project'
 import { notesKey, where, type Anchor } from './notes'
 import { STEM_2D, STEM_3D, type Flag } from './flags'
-import { anchorOf, type Under } from './quick'
+import { anchorOf, typesText, type Under } from './quick'
 import { statusOfKey } from './status'
 import type { Status } from './notes'
 import { boxOf } from './board3d'
@@ -877,7 +877,7 @@ function statusKey(s: Status) {
 addEventListener('keydown', e => {
   if (nui.drag && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (press) { clearTimeout(press.timer); press = null } nui.endDrag(false); return }
   const t = e.target as HTMLElement
-  if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.closest?.('#sp, dialog') || !notesOn()) return
+  if (typesText(t.tagName, (t as HTMLInputElement).type) || t.isContentEditable || t.closest?.('#sp, dialog') || !notesOn()) return
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && nui.undo.size) { e.preventDefault(); nui.undoLast(); return }
   if (e.code === 'KeyN' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopImmediatePropagation(); noteKey(e.shiftKey, e.altKey) }
   const sk = !e.ctrlKey && !e.metaKey && !e.altKey ? statusOfKey(e.key) : null
@@ -974,8 +974,8 @@ cv.addEventListener('keydown', e => {
   if (d[e.key]) { e.preventDefault(); view.ox += d[e.key][0]; view.oy += d[e.key][1]; draw() }
 })
 addEventListener('keydown', e => {
-  const t = (e.target as HTMLElement).tagName
-  if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open || $<HTMLDialogElement>('helpd').open) return
+  const te = e.target as HTMLElement
+  if (typesText(te.tagName, (te as HTMLInputElement).type, true) || te.isContentEditable || e.ctrlKey || e.metaKey || e.altKey || $<HTMLDialogElement>('aboutd').open || $<HTMLDialogElement>('helpd').open) return
   if (e.key === '?') { e.preventDefault(); return showHelp() }
   if (atHome()) return
   if (e.key === 'Escape' && $('stip').classList.contains('card')) { $('stip').style.display = 'none'; $('stip').classList.remove('card'); return }

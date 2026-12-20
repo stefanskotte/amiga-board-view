@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture'
 import { buildModel } from './model'
-import { anchorOf, cardTitle, dropLabel, flagLabel, nearest } from './quick'
+import { anchorOf, cardTitle, dropLabel, flagLabel, nearest, typesText } from './quick'
 
 const m = buildModel(fixture), U1 = m.parts.find(p => p.ref === 'U1')!, pin2 = U1.pads[1]
 
@@ -36,5 +36,25 @@ describe('quick note targets', () => {
   it('the nearest part to a spot is by distance to its box', () => {
     expect(nearest(m, 1000, 1200)?.ref).toBe('U1')
     expect(nearest(m, 4000, 600)?.ref).toBe('CU1')
+  })
+})
+
+describe('typesText', () => {
+  it('text fields, text areas and lists take the keys', () => {
+    expect(typesText('TEXTAREA')).toBe(true)
+    expect(typesText('SELECT')).toBe(true)
+    expect(typesText('INPUT', 'text')).toBe(true)
+    expect(typesText('INPUT', 'search')).toBe(true)
+    expect(typesText('INPUT', 'number')).toBe(true)
+  })
+  it('a switch, a box or a button just clicked does not: N and 1 2 3 still work', () => {
+    expect(typesText('INPUT', 'checkbox')).toBe(false)
+    expect(typesText('INPUT', 'radio')).toBe(false)
+    expect(typesText('BUTTON')).toBe(false)
+    expect(typesText('CANVAS')).toBe(false)
+  })
+  it('a slider keeps its arrow keys only when asked', () => {
+    expect(typesText('INPUT', 'range')).toBe(false)
+    expect(typesText('INPUT', 'range', true)).toBe(true)
   })
 })
