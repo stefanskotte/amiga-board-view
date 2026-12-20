@@ -201,3 +201,23 @@ describe('bench notes, sharing safely', () => {
     expect(kv.getItem('abv-notes:fx')).toContain('future')
   })
 })
+
+describe('note colours', () => {
+  it('a note keeps its colour in storage, after a move, and through export and import; a bad colour is dropped', () => {
+    const kv = mem(), n = new Notes('fx', kv)
+    n.save({ ...pinNote, colour: 'red' }); n.save({ ...boardNote, colour: 'purple' as never })
+    let again = new Notes('fx', kv)
+    expect(again.all().map(x => x.colour)).toEqual(['red', undefined])
+    again.move('a', { kind: 'part', part: 'U1' })
+    again = new Notes('fx', kv)
+    expect(again.all()[0]).toMatchObject({ at: { kind: 'part', part: 'U1' }, colour: 'red' })
+    const other = new Notes('fx', mem()); other.import(again.exportFile(again.active.id, 'Bench'), 'bench.notes.json')
+    expect(other.sources()[0].notes.find(x => x.id === 'a')?.colour).toBe('red')
+    expect(readOverlay({ id: 'o', notes: [{ ...pinNote, colour: 'green' }, { ...boardNote, colour: 7 }] })!.notes.map(x => x.colour)).toEqual(['green', undefined])
+  })
+  it('clearing the colour removes it from the saved note', () => {
+    const kv = mem(), n = new Notes('fx', kv)
+    n.save({ ...pinNote, colour: 'yellow' }); n.save({ ...pinNote })
+    expect('colour' in new Notes('fx', kv).all()[0]).toBe(false)
+  })
+})

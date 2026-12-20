@@ -9,6 +9,7 @@ import { flagAt, layout, type Flag, type FlagIn } from './flags'
 import { drawDrag, drawFlags, FLAG_FONT } from './flagdraw'
 import { anchorOf, cardTitle, dropLabel, flagLabel, type Under } from './quick'
 import { NoteCard, phone } from './notecard'
+import { COLOURS, NOTE_COLOURS, nextColour, type Colour } from './colour'
 import { Undo } from './undo'
 
 /** What notes need from the viewer. */
@@ -60,7 +61,7 @@ export class NotesUI {
   hot: string | null = null
   fan: string | null = null
   /** The note in the card: its id (DRAFT for a new one), where it is attached, and the text it had when opened. */
-  cur: { id: string; at: Anchor; orig: string; into?: string; status?: Status } | null = null
+  cur: { id: string; at: Anchor; orig: string; into?: string; status?: Status; colour?: Colour } | null = null
   /** A flag being dragged: the note, the pointer, and what it would attach to there. */
   drag: { id: string; p: [number, number]; to: Anchor | null } | null = null
   readonly card: NoteCard
@@ -102,9 +103,9 @@ export class NotesUI {
     for (const [n, o] of this.visible()) {
       if (this.drag?.id === n.id) continue
       const s = this.h.screenOf(n.at); if (!s) continue
-      items.push({ id: n.id, x: s[0], y: s[1], label: flagLabel(n), mine: o.id === mine, far: s[2], status: n.status })
+      items.push({ id: n.id, x: s[0], y: s[1], label: flagLabel(n), mine: o.id === mine, far: s[2], status: n.status, colour: this.cur?.id === n.id && this.card.writing ? this.cur.colour : n.colour })
     }
-    if (this.cur?.id === DRAFT) { const s = this.h.screenOf(this.cur.at); if (s) items.push({ id: DRAFT, x: s[0], y: s[1], label: '', mine: true, status: this.cur.status }) }
+    if (this.cur?.id === DRAFT) { const s = this.h.screenOf(this.cur.at); if (s) items.push({ id: DRAFT, x: s[0], y: s[1], label: '', mine: true, status: this.cur.status, colour: this.cur.colour }) }
     cx.save(); cx.font = FLAG_FONT
     this.flags = layout(items, { stem: this.h.stem(), measure: t => cx.measureText(t).width, open: this.fan, W, H })
     cx.restore()
@@ -155,11 +156,11 @@ export class NotesUI {
     this.placing = null; this.syncPlace()
     const isNew = n.id === DRAFT, o = isNew ? null : this.overlayOf(n)
     if (!isNew && !this.visible().some(([x]) => x.id === n.id)) { if (o && o.id !== this.notes!.active.id) this.notes!.setHidden(o.id, false); else this.setShown(true) }
-    this.cur = { id: n.id, at: n.at, orig: n.text, into: o?.id, status: n.status }
+    this.cur = { id: n.id, at: n.at, orig: n.text, into: o?.id, status: n.status, colour: n.colour }
     const [title, sub] = cardTitle(n.at, m), p = this.pointOf(n.at)
-    this.card.show({ at: p, title, sub, text, mode: 'write', caretEnd: caretEnd || text !== n.text, extra: [this.statusRow(n.status, s => { if (this.cur) this.cur.status = s; this.h.draw() })],
+    this.card.show({ at: p, title, sub, text, mode: 'write', caretEnd: caretEnd || text !== n.text, extra: [this.statusRow(n.status, s => { if (this.cur) this.cur.status = s; this.h.draw() }), this.colourRow(n.colour, c => { if (this.cur) this.cur.colour = c; this.tint(c); this.h.draw() })],
       save: t => this.saveText(t), cancel: t => this.cancel(t) })
-    this.dock(p); this.h.draw()
+    this.tint(n.colour); this.dock(p); this.h.draw()
     this.h.say(`${title}${sub ? ', ' + sub : ''}. Type, then Enter to save, Escape to cancel.`)
   }
   /** Show a note in the card to read: Edit, + Add line, Move, Delete. */
@@ -168,10 +169,10 @@ export class NotesUI {
     this.commit(); this.h.hideTip()
     const o = this.overlayOf(n), [title, sub] = cardTitle(n.at, m), p = this.pointOf(n.at)
     this.cur = { id: n.id, at: n.at, orig: n.text, into: o?.id }
-    this.card.show({ at: p, title, sub, text: n.text || '(no text)', mode: 'read', extra: [this.statusRow(n.status, s => this.setStatusOf(n.id, s, true))], meta: (o && o.id !== this.notes.active.id ? 'From ' + (o.title) : 'My notes') + ' · ' + day(n.t),
+    this.card.show({ at: p, title, sub, text: n.text || '(no text)', mode: 'read', extra: [this.statusRow(n.status, s => this.setStatusOf(n.id, s, true)), this.colourRow(n.colour, c => this.setColourOf(n.id, c, true))], meta: (o && o.id !== this.notes.active.id ? 'From ' + (o.title) : 'My notes') + ' · ' + day(n.t),
       edit: () => this.write(n, true), addLine: () => this.write(n, true, n.text.replace(/\s+$/, '') + '\n' + day(Date.now()) + ': '),
       move: () => this.startPlace(n.id), remove: () => this.remove(n.id), save: () => {}, cancel: () => this.closeCard(true) })
-    this.dock(p); this.h.draw(); this.h.say(`${title}: ${first(n.text, 120)}`)
+    this.tint(n.colour); this.dock(p); this.h.draw(); this.h.say(`${title}: ${first(n.text, 120)}`)
   }
   private pointOf(a: Anchor): [number, number] { const s = this.h.screenOf(a); return s ? [s[0], s[1]] : [this.h.box.clientWidth / 2, this.h.box.clientHeight / 2] }
   /** On a phone the card docks at the bottom: move the board so the noted point stays above it. */
@@ -179,12 +180,12 @@ export class NotesUI {
   private saveText(t: string) {
     const c = this.cur; if (!c || !this.notes) return
     const text = t.trim(), isNew = c.id === DRAFT
-    if (!text && !c.status) {
+    if (!text && !c.status && !c.colour) {
       this.closeCard(true)
       if (!isNew) this.remove(c.id)
       return
     }
-    const n: Note = { id: isNew ? newId() : c.id, at: c.at, text, t: Date.now(), ...c.status ? { status: c.status } : {} }
+    const n: Note = { id: isNew ? newId() : c.id, at: c.at, text, t: Date.now(), ...c.status ? { status: c.status } : {}, ...c.colour ? { colour: c.colour } : {} }
     this.notes.save(n, c.into)
     this.closeCard(true); this.h.render()
     this.h.toast(`${this.what(n)} saved${this.notes.saved ? '' : ', but this browser is not keeping notes: save the project before you close the page'}.`)
@@ -208,7 +209,7 @@ export class NotesUI {
     if (this.card.writing && this.notes) {
       const t = this.card.text.trim()
       const old = c.id === DRAFT ? null : this.byId(c.id)
-      if (t && (t !== c.orig.trim() || c.status !== old?.status)) { const n: Note = { id: c.id === DRAFT ? newId() : c.id, at: c.at, text: t, t: Date.now(), ...c.status ? { status: c.status } : {} }; this.notes.save(n, c.into); this.h.toast(`${this.what(n)} saved.`) }
+      if (t && (t !== c.orig.trim() || c.status !== old?.status || c.colour !== old?.colour)) { const n: Note = { id: c.id === DRAFT ? newId() : c.id, at: c.at, text: t, t: Date.now(), ...c.status ? { status: c.status } : {}, ...c.colour ? { colour: c.colour } : {} }; this.notes.save(n, c.into); this.h.toast(`${this.what(n)} saved.`) }
     }
     this.card.close(); this.cur = null
   }
@@ -235,7 +236,7 @@ export class NotesUI {
     if (!this.notes) return
     const n = this.byId(id); if (!n) return
     const o = this.overlayOf(n)!, was = { ...n }, where = this.what(n).replace(/^Note on /, '')
-    if (!s && !n.text.trim()) { this.closeCard(); this.notes.remove(id) }
+    if (!s && !n.text.trim() && !n.colour) { this.closeCard(); this.notes.remove(id) }
     else { const v: Note = { ...n }; if (s) v.status = s; else delete v.status; this.notes.save(v, o.id) }
     const msg = `${where}: ${s ? STATUS[s].word : 'no status'}.`
     this.undo.push(msg, () => { this.notes!.restore(was, o.id); this.h.render(); this.h.draw() })
@@ -253,6 +254,41 @@ export class NotesUI {
       b.onclick = () => { now = nextStatus(now, s); for (const x of row.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b && !!now)); set(now) }
       row.append(b)
     }
+    return row
+  }
+
+  // ---- note colours (White, Red, Green, Yellow; none is the theme's note colour)
+  /** Set (or clear, with undefined) a note's colour, with Undo; reopen it if it is in the card. */
+  setColourOf(id: string, c: Colour | undefined, reopen = false) {
+    if (!this.notes) return
+    const n = this.byId(id); if (!n) return
+    const o = this.overlayOf(n)!, was = { ...n }, where = this.what(n).replace(/^Note on /, '')
+    if (!c && !n.text.trim() && !n.status) { this.closeCard(); this.notes.remove(id) }
+    else { const v: Note = { ...n }; if (c) v.colour = c; else delete v.colour; this.notes.save(v, o.id) }
+    const msg = `${where}: ${c ? NOTE_COLOURS[c].word.toLowerCase() : 'no colour'}.`
+    this.undo.push(msg, () => { this.notes!.restore(was, o.id); this.h.render(); this.h.draw() })
+    this.h.render(); this.h.draw(); this.h.toast(msg, () => this.undoLast())
+    if (reopen) { const x = this.byId(id); if (x) this.read(x) }
+  }
+  /** The card's edge in the note's colour (the theme's note colour when it has none). */
+  private tint(c: Colour | undefined) { this.card.el.style.borderLeftColor = c ? NOTE_COLOURS[c].fill : '' }
+  /** White, Red, Green and Yellow as swatches: the chosen one ringed with a tick, the same one again clears it. */
+  private colourRow(cur: Colour | undefined, set: (c: Colour | undefined) => void): HTMLElement {
+    const row = el('div', 'qcol'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Colour')
+    row.append(el('span', 'qcl', 'Colour'))
+    let now = cur
+    const mark = () => { for (const x of row.querySelectorAll<HTMLButtonElement>('button')) { const on = x.dataset.c === now; x.setAttribute('aria-pressed', String(on)); x.firstElementChild!.textContent = on ? '✓' : '' } }
+    for (const c of COLOURS) {
+      const d = NOTE_COLOURS[c], b = el('button', 'qc'); b.type = 'button'; b.dataset.c = c
+      const dot = el('span', 'qcd'); dot.style.background = d.fill; dot.style.borderColor = d.edge; dot.style.color = d.ink
+      b.append(dot); b.setAttribute('aria-label', d.word); b.title = d.word + ' (again: no colour)'
+      b.onclick = e => {
+        now = nextColour(now, c); mark(); set(now)
+        if (e.detail > 0) (this.card.el.querySelector('textarea') as HTMLTextAreaElement | null)?.focus({ preventScroll: true })   // a click: back to typing
+      }
+      row.append(b)
+    }
+    mark()
     return row
   }
 
@@ -338,7 +374,7 @@ export class NotesUI {
   /** A note's text for a hover tooltip. */
   tipFor(n: Note): Node[] {
     const o = this.overlayOf(n), t = n.text.length > 300 ? n.text.slice(0, 299) + '…' : n.text, mine = o?.id === this.notes?.active.id
-    return [el('b', '', this.what(n).replace(/^Note on /, '') + (n.status ? ' · ' + STATUS[n.status].word : '')), el('div', 'ntext', t || '(no text)'), el('div', 'm', (mine ? '' : 'From ' + o?.title + ' · ') + day(n.t) + ' · click to open, drag to move')]
+    return [el('b', '', this.what(n).replace(/^Note on /, '') + (n.status ? ' · ' + STATUS[n.status].word : '') + (n.colour ? ' · ' + NOTE_COLOURS[n.colour].word : '')), el('div', 'ntext', t || '(no text)'), el('div', 'm', (mine ? '' : 'From ' + o?.title + ' · ') + day(n.t) + ' · click to open, drag to move')]
   }
 
   /** The note section of the part view: the part's note and, with a chosen pin, the pin's note. */
@@ -362,7 +398,7 @@ export class NotesUI {
   /** Notes whose text, place or set matches a search. */
   searchSection(q: string): HTMLElement | null {
     const t = q.trim().toLowerCase(), m = this.h.model(); if (!t || !this.notes || !m) return null
-    const hits = this.notes.everything().filter(([n, o]) => (n.text + ' ' + label(n, this.word) + ' ' + o.title + (n.status ? ' ' + STATUS[n.status].word : '')).toLowerCase().includes(t))
+    const hits = this.notes.everything().filter(([n, o]) => (n.text + ' ' + label(n, this.word) + ' ' + o.title + (n.status ? ' ' + STATUS[n.status].word : '') + (n.colour ? ' ' + n.colour : '')).toLowerCase().includes(t))
     if (!hits.length) return null
     const box = el('div'); box.append(el('h2', '', 'Notes (' + hits.length + ')'))
     for (const [n, o] of hits.slice(0, 80)) box.append(this.row(n, o, m))
@@ -370,7 +406,7 @@ export class NotesUI {
   }
   private row(n: Note, o: Overlay, m: Model) {
     const r = el('button', 'r nr' + (n.id === this.cur?.id ? ' cur' : '')), l = el('span'), here = where(n, m), mine = o.id === this.notes!.active.id
-    l.append(n.status ? statusBadge(n.status) : '⚑', ' ' + (n.at.kind === 'board' ? 'Board spot' : label(n, this.word)) + ' ', el('span', 'sd', day(n.t) + (mine ? '' : ' · from ' + o.title)))
+    l.append(...n.colour ? [colourChip(n.colour), ' '] : [], n.status ? statusBadge(n.status) : '⚑', ' ' + (n.at.kind === 'board' ? 'Board spot' : label(n, this.word)) + ' ', el('span', 'sd', day(n.t) + (mine ? '' : ' · from ' + o.title)))
     const tx = first(n.text) || (n.status ? STATUS[n.status].word : '')
     r.append(l, el('span', '', here ? tx : tx + ' (not on this board)'))
     r.onclick = () => this.goTo(n); r.disabled = !here
@@ -423,7 +459,7 @@ export class NotesUI {
     }
     const key = (n: Note) => n.at.kind === 'board' ? '~' : n.at.part + (n.at.kind === 'pin' ? '.' + n.at.pin : '')
     const q = this.filter.trim().toLowerCase()
-    const list = all.filter(([n, o]) => !q || (n.text + ' ' + label(n, this.word) + ' ' + o.title + (n.status ? ' ' + STATUS[n.status].word : '')).toLowerCase().includes(q))
+    const list = all.filter(([n, o]) => !q || (n.text + ' ' + label(n, this.word) + ' ' + o.title + (n.status ? ' ' + STATUS[n.status].word : '') + (n.colour ? ' ' + n.colour : '')).toLowerCase().includes(q))
       .sort(this.by === 'date' ? (a, b) => b[0].t - a[0].t : (a, b) => key(a[0]).localeCompare(key(b[0]), undefined, { numeric: true }))
     for (const [n, o] of list) box.append(this.row(n, o, m))
     const srcs = N.sources()
@@ -456,4 +492,8 @@ export class NotesUI {
 /** A status as a small sign in its shape and colour, with its word for screen readers. */
 export function statusBadge(s: Status): HTMLElement {
   const d = STATUS[s], b = el('span', 'qsg qsg-' + d.shape, d.sign); b.style.background = d.colour; b.setAttribute('role', 'img'); b.setAttribute('aria-label', d.word); b.title = d.word; return b
+}
+/** A note's colour as a small chip, named for screen readers. */
+export function colourChip(c: Colour): HTMLElement {
+  const d = NOTE_COLOURS[c], b = el('span', 'ncol'); b.style.background = d.fill; b.style.borderColor = d.edge; b.setAttribute('role', 'img'); b.setAttribute('aria-label', d.word); b.title = d.word; return b
 }

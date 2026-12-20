@@ -1217,7 +1217,7 @@ const hook = {
   toScreen: (x: number, y: number) => view.toScreen(x, y),
   notes: () => nui.notes, notesShown: () => nui.visible().length,
   /** The note flags as drawn: notes, foot and pennant box on screen, count, far side. */
-  flags: () => nui.flags.map(f => ({ ids: f.ids, x: f.x, y: f.y, l: f.l, t: f.t, r: f.r, b: f.b, count: f.count, far: f.far, mine: f.mine })),
+  flags: () => nui.flags.map(f => ({ ids: f.ids, x: f.x, y: f.y, l: f.l, t: f.t, r: f.r, b: f.b, count: f.count, far: f.far, mine: f.mine, colour: f.colour })),
   /** The note in the card, and a flag being dragged. */
   noteCard: () => ({ open: nui.card.open, writing: nui.card.writing, id: nui.cur?.id ?? null, at: nui.cur?.at ?? null, drag: nui.drag && { id: nui.drag.id, to: nui.drag.to } }),
   anchorAt,

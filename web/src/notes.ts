@@ -1,4 +1,5 @@
 import type { Model } from './model'
+import { isColour, type Colour } from './colour'
 
 /** Where a note sits: on a pin, on a part, or anywhere on the board (board units, 0.01 mm). */
 export type Anchor = { kind: 'pin'; part: string; pin: string } | { kind: 'part'; part: string } | { kind: 'board'; x: number; y: number }
@@ -6,7 +7,9 @@ export type Anchor = { kind: 'pin'; part: string; pin: string } | { kind: 'part'
  *  t: when it was last edited (for showing only). rev: how many times it was saved; the higher rev wins when copies meet. */
 /** What a note says about its pin, part or spot at a glance (status keys 1, 2, 3; step 2 of the quick-notes design). */
 export type Status = 'ok' | 'bad' | 'check'
-export interface Note { id: string; at: Anchor; text: string; t: number; rev?: number; status?: Status }
+/** colour: White, Red, Green or Yellow (20 December 2026); none keeps the theme's note colour. Optional everywhere: files
+ *  without it read as before, and an older viewer drops it. */
+export interface Note { id: string; at: Anchor; text: string; t: number; rev?: number; status?: Status; colour?: Colour }
 /** A set of notes inside a project: the project's own list ("My notes", where new notes go) or a set that came from a
  *  file ("overlays" are no longer shown as such: 19 December 2026). It can be exported, sent, worked on and sent back.
  *  deleted: note id -> rev it had when deleted, so a deletion travels too. extra: notes from a newer version, kept as they are.
@@ -38,6 +41,7 @@ function clean(n: unknown): Note | null {
   const rev = Number.isInteger(o.rev) && (o.rev as number) > 0 ? o.rev as number : 1
   const r: Note = { id, at, text: o.text.slice(0, MAX_TEXT), t: Math.min(o.t, Date.now() + DAY) > Date.now() + DAY ? Date.now() : Math.min(o.t, Date.now()), rev }
   if (o.status === 'ok' || o.status === 'bad' || o.status === 'check') r.status = o.status
+  if (isColour(o.colour)) r.colour = o.colour
   return r
 }
 const same = (a: Anchor, b: Anchor) => a.kind === b.kind && (a.kind === 'board' ? a.x === (b as { x: number }).x && a.y === (b as { y: number }).y
@@ -176,6 +180,7 @@ export class Notes {
     const i = o.notes.findIndex(x => x.id === n.id), rev = (i >= 0 ? o.notes[i].rev ?? 1 : o.deleted[n.id] ?? 0) + 1
     const v: Note = { id: n.id, at: n.at, text: n.text.slice(0, MAX_TEXT), t: n.t, rev }
     if (n.status) v.status = n.status
+    if (isColour(n.colour)) v.colour = n.colour
     if (i >= 0) o.notes[i] = v; else o.notes.push(v)
     this.persist()
   }

@@ -55,6 +55,8 @@ export class NoteCard {
       if (!touchy()) row.append(el('span', 'qhint', 'Enter save · Shift+Enter new line · Esc cancel'))
       row.append(sv, cn); kids.push(row)
       x.onclick = () => o.cancel(ta.value)
+      // Enter on a colour swatch saves too (Space picks it), so Enter always saves while writing
+      this.el.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && (e.target as HTMLElement).closest?.('.qcol')) { e.preventDefault(); o.save(ta.value) } }
     } else {
       const body = el('div', 'ntext qtext', o.text); body.tabIndex = 0; body.title = 'Click to edit'; body.setAttribute('role', 'button'); body.setAttribute('aria-label', 'Edit the note: ' + o.text.slice(0, 80))
       body.onclick = () => o.edit?.(); body.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); o.edit?.() } }

@@ -4,9 +4,9 @@
 
 /** A note to show as a flag: its foot on screen (x, y), its label, whether it is the user's own, whether its face is turned
  *  away (3D: drawn outlined). */
-export interface FlagIn { id: string; x: number; y: number; label: string; mine: boolean; far?: boolean; status?: string }
+export interface FlagIn { id: string; x: number; y: number; label: string; mine: boolean; far?: boolean; status?: string; colour?: string }
 /** A flag as laid out: the notes it stands for, its foot, its pennant box (l, t, r, b), and the cluster it belongs to. */
-export interface Flag { ids: string[]; key: string; x: number; y: number; l: number; t: number; r: number; b: number; label: string; mine: boolean; far: boolean; count: number; status?: string; fan: boolean }
+export interface Flag { ids: string[]; key: string; x: number; y: number; l: number; t: number; r: number; b: number; label: string; mine: boolean; far: boolean; count: number; status?: string; colour?: string; fan: boolean }
 
 export const FLAG_H = 21, MERGE = 28, STEM_2D = 14, STEM_3D = 26
 const PAD = 6, ICON = 12
@@ -27,12 +27,12 @@ export function layout(items: FlagIn[], o: { stem: number; measure: (s: string) 
     const key = g.map(f => f.id).sort().join(' '), h = g[0]
     if (g.length === 1 || key !== o.open) {
       const label = g.length === 1 ? h.label : String(g.length)
-      out.push({ ids: g.map(f => f.id), key, x: h.x, y: h.y, ...box(h, label, h.y - o.stem), label, mine: g.every(f => f.mine), far: g.every(f => f.far), count: g.length, status: g.length === 1 ? h.status : undefined, fan: false })
+      out.push({ ids: g.map(f => f.id), key, x: h.x, y: h.y, ...box(h, label, h.y - o.stem), label, mine: g.every(f => f.mine), far: g.every(f => f.far), count: g.length, status: g.length === 1 ? h.status : undefined, colour: g.every(f => f.colour === h.colour) ? h.colour : undefined, fan: false })
       continue
     }
     g.forEach((f, i) => {
       const bottom = h.y - o.stem - i * (FLAG_H + 3), label = f.label || '…'
-      out.push({ ids: [f.id], key, x: h.x, y: h.y, ...box(h, label, bottom), label, mine: f.mine, far: !!f.far, count: 1, status: f.status, fan: i > 0 })
+      out.push({ ids: [f.id], key, x: h.x, y: h.y, ...box(h, label, bottom), label, mine: f.mine, far: !!f.far, count: 1, status: f.status, colour: f.colour, fan: i > 0 })
     })
   }
   return out

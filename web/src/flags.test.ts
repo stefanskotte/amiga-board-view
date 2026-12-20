@@ -31,4 +31,12 @@ describe('flags', () => {
   it('flags off screen are left out', () => {
     expect(layout([f('a', -500, 200), f('b', 100, 5000)], { stem: 14, measure, W: 800, H: 600 })).toEqual([])
   })
+  it('a flag carries its note colour; a count flag only when all its notes share one', () => {
+    const c = (id: string, x: number, colour?: string) => ({ ...f(id, x, 200), colour })
+    const [a] = layout([c('a', 100, 'red')], { stem: 14, measure })
+    expect(a.colour).toBe('red')
+    expect(layout([c('a', 100, 'red'), c('b', 105, 'red')], { stem: 14, measure })[0].colour).toBe('red')
+    expect(layout([c('a', 100, 'red'), c('b', 105, 'green')], { stem: 14, measure })[0].colour).toBeUndefined()
+    expect(layout([c('a', 100, 'red'), c('b', 105, 'green')], { stem: 14, measure, open: 'a b' }).map(x => x.colour)).toEqual(['red', 'green'])
+  })
 })

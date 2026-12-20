@@ -120,3 +120,9 @@ status of a note with no text deletes it (Undo brings it back). Colours: OK `#1f
 square with ✕, Check `#9a5b00` diamond with ?, a white sign and the theme's halo round it; darker than every signal
 colour, which are bright. A notes file stays version 1 (an older viewer reading it drops the status); a project file is
 version 2.
+
+## Note colours (20 December 2026)
+Owner: "could we just add a color WHITE, RED, GREEN, YELLOW swatch that you could click on in edit mode?" Four swatches in
+the card; none chosen keeps the theme's note colour; the chosen one again clears it. Fixed colours with a dark label and a
+darker edge, checked for 4.5:1 label contrast and 3:1 against every theme's board. A status keeps its sign in place of the
+flag icon. Optional `colour` on a note; file versions unchanged.

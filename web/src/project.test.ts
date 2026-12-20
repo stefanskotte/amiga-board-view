@@ -35,6 +35,14 @@ describe('project file', () => {
     const v3 = JSON.parse(writeProject(sample())); v3.version = 3
     expect(() => readProject(JSON.stringify(v3), BOARDS)).toThrow(/newer version/)
   })
+  it('keeps the colour of a note in the same file version; a file without colours opens as before', () => {
+    const d0 = sample(); d0.notes.overlays[0].notes.push({ ...note('n4', 'U4', 'check this'), colour: 'yellow' })
+    const t = writeProject(d0)
+    expect(JSON.parse(t).version).toBe(2)
+    const d = readProject(t, BOARDS)
+    expect(d.notes.overlays[0].notes.find(n => n.id === 'n4')).toMatchObject({ colour: 'yellow', text: 'check this' })
+    expect(d.notes.overlays[0].notes.find(n => n.id === 'n1')!.colour).toBeUndefined()
+  })
   it('keeps where imported notes came from and whether they are hidden', () => {
     const d0 = sample(); d0.notes.overlays.push({ id: 'o2', title: 'Pete', from: 'pete.notes.json', hidden: true, created: 2, notes: [note('n2', 'U2', 'his')], deleted: {}, extra: [] })
     const d = readProject(writeProject(d0), BOARDS)
