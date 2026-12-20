@@ -18,13 +18,22 @@ const sample = (): ProjectData => ({
 describe('project file', () => {
   it('saves and reads back the same project', () => {
     const t = writeProject(sample()), d = readProject(t, BOARDS)
-    expect(JSON.parse(t)).toMatchObject({ format: FORMAT, version: 1, board: 'a1200' })
+    expect(JSON.parse(t)).toMatchObject({ format: FORMAT, version: 2, board: 'a1200' })
     expect(d.name).toBe("Peter's A1200, no video")
     expect(d.notes.overlays[0].notes.map(n => n.text)).toEqual(['reflowed'])
     expect(d.notes.active).toBe('o1')
     expect(d.build).toEqual({ C1: [1, 5], C2: [0, 6] })
     expect(d.followed).toEqual({ signals: ['_RESET', 'CLK'], through: { on: true, depth: 2 } })
     expect(d.view).toEqual({ dim: '3d', side: 1, k: 0.5, x: 1000, y: 2000, mode: 'repair' })
+  })
+  it('keeps the status of a note (OK, Bad, Check) and still opens version 1 files', () => {
+    const d0 = sample(); d0.notes.overlays[0].notes.push({ ...note('n3', 'U3', ''), status: 'bad' })
+    const d = readProject(writeProject(d0), BOARDS)
+    expect(d.notes.overlays[0].notes.find(n => n.id === 'n3')).toMatchObject({ status: 'bad', text: '' })
+    const v1 = JSON.parse(writeProject(sample())); v1.version = 1
+    expect(readProject(JSON.stringify(v1), BOARDS).notes.overlays[0].notes.map(n => n.text)).toEqual(['reflowed'])
+    const v3 = JSON.parse(writeProject(sample())); v3.version = 3
+    expect(() => readProject(JSON.stringify(v3), BOARDS)).toThrow(/newer version/)
   })
   it('keeps where imported notes came from and whether they are hidden', () => {
     const d0 = sample(); d0.notes.overlays.push({ id: 'o2', title: 'Pete', from: 'pete.notes.json', hidden: true, created: 2, notes: [note('n2', 'U2', 'his')], deleted: {}, extra: [] })
@@ -52,7 +61,7 @@ describe('project file', () => {
   })
   it('refuses a newer version and a missing one', () => {
     const f = JSON.parse(writeProject(sample()))
-    expect(() => readProject(JSON.stringify({ ...f, version: 2 }), BOARDS)).toThrow(/newer version/)
+    expect(() => readProject(JSON.stringify({ ...f, version: 3 }), BOARDS)).toThrow(/newer version/)
     expect(() => readProject(JSON.stringify({ ...f, version: undefined }), BOARDS)).toThrow(/not an Amiga Board View project/)
   })
   it('refuses a board we do not have, by name', () => {

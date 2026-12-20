@@ -6,7 +6,7 @@
 import { MAX_NAME, MAX_NOTES, newId, notesKey, readOverlay, type KV, type Overlay } from './notes'
 import { buildKey, type Ticks } from './progress'
 
-export const FORMAT = 'amiga-board-view-project', VERSION = 1
+export const FORMAT = 'amiga-board-view-project', VERSION = 2   // 2 (19 December 2026): notes may have a status; 1 is still read
 export const MAX_PROJECT_FILE = 5_000_000, MAX_OVERLAYS = 50, MAX_TICKS = 20_000, MAX_SIGNALS = 8, MAX_PNAME = 80, MAX_SIGNAL = 200
 const LIST = 'abv-projects'
 const NOT_PROJECT = 'This is not an Amiga Board View project file (.abv).'

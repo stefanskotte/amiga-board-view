@@ -3,6 +3,8 @@
    note on a face turned away drawn outlined and dashed. All in screen pixels, so they are the same size at every zoom. */
 import type { Flag } from './flags'
 import { pal } from './theme'
+import { drawStatus } from './status'
+import type { Status } from './notes'
 
 export const FLAG_FONT = '600 12px system-ui'
 
@@ -35,7 +37,7 @@ export function drawFlags(cx: CanvasRenderingContext2D, L: Flag[], hot: string |
     if (f.far) cx.setLineDash([4, 3])
     cx.beginPath(); cx.roundRect(f.l, f.t, f.r - f.l, f.b - f.t, 5); cx.fill(); cx.stroke(); cx.setLineDash([])
     const c = f.far ? pal.text : ink, my = (f.t + f.b) / 2
-    icon(cx, f.l + 7, my, c)
+    if (f.status) drawStatus(cx, f.status as Status, f.l + 10, my, 6.5, pal.halo); else icon(cx, f.l + 7, my, c)
     if (f.label) { cx.fillStyle = c; cx.fillText(f.label, f.l + 22, my + 0.5) }
     cx.globalAlpha = 1
   }

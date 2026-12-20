@@ -5,6 +5,8 @@ import type { Pair, Star } from './star'
 import type { Through } from './through'
 import { shared } from './through'
 import type { BoardData, BoardMeta, Dispute, SheetSpot } from './types'
+import type { Status } from './notes'
+import { STATUS } from './status'
 import { displayName, generated, joinsText, kindOf, netLong, netNode, netText, partName, partUrl, refBoth, refText, suggestion, suggestUrl, friendlyOn } from './names'
 export { generated, kindOf }
 
@@ -13,7 +15,8 @@ export interface PanelActions {
   starLines(on: boolean): void; starPower(on: boolean): void; allPins(): void; hot(o: PartM | null): void
   close(): void; allRows(): void
   /** Is there a note on this part (or this pin of it)? */
-  noted?(ref: string, pin?: string): boolean
+  /** Whether a part or pin has a note, and its status if it has one. */
+  noted?(ref: string, pin?: string): boolean | Status
   /** Write or edit the note on a pin. */
   notePin?(o: PartM, d: PadM): void
   /** Where a signal is on the schematic, if one is linked. */
@@ -275,7 +278,7 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   const pv = el('span', 'pval' + (val ? '' : ' sd novalue'), val || NO_VALUE); if (!val) pv.title = NO_VALUE_WHY
   const fn = friendlyOn() && partName(m.data, p.ref)
   if (fn) h.append(el('span', 'pref', fn), el('span', 'pref2', p.ref), pv); else h.append(el('span', 'pref', p.ref), pv)
-  if (act.noted?.(p.ref)) h.append(el('span', 'nmark', '⚑'))
+  { const v = act.noted?.(p.ref); if (v) h.append(nmark(v)) }
   if (star?.prev) { const b = el('button', 'btn btn-xs', '← ' + star.prev); b.title = 'Back to ' + star.prev; b.setAttribute('aria-label', 'Back to ' + star.prev); b.onclick = act.back; h.append(b) }
   const c = el('button', 'btn btn-xs', 'Close'); c.onclick = act.close; h.append(c)
   out.append(h, el('p', 'psub', (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ' · ' + pinCount(m, p.pads.length)))
@@ -347,7 +350,7 @@ function pinRow(m: Model, p: PartM, d: PadM, colour: string | undefined, cur: bo
   const r = el('button', 'r'), a = el('span'), b = el('span', 'pend', ends(m, d))
   if (colour) a.append(swatch(colour))
   a.append(el('b', '', d.n + ' '), netLabel(m, d.net, true))   // short: the row's end already says where it goes
-  if (act.noted?.(p.ref, d.n)) a.append(el('span', 'nmark', ' ⚑'))
+  { const v = act.noted?.(p.ref, d.n); if (v) a.append(nmark(v)) }
   r.append(a, b); r.dataset.n = d.n; r.onclick = () => act.pin(p, d)
   if (cur) { r.classList.add('cur'); r.setAttribute('aria-current', 'true'); r.setAttribute('aria-expanded', 'true') }
   box.append(r)
@@ -452,4 +455,11 @@ export function renderAbout(box: HTMLElement, boards: BoardMeta[]) {
     r.append(el('td', '', b.name), what, src); t.append(r)
   }
   box.replaceChildren(t)
+}
+/** A noted part or pin: a flag, or its status (OK, Bad, Check) as a small sign in its shape and colour. */
+function nmark(v: boolean | Status): HTMLElement {
+  const m = el('span', 'nmark')
+  if (v === true) { m.textContent = ' ⚑'; return m }
+  const d = STATUS[v as Status], b = el('span', 'qsg qsg-' + d.shape, d.sign); b.style.background = d.colour
+  m.setAttribute('role', 'img'); m.setAttribute('aria-label', d.word); m.title = d.word; m.append(' ', b); return m
 }

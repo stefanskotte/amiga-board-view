@@ -31,6 +31,8 @@ import { MAX_PROJECT_FILE, Projects, fileName, readProject, writeProject, type P
 import { notesKey, where, type Anchor } from './notes'
 import { STEM_2D, STEM_3D, type Flag } from './flags'
 import { anchorOf, type Under } from './quick'
+import { statusOfKey } from './status'
+import type { Status } from './notes'
 import { boxOf } from './board3d'
 import { buildKey } from './progress'
 declare global { var ABV3D: typeof import('./three3d') | undefined }
@@ -441,7 +443,7 @@ const actions: PanelActions = {
   allPins: () => { pinSel = null; render(); draw(); refocus('#stl') },
   allRows: () => { allRows = true; render(); refocus('#out .r.st:nth-of-type(13)') },
   hot: o => { if (st.star && st.star.hot !== o) { st.star.hot = o; draw() } },
-  noted: (ref, pin) => !!nui.on(pin == null ? { kind: 'part', part: ref } : { kind: 'pin', part: ref, pin }),
+  noted: (ref, pin) => { const h = nui.on(pin == null ? { kind: 'part', part: ref } : { kind: 'pin', part: ref, pin }); return h ? h[0].status ?? true : false },
   notePin: (o, d) => nui.quick(null, {}, { kind: 'pin', part: o.ref, pin: d.n }),
   openSignal: n => { openN = n; render(); out.querySelector<HTMLElement>(`.pill[data-n="${n}"] .pb`)?.focus(); say(`${model ? netLong(model.data, n) : ''}: ${pinCount(model!, model!.nets[n].pins.length)}.`) },
   sheets: n => { const h = sch.ix?.nets.get(n); return sheetLine(h, k => { openSch(true); const w = h!.find(x => x.page === k)!; sch.show(k, w.i); syncHash() }, model?.data.nets[n] ?? '') },
@@ -865,12 +867,21 @@ function noteKey(shift: boolean, alt: boolean) {
   if (part && !alt) return nui.quick(null, {}, { kind: 'part', part: part.ref })
   nui.quick([view.W / 2, view.H / 2], { alt: true })
 }
+/** 1, 2, 3: OK, Bad, Check on what is under the pointer (the flag there first); off the board, the chosen pin or part. */
+function statusKey(s: Status) {
+  if (ptr) return nui.statusKey(s, ptr)
+  if (part && pinSel) return nui.statusKey(s, null, {}, { kind: 'pin', part: part.ref, pin: pinSel.n })
+  if (part) return nui.statusKey(s, null, {}, { kind: 'part', part: part.ref })
+  say('Point at a pin, a part or the board, then press 1 for OK, 2 for Bad or 3 for Check.')
+}
 addEventListener('keydown', e => {
   if (nui.drag && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (press) { clearTimeout(press.timer); press = null } nui.endDrag(false); return }
   const t = e.target as HTMLElement
   if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.closest?.('#sp, dialog') || !notesOn()) return
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && nui.undo.size) { e.preventDefault(); nui.undoLast(); return }
   if (e.code === 'KeyN' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopImmediatePropagation(); noteKey(e.shiftKey, e.altKey) }
+  const sk = !e.ctrlKey && !e.metaKey && !e.altKey ? statusOfKey(e.key) : null
+  if (sk) { e.preventDefault(); e.stopImmediatePropagation(); statusKey(sk) }
 }, true)
 
 addEventListener('storage', e => {   // another tab ticked parts on this board

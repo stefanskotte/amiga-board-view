@@ -4,7 +4,9 @@ import type { Model } from './model'
 export type Anchor = { kind: 'pin'; part: string; pin: string } | { kind: 'part'; part: string } | { kind: 'board'; x: number; y: number }
 /** A bench note: the person's own record, never part of the board data.
  *  t: when it was last edited (for showing only). rev: how many times it was saved; the higher rev wins when copies meet. */
-export interface Note { id: string; at: Anchor; text: string; t: number; rev?: number }
+/** What a note says about its pin, part or spot at a glance (status keys 1, 2, 3; step 2 of the quick-notes design). */
+export type Status = 'ok' | 'bad' | 'check'
+export interface Note { id: string; at: Anchor; text: string; t: number; rev?: number; status?: Status }
 /** A set of notes inside a project: the project's own list ("My notes", where new notes go) or a set that came from a
  *  file ("overlays" are no longer shown as such: 19 December 2026). It can be exported, sent, worked on and sent back.
  *  deleted: note id -> rev it had when deleted, so a deletion travels too. extra: notes from a newer version, kept as they are.
@@ -34,7 +36,9 @@ function clean(n: unknown): Note | null {
   else if (a.kind === 'board') { if (!Number.isFinite(a.x) || !Number.isFinite(a.y)) return null; at = { kind: 'board', x: Math.round(a.x as number), y: Math.round(a.y as number) } }
   else return null
   const rev = Number.isInteger(o.rev) && (o.rev as number) > 0 ? o.rev as number : 1
-  return { id, at, text: o.text.slice(0, MAX_TEXT), t: Math.min(o.t, Date.now() + DAY) > Date.now() + DAY ? Date.now() : Math.min(o.t, Date.now()), rev }
+  const r: Note = { id, at, text: o.text.slice(0, MAX_TEXT), t: Math.min(o.t, Date.now() + DAY) > Date.now() + DAY ? Date.now() : Math.min(o.t, Date.now()), rev }
+  if (o.status === 'ok' || o.status === 'bad' || o.status === 'check') r.status = o.status
+  return r
 }
 const same = (a: Anchor, b: Anchor) => a.kind === b.kind && (a.kind === 'board' ? a.x === (b as { x: number }).x && a.y === (b as { y: number }).y
   : a.part === (b as { part: string }).part && (a.kind === 'part' || a.pin === (b as { pin: string }).pin))
@@ -171,6 +175,7 @@ export class Notes {
     const o = this.sets.find(x => x.notes.some(y => y.id === n.id)) ?? this.sets.find(x => x.id === into) ?? this.active
     const i = o.notes.findIndex(x => x.id === n.id), rev = (i >= 0 ? o.notes[i].rev ?? 1 : o.deleted[n.id] ?? 0) + 1
     const v: Note = { id: n.id, at: n.at, text: n.text.slice(0, MAX_TEXT), t: n.t, rev }
+    if (n.status) v.status = n.status
     if (i >= 0) o.notes[i] = v; else o.notes.push(v)
     this.persist()
   }

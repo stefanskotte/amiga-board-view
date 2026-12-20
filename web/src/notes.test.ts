@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture'
 import { buildModel } from './model'
-import { label, Notes, notesKey, where, type Note } from './notes'
+import { label, readOverlay, Notes, notesKey, where, type Note } from './notes'
 
 const mem = () => { const d = new Map<string, string>(); return { getItem: (k: string) => d.get(k) ?? null, setItem: (k: string, v: string) => { d.set(k, v) }, d } }
 const pinNote: Note = { id: 'a', at: { kind: 'pin', part: 'U1', pin: '2' }, text: 'measured 4.9 V', t: 1000 }
@@ -91,6 +91,13 @@ describe('bench notes', () => {
     n.adopt(src.id)
     expect(n.sources()).toEqual([]); expect(n.active.notes.map(x => x.id).sort()).toEqual(['a', 'b'])
     expect(new Notes('fx', kv).active.notes.length).toBe(2)
+  })
+  it('keeps a status with or without text, and drops one it does not know', () => {
+    const n = new Notes('fx', mem()); n.save({ ...pinNote, status: 'ok' }); n.save({ ...boardNote, text: '', status: 'check' })
+    const r = readOverlay({ id: 'o', title: 'T', created: 1, notes: [{ ...pinNote, status: 'fine' }], deleted: {} })!
+    expect(r.notes[0].status).toBeUndefined()
+    const b = new Notes('fx', mem()); b.import(n.exportFile(n.active.id), 'x.notes.json')
+    expect(b.everything().map(([x]) => [x.id, x.status]).sort()).toEqual([['a', 'ok'], ['b', 'check']])
   })
   it('moving a note keeps its id, text and date and raises its rev', () => {
     const n = new Notes('fx', mem()); n.save(pinNote)

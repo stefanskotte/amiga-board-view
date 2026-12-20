@@ -111,3 +111,12 @@ shape and colour: ✓ OK, ✕ Bad, ? Check); text stays optional and can be type
 the same target clears the status; another number changes it. Shown in 2D, 3D, the notes list and the pin lists, saved in
 projects and `.abv` files (format version 2; version 1 still read). Colours read in every theme and never stand alone
 (shape and icon too). Touch: OK / Bad / Check buttons in the quick card. No four-choice ring.
+
+Built 19 December 2026. A status key does not open the card: it drops or changes the flag at once and says so ("U5 pin
+6: Bad. N adds text.", with Undo), so a row of pins can be marked as fast as the pointer moves; a digit typed into an
+open card would otherwise be lost to the key. `N` on a marked pin opens its card with the status shown as OK / Bad /
+Check buttons, which also set it on touch and in a note's card. Over a flag, a key changes that note. Clearing the
+status of a note with no text deletes it (Undo brings it back). Colours: OK `#1f8a4c` circle with ✓, Bad `#c62828`
+square with ✕, Check `#9a5b00` diamond with ?, a white sign and the theme's halo round it; darker than every signal
+colour, which are bright. A notes file stays version 1 (an older viewer reading it drops the status); a project file is
+version 2.
