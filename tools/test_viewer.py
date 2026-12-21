@@ -1032,6 +1032,13 @@ with sync_playwright() as p:
     check(f'picking another board keeps 3D ({s3["parts"]} boxes, outline {s3["ring"]})', s3['open'] and s3['ring'] and 200 < s3['parts'] < 400)
     g.select_option('#b', 'rea4091-r4'); g.wait_for_function("window.__abv.model() && window.__abv.model().data.id === 'rea4091-r4'"); s3 = d3_ready(g)
     check(f'3D: the Zorro edge fingers get no box ({s3["fingers"]})', s3['fingers'] == ['C1'])
+    # 3D coverage (21 December 2026): every part given a package kind is drawn as it; card edge fingers and alternative
+    # places the board does not show as fitted (an X before the reference) get no box
+    kinds = "() => { const n = {}; for (const p of window.__abv.model().parts) { const b = p.body; if (b && b[6] > 0 && b[8]) n[b[8]] = (n[b[8]] || 0) + 1 } return n }"
+    for bid, want, flat in (('a500-r8a', ('emi', 'axial', 'trimmer'), ('XU1', 'XC1', 'P1A', 'P1B', 'JP2')), ('a2386', ('emi', 'osc', 'sip', 'axial'), ('CN601', 'CN701'))):
+        g.select_option('#b', bid); g.wait_for_function(f"window.__abv.model() && window.__abv.model().data.id === '{bid}'"); s3 = d3_ready(g); kd = g.evaluate(kinds)
+        check(f'3D: on the {bid} every part with a package kind is drawn as it ({s3["shaped"]})', s3['shaped'] == kd and all(kd.get(k, 0) > 0 for k in want))
+        check(f'3D: on the {bid} {", ".join(flat)} get no box', not any(r in s3['asBox'] for r in flat))
     g.select_option('#b', 'rea1200-r17'); g.wait_for_function("window.__abv.model() && window.__abv.model().data.id === 'rea1200-r17'"); s3 = d3_ready(g)
     g.wait_for_function('window.__abv.d3().modelled > 0', timeout=20000); s3 = g.evaluate('window.__abv.d3()')
     g.evaluate("document.getElementById('info').open = true")

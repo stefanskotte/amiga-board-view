@@ -209,6 +209,14 @@ if __name__=='__main__':
         d['exposed']=[silk.pack(x) for x in k['items']]; d['exposed_from']=k['from']
         print(d['id'],'exposed metal',len(k['items'][0]),'+',len(k['items'][1]),'openings,',k['pads'],'on pads left out,',k['dropped'],'off the board',
               round(len(json.dumps(d['exposed'],separators=(',',':')))/1e6,3),'MB')
+    from packages import unfitted, fingers
+    for m,d in zip(M,B):   # 3D: nothing stands on card edge fingers, nor on an alternative place the board does not show as fitted
+        fs=set(fingers(d['parts']))
+        for p in d['parts']:
+            if p[0] in fs and len(p)>5: p[5]=p[5][:6]+[0,'flat']
+        try: flat=unfitted(d['parts'],m.get('fitted',[]))
+        except ValueError as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
+        if flat: print(d['id'],'alternative places not listed as fitted, drawn flat:',len(flat))
     over=[d['id'] for m,d in zip(M,B) if check(d)>m['known_track_mismatches']]
     for m,d in zip(M,B):
         fx=m.get('fixes',{})

@@ -47,6 +47,11 @@ describe('shapeOf', () => {
     expect(rod.x).toBeCloseTo(508); expect(rod.w).toBeLessThan(1016); expect(rod.l).toBeGreaterThan(100)
     expect(metal(s).length).toBeGreaterThanOrEqual(4)
   })
+  it('gives an axial part whose box is only its pads (no silkscreen) a body of the usual size', () => {
+    const s = shapeOf('axial', [{ ...pad(1, 0, 0, 137, 137), L: 2 }, { ...pad(2, 1016, 0, 137, 137), L: 2 }], box(508, 0, 1153, 137, 300, 'other'))!
+    const rod = s.find(p => p.s === 'rod')!
+    expect(rod.l).toBeCloseTo(250); expect(rod.w).toBeLessThan(1016 - 150 + 1); expect(rod.w).toBeGreaterThan(500)
+  })
   it('draws a PLCC as a square body with a lead at each of its pads', () => {
     const ps: P[] = []; let k = 1
     for (let i = 0; i < 5; i++) { ps.push(pad(k++, (i + 1) * 127, 0, 60, 200)); ps.push(pad(k++, (i + 1) * 127, 762, 60, 200)); ps.push(pad(k++, 0, (i + 1) * 127, 200, 60)); ps.push(pad(k++, 762, (i + 1) * 127, 200, 60)) }
@@ -138,5 +143,34 @@ describe('edgeFingers', () => {
     expect(edgeFingers(row(100, () => 0))).toBe(false)
     expect(edgeFingers(row(100, i => (i ? i % 2 : 2)))).toBe(false)
     expect(edgeFingers(row(4, i => i % 2))).toBe(false)
+  })
+})
+
+describe('more kinds (21 December 2026): EMI filters, oscillator cans and trimmers', () => {
+  const th = (n: number, x: number, y: number) => ({ ...pad(n, x, y, 137, 137), L: 2 })
+  it('stands a three-terminal EMI filter as a flat block over its row, a lead on each pad', () => {
+    const ps = [th(1, 0, 0), th(2, 254, 0), th(3, 508, 0)], s = shapeOf('emi', ps, box(254, 0, 645, 137, 300, 'other'))!
+    const b = bodies(s); expect(b).toHaveLength(1)
+    expect(b[0].x).toBeCloseTo(254); expect(b[0].y).toBeCloseTo(0)
+    expect(Math.max(b[0].w, b[0].l)).toBeGreaterThan(508); expect(Math.min(b[0].w, b[0].l)).toBeLessThan(400)
+    expect(Math.abs(Math.cos(b[0].w >= b[0].l ? b[0].a : b[0].a + Math.PI / 2))).toBeCloseTo(1)   // along the row
+    const legs = metal(s); expect(legs).toHaveLength(3)
+    for (const q of ps) expect(legs.some(l => Math.hypot(l.x - q.x, l.y - q.y) < 1)).toBe(true)
+    expect(shapeOf('emi', ps.slice(0, 2), box(127, 0, 400, 137, 300))).toBeNull()
+    expect(shapeOf('emi', [th(1, 0, 0), th(2, 254, 0), th(3, 254, 254)], box(127, 127, 400, 400, 300))).toBeNull()   // not a row
+  })
+  it('draws an oscillator as a metal can over its four pins, clickable as the part', () => {
+    const ps = [th(1, 0, 0), th(7, 1524, 0), th(8, 1524, 762), th(14, 0, 762)], s = shapeOf('osc', ps, box(762, 381, 1661, 899, 500, 'xtal'))!
+    const can = bodies(s)[0]
+    expect(can.x).toBeCloseTo(762); expect(can.y).toBeCloseTo(381)
+    expect(Math.max(can.w, can.l)).toBeGreaterThan(1524 + 300); expect(Math.min(can.w, can.l)).toBeGreaterThan(762 + 300)
+    expect(can.c).toBeDefined()
+    expect(shapeOf('osc', ps.slice(0, 3), box(762, 381, 1661, 899, 500))).toBeNull()
+  })
+  it('stands a trimmer capacitor as a short round body between its two pins', () => {
+    const s = shapeOf('trimmer', [th(1, 0, 0), th(2, 508, 0)], box(254, 0, 645, 137, 300, 'other'))!
+    const c = s.find(p => p.s === 'cyl' && p.role === 'body')!
+    expect(c.x).toBeCloseTo(254); expect(c.w).toBeGreaterThan(508); expect(c.z1).toBeLessThanOrEqual(500)
+    expect(shapeOf('trimmer', [th(1, 0, 0)], box(0, 0, 137, 137, 300))).toBeNull()
   })
 })

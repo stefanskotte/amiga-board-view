@@ -40,6 +40,13 @@ def test_anonymous_packages_by_reference_and_pads():
     assert estimate('U851', 'PACKAGE_0060', [(i * 1.27, (i % 2) * 2.54, True) for i in range(75)], 14, 115) == ('socket', 9.0)
     assert estimate('ZZ9', 'PACKAGE_0123', [(0, 0, False), (3, 0, False), (6, 0, False), (9, 0, False)], 3, 9) == ('other', 2.0)
 
+def test_solder_jumpers_alternatives_and_oscillators():
+    # three surface pads in a row on a JP: a solder jumper (A500 JP2), bridged with solder, so nothing stands there
+    assert estimate('JP2', '', [(0, 0, False), (1.93, 0, False), (3.86, 0, False)], 1.5, 5.4) == ('flat', 0)
+    assert estimate('JP2', '', [(0, 0, True), (2.54, 0, True), (5.08, 0, True)], 2.5, 7.6)[0] == 'conn'   # pins: a header
+    assert estimate('XU1', '', rows(14, 1.27, 5.4), 4, 8) == estimate('U1', '', rows(14, 1.27, 5.4), 4, 8)   # as its part
+    assert estimate('OSC201', '', [(0, 0, True), (15.24, 0, True), (0, 7.62, True), (15.24, 7.62, True)], 7.6, 15.2) == ('xtal', 5.0)
+
 BJ = os.path.join(ROOT, 'build', 'boards.json')
 # The A4092 has few chips, so five boxes a little off-centre (all pads inside) fall under 95%: the SOT-223 regulator's tab
 # pulls its pad centre aside, and the SOIC/TSSOP silkscreen reaches past one end of the body (0.6 to 1 mm).

@@ -117,3 +117,74 @@ def test_an_so_pad_pattern_under_a_diode_reference_is_an_so():
     so8 = [(10 + i * 1.27, y, False) for i in range(4) for y in (20, 25.4)]
     assert package('D507', '', so8) == 'so'
     assert package('D1', '', so8[:2]) is None
+
+# ---- 3D coverage (21 December 2026): fewer plain boxes, every shape certain from the part's own pads and reference
+from packages import alternate, fingers, unfitted
+
+def line(n, p=2.54, th=True, y=20):
+    return [(10 + i * p, y, th) for i in range(n)]
+
+def test_three_leads_in_a_row_on_an_emi_reference_are_a_three_terminal_filter():
+    assert package('EMI201', '', line(3)) == 'emi'
+    assert package('E101', '', line(3)) == 'emi'
+    assert package('E101', '', line(3, th=False)) is None          # surface pads: not this part
+    assert package('E101', '', line(3, 5.08)) is None              # not 2.54
+    assert package('C101', '', line(3)) is None                    # not an EMI reference
+    four = line(3) + [(10 - 10.16, 20, True)]                      # the A500's 4-pad place: a filter or a 2-lead part
+    assert package('E403', '', four) is None
+
+def test_a_capacitor_pack_in_one_through_hole_row_is_a_sip():
+    assert package('CP501', '', line(9)) == 'sip'
+    assert package('CP501', '', line(9, th=False)) is None
+
+def test_four_pins_on_a_dip_14_or_dip_8_grid_on_an_oscillator_are_its_can():
+    full = [(0, 0, True), (15.24, 0, True), (0, 7.62, True), (15.24, 7.62, True)]
+    half = [(0, 0, True), (7.62, 0, True), (0, 7.62, True), (7.62, 7.62, True)]
+    assert package('OSC201', '', full) == 'osc'
+    assert package('OSC1', '', half) == 'osc'
+    assert package('X1', 'Oscillator_DIP-14', full) == 'osc'
+    assert package('OSC1', '', [(0, 0, True), (12, 0, True), (0, 7.62, True), (12, 7.62, True)]) is None
+    assert package('U5', '', full) is None                          # four pins on a chip: not certain
+
+def test_two_pins_on_a_trimmer_reference_are_a_trimmer():
+    two = [(0, 0, True), (5.08, 0, True)]
+    assert package('TC9', '', two) == 'trimmer'
+    assert package('VC190', '', two) == 'trimmer'
+    assert package('VC190', '', [(0, 0, True), (5.08, 0, True), (2.54, 3, True)]) is None   # three pins: another kind
+    assert package('C9', '', two) is None
+
+def test_an_x_before_a_reference_is_an_alternative_place_and_keeps_the_kind_of_its_part():
+    assert alternate('XU9') and alternate('XC1') and alternate('XRP901') and alternate('XJP2A') and alternate('XTC9')
+    assert not alternate('X1') and not alternate('X913') and not alternate('U9') and not alternate('XYZ')
+    assert package('XU1', '', dip(14, 5.4, False, 1.27)) == 'so'    # drawn as its part when the board's BOM says it is fitted
+
+def test_alternative_places_the_board_does_not_list_as_fitted_lie_flat():
+    body = [0, 0, 100, 0, 100, 50, 300, 'other']
+    parts = [['XU1', '', 0, [], [], list(body)], ['XC1', '', 0, [], [], list(body)], ['U1', '', 0, [], [], list(body)], ['X1', '', 0, [], [], list(body)]]
+    assert unfitted(parts, ['XC1']) == ['XU1']
+    assert parts[0][5][6:] == [0, 'flat'] and parts[1][5] == body and parts[2][5] == body and parts[3][5] == body
+    import pytest
+    with pytest.raises(ValueError): unfitted(parts, ['XC2'])        # a fitted list names only alternatives on the board
+    with pytest.raises(ValueError): unfitted(parts, ['U1'])
+
+def pad9(pin, x, y, layer, net=-1):
+    return [str(pin), x, y, 100, 100, 0, 0, layer, net]
+
+def test_contacts_on_both_faces_in_one_row_are_card_edge_fingers():
+    two = [pad9(i, 1000 + (i // 2) * 254, 500, 0) for i in range(24)]
+    top = [pad9(i, 1000 + i * 254, 500, 0) for i in range(12)]; bot = [pad9(i, 1000 + i * 254, 500, 1) for i in range(12)]
+    smd = [pad9(i, 1000 + i * 254, 500, 0) for i in range(12)]
+    th = [pad9(i, 1000 + (i // 2) * 254, 500, 2) for i in range(24)]
+    parts = [['P1', '', 0, two, []], ['P1A', '', 0, top, []], ['P1B', '', 1, bot, []], ['CN5', '', 0, [pad9(i, 1000 + i * 254, 900, 0) for i in range(12)], []],
+             ['J2', '', 0, th, []], ['U3', '', 0, [pad9(i, 1000 + (i // 2) * 254, 1300, 0) for i in range(24)], []]]
+    assert fingers(parts) == ['P1', 'P1A', 'P1B']
+    keyed = [pad9(i, 1000 + (i // 2) * 254 + (300 if i >= 20 else 0), 500, 0) for i in range(40)]   # a key in the row
+    assert fingers([['P1', '', 0, keyed, []]]) == ['P1']
+
+def test_a_bead_a_diode_or_an_emi_part_on_two_leads_far_apart_lies_between_them():
+    far = [(0, 0, True), (10.16, 0, True)]
+    for ref in ('FB201', 'CR501', 'E102'): assert package(ref, '', far) == 'axial'
+    assert package('FB216', '', [(0, 0, True), (5.08, 0, True)]) is None       # 5 mm: may stand up
+    assert package('F501', '', far) is None                                    # a fuse may be a standing polyfuse
+    assert package('C1', '', far) is None and package('R1', '', far) is None   # film boxes and standing resistors exist
+    assert package('FB1', '', [(0, 0, False), (10.16, 0, False)]) is None

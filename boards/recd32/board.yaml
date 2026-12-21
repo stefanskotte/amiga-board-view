@@ -33,3 +33,7 @@ schematic:
   set: CD32_R4
   same_revision: false
   note: This schematic is the Commodore CD32 Rev 4. The ReCD32 files do not say which Commodore revision it follows, so parts and signals with the same name may be different circuits.
+# alternative places (an X before the reference) that the author's BOM.xls counts in: XU1 is the board's only 74F125
+# (value "72F125"; the BOM orders one SN74F125D) and the 15 parts of 100nF match the BOM's 15. XR1 (1K: 29 parts, the
+# BOM orders 28) and XJ1 are not certain, so they lie flat in 3D (tools/packages.py unfitted)
+fitted: [XU1, XC1]

@@ -7,7 +7,7 @@ class ManifestError(Exception):
 
 REQUIRED = {'id': str, 'order': int, 'name': str, 'kind': str, 'credit': str, 'licence': str,
             'visibility': str, 'layout': dict, 'sources': list, 'known_track_mismatches': int}
-OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict, 'models': str, 'silk': dict, 'mask': dict}
+OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict, 'models': str, 'silk': dict, 'mask': dict, 'fitted': list}
 SOURCE = ('name', 'url', 'licence')   # plus exactly one pin: a git 'commit', or the 'sha256' of a zip at the url
 LAYOUT = ('source', 'path', 'reader')
 READERS = ('kicad', 'sprint', 'amigapcb', 'easyeda')

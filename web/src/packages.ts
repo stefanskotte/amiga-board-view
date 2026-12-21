@@ -12,6 +12,9 @@ interface Loc { n: string; u: number; v: number; su: number; sv: number }
 
 const E = 8                         // board units a pad may sit off a line
 const DARK = 0x1e2024               // black plastic: headers, connector housings
+const EMI = 0xc29a5b                // the dipped body of a three-terminal EMI filter
+const CAN = 0xb9bdc5                // an oscillator's metal can, a trimmer's rotor
+const TRIM = 0x3f7f5a               // a trimmer capacitor's plastic body
 
 /** A frame turned by `a` about (cx, cy): pads into it, primitives out of it. */
 class Frame {
@@ -138,8 +141,9 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
         for (const s of [-1, 1]) f.put('box', 'metal', s * (len - cap) / 2, 0, 0, top + 2, cap, wid + 4)
         return f.out
       }
-      const long = Math.max(b.w, b.l), short = Math.min(b.w, b.l)
-      const len = Math.min(long > 100 ? long - 24 : dist * 0.6, dist - 150), dia = short > 80 && short < len ? short - 24 : 250
+      // a box no wider than the pads is the pads' own extent (no silkscreen outline): the usual size then, not the pads'
+      const long = Math.max(b.w, b.l), short = Math.min(b.w, b.l), bare = short <= Math.max(...L.map(p => p.sv)) + 10
+      const len = Math.min(long > 100 && !bare ? long - 24 : dist * 0.6, dist - 150), dia = short > 80 && short < len && !bare ? short - 24 : 250
       if (len < 100) return null
       const zc = 20 + dia / 2
       f.put('rod', 'body', 0, 0, zc - dia / 2, zc + dia / 2, len, dia)
@@ -180,6 +184,31 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       const r = rowsAlongU(f0, L0, 1); if (!r) return null
       const [f, L] = r, [u0, u1] = ext(L.map(p => p.u)), v = L[0].v
       f.put('box', 'body', (u0 + u1) / 2, v, 0, 500, u1 - u0 + 200, 250, 0, DARK)
+      return f.out
+    }
+    case 'emi': {   // a three-terminal EMI filter: a flat dipped block standing on its row of three leads
+      if (L0.length !== 3) return null
+      const r = rowsAlongU(f0, L0, 1); if (!r) return null
+      const [f, L] = r, [u0, u1] = ext(L.map(p => p.u)), v = L[0].v, z0 = 100, top = Math.max(400, Math.min(H, 900))
+      f.put('box', 'body', (u0 + u1) / 2, v, z0, top, u1 - u0 + 220, 280, 0, EMI)
+      for (const p of L) f.put('box', 'metal', p.u, v, 0, z0 + 20, 50, 50)
+      return f.out
+    }
+    case 'osc': {   // a crystal oscillator in a metal can, on the four corner pins of a DIP-14 or DIP-8
+      if (L0.length !== 4) return null
+      const r = rowsAlongU(f0, L0, 2); if (!r) return null
+      const [f, L, [v0, v1]] = r, [u0, u1] = ext(L.map(p => p.u)), top = Math.max(450, Math.min(H, 650))
+      f.put('box', 'body', (u0 + u1) / 2, (v0 + v1) / 2, 30, top, u1 - u0 + 520, v1 - v0 + 520, 0, CAN)
+      mark(f, L, (u0 + u1) / 2, (v0 + v1) / 2, top, 150, 150)
+      return f.out
+    }
+    case 'trimmer': {   // a trimmer capacitor: a short round body with a metal rotor and its slot on top
+      if (L0.length !== 2) return null
+      const ang = Math.atan2(pads[1].y - pads[0].y, pads[1].x - pads[0].x), f = new Frame((pads[0].x + pads[1].x) / 2, (pads[0].y + pads[1].y) / 2, ang)
+      const dist = Math.hypot(pads[1].x - pads[0].x, pads[1].y - pads[0].y), d = Math.max(400, Math.min(dist * 1.25, 800)), top = Math.max(300, Math.min(H, 450))
+      f.put('cyl', 'body', 0, 0, 0, top, d, d, 0, TRIM)
+      f.put('cyl', 'body', 0, 0, top, top + 30, d * 0.6, d * 0.6, 0, CAN)
+      f.put('box', 'body', 0, 0, top + 30, top + 45, d * 0.5, 40, Math.PI / 4, DARK)
       return f.out
     }
     case 'header': case 'socket': case 'idc': {

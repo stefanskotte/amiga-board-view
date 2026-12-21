@@ -34,3 +34,6 @@ schematic:
   same_revision: false
   note: This schematic is the Commodore A1200 Rev 1. This board is the ReAmiga 1200 Rev 1.4, a remake of Rev 1D.4 with changes, so parts and signals with the same name may be different circuits.
 models: rea1200
+# alternative places (an X before the reference) that the author's BOM-List.txt counts in: the parts with each value number
+# no more than the BOM's quantity (16V8 1, 47nF 18, 220nF 44, 1KOhm 14), each X part included; the others lie flat in 3D (tools/packages.py unfitted)
+fitted: [XU9, XC1, XC9, XR9]

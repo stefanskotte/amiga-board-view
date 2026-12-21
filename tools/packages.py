@@ -13,6 +13,9 @@ CHIPS = ('U', 'IC', 'RP', 'RN', 'Z')
 CONNECTORS = ('J', 'CN', 'P', 'CON', 'HY', 'JP', 'X')   # a header footprint elsewhere (a battery on BT800) is not a header
 # body heights (mm) of packages whose height is standard, for the 3D view and its tooltip; others keep the estimate
 HEIGHT = {'plcc': 4.4, 'qfp': 3.0}        # references that are integrated circuits or networks
+# part prefixes that an X may stand before: on Commodore's boards XU9, XC1 or XRP901 is a second or optional place for a
+# part, which may be empty (X followed by a digit, X1, is a connector)
+OWN = ('U', 'IC', 'C', 'R', 'RP', 'RN', 'D', 'Q', 'J', 'JP', 'TC', 'VC', 'Y', 'BT', 'CN', 'TP', 'MT', 'L', 'FB', 'E')
 
 def _groups(vals):
     """Values grouped where they lie within E of each other: [(centre, count)] in order."""
@@ -83,7 +86,49 @@ def _family(f):
     if f.startswith(('pinsocket', 'pin_socket')): return 'socket'
     if f.startswith('idc-header'): return 'idc'
     if f.startswith('to-92'): return 'to92'
+    if f.startswith('oscillator_dip'): return 'osc'
     return None
+
+def alternate(ref):
+    """True for an alternative or optional place (XU9, XC1, XRP901): an X before a part's own prefix and number."""
+    m = re.match(r'X([A-Z]+)\d', ref)
+    return bool(m) and m.group(1) in OWN
+
+def prefix(ref):
+    """The reference's letters, without the X of an alternative place: 'XU9' -> 'U'."""
+    pre = re.match(r'[A-Za-z]*', ref).group(0).upper()
+    return pre[1:] if alternate(ref.upper()) else pre
+
+def unfitted(parts, fitted):
+    """Alternative places that the board's own parts list does not show as fitted lie flat, as an empty footprint: their
+    body gets height 0, so the 3D view draws no box there. parts: boards.json parts (ref, ..., body); fitted: the board's
+    list. Returns the references laid flat. A fitted entry that is not an alternative place on the board is an error."""
+    alts = {p[0] for p in parts if alternate(p[0])}
+    for r in fitted:
+        if r not in alts: raise ValueError(f'fitted: {r} is not an alternative place (X before a part reference) on this board')
+    out = []
+    for p in parts:
+        if p[0] in alts and p[0] not in fitted and len(p) > 5 and p[5]:
+            p[5] = p[5][:6] + [0, 'flat']; out.append(p[0])
+    return out
+
+def fingers(parts):
+    """References of card edge fingers: a connector whose surface contacts (10 spots or more, in one straight row) each
+    share their spot with another contact, of the part itself or of a part on the other face. Two contacts in one spot
+    can only be on the two faces of the board, so nothing stands there. parts: boards.json parts, pads
+    [pin, x, y, w, h, angle, shape, layer, net]."""
+    spot = {}
+    for p in parts:
+        for q in p[3]:
+            if q[7] != 2: spot.setdefault((q[1], q[2]), []).append(p[0])
+    out = []
+    for p in parts:
+        pre = re.match(r'[A-Za-z]*', p[0]).group(0).upper()
+        if pre not in ('P', 'CN', 'J', 'CON') or not p[3] or any(q[7] == 2 for q in p[3]): continue
+        at = {(q[1], q[2]) for q in p[3]}
+        if len(at) < 10 or any(len(spot[s]) < 2 for s in at): continue
+        if any(len(_groups([c[k] / 100 for c in at])) == 1 for k in (0, 1)): out.append(p[0])   # one straight row (a key may break the pitch)
+    return out
 
 def package(ref, fp, pads):
     """pads may carry their size: (x, y, through_hole, w, h). Small round surface dots beside bigger pads are
@@ -92,7 +137,7 @@ def package(ref, fp, pads):
         big = [p for p in pads if p[2] or max(p[3], p[4]) > 1.0 or abs(p[3] - p[4]) > 0.1 * max(p[3], p[4])]   # round dots only
         if big and len(pads) - len(big) <= 4 and all(max(p[3], p[4]) >= 1.4 for p in big): pads = big
     pads = [p[:3] for p in pads]
-    f = (fp or '').lower(); pre = re.match(r'[A-Za-z]*', ref).group(0).upper()
+    f = (fp or '').lower(); pre = prefix(ref)
     n = len(pads); th = all(p[2] for p in pads); smd = not any(p[2] for p in pads)
     fam = _family(f)
     if fam in ('plcc', 'qfp') and ('socket' in f or 'tht' in f): return None   # a socket for one: drawn as a box
@@ -116,6 +161,15 @@ def package(ref, fp, pads):
     if fam in ('radial', 'axial'): return fam if n == 2 and th else None
     if fam == 'chip': return 'chip' if n == 2 and smd and 0.5 <= math.dist(pads[0][:2], pads[1][:2]) <= 7 else None
     if fam == 'to92': return 'to92' if n == 3 and th else None
+    if fam == 'osc' or fam is None and pre == 'OSC':   # a crystal oscillator's metal can: four pins of a DIP-14 or DIP-8
+        g = rows(pads) if n == 4 and th else None
+        return 'osc' if g and abs(abs(g[1]) - 7.62) <= E and any(abs(g[0] - w) <= E for w in (7.62, 15.24)) else None
+    if fam is None and pre in ('EMI', 'E') and n == 3 and th and (one := _line(pads)) and abs(one - 2.54) <= E: return 'emi'
+    # a ferrite bead, a diode (CR, Commodore's name) or an EMI part on two leads 7.5 mm or more apart lies between them:
+    # parts that stand up have their leads 5 mm apart or less. Not a fuse (polyfuses stand on 7.5 mm), C or R (film boxes)
+    if fam is None and pre in ('FB', 'CR', 'E') and n == 2 and th and math.dist(pads[0][:2], pads[1][:2]) >= 7.5: return 'axial'
+    if fam is None and pre in ('TC', 'VC') and n == 2 and th and 4.5 <= math.dist(pads[0][:2], pads[1][:2]) <= 5.6: return 'trimmer'
+    if fam is None and pre == 'CP' and th and n >= 4 and (one := _line(pads)) and abs(one - 2.54) <= E: return 'sip'   # a capacitor pack
     if not f and th and n >= 2 and pre in ('J', 'JP', 'CN', 'CON', 'RP', 'RN'):   # not P, X or HY: modules and crystals use those too   # no name at all: a tenth-inch pin grid
         one = _line(pads)
         if pre in ('RP', 'RN'): return 'sip' if one and abs(one - 2.54) <= E and n >= 4 else None

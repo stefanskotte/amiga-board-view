@@ -36,3 +36,6 @@ schematic:
   same_revision: false
   note: This schematic is the Commodore A1200 Rev 1. This board is the ReAmiga 1200 Rev 1.5, a remake of Rev 1D.4 with changes, so parts and signals with the same name may be different circuits.
 models: rea1200
+# alternative places (an X before the reference) shown as fitted: XU9's GAL code ships with this revision, and the author's
+# BOMs of the revisions before (1.4.1) and after (1.7) list XU9, XC1, XC9 and XR9; the others lie flat in 3D (tools/packages.py unfitted)
+fitted: [XU9, XC1, XC9, XR9]

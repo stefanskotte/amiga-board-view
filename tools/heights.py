@@ -4,6 +4,7 @@ No board in sources/ carries measured heights (the A4000's footprints are anonym
 here is an estimate from the footprint name, the reference prefix and the pad layout. The viewer says so.
 Returns (class, height in mm). Height 0 means nothing stands on the board (mounting holes, test points)."""
 import math, re
+from packages import prefix
 
 def _num(fp, key):
     m = re.search(key + r'(\d+(?:\.\d+)?)mm', fp)
@@ -33,10 +34,12 @@ def _sides(pads):
 
 def estimate(ref, fp, pads, w, l):
     """ref: reference (U152), fp: footprint name, pads: [(x, y, through_hole)] in mm, w and l: the body box in mm."""
-    f = fp.lower(); pre = re.match(r'[A-Za-z]*', ref).group(0).upper()
+    f = fp.lower(); pre = prefix(ref)   # an alternative place (XU9) is estimated as its part (U9)
     n = len(pads); th = any(p[2] for p in pads)
     if any(k in f for k in ('mountinghole', 'fiducial', 'testpoint', 'mth-')) or pre in ('MH', 'FID', 'TP', 'H'): return ('flat', 0)
     if 'jumper' in f and not th: return ('flat', 0)
+    if pre == 'JP' and n == 3 and not th and _pitch(pads) < 2.5 \
+            and (len({round(p[1], 1) for p in pads}) == 1 or len({round(p[0], 1) for p in pads}) == 1): return ('flat', 0)   # three surface pads in a row: a solder jumper, nothing stands on it
     # KiCad library names say what the part is
     if 'dip-' in f or f.startswith('dip'): return ('socket', 6.0) if 'socket' in f else ('ic', 4.5)
     if 'plcc' in f: return ('ic', 4.5)
@@ -84,6 +87,7 @@ def estimate(ref, fp, pads, w, l):
     if pre in ('FB', 'E', 'FL'): return ('other', 3.0)
     if pre in ('Q', 'T') and n == 3: return ('to92', 4.8)
     if pre in ('Y', 'X', 'XTAL'): return ('xtal', 4.0 if n <= 2 else 5.0)
+    if pre == 'OSC': return ('xtal', 5.0)
     if pre in ('RN', 'RP', 'RA', 'RR') : return ('sip', 5.0)
     if pre in ('CN', 'J', 'P', 'JP', 'CON', 'K'): return ('conn', 10.0 if max(w, l) >= 50 else 8.5)
     if pre in ('S', 'SW'): return ('other', 6.0)
