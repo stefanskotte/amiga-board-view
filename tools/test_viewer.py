@@ -3,7 +3,7 @@ every pad resolves to its own signal (exact counts), search, links in the addres
 Usage: test_viewer.py           (opens the offline file dist/Amiga-Board-View.html from file://)
        test_viewer.py --serve   (serves dist/ over http on a free port, as the live site does)
        test_viewer.py URL       (for example a preview or the live site)"""
-import functools, http.server, json, os, re, sys, threading, urllib.parse
+import functools, http.server, json, os, re, sys, threading, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.makedirs(R + '/build/shots', exist_ok=True)
@@ -1143,6 +1143,76 @@ with sync_playwright() as p:
     pc = ph.locator('.ctl3').bounding_box()
     check(f'phone: the 3D controls leave the board room ({pc["height"]:.0f} of {cb["height"]:.0f} px)', pc['height'] <= 0.25 * cb['height'])
     check(f'phone: 3D fits ({cb["width"]:.0f}x{cb["height"]:.0f}), top bar {hb["height"]:.0f} px, controls on screen', hb['height'] <= 90 and cb['width'] >= 380 and cb['height'] >= 300 and ph.is_visible('#t3flip') and ph.is_visible('#v2d'))
+    ph.close()
+    # ---- touch on a phone: real multi-touch through CDP, so the browser makes the pointer and touch events itself and
+    # pinches reach the page as they do on a phone (Playwright's touchscreen only taps). Mouse, wheel and trackpad paths
+    # are checked above and must not change (owner, 21 December 2026: "no regressions on desktop use").
+    class Fingers:
+        def __init__(self, g): self.g, self.c = g, g.context.new_cdp_session(g)
+        def ev(self, typ, pts, ts=None):
+            m = {'type': typ, 'touchPoints': [{'x': x, 'y': y, 'id': i, 'radiusX': 5, 'radiusY': 5, 'force': 1} for i, (x, y) in pts]}
+            if ts is not None: m['timestamp'] = ts
+            self.c.send('Input.dispatchTouchEvent', m)
+        def two(self, at, steps=12, dt=16):   # at(t) -> two points, t from 0 to 1
+            self.ev('touchStart', [(0, at(0)[0])]); self.g.wait_for_timeout(10)
+            self.ev('touchStart', [(0, at(0)[0]), (1, at(0)[1])]); self.g.wait_for_timeout(dt)
+            for s in range(1, steps + 1): p = at(s / steps); self.ev('touchMove', [(0, p[0]), (1, p[1])]); self.g.wait_for_timeout(dt)
+            self.ev('touchEnd', [(0, at(1)[0])]); self.g.wait_for_timeout(10)
+            self.ev('touchEnd', []); self.g.wait_for_timeout(300)
+        def pinch(self, cx, cy, d0, d1, **k): self.two(lambda t: ((cx - (d0 + (d1 - d0) * t) / 2, cy), (cx + (d0 + (d1 - d0) * t) / 2, cy)), **k)
+        def two_pan(self, cx, cy, dx, dy, gap=80): self.two(lambda t: ((cx - gap / 2 + dx * t, cy + dy * t), (cx + gap / 2 + dx * t, cy + dy * t)))
+        def drag(self, x, y, dx, dy, steps=12, dt=16):
+            self.ev('touchStart', [(0, (x, y))]); self.g.wait_for_timeout(dt)
+            for s in range(1, steps + 1): self.ev('touchMove', [(0, (x + dx * s / steps, y + dy * s / steps))]); self.g.wait_for_timeout(dt)
+            self.ev('touchEnd', []); self.g.wait_for_timeout(300)
+        def hold(self, x, y, ms): self.ev('touchStart', [(0, (x, y))]); self.g.wait_for_timeout(ms); self.ev('touchEnd', []); self.g.wait_for_timeout(250)
+    PHONE = dict(size=(390, 844), has_touch=True, is_mobile=True)
+    centre = lambda g, sel: (lambda r: (r['x'] + r['width'] / 2, r['y'] + r['height'] / 2))(g.locator(sel).bounding_box())
+    scale = lambda g: g.evaluate('visualViewport.scale')
+
+    ph = open_page(b, '#board=a4000&view=3d', **PHONE); d3_ready(ph); f = Fingers(ph); cx, cy = centre(ph, '#c3')
+    s0 = ph.evaluate('window.__abv.d3()'); f.pinch(cx, cy, 60, 260); ph.wait_for_timeout(400); s1 = ph.evaluate('window.__abv.d3()')
+    check(f'touch 3D: spreading two fingers zooms in (distance {s0["dist"]} -> {s1["dist"]}, target {s0["target"]} -> {s1["target"]})',
+          s1['dist'] <= 0.7 * s0['dist'] and max(abs(a - c) for a, c in zip(s0['target'], s1['target'])) <= 0.1 * s0['dist'])
+    f.pinch(cx, cy, 260, 60); ph.wait_for_timeout(400); s2 = ph.evaluate('window.__abv.d3()')
+    check(f'touch 3D: pinching two fingers zooms out again ({s1["dist"]} -> {s2["dist"]})', s2['dist'] >= 1.4 * s1['dist'])
+    f.two_pan(cx, cy, 90, 70); ph.wait_for_timeout(400); s3 = ph.evaluate('window.__abv.d3()')
+    check(f'touch 3D: two fingers dragging move the board, no zoom (target {s2["target"]} -> {s3["target"]}, distance {s2["dist"]} -> {s3["dist"]})',
+          s3['target'] != s2['target'] and abs(s3['dist'] - s2['dist']) <= 0.05 * s2['dist'])
+    check(f'touch 3D: a pinch on the board never zooms the page ({scale(ph)})', scale(ph) == 1)
+    ph.close()
+
+    ph = open_page(b, '#board=a4000&part=U150', **PHONE); ph.wait_for_timeout(300); f = Fingers(ph)
+    bx, by = centre(ph, '#bar'); f.pinch(bx, by, 40, 200)
+    check(f'touch: a pinch on the top bar does not zoom the page ({scale(ph)})', scale(ph) == 1)
+    px, py = centre(ph, '#out'); f.pinch(px, py, 40, 220)
+    check(f'touch: a pinch on the details sheet does not zoom the page ({scale(ph)})', scale(ph) == 1)
+    t0 = ph.evaluate("document.getElementById('out').scrollTop"); f.drag(px, py + 60, 0, -160); t1 = ph.evaluate("document.getElementById('out').scrollTop")
+    check(f'touch: the details sheet still scrolls with a finger ({t0} -> {t1})', t1 > t0 + 40)
+    ph.close()
+
+    ph = open_page(b, '#board=a4000', **PHONE); f = Fingers(ph)
+    f.hold(*centre(ph, '#menub'), 60); ph.wait_for_timeout(200)
+    mr = ph.locator('#more').bounding_box()
+    check(f'touch: the phone menu fits the screen ({mr["y"]:.0f} + {mr["height"]:.0f} of 844)', ph.is_visible('#more') and mr['y'] + mr['height'] <= 844 + 1)
+    for _ in range(3): f.drag(195, min(mr['y'] + mr['height'] - 40, 700), 0, -300)
+    ab = ph.locator('#about').bounding_box()
+    check(f'touch: a swipe in the phone menu brings About into view ({ab})', ab and ab['y'] >= 0 and ab['y'] + ab['height'] <= 844)
+    if ab: f.hold(ab['x'] + ab['width'] / 2, ab['y'] + ab['height'] / 2, 60); ph.wait_for_timeout(200)
+    check('touch: and About can then be tapped', ph.evaluate("document.getElementById('aboutd').open"))
+    ph.close()
+
+    ph = open_page(b, '#board=a4000', **PHONE); f = Fingers(ph); r = ph.locator('#c').bounding_box(); spot = (r['x'] + 200, r['y'] + 220)
+    f.hold(*spot, 700); ph.wait_for_timeout(200)
+    check(f'touch: after a long-press the new note keeps the keyboard (focus on {ph.evaluate("document.activeElement.id")})', ph.is_visible('#qte') and ph.evaluate("document.activeElement.id") == 'qte')
+    ph.keyboard.insert_text('5V on pin 12'); ph.wait_for_timeout(50)
+    check('touch: typing straight after the long-press goes into the note', ph.input_value('#qte') == '5V on pin 12')
+    ph.click('#qcard button:has-text("Cancel")'); ph.wait_for_timeout(150)
+    # a short tap whose lift reaches the page late (a busy phone): the touch's own times decide, not when it was handled
+    t = time.time(); f.ev('touchStart', [(0, spot)], t); ph.wait_for_timeout(700); f.ev('touchEnd', [], t + 0.08); ph.wait_for_timeout(300)
+    check(f'touch: a 80 ms tap that is handled late never opens a note card (card {ph.is_visible("#qcard")})', not ph.is_visible('#qcard') and ph.evaluate('window.__abv.notes().all().length') == 0)
+    t = time.time(); f.ev('touchStart', [(0, spot)], t); ph.wait_for_timeout(700); f.ev('touchEnd', [], t + 0.7); ph.wait_for_timeout(300)
+    check('touch: a real long-press still opens it', ph.is_visible('#qte'))
     ph.close()
     if not offline:
         rq = b.new_page(viewport={'width': 1200, 'height': 800}); got = []

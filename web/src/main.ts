@@ -30,7 +30,7 @@ import { packWiring, setThroughPref, shared, through, throughPref, type Through 
 import { MAX_PROJECT_FILE, Projects, fileName, readProject, writeProject, type ProjectMeta } from './project'
 import { notesKey, where, type Anchor } from './notes'
 import { STEM_2D, STEM_3D, type Flag } from './flags'
-import { anchorOf, typesText, type Under } from './quick'
+import { LONG_PRESS_MS, anchorOf, typesText, wasTap, type Under } from './quick'
 import { statusOfKey } from './status'
 import type { Status } from './notes'
 import { boxOf } from './board3d'
@@ -791,14 +791,19 @@ cv.addEventListener('contextmenu', e => {
 let ptr: [number, number] | null = null
 /** A press on a flag: a click opens it, a drag (touch: after a long-press) moves it. */
 let press: { f: Flag; p: [number, number]; id: number; armed: boolean; dragging: boolean; cancelled: boolean; timer: number } | null = null
-/** A finger held still on the board: a quick note after half a second. */
-let lp: { p: [number, number]; id: number; timer: number } | null = null
+/** A finger held still on the board: a quick note after half a second. t: when it went down (the event's timeStamp). */
+interface LongPress { p: [number, number]; id: number; t: number; timer: number }
+let lp: LongPress | null = null
+/** The long-press that opened the card, until its finger lifts: back() puts the board where it was (the card docks).
+ *  up: its pointerup came, so the touchend that follows ends it. Touch only: lp exists only for a finger. */
+let lpDone: { id: number; t: number; up: boolean; back: () => void } | null = null
 /** The long-press took this touch: the tap that ends it does nothing else. */
 let swallow = false
 const onBoard = (t: EventTarget | null) => t === cv || t === c3
 const bpos = (e: PointerEvent): [number, number] => { const r = (in3d ? c3 : cv).getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
 const notesOn = () => !!model && !loading && mode === 'repair' && !atHome() && !solo
 vbox.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') lpDone = null   // a new finger: the last long-press is over
   if (!onBoard(e.target) || !notesOn()) return
   const p = bpos(e), touch = e.pointerType === 'touch'
   if (lp) { clearTimeout(lp.timer); lp = null }   // a second finger: a pinch, not a long-press
@@ -809,8 +814,38 @@ vbox.addEventListener('pointerdown', e => {
       timer: touch ? window.setTimeout(() => { if (press && !press.cancelled) { press.armed = true; navigator.vibrate?.(15); say('Now drag the note to a pin, a part or a spot.') } }, 400) : 0 }
     return
   }
-  if (touch && e.isPrimary && !nui.drag) lp = { p, id: e.pointerId, timer: window.setTimeout(() => { lp = null; swallow = true; hideTip(); nui.quick(p) }, 500) }
+  if (touch && e.isPrimary && !nui.drag) {
+    const me: LongPress = { p, id: e.pointerId, t: e.timeStamp, timer: 0 }
+    // after the half second, let input already waiting (a late lift) be handled first: a frame, or 50 ms at most
+    me.timer = window.setTimeout(() => afterInput(() => {
+      if (lp !== me) return
+      lp = null; swallow = true; hideTip()
+      const v = { k: view.k, ox: view.ox, oy: view.oy }
+      nui.quick(p)
+      lpDone = { id: me.id, t: me.t, up: false, back: () => { if (!in3d) { view.k = v.k; view.ox = v.ox; view.oy = v.oy; draw() } } }
+    }), LONG_PRESS_MS)
+    lp = me
+  }
 }, true)
+/** Run f once input waiting now has been handled: at the next frame, or after 50 ms if no frame comes. */
+function afterInput(f: () => void) { let done = false; const go = () => { if (!done) { done = true; f() } }; requestAnimationFrame(go); setTimeout(go, 50) }
+/** The finger of a long-press lifts. Its own times say whether it was held long enough: a short tap whose lift was
+ *  handled late (a busy phone) closes the card again and stays a tap. */
+function lpUp(e: PointerEvent) {
+  const d = lpDone; if (!d || e.pointerId !== d.id) return
+  if (wasTap(d.t, e.timeStamp)) { lpDone = null; swallow = false; if (nui.editing) nui.closeCard(); d.back() }
+  else d.up = true
+}
+// After a long-press the browser sends mouse events for the lifted finger, which would move the focus from the note's
+// text box to the board (and close the phone's keyboard). Cancelling the touchend stops them; focusing the box here, in
+// the finger's own event, lets iOS show the keyboard. Touch only: mouse and trackpad send no touch events.
+vbox.addEventListener('touchend', e => {
+  const d = lpDone; if (!d || !d.up) return
+  lpDone = null; e.preventDefault()
+  const ta = document.getElementById('qte') as HTMLTextAreaElement | null
+  if (ta && ta.isConnected && document.activeElement !== ta) ta.focus({ preventScroll: true })
+}, { capture: true, passive: false })
+vbox.addEventListener('touchcancel', () => { lpDone = null }, true)
 vbox.addEventListener('pointermove', e => {
   if (press && e.pointerId === press.id) {
     e.stopPropagation()
@@ -829,6 +864,7 @@ vbox.addEventListener('pointermove', e => {
 }, true)
 vbox.addEventListener('pointerup', e => {
   if (lp && e.pointerId === lp.id) { clearTimeout(lp.timer); lp = null }
+  lpUp(e)
   if (!press || e.pointerId !== press.id) return
   const pr = press; press = null; clearTimeout(pr.timer); e.stopPropagation()
   if (pr.dragging) nui.endDrag(true)
@@ -836,6 +872,7 @@ vbox.addEventListener('pointerup', e => {
 }, true)
 vbox.addEventListener('pointercancel', e => {
   if (lp && e.pointerId === lp.id) { clearTimeout(lp.timer); lp = null }
+  if (lpDone && e.pointerId === lpDone.id) lpDone = null
   if (press && e.pointerId === press.id) { clearTimeout(press.timer); press = null; nui.endDrag(false) }
 }, true)
 vbox.addEventListener('pointerleave', () => { ptr = null; if (nui.hot) { nui.hot = null; draw() } })

@@ -556,6 +556,32 @@ export class View3D {
     })
     c.addEventListener('pointerleave', e => { this.rest = null; this.held = false; if (e.pointerType !== 'touch') this.h.hover(null, [0, 0]) })
     c.addEventListener('contextmenu', e => e.preventDefault())
+    // Touch only: two fingers pinch to zoom, by the same rule as the wheel (5 to 8 boards away, zooming out brings the
+    // pivot home). OrbitControls still moves the board with two fingers; its own zoom stays off, as the wheel is ours.
+    // Mouse, pen and trackpad never reach this: it reads only pointerType 'touch'.
+    // A pinch starts once the gap between the fingers has changed by 10 px, so a two-finger drag does not zoom (at the
+    // whole board a zoom out would pull the view back to the middle), and the gap is read once both fingers have moved.
+    const fingers = new Map<number, [number, number]>(), fresh = new Set<number>(); let spread = 0, pinching = false
+    const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) }
+    c.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return
+      fingers.set(e.pointerId, at(e)); fresh.clear(); pinching = false; spread = fingers.size === 2 ? gap() : 0
+      if (fingers.size > 1) { down = null; this.held = false }   // two fingers are a gesture, never a tap
+    })
+    c.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'touch' || !fingers.has(e.pointerId)) return
+      fingers.set(e.pointerId, at(e)); if (fingers.size !== 2 || !spread) return
+      fresh.add(e.pointerId); if (fresh.size < 2) return
+      fresh.clear()
+      const g = gap(); if (!g || this.fly || !this.ctl.enabled) return
+      if (!pinching) { if (Math.abs(g - spread) < 10) return; pinching = true; spread = g; return }
+      const t = this.ctl.target, cam = this.cam, eye = cam.position.clone().sub(t), d = eye.length()
+      eye.setLength(Math.max(5, Math.min(this.size * 8, d * spread / g))); spread = g
+      t.fromArray(homeward(t.toArray() as [number, number, number], d, eye.length(), this.home()))   // as the wheel: out brings the pivot home
+      cam.position.copy(t).add(eye); this.moved = true; this.h.hover(null, [0, 0]); this.draw()
+    })
+    const lift = (e: PointerEvent) => { if (e.pointerType === 'touch' && fingers.delete(e.pointerId)) { spread = 0; pinching = false; fresh.clear() } }
+    c.addEventListener('pointerup', lift); c.addEventListener('pointercancel', lift)
     c.addEventListener('wheel', e => {
       e.preventDefault(); if (this.fly || !this.ctl.enabled) return
       const w = this.wsort.gesture(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey, this.H, e.timeStamp), t = this.ctl.target, cam = this.cam

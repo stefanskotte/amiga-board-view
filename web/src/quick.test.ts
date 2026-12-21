@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture'
 import { buildModel } from './model'
-import { anchorOf, cardTitle, dropLabel, flagLabel, nearest, typesText } from './quick'
+import { LONG_PRESS_MS, anchorOf, cardTitle, dropLabel, flagLabel, nearest, typesText, wasTap } from './quick'
 
 const m = buildModel(fixture), U1 = m.parts.find(p => p.ref === 'U1')!, pin2 = U1.pads[1]
 
@@ -56,5 +56,17 @@ describe('typesText', () => {
   it('a slider keeps its arrow keys only when asked', () => {
     expect(typesText('INPUT', 'range')).toBe(false)
     expect(typesText('INPUT', 'range', true)).toBe(true)
+  })
+})
+
+describe("wasTap: the touch's own times decide a long-press, not when the page got to handle them", () => {
+  it('a finger lifted before half a second is a tap, however late its lift is handled', () => {
+    expect(LONG_PRESS_MS).toBe(500)
+    expect(wasTap(1000, 1080)).toBe(true)
+    expect(wasTap(1000, 1499)).toBe(true)
+  })
+  it('held for half a second or more it is a long-press', () => {
+    expect(wasTap(1000, 1500)).toBe(false)
+    expect(wasTap(1000, 1700)).toBe(false)
   })
 })

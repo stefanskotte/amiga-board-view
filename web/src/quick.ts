@@ -54,3 +54,9 @@ export function typesText(tag: string, type = '', slider = false): boolean {
   if (k === 'range') return slider
   return !['checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file', 'image'].includes(k)
 }
+
+/** Touch: a finger held still this long on the board is a long-press (a quick note). */
+export const LONG_PRESS_MS = 500
+/** Whether a touch that went down at t0 and lifted at t1 (the events' own timeStamps, in ms) was a tap. A busy page can
+ *  handle the lift of a short tap after its long-press timer has run; the timestamps still say it was a tap. */
+export const wasTap = (t0: number, t1: number) => t1 - t0 < LONG_PRESS_MS
