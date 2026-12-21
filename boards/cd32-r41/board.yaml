@@ -11,7 +11,7 @@ sources:
     url: https://github.com/stefanskotte/amigapcb-data
     commit: c1e6d800eb0974feca70a45a721eebae184ade7b
     licence: CC BY-SA 4.0
-note: 'Chris''s notes: Late production revision also known as "French version". Expansion port pads are not clickable at the moment. Converted from Chris''s Amiga PCB Explorer data: parts and netlist from his parts list, connections from his copper artwork. Where the netlist and the copper disagree, the pin is shown as unknown (101 of 2598 pins); 834 pins the netlist leaves unnamed take the name of their copper. The power and ground planes are not traced, so plane pins keep their netlist names. There is no board outline in the data: the edge drawn is a rectangle around the pads.'
+note: 'Chris''s notes: Late production revision also known as "French version". Expansion port pads are not clickable at the moment. Converted from Chris''s Amiga PCB Explorer data: parts and netlist from his parts list, connections from his copper artwork. Where the netlist and the copper disagree, the pin is shown as unknown (94 of 2598 pins); 834 pins the netlist leaves unnamed take the name of their copper. The power and ground planes are not traced, so plane pins keep their netlist names. There is no board outline in the data: the edge drawn is a rectangle around the pads.'
 power_nets: ['GROUND', 'VCC', '+12V', '+AV', '+VID']
-known_track_mismatches: 149   # track ends on pins shown as unknown, where the netlist and the copper disagree
+known_track_mismatches: 148   # track ends on pins shown as unknown, where the netlist and the copper disagree
 schematic: {set: CD32_R4, same_revision: false, note: 'This schematic is the CD32 Rev 4; this board is the Rev 4.1.'}

@@ -7,7 +7,7 @@
 # two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
 # A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
 # that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
-# Readings: 1 agreed, 0 needs ends, 0 disagree; 305 tool-named nets have no reading.
+# Readings: 1 agreed, 0 needs ends, 0 disagree; 307 tool-named nets have no reading.
 # Check of the sheet against this board: its readings agree with the board's own named nets at 306 of 324 pins.
 Net-(R287-1):
   status: agreed

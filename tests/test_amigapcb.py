@@ -11,7 +11,7 @@ def trace(a, b, w=2):
     return {'ap_w': w, 'ap_h': 0, 'start': {'x': ax, 'y': ay}, 'points': [{'x': bx, 'y': by}]}
 def wrap(d): return {'code': 'OK', 'message': '', 'data': d}
 
-def board(tmp_path, parts, top_paths, top_flashes, holes=(), silk=()):
+def board(tmp_path, parts, top_paths, top_flashes, holes=(), silk=(), bot_paths=(), extra=None):
     """Write a board folder; parts: {ref: (layer, {pin: (x, y, netname[, node])})} with x, y in inches."""
     d = tmp_path / 'b'; (d / 'layers').mkdir(parents=True)
     comp = {r: {'comp': r, 'layer': L, 'pins': {n: {'pin': n, 'netname': v[2], 'x': str(v[0]), 'y': str(v[1]), **({'node': v[3]} if len(v) > 3 else {})}
@@ -20,7 +20,11 @@ def board(tmp_path, parts, top_paths, top_flashes, holes=(), silk=()):
     (d / 'pcb-info.json').write_text(json.dumps(wrap({'layers': [{'layer': n} for n in ('TOP', 'BOT', 'DRL') + (('SST',) if silk else ())]})))
     if silk: (d / 'layers' / 'SST.json').write_text(json.dumps(wrap({'layer': {'name': 'SST', 'paths': list(silk), 'flashes': []}})))
     (d / 'layers' / 'TOP.json').write_text(json.dumps(wrap({'layer': {'name': 'TOP', 'paths': top_paths, 'flashes': top_flashes}})))
-    (d / 'layers' / 'BOT.json').write_text(json.dumps(wrap({'layer': {'name': 'BOT', 'paths': [], 'flashes': [flash(*h, 'via') for h in holes]}})))
+    (d / 'layers' / 'BOT.json').write_text(json.dumps(wrap({'layer': {'name': 'BOT', 'paths': list(bot_paths), 'flashes': [flash(*h, 'via') for h in holes]}})))
+    for name, layer in (extra or {}).items():   # more layers, such as the VCC and GND planes: {name: {paths, flashes}}
+        (d / 'layers' / f'{name}.json').write_text(json.dumps(wrap({'layer': {'name': name, **layer}})))
+    if extra:
+        (d / 'pcb-info.json').write_text(json.dumps(wrap({'layers': [{'layer': n} for n in ('TOP', 'BOT', 'DRL', *extra)]})))
     (d / 'layers' / 'DRL.json').write_text(json.dumps(wrap({'layer': {'name': 'DRL', 'paths': [], 'flashes': [
         {'ap_w': 6, 'ap_h': 6, 'ftype': 'hole', 'x': px(*h)[0], 'y': px(*h)[1]} for h in holes]}})))
     return str(d / 'parts.json')
@@ -328,3 +332,85 @@ def test_a_region_where_only_s_is_confirmed_settles_though_other_names_sit_on_it
                                                           'U4': {'1': at('NC')}, 'U6': {'1': at('Y')}}, settle=True)
     assert nets(d)['U1', '1'] == 'S' and nets(d)['U2', '1'] == 'S'
     assert nets(d)['U3', '1'] is None and nets(d)['U4', '1'] is None and nets(d)['U6', '1'] is None
+
+# Film corner marks: an L of two thin legs 0.1 inch long, drawn at the same place on every layer of Chris's boards. On
+# the A600 Rev 2A two of them lie across edge-connector fingers and joined GROUND, VCC, +12V and -12V into one copper.
+SHORT = {'R2': ('TOP', {'1': (5, 1, 'X'), '2': (5.1, 1, 'Y')})}
+def corner(w=1.6): return [trace((5, 1), (5.1, 1), w), trace((5, 1), (5, 1.1), w)]
+
+def test_a_corner_mark_drawn_on_both_sides_is_not_copper(tmp_path):
+    d = amigapcb_board.convert(board(tmp_path, {**PARTS, **SHORT}, WIRES + corner(), [flash(*p) for p in PINS + [(5, 1), (5.1, 1)]], bot_paths=corner()), META)
+    n = nets(d)
+    assert n['R2', '1'] == 'X' and n['R2', '2'] == 'Y' and not [x for x in d.get('disputed', []) if x[0] == 'R2']
+
+def test_the_same_l_on_one_side_only_is_copper(tmp_path):
+    d = amigapcb_board.convert(board(tmp_path, {**PARTS, **SHORT}, WIRES + corner(), [flash(*p) for p in PINS + [(5, 1), (5.1, 1)]]), META)
+    assert nets(d)['R2', '1'] is None   # X and Y on one copper: the netlist and the copper disagree
+
+# The VCC and GND layers are negative planes: copper everywhere inside the drawn border except what is drawn.
+def path(*pts, w=20):
+    P = [px(*p) for p in pts]
+    return {'ap_w': w, 'ap_h': 0, 'start': {'x': P[0][0], 'y': P[0][1]}, 'points': [{'x': x, 'y': y} for x, y in P[1:]]}
+BORDER = path((0.5, 0.5), (3.5, 0.5), (3.5, 2.5), (0.5, 2.5), (0.5, 0.5))
+def clear(x, y, w=18): X, Y = px(x, y); return {'ap_w': w, 'ap_h': 0, 'ftype': 'via', 'x': X, 'y': Y}
+def thermal(x, y):   # four bars round the hole with gaps at the corners, as Chris's planes draw a thermal relief
+    d = 0.01
+    return [path((x - d, y + 0.03), (x + d, y + 0.03), w=3), path((x - d, y - 0.03), (x + d, y - 0.03), w=3),
+            path((x - 0.03, y - d), (x - 0.03, y + d), w=3), path((x + 0.03, y - d), (x + 0.03, y + d), w=3)]
+TH = {'U1': ('TOP', {'1': (1, 1, ''), '2': (1, 2, '')}), 'U2': ('TOP', {'1': (2, 1, ''), '2': (2, 2, '')}),
+      'U3': ('TOP', {'1': (3, 1, ''), '2': (3, 2, '')})}
+THP = [(1, 1), (1, 2), (2, 1), (2, 2), (3, 1), (3, 2)]
+def plane_board(tmp_path, vcc, gnd=None, parts=TH):
+    extra = {'VCC': {'paths': vcc[0], 'flashes': vcc[1], 'type': 'power'}}
+    if gnd: extra['GND'] = {'paths': gnd[0], 'flashes': gnd[1], 'type': 'power'}
+    return board(tmp_path, parts, [], [flash(*p) for p in THP], holes=THP, extra=extra)
+
+def test_holes_in_the_plane_copper_join_it_and_take_the_layers_name(tmp_path):
+    vcc = ([BORDER], [clear(1, 2), clear(2, 2), clear(3, 1), clear(3, 2)])
+    n = nets(amigapcb_board.convert(plane_board(tmp_path, vcc), META))
+    assert n['U1', '1'] == n['U2', '1'] == 'VCC'
+    assert n['U1', '2'] is None and n['U2', '2'] is None and n['U3', '1'] is None   # in a clearance: not joined
+
+def test_a_thermal_relief_joins_through_its_spokes(tmp_path):
+    vcc = ([BORDER, *thermal(2, 1)], [clear(1, 2), clear(2, 2), clear(3, 1), clear(3, 2)])
+    assert nets(amigapcb_board.convert(plane_board(tmp_path, vcc), META))['U2', '1'] == 'VCC'
+
+def test_a_closed_ring_round_a_hole_does_not_join(tmp_path):
+    ring = path((1.97, 0.97), (2.03, 0.97), (2.03, 1.03), (1.97, 1.03), (1.97, 0.97), w=3)
+    vcc = ([BORDER, ring], [clear(1, 2), clear(2, 2), clear(3, 1), clear(3, 2)])
+    n = nets(amigapcb_board.convert(plane_board(tmp_path, vcc), META))
+    assert n['U1', '1'] is None and n['U2', '1'] is None   # U1.1 alone on the plane: no pin to join it to
+
+def test_a_hole_partly_in_a_clearance_is_not_joined(tmp_path):
+    vcc = ([BORDER], [clear(1, 2), clear(2, 2), clear(3, 1), clear(3, 2), clear(2.035, 1, 10)])
+    n = nets(amigapcb_board.convert(plane_board(tmp_path, vcc), META))
+    assert n['U2', '1'] is None
+
+def test_a_split_island_gets_a_copper_name_not_the_layers(tmp_path):
+    split = path((2.5, 0.5), (2.5, 2.5), w=4)   # cuts off x > 2.5: U3's pins on a small island
+    vcc = ([BORDER, split], [clear(1, 2), clear(2, 2)])
+    n = nets(amigapcb_board.convert(plane_board(tmp_path, vcc), META))
+    assert n['U1', '1'] == n['U2', '1'] == 'VCC' and n['U3', '1'] == n['U3', '2'] == 'Net-(U3-1)'
+
+def test_without_a_drawn_border_the_plane_joins_nothing(tmp_path):
+    vcc = ([], [clear(1, 2), clear(2, 2), clear(3, 1), clear(3, 2)])
+    n = nets(amigapcb_board.convert(plane_board(tmp_path, vcc), META))
+    assert n['U1', '1'] is None and n['U2', '1'] is None
+
+def test_vcc_and_gnd_drawn_the_same_are_not_traced(tmp_path):
+    # Chris's A4000T Rev 4: its VCC layer is a copy of the GND artwork, so neither layer's name can be trusted
+    vcc = ([BORDER], [clear(1, 2), clear(2, 2), clear(3, 1), clear(3, 2)])
+    n = nets(amigapcb_board.convert(plane_board(tmp_path, vcc, gnd=vcc), META))
+    assert n['U1', '1'] is None
+
+def test_a_pin_on_both_planes_shorts_nothing_and_takes_no_name(tmp_path):
+    vcc = ([BORDER], [clear(1, 2), clear(2, 2), clear(3, 1), clear(3, 2)])
+    gnd = ([BORDER], [clear(1, 1), clear(2, 2), clear(3, 1), clear(3, 2)])   # U1.2 on GND, U2.1 on both
+    n = nets(amigapcb_board.convert(plane_board(tmp_path, vcc, gnd), META))
+    assert n['U2', '1'] is None and n['U1', '1'] is None and n['U1', '2'] is None
+
+def test_with_a_netlist_the_planes_change_nothing(tmp_path):
+    parts = {r: (L, {k: (*v[:2], 'A' if k == '1' else 'B') for k, v in ps.items()}) for r, (L, ps) in TH.items()}
+    vcc = ([BORDER], [clear(1, 2), clear(2, 2), clear(3, 1), clear(3, 2)])
+    with_plane = amigapcb_board.convert(plane_board(tmp_path, vcc, parts=parts), META)
+    assert nets(with_plane)['U1', '1'] == 'A' and 'VCC' not in with_plane['nets']

@@ -7,12 +7,12 @@
 # two bounding parts cannot be told: candidates listed), disagree (readings differ: all listed, nothing suggested).
 # A signal on two or more nets (split by a series part) is named per net "[signal] ([from] - [to])", the parts bounding
 # that net: the series part shared with the other nets of that signal, and the chip or connector at the other end.
-# Readings: 0 agreed, 1 needs ends, 0 disagree; 299 tool-named nets have no reading.
-# Check of the sheet against this board: its readings agree with the board's own named nets at 171 of 175 pins.
+# Readings: 1 agreed, 0 needs ends, 0 disagree; 299 tool-named nets have no reading.
+# Check of the sheet against this board: its readings agree with the board's own named nets at 264 of 268 pins.
 Net-(CN7-2):
-  status: needs ends
+  status: agreed
   signal: GND
-  suggest: GND (?)
+  suggest: GND (CN7 - E512C)
   pages:
   - 8
   evidence:
@@ -23,5 +23,3 @@ Net-(CN7-2):
     y: 179.75
   split_with:
   - GROUND
-  candidates:
-  - CN7
