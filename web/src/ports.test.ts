@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { faceLayout, viewLabel, statusText, netName, sheetName, sheetLine } from './ports'
+import { faceLayout, viewLabel, statusText, netName, sheetName, sheetLine, boardNet } from './ports'
 import type { Port } from './types'
 
 const at = (l: ReturnType<typeof faceLayout>, n: string) => { const p = l!.find(q => q.n === n)!; return [p.x, p.y] }
@@ -64,6 +64,20 @@ describe('labels', () => {
     expect(statusText('unknown', 'GND')).toBe('board: GND')
     expect(statusText('agree', '/Paula & Audio Stuff/up1')).toBe('board: up1')
     expect(netName('+5V')).toBe('+5V'); expect(netName('/a/b/~FIRE')).toBe('~FIRE')
+  })
+  it('name an unnamed net by the part pins it reaches wherever it is shown, never by its tool-made name', () => {
+    expect(statusText('differ', 'Net-(CN13-2)', 'U5 pin 3, R22 pin 1')).toBe('board: unnamed net (U5 pin 3, R22 pin 1), differs')
+    expect(statusText('differ', '/Sheet/N$12', 'U5 pin 3')).toBe('board: unnamed net (U5 pin 3), differs')
+    expect(statusText('differ', 'Net-(CN13-2)')).toBe('board: unnamed net, differs')
+    expect(statusText('differ', 'TXD', 'U5 pin 3')).toBe('board: TXD, differs')   // a named net keeps its name
+    expect(statusText('unknown', 'Net-(CN900-31)', 'U1 pin 2')).toBe('board: unnamed net (U1 pin 2)')
+    expect(boardNet('Net-(CN900-31)', 'U1 pin 2 +4 more')).toBe('unnamed net (U1 pin 2 +4 more)')
+    expect(boardNet('unconnected-(CN1-Pad3)', 'only this pin')).toBe('unnamed net (only this pin)')
+    expect(boardNet('/Paula & Audio Stuff/up1', 'U5 pin 3')).toBe('up1')
+  })
+  it('keep unknown and disputed pins exactly as they are', () => {
+    expect(statusText('disputed', null, 'U5 pin 3')).toBe('board: unsure (netlist and copper disagree)')
+    expect(statusText('unknown', null, 'U5 pin 3')).toBe('board: no connection')
   })
 })
 

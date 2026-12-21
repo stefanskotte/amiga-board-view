@@ -1,5 +1,6 @@
 /** Port pinouts: the face drawing and the pin list for a connector that pinouts/*.yaml describes. */
 import { el, link, sameName } from './panel'
+import { generated } from './names'
 import type { Connector, PinStatus, Pinouts, PortPin, Port } from './types'
 
 export type PortView = 'face' | 'back'
@@ -37,12 +38,19 @@ export function viewLabel(c: Connector, view: PortView): string {
 /** A net's own name without the schematic sheet path: '/Paula & Audio Stuff/up1' -> 'up1'. */
 export const netName = (n: string) => n.replace(/^.*\/(?=[^/]+$)/, '')
 
+/** A tool-made net name (Net-(...), N$123, unconnected-...) says nothing to a repairer. */
+export const unnamedNet = (full: string) => generated(netName(full))
+/** A board net as a port pin shows it: its own name, or for an unnamed net the part pins it reaches, from the board's
+ *  data ("unnamed net (R12 pin 2, U5 pin 14 +3 more)"). */
+export function boardNet(full: string, joins?: string): string {
+  return unnamedNet(full) ? (joins ? `unnamed net (${joins})` : 'unnamed net') : netName(full)
+}
 /** What the board has at a port pin. joins: for an unnamed net, the part pins it reaches ("R12 pin 2, U5 pin 14"). */
 export function statusText(st: PinStatus, full: string | null, joins?: string): string {
-  const net = full == null ? null : netName(full)
+  const net = full == null ? null : boardNet(full, joins)
   switch (st) {
     case 'agree': case 'unknown': return net ? 'board: ' + net : 'board: no connection'
-    case 'noname': return joins ? `board: unnamed net (${joins})` : 'board: unnamed net'
+    case 'noname': return 'board: ' + (full == null ? 'unnamed net' : net)
     case 'differ': return 'board: ' + net + ', differs'
     case 'open': return 'board: no connection'
     case 'nopad': return 'board: no such pin'
@@ -90,8 +98,9 @@ export function renderPort(port: Port, all: Pinouts, pads: { n: string; x: numbe
     const a = el('span'); a.append(el('b', '', n + ' '), sig == null ? el('i', '', 'not confirmed') : sig === 'NC' ? el('i', '', 'not connected') : sig)
     if (desc) a.append(el('span', 'sd', ' ' + desc))
     const sn = sheetName(sig, p[8]); if (sn) a.append(el('span', 'sd', ' (' + sn + ')'))
-    const b = el('span', '', sig == null ? (why ?? '') : statusText(st, net, st === 'noname' ? act.joins?.(n) ?? undefined : undefined))
-    if (sig == null && net) b.append(el('span', 'sd', ' (board: ' + netName(net) + ')'))
+    const joins = net && unnamedNet(net) ? act.joins?.(n) ?? undefined : undefined
+    const b = el('span', '', sig == null ? (why ?? '') : statusText(st, net, joins))
+    if (sig == null && net) b.append(el('span', 'sd', ' (board: ' + boardNet(net, joins) + ')'))
     r.append(a, b); r.title = [net && 'Board net: ' + net, note].filter(Boolean).join('\n')
     r.onclick = () => act.pin(n); t.append(r)
   }

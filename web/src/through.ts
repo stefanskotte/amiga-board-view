@@ -23,7 +23,8 @@ export const packWiring = (d: Pick<BoardData, 'packs' | 'pin_names'>): Packs =>
 const PACK = new Set(['RP', 'RN', 'RA', 'RR', 'RM', 'AR', 'RPF'])
 const CAP = /(\d\s*[pnuµ]F?\b|pF|nF|uF|µF|capacitor)/i
 const isRes = (v: string, bare: boolean) => !CAP.test(v) && (/(resistor|ohm|Ω)/i.test(v) || /^\s*\d+([.,]\d+)?\s*[kKmMR]\d*\s*$/.test(v) || (bare && /^\s*\d+([.,]\d+)?\s*$/.test(v)))
-const isBead = (v: string) => /(ferrite|bead|^\s*FB\s*$)/i.test(v)
+/** A part value that says ferrite bead ("Ferrite_Bead", "bead", or just "FB"). */
+export const isBead = (v: string) => /(ferrite|bead|^\s*FB\s*$)/i.test(v)
 
 /** What kind of series part this is, or null when it is not one (or its kind cannot be told). By reference letters: R, FB,
  *  L and D with two pins; resistor packs (RP, RN ... or an R with more pins). E and ER parts (EMI parts: resistors, ferrites

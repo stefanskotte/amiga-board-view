@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, NO_VALUE_WHY, disputeText, sameNetPassive, revisionNote, sheetText, addedValue, valuesNote } from './panel'
+import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, NO_VALUE_WHY, disputeText, sameNetPassive, sameNetText, revisionNote, sheetText, addedValue, valuesNote } from './panel'
 import type { BoardData, BoardMeta, Dispute } from './types'
 import { recolour, type Palette } from './theme'
 
@@ -175,5 +175,27 @@ describe('added part values', () => {
       .toBe('Part values: 14 added by Amiga Board View, where the source data has none, from Commodore schematic A1200 Rev 2 (AmigaWiki). Each part says how its value was checked.')
     expect(valuesNote({ values: { count: 1, from: ['a', 'b'] } } as unknown as BoardMeta)).toBe('Part values: 1 added by Amiga Board View, where the source data has none, from a and b. Each part says how its value was checked.')
     expect(valuesNote({} as BoardMeta)).toBeNull()
+  })
+})
+
+describe('sameNetText', () => {
+  const tail = 'so the source data may be wrong here, or the part may be fitted as a jumper or link. Check it on the board.'
+  it('names the part, its value and the net, and calls it a part, not a kind, when nothing says what it is', () => {
+    expect(sameNetText('R247', '10K', 'VIDEO', 'pin')).toBe('R247 (10K) has both pins on one net, VIDEO, in this board\'s data. '
+      + 'A two-pin part is not normally wired that way, ' + tail)
+    expect(sameNetText('C66', '', 'unnamed net: U36 pin 7 · Net-(U36-Pad7)', 'pad'))
+      .toBe('C66 has both pads on one net, unnamed net: U36 pin 7 · Net-(U36-Pad7), in this board\'s data. A two-pin part is not normally wired that way, ' + tail)
+  })
+  it('calls it a ferrite bead only where its reference or value says so, and says which', () => {
+    const bead = 'A ferrite bead is normally fitted between two different nets, '
+    expect(sameNetText('FB401A', '', 'VCC', 'pin')).toBe('FB401A has both pins on one net, VCC, in this board\'s data. Its reference (FB) marks a ferrite bead. ' + bead + tail)
+    expect(sameNetText('FB302', 'Ferrite_Bead_Small', '_KBCLK', 'pin')).toBe('FB302 (Ferrite_Bead_Small) has both pins on one net, _KBCLK, in this board\'s data. '
+      + 'Its reference (FB) and its value mark a ferrite bead. ' + bead + tail)
+    expect(sameNetText('L3', 'ferrite bead 600R', 'GND', 'pin')).toContain('Its value marks a ferrite bead. ')
+    expect(sameNetText('FB402D', 'FB', 'GND', 'pin')).toContain('Its reference (FB) and its value mark a ferrite bead. ')
+  })
+  it('makes no ferrite claim from other letters or values', () => {
+    for (const [r, v] of [['LF1A', ''], ['L3', '10uH'], ['R1', '47'], ['D501', ''], ['F1', 'fuse']])
+      expect(sameNetText(r, v, 'GND', 'pin'), r).not.toMatch(/ferrite/i)
   })
 })

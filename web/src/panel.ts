@@ -3,7 +3,7 @@ import type { Selected } from './render'
 import { natural, search } from './search'
 import type { Pair, Star } from './star'
 import type { Through } from './through'
-import { shared } from './through'
+import { isBead, shared } from './through'
 import type { BoardData, BoardMeta, Dispute, SheetSpot } from './types'
 import type { Status } from './notes'
 import { STATUS } from './status'
@@ -269,6 +269,19 @@ export function sameNetPassive(p: { ref: string; pads: { net: number }[] }): num
   const [a, b] = p.pads; return a.net >= 0 && a.net === b.net ? a.net : -1
 }
 
+/** The same-net warning, naming only what the board's data says: the reference, its value where it has one, and the net.
+ *  It is called a ferrite bead only where its reference letters (FB) or its value say so, and the text says which;
+ *  any other part is "a two-pin part" (owner, 21 December 2026: "if you can name something more specifically, do that -
+ *  has to be bound to actual facts"). */
+export function sameNetText(ref: string, val: string, net: string, pin: string): string {
+  const byRef = /^FB\d/i.test(ref), byVal = !!val && isBead(val)
+  const head = `${ref}${val ? ' (' + val + ')' : ''} has both ${pin}s on one net, ${net}, in this board's data. `
+  const kind = byRef || byVal
+    ? `${byRef && byVal ? 'Its reference (FB) and its value mark' : byRef ? 'Its reference (FB) marks' : 'Its value marks'} a ferrite bead. A ferrite bead is normally fitted between two different nets, `
+    : 'A two-pin part is not normally wired that way, '
+  return head + kind + 'so the source data may be wrong here, or the part may be fitted as a jumper or link. Check it on the board.'
+}
+
 /** One part: a header, its note, its port, its pins with where each goes, and the parts it connects to. */
 export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[], act: PanelActions, notice = '', star: StarPanel | null = null,
   extra: { note?: Node | null; port?: Node | null; sheet?: Node | null; portPins?: Set<string> } = {}) {
@@ -285,8 +298,7 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   const av = addedValue(m.data, p.ref)
   if (av) { pv.classList.add('added'); pv.title = av; out.append(el('p', 'm addedval', av)) }
   const same = sameNetPassive(p)
-  if (same >= 0) out.append(el('p', 'm warn samenet', `Both ${m.pin}s are on the same net (${netLong(m.data, same)}) in this board's data. `
-    + `A part like this is not normally wired that way, so the source data may be wrong here, or the part may be a jumper or link. Check it on the board.`))
+  if (same >= 0) out.append(el('p', 'm warn samenet', sameNetText(p.ref, val, netLong(m.data, same), m.pin)))
   if (extra.note) out.append(extra.note)
   if (kindOf(p.ref) < 2 && !partName(m.data, p.ref)) {   // a chip or connector with no friendly name yet: anyone can suggest one
     const a = link('Suggest a friendly name', partUrl(m.data, act.boardName?.() ?? m.data.id, p.ref, cleanValue(p.val))); a.className = 'sname'

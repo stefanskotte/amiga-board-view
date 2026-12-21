@@ -465,6 +465,26 @@ with sync_playwright() as p:
             g.close(); g = open_page(b, f'#board={bid}&part={ref}', size=size); g.wait_for_timeout(150)
             if g.evaluate("() => { const o = document.querySelector('#out'); return o.scrollWidth > o.clientWidth + 1 || [...o.querySelectorAll('.pins .r')].some(r => r.scrollWidth > r.clientWidth + 1) }"): wide.append(f'{bid} {ref} {size[0]}')
     check(f'port pin lists wrap long notes and the panel does not scroll sideways ({", ".join(wide) or "none wide"})', not wide)
+    # the longest note of any port (the A4000 Rev 2's parallel port, pin 16) is shown whole at every panel width: desktop
+    # column, the 761-1099 px slide-over panel, and the phone sheet
+    NOTE = """() => { const m = window.__abv.model(), ps = m.data.pinouts.ports, o = document.querySelector('#out'), ob = o.getBoundingClientRect()
+      let best = null; for (const p of ps) for (const q of p.pins) if (q[7] && (!best || q[7].length > best[2].length)) best = [p.ref, q[0], q[7]]
+      const li = [...o.querySelectorAll('.diffs li')].find(e => e.textContent.includes(best[2]))
+      if (!li) return [best[0], best[1], 'not shown']
+      const r = li.getBoundingClientRect(), cs = getComputedStyle(li), wrapped = r.height > 2 * parseFloat(cs.lineHeight || '16')
+      const fits = r.left >= ob.left - 1 && r.right <= ob.left + o.clientWidth + 1 && li.scrollWidth <= li.clientWidth + 1 && o.scrollWidth <= o.clientWidth + 1
+      return [best[0], best[1], fits && wrapped && li.textContent === 'Pin ' + best[1] + ': ' + best[2] && cs.textOverflow !== 'ellipsis' ? 'ok' : `cut: ${Math.round(r.left)}-${Math.round(r.right)} in ${Math.round(ob.left)}+${o.clientWidth}, scroll ${o.scrollWidth}/${o.clientWidth}`] }"""
+    cut = []
+    for size, kw in [((1400, 860), {}), ((1000, 800), {}), ((800, 800), {}), ((761, 800), {}), ((390, 844), {'has_touch': True, 'is_mobile': True})]:
+        g.close(); g = open_page(b, '#board=a4000-r2&part=CN350', size=size, **kw); g.wait_for_timeout(150)
+        ref, n, st = g.evaluate(NOTE)
+        if (ref, n) != ('CN350', '16') or st != 'ok': cut.append(f'{size[0]} px: {ref} pin {n} {st}')
+    check(f'the longest port note (A4000 Rev 2 CN350 pin 16) is shown whole and the panel does not scroll sideways at 1400, 1000, 800, 761 and 390 px ({"; ".join(cut) or "all whole"})', not cut)
+    # an unnamed net is named by the part pins it reaches on every kind of port pin, never by its tool-made name
+    g.close(); g = open_page(b, '#board=cd32-r3&part=CN13'); pt = g.inner_text('#out .pins .r.pr[data-n="2"]')
+    check(f'a not-connected pin on an unnamed net says which part pins it reaches ({pt!r})', 'board: unnamed net (' in pt and ', differs' in pt and 'Net-(' not in pt)
+    g.close(); g = open_page(b, '#board=a4000-rb-chris&part=CN900'); pt = g.inner_text('#out .pins .r.pr[data-n="31"]')
+    check(f'an unconfirmed pin on an unnamed net says which part pins it reaches ({pt!r})', 'not confirmed' in pt and '(board: unnamed net (' in pt and 'Net-(' not in pt)
     g.close()
     g = open_page(b, '#board=a600-r2a&part=CN7')
     t = g.inner_text('#out .port')
@@ -1392,7 +1412,16 @@ with sync_playwright() as p:
     # ---- a two-pin passive with both pins on one net gets a calm warning; others do not
     g = open_page(b, '#board=recd32&part=R371'); g.wait_for_timeout(300)
     w = g.evaluate("() => document.querySelector('#out .samenet')?.textContent ?? ''")
-    check(f'ReCD32 R371 (pads in file order): both pads on one net is flagged as possibly wrong data or a link ({w[:50]}...)', w.startswith('Both pads are on the same net (') and 'may be wrong' in w and 'jumper or link' in w)
+    check(f'ReCD32 R371 (pads in file order): both pads on one net is flagged as possibly wrong data or a link, named by its reference and value, with no kind claimed ({w[:60]}...)', w.startswith('R371 (47) has both pads on one net, ') and 'A two-pin part' in w and 'may be wrong' in w and 'jumper or link' in w and 'ferrite' not in w.lower())
+    g.close()
+    # a ferrite bead only where its letters or value say so, and the text says which (owner, 21 December 2026)
+    g = open_page(b, '#board=a2000&part=FB302'); g.wait_for_timeout(300)
+    w = g.evaluate("() => document.querySelector('#out .samenet')?.textContent ?? ''")
+    check(f'A2000 FB302: the warning names its value and net and says its reference and value mark a ferrite bead ({w[:90]}...)', w.startswith('FB302 (Ferrite_Bead_Small) has both pins on one net, _KBCLK,') and 'Its reference (FB) and its value mark a ferrite bead' in w)
+    g.close()
+    g = open_page(b, '#board=a1200-r2b&part=R247'); g.wait_for_timeout(300)
+    w = g.evaluate("() => document.querySelector('#out .samenet')?.textContent ?? ''")
+    check(f'A1200 Rev 2B R247 (no value): the warning names it without a kind or a value ({w[:60]}...)', w.startswith('R247 has both pins on one net, VIDEO,') and 'ferrite' not in w.lower())
     g.close()
     g = open_page(b, '#board=a4000&part=R465'); g.wait_for_timeout(300)
     check('A4000 R465: a resistor between two nets has no such warning', g.locator('#out .samenet').count() == 0 and g.locator('#out .phead').count() == 1)
