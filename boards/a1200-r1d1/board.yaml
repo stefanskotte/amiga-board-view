@@ -15,3 +15,6 @@ note: 'Chris''s notes: Common production revision, has half-length clockport hea
 power_nets: ['GROUND', 'VCC', '+12V', '-12V', '+AV', '-AV']
 known_track_mismatches: 154   # track ends on pins shown as unknown, where the netlist and the copper disagree
 schematic: {set: A1200_R1, same_revision: false, note: 'This schematic is the A1200 Rev 1; this board is the Rev 1D.1.'}
+models: a1200
+# the owner, 21 December 2026: "the CN15 on amiga 1200 and A600 are a pcmcia card adapter" (68 pins in four lines of 17)
+card_slots: [CN15]

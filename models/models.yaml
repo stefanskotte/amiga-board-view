@@ -25,6 +25,7 @@ te-171825-4: {file: a1200/TE_171825-4.step, by: kavanoz, what: floppy power conn
 hdr-4842: {file: a1200/4842-6004-CP.stp, by: kavanoz, what: 3M 4842 42-pin DIP socket}
 pqfp132: {file: a4000cr/CQFP-132_MC68030.stp, by: KiCad, what: PQFP-132 (68030)}
 melf: {file: a1200/D_MELF.step, by: KiCad, what: MELF diode}
+pinheader-2x22-2mm: {file: a1200/PinHeader_2x22_P2.00mm_Vertical.step, by: KiCad, what: pin header 2 x 22, 2.00 mm (the 2.5 inch IDE port)}
 lcsc-006e0fd4: {file: lcsc3d/C164079/model.step, by: LCSC/EasyEDA, what: CAP-SMD_BD4.0-L4.3-W4.3-LS5.1-FD, rot: [0.0, 0.0, 180.0], conv: +, z: 0.0}
 lcsc-1a0516ac: {file: lcsc3d/C784824/model.step, by: LCSC/EasyEDA, what: RES-ARRAY-SMD_8P-L3.2-W1.6-H0.5-P0.80-BL, rot: [0.0, 0.0, 0.0], conv: +, z: 0.0}
 lcsc-22655dee: {file: lcsc3d/C1138655/model.step, by: LCSC/EasyEDA, what: OSC-TH_4P-L20.8-W13.2-P15.24-BL, rot: [0.0, 0.0, 0.0], conv: +, z: -5.0}

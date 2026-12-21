@@ -15,3 +15,6 @@ note: 'Chris''s notes: Late production revision, uses 512k x 8 DRAM chips and Bu
 power_nets: ['VCC', '+12V', '-12V', '+AV', '-AV']
 known_track_mismatches: 6   # track ends on pins shown as unknown, where the netlist and the copper disagree
 schematic: {set: A1200_R2, same_revision: false, note: 'This schematic is the A1200 Rev 2; this board is the Rev 2B.'}
+models: a1200
+# the owner, 21 December 2026: "the CN15 on amiga 1200 and A600 are a pcmcia card adapter" (68 pins in four lines of 17)
+card_slots: [CN15]

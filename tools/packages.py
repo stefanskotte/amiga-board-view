@@ -254,9 +254,38 @@ def rca(pads, outline, reach=1200):
         return (round(v[0], 6) + 0.0, round(v[1], 6) + 0.0)
     return None
 
-def refine(parts, nets, outline):
+def _segs(outline):
+    return [(pl[k], pl[k + 1], pl[k + 2], pl[k + 3]) for pl in outline for k in range(0, len(pl) - 3, 2)]
+
+def pcmcia(pads, outline, reach=9000):
+    """The way a PCMCIA card slot opens, as [dx, dy] from the middle of its pins to the board edge (0.01 mm), or None.
+    pads: [(x, y, size)] in 0.01 mm. The pattern of the 68-pin header: 68 small pins in four parallel lines of 17,
+    2.54 mm apart along each line, the lines 1.5 to 2.2 mm apart, and up to two bigger mounting holes. The card goes in
+    across the lines, from the nearer of the two board edges straight out from them, within a card's length (86 mm)."""
+    small = [p for p in pads if p[2] < 250]
+    if len(small) != 68 or len(pads) - 68 > 2: return None
+    for a, b in ((0, 1), (1, 0)):
+        lines = _groups([p[a] / 100 for p in small])
+        if len(lines) != 4 or any(n != 17 for _, n in lines): continue
+        gaps = [lines[i + 1][0] - lines[i][0] for i in range(3)]
+        if not all(1.5 <= g <= 2.2 for g in gaps): continue
+        if not all((pt := _even([p[b] / 100 for p in small if abs(p[a] / 100 - c) <= E], 0.1)) and abs(pt - 2.54) <= 0.1 for c, _ in lines): continue
+        o = (sum(p[0] for p in small) / 68, sum(p[1] for p in small) / 68); S = _segs(outline)
+        def hit(d):
+            ts = [t for sg in S if (t := _cross(o, d, sg)) is not None]
+            return min(ts) if ts else math.inf
+        d = (1.0, 0.0) if a == 0 else (0.0, 1.0)
+        t1, t2 = hit(d), hit((-d[0], -d[1]))
+        t, sgn = (t1, 1) if t1 < t2 else (t2, -1)
+        if t > reach or t1 == t2: return None
+        return [round(sgn * d[0] * t), round(sgn * d[1] * t)]
+    return None
+
+def refine(parts, nets, outline, slots=()):
     """Kinds that need the part's value and nets or the board's edge, set on the parts' bodies: four-pad filter places
-    (four_pad) and RCA jacks (rca: a connector reference, CN, J or P). Returns {reference: kind}."""
+    (four_pad), RCA jacks (rca: a connector reference, CN, J or P) and PCMCIA card slots (pcmcia: a part whose value says
+    PCMCIA, or named in slots, the board's `card_slots:`; the 68-pin SCSI connector has the same pins, so the pads alone
+    do not tell). Returns {reference: kind}; a name in slots that is not a card slot's pattern is an error."""
     bare = bare_ohms(parts); out = {}
     for p in parts:
         if len(p) < 6 or not p[5] or not p[5][6] > 0 or len(p[5]) > 8: continue
@@ -265,5 +294,11 @@ def refine(parts, nets, outline):
             k = four_pad(p[0], p[1], [(q[0], q[1] / 100, q[2] / 100, q[7] == 2, nets[q[8]] if q[8] >= 0 else '') for q in P], bare)
         elif pre in ('CN', 'J', 'P') and len(P) == 3 and rca([(q[1], q[2]) for q in P], outline):
             k = 'rca'; p[5][6] = 1250; p[5][7] = 'conn'   # an RCA jack's housing stands about 12.5 mm
+        elif (p[0] in slots or 'PCMCIA' in p[1].upper()) and (v := pcmcia([(q[1], q[2], max(q[3], q[4])) for q in P], outline)):
+            # a PCMCIA card slot (the owner, 21 December 2026: "the CN15 on amiga 1200 and A600 are a pcmcia card adapter"):
+            # its 10th body element is the way to the board edge, where the card goes in
+            k = 'pcmcia'; p[5][6] = 700; p[5][7] = 'conn'; p[5] = p[5][:8] + [k, v]; out[p[0]] = k; continue
         if k: p[5] = p[5][:8] + [k]; out[p[0]] = k
+    for r in slots:
+        if out.get(r) != 'pcmcia': raise ValueError(f'card_slots: {r} is not a PCMCIA slot (68 pins in four lines of 17, near an edge) on this board')
     return out

@@ -2,7 +2,7 @@
 export type Pad = [pin: string, x: number, y: number, w: number, h: number, angle: number, shape: 0 | 1, layer: 0 | 1 | 2, net: number]
 /** Body for the 3D view: corners c0, c1, c2 of a box (c3 = c0 + c2 - c1), its height (all 0.01 mm) and a class.
  *  The height is always an estimate (tools/heights.py); 0 means nothing stands on the board. */
-export type Body = [x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, height: number, cls: string, kind?: string]
+export type Body = [x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, height: number, cls: string, kind?: string, out?: [number, number]]
 export type Part = [ref: string, value: string, side: 0 | 1, pads: Pad[], outlines: number[][], body?: Body]
 /** Per net: [net, top, bottom, inner1, inner2], each layer a flat list of x1,y1,x2,y2,width. */
 export type Track = [number, number[], number[], number[], number[]]

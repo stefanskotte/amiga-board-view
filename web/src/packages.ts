@@ -232,6 +232,16 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       }
       return null
     }
+    case 'pcmcia': {   // a PCMCIA card slot: the header over its pins and two card guides out to the board edge (b.out, packages.py pcmcia)
+      if (!b.out || pads.length < 68) return null
+      const small = pads.filter(p => Math.max(p.w, p.h) < 250), d = Math.hypot(b.out[0], b.out[1]); if (small.length !== 68 || d < 300) return null
+      const cx = mean(small.map(p => p.x)), cy = mean(small.map(p => p.y)), f = new Frame(cx, cy, Math.atan2(b.out[1], b.out[0]))
+      const L = pads.map(p => f.loc(p)), [u0, u1] = ext(L.map(p => p.u)), [v0, v1] = ext(L.map(p => p.v)), top = Math.max(400, Math.min(H, 700))
+      const front = u1 + 150, mv = (v0 + v1) / 2, reach = Math.min(d, 8560)
+      f.put('box', 'body', (u0 - 150 + front) / 2, mv, 0, top, front - u0 + 150, v1 - v0 + 300, 0, DARK)
+      if (reach - front > 100) for (const s of [-1, 1]) f.put('box', 'body', (front + reach) / 2, mv + s * 2800, 0, top * 0.7, reach - front, 200, 0, DARK)
+      return f.out
+    }
     case 'header': case 'socket': case 'idc': {
       const r = rowsAlongU(f0, L0, 1) ?? rowsAlongU(f0, L0, 2); if (!r) return null
       const [f, L, vs] = r, [u0, u1] = ext(L.map(p => p.u)), v0 = Math.min(...vs), v1 = Math.max(...vs), mu = (u0 + u1) / 2, mv = (v0 + v1) / 2

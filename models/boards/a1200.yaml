@@ -1,0 +1,2 @@
+# Commodore A1200 (Rev 1D.1 and Rev 2B, Chris's data): which part is drawn as which model (models/models.yaml); see rea1200.yaml.
+CN16: pinheader-2x22-2mm   # 2.5" IDE: "CN16 is a 2.0mm IDE 2.5\" 44 pin header" (the owner, 21 December 2026); pads 2 x 22 at 2.00 mm

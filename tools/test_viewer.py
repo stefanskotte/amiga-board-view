@@ -1036,14 +1036,17 @@ with sync_playwright() as p:
     # places the board does not show as fitted (an X before the reference) get no box
     kinds = "() => { const n = {}; for (const p of window.__abv.model().parts) { const b = p.body; if (b && b[6] > 0 && b[8]) n[b[8]] = (n[b[8]] || 0) + 1 } return n }"
     for bid, want, flat in (('a500-r8a', ('emi', 'axial', 'trimmer'), ('XU1', 'XC1', 'P1A', 'P1B', 'JP2')), ('a2386', ('emi', 'osc', 'sip', 'axial'), ('CN601', 'CN701')),
-                           ('a500p', ('emi', 'axial', 'rca'), ()), ('a1200-r2b', ('rca',), ())):   # filter places by value, RCA jacks by the edge
+                           ('a500p', ('emi', 'axial', 'rca'), ()), ('a1200-r2b', ('rca', 'pcmcia'), ())):   # filter places by value, RCA jacks by the edge
         g.select_option('#b', bid); g.wait_for_function(f"window.__abv.model() && window.__abv.model().data.id === '{bid}'"); s3 = d3_ready(g); kd = g.evaluate(kinds)
         check(f'3D: on the {bid} every part with a package kind is drawn as it ({s3["shaped"]})', s3['shaped'] == kd and all(kd.get(k, 0) > 0 for k in want))
         if flat: check(f'3D: on the {bid} {", ".join(flat)} get no box', not any(r in s3['asBox'] for r in flat))
+    # the owner, 21 December 2026: CN16 is the 2.0 mm 44-pin IDE header (KiCad's model), CN15 the PCMCIA slot (a shape)
+    g.wait_for_function('window.__abv.d3().modelled > 0', timeout=20000); s3 = g.evaluate('window.__abv.d3()')
+    check(f'3D: the A1200 Rev 2B IDE header CN16 is drawn as its model and CN15 as a card slot', 'CN16' in s3['asModel'] and s3['shaped'].get('pcmcia') == 1)
     g.select_option('#b', 'rea1200-r17'); g.wait_for_function("window.__abv.model() && window.__abv.model().data.id === 'rea1200-r17'"); s3 = d3_ready(g)
     g.wait_for_function('window.__abv.d3().modelled > 0', timeout=20000); s3 = g.evaluate('window.__abv.d3()')
     g.evaluate("document.getElementById('info').open = true")
-    check(f'3D: the ReA1200 draws its 3D models ({s3["modelled"]} parts) and credits them', s3['modelled'] == 28 and all(x in g.inner_text('#infob') for x in ('models by', 'kavanoz (free to use', 'KiCad libraries')))
+    check(f'3D: the ReA1200 draws its 3D models ({s3["modelled"]} parts) and credits them', s3['modelled'] == 29 and all(x in g.inner_text('#infob') for x in ('models by', 'kavanoz (free to use', 'KiCad libraries')))
     # LCSC/EasyEDA models (owner's decision, 18 December 2026): the A4770's parts with an LCSC number are drawn as models
     g2 = open_page(b, '#board=a4770&view=3d'); d3_ready(g2)
     g2.wait_for_function('window.__abv.d3().modelled > 0', timeout=20000); s4 = g2.evaluate('window.__abv.d3()')

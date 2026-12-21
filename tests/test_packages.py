@@ -264,3 +264,34 @@ def test_refine_draws_jacks_and_filter_places_and_leaves_the_rest():
     assert got == {'E305': 'emi', 'CN3': 'rca'}
     assert parts[0][5][8] == 'emi' and len(parts[1][5]) == 8 and parts[2][5][8] == 'rca' and len(parts[3][5]) == 8
     assert parts[2][5][7] == 'conn' and parts[2][5][6] >= 1000   # a jack stands about 12 mm tall
+
+from packages import pcmcia
+
+def card_pads(x0=3442, y0=12177, mount=True):
+    """A1200 CN15: 68 pins in four lines of 17, 2.54 mm along each line, the lines 1.9 mm apart and staggered, and two
+    mounting holes at the ends (0.01 mm, (x, y, size))."""
+    out = [(x0 + c * 190, y0 + (c % 2) * 127 + i * 254, 137) for c in range(4) for i in range(17)]
+    return out + ([(x0 + 285, y0 - 445, 381), (x0 + 285, y0 + 4635, 381)] if mount else [])
+
+def test_a_pcmcia_slot_opens_towards_the_nearer_board_edge_across_its_pin_lines():
+    rect = [[887, 1400, 39184, 1400, 39184, 19758, 887, 19758, 887, 1400]]   # the A1200 Rev 2B's edge
+    v = pcmcia(card_pads(), rect)
+    assert v is not None and v[0] < 0 and v[1] == 0 and 2400 <= -v[0] <= 2900     # the left edge, about 26 mm out
+    assert pcmcia(card_pads(mount=False), rect) is not None
+    far = [[-20000, -20000, 60000, -20000, 60000, 40000, -20000, 40000, -20000, -20000]]
+    assert pcmcia(card_pads(), far) is None                                       # no edge within a card's length
+    assert pcmcia(card_pads()[:60], rect) is None
+    assert pcmcia([(x, y * 1.2, s) for x, y, s in card_pads()], rect) is None      # not 2.54 mm along the lines
+
+def test_refine_draws_cn15_as_a_card_slot_with_the_way_to_the_edge():
+    rect = [[887, 1400, 39184, 1400, 39184, 19758, 887, 19758, 887, 1400]]
+    pads = [[str(i + 1), x, y, s, s, 0, 0, 2, -1] for i, (x, y, s) in enumerate(card_pads())]
+    parts = [['CN15', '', 0, pads, [], body8()]]
+    assert refine(parts, [], rect) == {}                         # the 68-pin SCSI connector has the same pins
+    assert refine(parts, [], rect, ['CN15']) == {'CN15': 'pcmcia'}
+    b = parts[0][5]
+    assert b[8] == 'pcmcia' and b[7] == 'conn' and b[:6] == body8()[:6] and b[9][0] < -2000 and b[9][1] == 0
+    parts = [['CN15', 'PCMCIA', 0, [list(q) for q in pads], [], body8()]]
+    assert refine(parts, [], rect) == {'CN15': 'pcmcia'}          # or its value says so
+    import pytest
+    with pytest.raises(ValueError): refine([['CN14', '', 0, pads[:40], [], body8()]], [], rect, ['CN14'])

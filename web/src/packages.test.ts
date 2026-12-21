@@ -210,3 +210,21 @@ describe('filter places, lying parts and RCA jacks (21 December 2026)', () => {
     expect(shapeOf('rca', [th(1, -375, 0), th(2, 375, 0), th(3, 300, -400)], box(0, 0, 1000, 900, 1250))).toBeNull()   // not the jack's pattern
   })
 })
+
+describe('a PCMCIA card slot (21 December 2026)', () => {
+  // A1200 CN15: four lines of 17 pins running along y, 1.9 mm apart; the board edge 28 mm towards -x
+  const ps: P[] = []
+  for (let c = 0; c < 4; c++) for (let i = 0; i < 17; i++) ps.push({ ...pad(c * 17 + i + 1, c * 190, (c % 2) * 127 + i * 254, 137, 137), L: 2 } as P)
+  const b: Box3 = { ...box(285, 2100, 700, 5400, 600, 'conn'), out: [-2840, 0] }
+  it('draws a header over the pins and two card guides out to the board edge', () => {
+    const s = shapeOf('pcmcia', ps, b)!
+    const bs = bodies(s); expect(bs.length).toBe(3)
+    const house = bs[0]; expect(house.x).toBeCloseTo(285); expect(house.z1).toBeGreaterThan(300)
+    const rails = bs.slice(1)
+    for (const r of rails) {
+      expect(r.x).toBeLessThan(0); expect(r.x - Math.max(r.w, r.l) / 2).toBeGreaterThan(285 - 2840 - 5)   // towards the edge, not past it
+      expect(Math.abs(r.y - 2100)).toBeGreaterThan(2600)                                                     // either side of a 54 mm card
+    }
+    expect(shapeOf('pcmcia', ps, { ...b, out: undefined })).toBeNull()                                         // no edge: no way to draw it
+  })
+})

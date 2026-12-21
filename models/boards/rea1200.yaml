@@ -29,3 +29,4 @@ D990: melf
 D991: melf
 D992: melf
 C58: knowles-jz   # 3-10 pF trimmer
+CN16: pinheader-2x22-2mm   # 2.5" IDE, 2 x 22 at 2.00 mm (the owner, 21 December 2026); KiCad's model
