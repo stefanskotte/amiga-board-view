@@ -33,7 +33,7 @@ import { STEM_2D, STEM_3D, type Flag } from './flags'
 import { LONG_PRESS_MS, anchorOf, typesText, wasTap, type Under } from './quick'
 import { statusOfKey } from './status'
 import type { Status } from './notes'
-import { boxOf } from './board3d'
+import { boxOf, copperLayers } from './board3d'
 import { buildKey } from './progress'
 declare global { var ABV3D: typeof import('./three3d') | undefined }
 
@@ -129,7 +129,7 @@ function anchorAt(a: Anchor): [number, number, boolean] | null {
 function underNote(p: [number, number], touch = false): Under {
   if (!model) return { pad: null, part: null, spot: null }
   if (in3d) return d3!.under(...p)
-  const pad = hitPad(model, view, ...p, touch ? 12 : 4), part = pad ? null : hitPart(model, view, ...p), [x, y] = view.toBoard(...p), q = model.box, g = 2000
+  const pad = hitPad(model, view, ...p, touch ? 12 : 4, st.layers.copper), part = pad ? null : hitPart(model, view, ...p), [x, y] = view.toBoard(...p), q = model.box, g = 2000
   return { pad, part, spot: x > q[0] - g && x < q[2] + g && y > q[1] - g && y < q[3] + g ? [x, y] : null }
 }
 const nui = new NotesUI({
@@ -232,7 +232,26 @@ function frame(t: number) {
 const opacity = loadOpacity(store())
 let hadScreen: boolean | null = null   // whether the last board opened had a silkscreen (null: none opened yet)
 let hadExposed: boolean | null = null   // and exposed metal
-function readLayers() { st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab'), screen: checked('scr'), exposed: checked('exp'), marks: checked('mrk'), op: opacity }; markLegend(); draw() }
+/** The copper layer switches (Layers > Copper layers), by layer number (0 top, 1 bottom, 2 and 3 inner): all on at first, kept
+ *  from board to board in this visit and never across a reload, like the other layers. */
+const copperOn = [true, true, true, true]
+let boardCopper: number[] = []   // the copper layers this board has (copperLayers: with a four-layer board's inner layer the data lacks)
+const CU_NAME = ['Top', 'Bottom', 'Inner 1', 'Inner 2'], CU_LONG = ['the top copper', 'the bottom copper', 'inner layer 1', 'inner layer 2']
+/** One switch per copper layer the board has, top to bottom. */
+function copperSwitches(d: BoardData) {
+  const ls = copperLayers(d); boardCopper = ls.map(([L]) => L)
+  $('cul').replaceChildren(...ls.map(([L, has]) => {
+    const i = el('input', 'toggle toggle-xs toggle-primary'), lb = el('label', 'c'); i.type = 'checkbox'; i.id = 'cu' + L; i.checked = copperOn[L]
+    i.onchange = () => { copperOn[L] = i.checked; readLayers() }
+    lb.title = has ? `Show or hide ${CU_LONG[L]}: its tracks, copper areas and pads. Vias and through-hole pads stay while any layer is shown; followed signals are always drawn in 2D`
+      : `${CU_LONG[L][0].toUpperCase() + CU_LONG[L].slice(1)} is not in the source data: in 3D, with Layers apart, it is an empty sheet`
+    lb.append(i, CU_NAME[L]); return lb
+  }))
+}
+function readLayers() {
+  const copper = boardCopper.length ? [0, 1, 2, 3].map(L => boardCopper.includes(L) && copperOn[L]) : undefined
+  st.layers = { other: checked('oth'), inner: checked('inn'), pour: checked('pou'), silk: checked('sil'), labels: checked('lab'), screen: checked('scr'), exposed: checked('exp'), marks: checked('mrk'), op: opacity, copper }; markLegend(); draw()
+}
 /** Under the Ground and unconnected pins switch, while it is on: the two colours and how many pins each marks on this board. */
 function markLegend() {
   const g = $('mlegend'); g.hidden = !st.layers.marks || !model; if (g.hidden) return
@@ -688,6 +707,7 @@ async function open(id: string, l: LinkState = {}, keep = false, pid?: string) {
     const hx = !!data.exposed && data.exposed[0].length + data.exposed[1].length > 0, exp = $('exp') as HTMLInputElement   // the same for exposed metal
     exp.disabled = !hx; exp.parentElement!.title = hx ? 'Bare metal where the solder mask is open (not the pads), from the board\'s Gerbers' : 'No solder mask layers in the source data'
     if (hx !== hadExposed) { exp.checked = hx; hadExposed = hx }
+    copperSwitches(data)
     readLayers()
   }
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = mate = null; loading = false
@@ -763,11 +783,11 @@ const inStar = (o: PartM) => !st.star || o === part || st.star.s.dests.some(d =>
  *  Touch: a pad, then a line, then a trace; a tap only shows a card, and lines are hard to hit with a finger otherwise. */
 function under(p: [number, number], touch: boolean) {
   const m = model!, l = lineAt(p, touch ? 12 : 4)
-  let h = hitPad(m, view, ...p, touch ? 12 : 4)
+  let h = hitPad(m, view, ...p, touch ? 12 : 4, st.layers.copper)
   if (h && l && !inStar(h.part)) h = null
   // between a part's pins its body wins over a track running under it: a click there opens the part, as in 3D
   const o = h || l ? null : hitPart(m, view, ...p)
-  const n = h ? h.net : o || (l && touch) ? -1 : hitTrack(m, view, ...p)
+  const n = h ? h.net : o || (l && touch) ? -1 : hitTrack(m, view, ...p, st.layers.copper)
   return { h, n, l: h || (n >= 0 && !touch) ? null : l, o }
 }
 
@@ -1246,8 +1266,8 @@ const hook = {
   setSide, fit, redraw: draw,
   /** Off: every layer is drawn each frame, as before the layer cache, to compare pixels with. */
   minimap: () => mini.state(),
-  layerCache: (on: boolean) => { layers2d.on = on; draw() }, rerender: () => { render(); draw() }, hitPad: (X: number, Y: number, tol?: number) => model && hitPad(model, view, X, Y, tol),
-  hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y) : -1,
+  layers: () => st.layers, layerCache: (on: boolean) => { layers2d.on = on; draw() }, rerender: () => { render(); draw() }, hitPad: (X: number, Y: number, tol?: number) => model && hitPad(model, view, X, Y, tol, st.layers.copper),
+  hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y, st.layers.copper) : -1,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
   /** The pair shown: the two parts and each shared signal with its pins on both sides. */
   pair: () => { const q = st.star?.s.pair; return q ? { a: q.a.ref, b: q.b.ref, rows: q.rows.map(r => [model!.data.nets[r.net], r.a.map(d => d.n), r.b.map(d => d.n), r.power]) } : null },

@@ -42,3 +42,20 @@ describe('clicking', () => {
     expect(hitPart(m, v, ...v.toScreen(4500, 3500))).toBeNull()
   })
 })
+
+describe('clicking with copper layers hidden', () => {
+  const u1 = m.parts.find(p => p.ref === 'U1')!
+  it('does not find a pad on a hidden layer, but a through-hole pad while any layer shows', () => {
+    const v = at(0), smd = u1.pads[0], th = u1.pads[2]
+    expect(hitPad(m, v, ...v.toScreen(smd.x, smd.y), 4, [false, true, false, false])).toBeNull()
+    expect(hitPad(m, v, ...v.toScreen(th.x, th.y), 4, [false, true, false, false])).toBe(th)
+    expect(hitPad(m, v, ...v.toScreen(th.x, th.y), 4, [false, false, false, false])).toBeNull()
+    expect(hitPad(m, v, ...v.toScreen(smd.x, smd.y), 4, [true, false, false, false])).toBe(smd)
+  })
+  it('does not follow a track on a hidden layer, nor a via with every layer hidden', () => {
+    expect(hitTrack(m, at(0), ...at(0).toScreen(2000, 1000), [false, true, false, false])).toBe(-1)
+    expect(hitTrack(m, at(0), ...at(0).toScreen(2000, 1000), [true, false, false, false])).toBe(1)
+    expect(hitTrack(m, at(0), ...at(0).toScreen(2000, 2000), [false, true, false, false])).toBe(2)
+    expect(hitTrack(m, at(0), ...at(0).toScreen(2000, 2000), [false, false, false, false])).toBe(-1)
+  })
+})

@@ -9,11 +9,14 @@ import { drawBuild, type BuildDraw } from './buildview'
 import type { LayerCache } from './layercache'
 import { GND_COLOUR, NC_COLOUR, pinMarks } from './pinmarks'
 import { FULL, type Opacity } from './opacity'
+import { layerOn, padOn, throughOn, type Copper } from './copper'
 
 /** Highlight colours, in the order new signals take them (the theme's own; these are the dark theme's). */
 export const COLOURS = DARK.sel
 
-export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean; screen?: boolean; exposed?: boolean; marks?: boolean; op?: Opacity }
+export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean; screen?: boolean; exposed?: boolean; marks?: boolean; op?: Opacity
+  /** The copper layers shown, by layer number (copper.ts); left out, all are. Chosen signals are drawn on every layer. */
+  copper?: Copper }
 export interface Selected { n: number; c: string }
 /** The star view of the open part: lines to every part it shares a signal with. hot: the line under the cursor or list row. */
 export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
@@ -80,8 +83,8 @@ function screen(cx: CanvasRenderingContext2D, runs: Screen[], alpha: number, c0 
 
 /** Ground pins filled in the ground colour, unconnected pins ringed and crossed, on this side and through-hole. Not dimmed
  *  by chosen signals. A pin too small to see gets a dot or a small cross of a few pixels. */
-function drawMarks(cx: CanvasRenderingContext2D, m: Model, P: Paths, side: 0 | 1, k: number) {
-  const { gnd, nc } = pinMarks(m), px = 1 / k, on = (d: PadM) => d.L === 2 || d.L === side
+function drawMarks(cx: CanvasRenderingContext2D, m: Model, P: Paths, side: 0 | 1, k: number, cu: Copper) {
+  const { gnd, nc } = pinMarks(m), px = 1 / k, on = (d: PadM) => (d.L === 2 || d.L === side) && padOn(cu, d.L)
   cx.globalAlpha = 1; cx.setLineDash([]); cx.fillStyle = GND_COLOUR
   for (const d of gnd) if (on(d)) { cx.fill(P.pad.get(d)!); if (k * Math.min(d.w, d.h) < 5) { cx.beginPath(); cx.arc(d.x, d.y, 2.5 * px, 0, 7); cx.fill() } }
   cx.strokeStyle = NC_COLOUR; cx.lineWidth = 1.5 * px
@@ -138,16 +141,17 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   lc?.begin([dpr * k * v.sx, dpr * k, dpr * v.ox, dpr * v.oy])
   const px = 1 / k, near = side, far = 1 - side, dim = s.sel.length ? 0.38 : 1
   const { tracks: oT, parts: oP, pins: oN } = Ly.op ?? FULL   // the Layers sliders; highlights stay as they are
+  const cu = Ly.copper, on = (L: number) => layerOn(cu, L), thru = throughOn(cu)   // the copper layer switches; all on draws as before
   cx.strokeStyle = pal.edge; cx.lineWidth = 1.5 * px; cx.stroke(P.edge)
   const tr = (o: ByWidth, c: string, al: number, mn = 0) => { cx.strokeStyle = c; cx.globalAlpha = al; for (const w in o) { cx.lineWidth = Math.max(+w, mn * px); cx.stroke(o[w]) } cx.globalAlpha = 1 }
   const pour = (L: number, al: number) => { cx.fillStyle = pal.copper[L]; cx.globalAlpha = al * dim; cx.fill(P.pour[L]); cx.globalAlpha = 1 }
-  if (Ly.other) { if (Ly.pour) pour(far, 0.12 * oT); tr(P.tracks[far], pal.copper[far], 0.45 * dim * oT, 0.5); cx.fillStyle = pal.copper[far]; cx.globalAlpha = 0.5 * dim * oN; cx.fill(P.pads[far]); cx.globalAlpha = 1 }
-  if (Ly.inner) { tr(P.tracks[2], pal.copper[2], 0.7 * dim * oT, 0.5); tr(P.tracks[3], pal.copper[3], 0.7 * dim * oT, 0.5) }
-  if (Ly.pour) pour(near, 0.25 * oT)
-  tr(P.tracks[near], pal.copper[near], 0.95 * dim * oT, 0.5)
+  if (Ly.other && on(far)) { if (Ly.pour) pour(far, 0.12 * oT); tr(P.tracks[far], pal.copper[far], 0.45 * dim * oT, 0.5); cx.fillStyle = pal.copper[far]; cx.globalAlpha = 0.5 * dim * oN; cx.fill(P.pads[far]); cx.globalAlpha = 1 }
+  if (Ly.inner) { if (on(2)) tr(P.tracks[2], pal.copper[2], 0.7 * dim * oT, 0.5); if (on(3)) tr(P.tracks[3], pal.copper[3], 0.7 * dim * oT, 0.5) }
+  if (Ly.pour && on(near)) pour(near, 0.25 * oT)
+  if (on(near)) tr(P.tracks[near], pal.copper[near], 0.95 * dim * oT, 0.5)
   if (Ly.exposed !== false) screen(cx, P.exposed[near], dim, pal.tin, lc, 'exposed')   // bare metal where the solder mask is open: over the copper, under the pads
-  cx.globalAlpha = dim * oT; cx.fillStyle = pal.via; cx.fill(P.via); cx.globalAlpha = dim * oN; cx.fillStyle = pal.padTh; cx.fill(P.pads[2]); cx.fillStyle = side ? pal.padBot : pal.padTop; cx.fill(P.pads[near]); cx.globalAlpha = 1
-  if (Ly.marks) drawMarks(cx, m, P, side, k)
+  cx.globalAlpha = dim * oT; cx.fillStyle = pal.via; if (thru) cx.fill(P.via); cx.globalAlpha = dim * oN; cx.fillStyle = pal.padTh; if (thru) cx.fill(P.pads[2]); cx.fillStyle = side ? pal.padBot : pal.padTop; if (on(near)) cx.fill(P.pads[near]); cx.globalAlpha = 1
+  if (Ly.marks) drawMarks(cx, m, P, side, k, cu)
   if (Ly.screen !== false && P.screen[0].length + P.screen[1].length) {   // the printed silkscreen, the far side faint
     if (Ly.other) screen(cx, P.screen[far], 0.22 * oP, pal.silk, lc, 'far')   // the held bitmap is laid down at this alpha: a slider needs no redraw of it
     screen(cx, P.screen[near], 0.9 * oP, pal.silk, lc, 'near')
@@ -192,7 +196,7 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
       }
       for (const d of o.pads) {
         const z = Math.min(d.w, d.h) * k
-        if (z < 13 || !(d.L === 2 || d.L === side)) continue
+        if (z < 13 || !(d.L === 2 || d.L === side) || !padOn(cu, d.L)) continue
         const [a, b] = v.toScreen(d.x, d.y)
         if (a < 0 || b < 0 || a > W || b > H) continue
         cx.font = Math.min(12, z * 0.6) + 'px system-ui'; cx.fillStyle = pal.pin; cx.fillText(d.n, a, b)

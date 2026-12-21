@@ -1,16 +1,18 @@
 import { boxOf } from './board3d'
+import { layerOn, padOn, throughOn, type Copper } from './copper'
 import { BUCKET, key, type Model, type PadM, type PartM } from './model'
 import type { Viewport } from './view'
 
-/** The pad under a screen point on the visible side, or null. `slop` is in screen pixels (4 mouse, 12 touch). */
-export function hitPad(m: Model, v: Viewport, X: number, Y: number, slop = 4): PadM | null {
+/** The pad under a screen point on the visible side, or null. `slop` is in screen pixels (4 mouse, 12 touch).
+ *  copper: the copper layers shown (copper.ts); a pad on a hidden layer is never found. */
+export function hitPad(m: Model, v: Viewport, X: number, Y: number, slop = 4, copper?: Copper): PadM | null {
   const [x, y] = v.toBoard(X, Y), e = slop / v.k
   const cand = new Set<PadM>()
   for (const a of [-e, 0, e]) for (const b of [-e, 0, e])
     for (const d of m.grid.get(key(Math.floor((x + a) / BUCKET), Math.floor((y + b) / BUCKET))) ?? []) cand.add(d)
   let best: PadM | null = null, bd = 1e9
   for (const d of cand) {
-    if (d.L !== 2 && d.L !== v.side) continue
+    if (d.L !== 2 && d.L !== v.side || !padOn(copper, d.L)) continue
     const r = d.a * Math.PI / 180, dx = x - d.x, dy = y - d.y
     const u = dx * Math.cos(r) - dy * Math.sin(r), w = dx * Math.sin(r) + dy * Math.cos(r)
     const out = Math.hypot(Math.max(0, Math.abs(u) - d.w / 2), Math.max(0, Math.abs(w) - d.h / 2))
@@ -20,10 +22,11 @@ export function hitPad(m: Model, v: Viewport, X: number, Y: number, slop = 4): P
   return best
 }
 
-/** The net of a via (any side) or a track on the visible side under a screen point, or -1. */
-export function hitTrack(m: Model, v: Viewport, X: number, Y: number): number {
+/** The net of a via (any side) or a track on the visible side under a screen point, or -1. Nothing on a hidden copper layer. */
+export function hitTrack(m: Model, v: Viewport, X: number, Y: number, copper?: Copper): number {
   const [x, y] = v.toBoard(X, Y), e = 4 / v.k
-  for (const [vx, vy, dia, net] of m.data.vias) if (net >= 0 && Math.hypot(vx - x, vy - y) < dia / 2 + e) return net
+  if (throughOn(copper)) for (const [vx, vy, dia, net] of m.data.vias) if (net >= 0 && Math.hypot(vx - x, vy - y) < dia / 2 + e) return net
+  if (!layerOn(copper, v.side)) return -1
   let best = -1, bd = 1e9
   for (const t of m.data.tracks) {
     if (t[0] < 0) continue

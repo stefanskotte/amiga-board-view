@@ -1707,6 +1707,74 @@ with sync_playwright() as p:
     for _ in range(3): g.mouse.wheel(0, 13); g.wait_for_timeout(400)
     check(f'2D: a mouse wheel turned slowly (lone 13 px notches) zooms out ({k1} -> {g.evaluate("window.__abv.view().k")})', g.evaluate('window.__abv.view().k') < k1 * 0.97)
 
+    # ---- copper layer switches (21 December 2026, a tester: multi-layer boards get cluttered, most of all in 3D with Layers apart)
+    # Owner: no regressions. With every switch on the board is drawn exactly as before; off and on again gives back the same pixels.
+    cg = open_page(b, '#board=a4000'); cg.wait_for_timeout(500)
+    CSNAP = "n => { const c = document.getElementById('c'), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const x = o.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0); (window.__snaps ??= {})[n] = x.getImageData(0, 0, o.width, o.height).data }"
+    CDIFF = "([p, q]) => { const a = window.__snaps[p], b = window.__snaps[q]; if (a.length !== b.length) return -1; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n }"
+    cg.click('#laybtn')
+    cu = cg.evaluate("[...document.querySelectorAll('#cul input')].map(i => [i.id, i.checked, i.parentElement.textContent])")
+    check(f'copper layers: one switch per copper layer of the A4000, top to bottom, all on ({cu})', [c[0] for c in cu] == ['cu0', 'cu2', 'cu3', 'cu1'] and all(c[1] for c in cu) and [c[2] for c in cu] == ['Top', 'Inner 1', 'Inner 2', 'Bottom'])
+    # zoomed in on a long top track away from parts and vias, so its copper fills the middle of the screen
+    tt = cg.evaluate("""() => { const a = window.__abv, m = a.model(), d = m.data, P = m.parts.map(p => p.bb), M = 300
+      const free = (x, y) => !P.some(b => x > b[0] - M && x < b[2] + M && y > b[1] - M && y < b[3] + M) && !d.vias.some(v => Math.hypot(v[0] - x, v[1] - y) < 200)
+      for (const t of d.tracks) { if (t[0] < 0) continue; const s = t[1]
+        for (let i = 0; i < s.length; i += 5) { const x = (s[i] + s[i + 2]) / 2, y = (s[i + 1] + s[i + 3]) / 2
+          if (Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1]) > 800 && s[i + 4] >= 25 && free(x, y)) return [x, y, t[0]] } } return null }""")
+    cg.evaluate("([x, y]) => { const v = window.__abv.view(); v.k = 0.5; v.ox = v.W / 2 - x * v.k * v.sx; v.oy = v.H / 2 - y * v.k; window.__abv.redraw() }", tt); cg.wait_for_timeout(400)
+    mid = "() => { const v = window.__abv.view(); return window.__abv.hitTrack(v.W / 2, v.H / 2) }"
+    cg.evaluate(CSNAP, 'base'); n0 = cg.evaluate(mid)
+    # the way it was drawn before the switches existed: no copper list at all
+    cg.evaluate("() => { const l = window.__abv.layers(); window.__cu = l.copper; l.copper = undefined; window.__abv.redraw() }"); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'old')
+    cg.evaluate("() => { window.__abv.layers().copper = window.__cu; window.__abv.redraw() }"); cg.wait_for_timeout(400)
+    check(f'copper layers: with every switch on, 2D is drawn exactly as before the switches ({cg.evaluate(CDIFF, ["base", "old"])} bytes differ)', cg.evaluate(CDIFF, ['base', 'old']) == 0)
+    smd = cg.evaluate("() => { for (const o of window.__abv.model().parts) for (const d of o.pads) if (d.L === 0 && d.net >= 0 && d.w > 100 && d.h > 100) return [o.ref, d.n, d.x, d.y] }")
+    pad_at = "([x, y]) => { const a = window.__abv, v = a.view(), [X, Y] = a.toScreen(x, y); const h = a.hitPad(X, Y); return h ? h.part.ref + '.' + h.n : null }"
+    p_on = cg.evaluate(pad_at, smd[2:])
+    cg.uncheck('#cu0'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'top-off')
+    d_off, n_off, p_off = cg.evaluate(CDIFF, ['base', 'top-off']), cg.evaluate(mid), cg.evaluate(pad_at, smd[2:])
+    check(f'copper layers: Top off takes the top copper away ({d_off} bytes change; the track in the middle, net {n0}, is no longer followed: {n_off})', d_off > 10000 and n0 == tt[2] and n_off == -1)
+    check(f'copper layers: a top pad cannot be clicked with Top off ({smd[0]}.{smd[1]}: {p_on} -> {p_off})', p_on == f'{smd[0]}.{smd[1]}' and p_off is None)
+    cg.check('#cu0'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'top-back')
+    check(f'copper layers: Top on again gives back the same pixels ({cg.evaluate(CDIFF, ["base", "top-back"])} bytes differ) and the same clicks', cg.evaluate(CDIFF, ['base', 'top-back']) == 0 and cg.evaluate(mid) == n0 and cg.evaluate(pad_at, smd[2:]) == p_on)
+    cg.evaluate('window.__abv.fit()'); cg.check('#inn'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'inner')
+    cg.uncheck('#cu2'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'inner-off'); d_in = cg.evaluate(CDIFF, ['inner', 'inner-off'])
+    cg.check('#cu2'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'inner-back')
+    check(f'copper layers: with Inner tracks on, Inner 1 off hides inner layer 1 ({d_in} bytes change) and on again gives it back exactly ({cg.evaluate(CDIFF, ["inner", "inner-back"])})', d_in > 10000 and cg.evaluate(CDIFF, ['inner', 'inner-back']) == 0)
+    cg.uncheck('#inn'); cg.keyboard.press('Escape')
+    # 3D: the faces, then the stack-up with Layers apart
+    cg.click('#v3d'); d3_ready(cg); cg.click('#laybtn')
+    k0, s0 = cg.evaluate('window.__abv.d3().faceKey'), cg.locator('#c3').screenshot()
+    cg.uncheck('#cu0'); cg.wait_for_timeout(700); s1 = cg.locator('#c3').screenshot()
+    cg.check('#cu0'); cg.wait_for_timeout(700); s2 = cg.locator('#c3').screenshot()
+    check('copper layers: in 3D, Top off redraws the top face, and on again draws it exactly as before', s1 != s0 and s2 == s0 and cg.evaluate('window.__abv.d3().faceKey') == k0)
+    cg.keyboard.press('Escape'); lay(cg, '#t3apart', 'fill', '100'); cg.wait_for_timeout(700); cg.click('#laybtn')
+    a0, sh0 = cg.locator('#c3').screenshot(), cg.evaluate('window.__abv.d3().sheets')
+    cg.uncheck('#cu2'); cg.wait_for_timeout(700); a1, sh1 = cg.locator('#c3').screenshot(), cg.evaluate('window.__abv.d3().sheets')
+    cg.check('#cu2'); cg.wait_for_timeout(700); a2, sh2 = cg.locator('#c3').screenshot(), cg.evaluate('window.__abv.d3().sheets')
+    check(f'copper layers: with Layers apart, Inner 1 off hides its sheet ({sh0} -> {sh1}) and on again shows the same picture ({sh2})', sh0 == [0, 2, 3, 1] and sh1 == [0, 3, 1] and a1 != a0 and sh2 == sh0 and a2 == a0)
+    cg.uncheck('#cu3'); cg.wait_for_timeout(500)
+    check('copper layers: the inner layer missing from the data has a switch too, and hides its empty sheet', cg.evaluate('window.__abv.d3().sheets') == [0, 2, 1])
+    cg.check('#cu3'); cg.keyboard.press('Escape'); lay(cg, '#t3apart', 'fill', '0'); cg.wait_for_timeout(500)
+    # 3D clicks: a pin of the open part, on the top, is not chosen through a hidden top layer (parts hidden, looking straight down)
+    tp = cg.evaluate("""() => { const m = window.__abv.model(), V = m.data.vias
+      for (const o of m.parts) if (o.side === 0 && !o.th && o.pads.length >= 14) for (const d of o.pads)
+        if (d.L === 0 && d.net >= 0 && Math.min(d.w, d.h) >= 50 && !V.some(v => Math.hypot(v[0] - d.x, v[1] - d.y) < 400)) return [o.ref, d.n] }""")
+    cg.evaluate(f"location.hash = '#board=a4000&part={tp[0]}&view=3d'"); d3_ready(cg)
+    lay(cg, '#t3parts', 'uncheck'); lay(cg, '#t3flat'); cg.wait_for_timeout(800)
+    q = cg.evaluate(f"window.__abv.d3pad('{tp[0]}', '{tp[1]}')")
+    cg.click('#laybtn'); cg.uncheck('#cu0'); cg.keyboard.press('Escape'); cg.wait_for_timeout(500)
+    click3(cg, q); off3 = cg.evaluate('location.hash')
+    cg.click('#laybtn'); cg.check('#cu0'); cg.keyboard.press('Escape'); cg.wait_for_timeout(500)
+    click3(cg, q); on3 = cg.evaluate('location.hash')
+    check(f'copper layers: in 3D a top pin is not picked with Top off, and is with it on ({tp[0]} pin {tp[1]}: {off3} / {on3})', f'pin={tp[1]}' not in off3 and f'pin={tp[1]}' in on3)
+    lay(cg, '#t3parts', 'check')
+    cg.close()
+    ph = open_page(b, '#board=a4000', size=(390, 844), is_mobile=True, has_touch=True)
+    ph.click('#menub'); ph.wait_for_timeout(200); ph.locator('#cu1').scroll_into_view_if_needed(); cb = ph.locator('#cul').bounding_box()
+    check(f'phone: the copper layer switches are in the menu and fit the screen ({cb})', ph.is_visible('#cu1') and cb['x'] >= 0 and cb['x'] + cb['width'] <= 390)
+    ph.close()
+
     # ---- view options (19 December 2026): ground and unconnected pins
     KEEP0 = "n => { const c = document.getElementById('c'), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const x = o.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0); (window.__snaps ??= {})[n] = x.getImageData(0, 0, o.width, o.height).data }"
     DIFF0 = "([p, q]) => { const a = window.__snaps[p], b = window.__snaps[q]; if (a.length !== b.length) return -1; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n }"

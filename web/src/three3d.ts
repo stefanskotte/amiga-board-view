@@ -6,6 +6,7 @@ import { edgeFingers, shapeOf, type Prim } from './packages'
 import { unit } from './pieces'
 import { crash, modelBlock, park, step, type Block, type Ship } from './flight'
 import { hitPad, hitTrack } from './hit'
+import { layerOn } from './copper'
 import type { Model, PadM, PartM } from './model'
 import { paint, paintLayer, type DrawState } from './render'
 import { centre } from './star'
@@ -226,10 +227,10 @@ export class View3D {
   private built = 0
   private refresh() {
     if (!this.ok || !this.model || !this.open) return
-    const s = this.h.state(), key = JSON.stringify([s.sel, s.thru?.nets, s.thru?.via.map(x => x.part.ref), s.shared?.map(o => o.ref), s.layers.pour, s.layers.silk, s.layers.screen, s.layers.exposed, s.layers.marks, s.layers.op])
+    const s = this.h.state(), key = JSON.stringify([s.sel, s.thru?.nets, s.thru?.via.map(x => x.part.ref), s.shared?.map(o => o.ref), s.layers.pour, s.layers.silk, s.layers.screen, s.layers.exposed, s.layers.marks, s.layers.op, s.layers.copper])
     if (key !== this.painted) {
       this.painted = key
-      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false, screen: s.layers.screen, exposed: s.layers.exposed, marks: s.layers.marks, op: s.layers.op }, sel: s.sel, thru: s.thru, shared: s.shared, hover: null, flash: null, star: null }
+      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false, screen: s.layers.screen, exposed: s.layers.exposed, marks: s.layers.marks, op: s.layers.op, copper: s.layers.copper }, sel: s.sel, thru: s.thru, shared: s.shared, hover: null, flash: null, star: null }
       for (const t of this.tex) { paint(t.c.getContext('2d')!, this.model, t.v, st, 1); t.t.needsUpdate = true }
     }
     const part = this.h.part(), dests = new Map((s.star?.s.dests ?? []).map(d => [d.part, d]))
@@ -288,12 +289,13 @@ export class View3D {
         x.t.needsUpdate = true
       }
     }
-    const z = stackZ(this.sheets.length, this.spread, this.T)
-    this.sheets.forEach((x, i) => { x.m.visible = true; x.m.position.z = z[i] })
-    // the chosen signals' vias and through-hole pins, as posts through the stack
+    const z = stackZ(this.sheets.length, this.spread, this.T)   // a hidden layer keeps its place, so the others do not move
+    this.sheets.forEach((x, i) => { x.m.visible = layerOn(s.layers.copper, x.L); x.m.position.z = z[i] })
+    // the chosen signals' vias and through-hole pins, as posts through the stack, from the first sheet shown to the last
     for (const o of [...this.posts.children]) { this.posts.remove(o); dispose(o) }
-    for (const sel of s.sel) {
-      const pts: number[] = [], add = (x: number, y: number) => pts.push(x, y, z[0], x, y, z[z.length - 1])
+    const zs = z.filter((_, i) => this.sheets![i].m.visible)
+    for (const sel of zs.length ? s.sel : []) {
+      const pts: number[] = [], add = (x: number, y: number) => pts.push(x, y, zs[0], x, y, zs[zs.length - 1])
       for (const v of m.nets[sel.n].vias) add(v[0], v[1])
       for (const d of m.nets[sel.n].pins) if (d.L === 2) add(d.x, d.y)
       if (!pts.length) continue
@@ -503,7 +505,7 @@ export class View3D {
     if (!this.model) return { pad: null, part: null }
     const ray = new THREE.Raycaster(), n = new THREE.Vector2(X / this.W * 2 - 1, -(Y / this.H) * 2 + 1)
     ray.setFromCamera(n, this.cam)
-    const faces = this.spread > 0 ? (this.sheets ?? []).map(x => x.m).filter(x => x.userData.side >= 0) : this.faces   // in the stack-up only the outer sheets have pads to click
+    const faces = this.spread > 0 ? (this.sheets ?? []).map(x => x.m).filter(x => x.userData.side >= 0 && x.visible) : this.faces   // in the stack-up only the outer sheets shown have pads to click
     const hits = ray.intersectObjects([...faces, ...this.pieces.filter(pc => pc.m.visible && !pc.m.userData.leads).map(pc => pc.m)], false)
     const hit = hits[0]; if (!hit) return { pad: null, part: null }
     const pc = this.pieces.find(x => x.m === hit.object), p = this.bg.worldToLocal(hit.point.clone()), spot: [number, number] = [p.x, p.y]
@@ -512,9 +514,9 @@ export class View3D {
     const v = new Viewport(); v.side = side
     v.k = 1 / (hit.distance * 2 * Math.tan(this.cam.fov * Math.PI / 360) / this.H * MM)   // screen pixels per board unit at that spot
     const [sx, sy] = v.toScreen(p.x, p.y)
-    const pad = hitPad(this.model, v, sx, sy, touch ? 12 : 4)
+    const cu = this.h.state().layers.copper, pad = hitPad(this.model, v, sx, sy, touch ? 12 : 4, cu)
     if (pad) return { pad, part: null, spot }
-    const net = hitTrack(this.model, v, sx, sy)   // a trace or via on the face that was hit, as in 2D
+    const net = hitTrack(this.model, v, sx, sy, cu)   // a trace or via on the face that was hit, as in 2D
     return net >= 0 ? { pad: null, part: null, net, spot } : { pad: null, part: null, spot }
   }
   /** Move the board on screen by (dx, dy) pixels at the target, square to the view: no nearer, no farther. */
