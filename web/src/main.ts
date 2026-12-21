@@ -1281,7 +1281,7 @@ const hook = {
   build: () => ({ mode, group: build.group?.key ?? null, chosen: build.chosen, placed: build.placedCount, total: build.total, arrows: buildArrows, bar: buildBar, groups: build.groups.map(g => ({ key: g.key, label: g.label, stage: g.stage, refs: g.refs })) }),
   sch: () => sch.state(), d3: () => d3?.state() ?? null, use3d,
   d3peek: (x: number, y: number, d: number) => d3?.peek(x, y, d),
-  d3park: () => d3?.parkShip(),
+  d3park: () => d3?.parkShip(), d3pictures: () => d3?.pictures() ?? null,
   d3at: (x: number, y: number, side: 0 | 1) => d3 ? d3.project(x, y, (side ? 1 : -1) * 82) : null,
   d3part: (ref: string) => { const o = model?.parts.find(x => x.ref === ref); return o && d3 ? d3.projectPart(o) : null },
   d3pad: (ref: string, pin: string) => { const o = model?.parts.find(x => x.ref === ref), q = o?.pads.find(x => x.n === pin); return q && d3 ? d3.project(q.x, q.y, (q.L === 1 ? 1 : -1) * 82) : null }, schClick: (x: number, y: number) => sch.click([x, y], false), schOpen: openSch,

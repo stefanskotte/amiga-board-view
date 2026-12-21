@@ -1744,15 +1744,19 @@ with sync_playwright() as p:
     cg.uncheck('#inn'); cg.keyboard.press('Escape')
     # 3D: the faces, then the stack-up with Layers apart
     cg.click('#v3d'); d3_ready(cg); cg.click('#laybtn')
-    k0, s0 = cg.evaluate('window.__abv.d3().faceKey'), cg.locator('#c3').screenshot()
-    cg.uncheck('#cu0'); cg.wait_for_timeout(700); s1 = cg.locator('#c3').screenshot()
-    cg.check('#cu0'); cg.wait_for_timeout(700); s2 = cg.locator('#c3').screenshot()
-    check('copper layers: in 3D, Top off redraws the top face, and on again draws it exactly as before', s1 != s0 and s2 == s0 and cg.evaluate('window.__abv.d3().faceKey') == k0)
+    # the faces' pictures are compared byte for byte (hashes); the screen only for a change, as software WebGL on CI can differ frame to frame
+    k0, p0, s0 = cg.evaluate('window.__abv.d3().faceKey'), cg.evaluate('window.__abv.d3pictures()'), cg.locator('#c3').screenshot()
+    cg.uncheck('#cu0'); cg.wait_for_timeout(700); p1, s1 = cg.evaluate('window.__abv.d3pictures()'), cg.locator('#c3').screenshot()
+    cg.check('#cu0'); cg.wait_for_timeout(700); p2 = cg.evaluate('window.__abv.d3pictures()')
+    check(f'copper layers: in 3D, Top off redraws the top face only ({p0["faces"]} -> {p1["faces"]}), and on again draws it exactly as before ({p2["faces"]})',
+          s1 != s0 and p1['faces'][0] != p0['faces'][0] and p1['faces'][1:] == p0['faces'][1:] and p2 == p0 and cg.evaluate('window.__abv.d3().faceKey') == k0)
     cg.keyboard.press('Escape'); lay(cg, '#t3apart', 'fill', '100'); cg.wait_for_timeout(700); cg.click('#laybtn')
-    a0, sh0 = cg.locator('#c3').screenshot(), cg.evaluate('window.__abv.d3().sheets')
-    cg.uncheck('#cu2'); cg.wait_for_timeout(700); a1, sh1 = cg.locator('#c3').screenshot(), cg.evaluate('window.__abv.d3().sheets')
-    cg.check('#cu2'); cg.wait_for_timeout(700); a2, sh2 = cg.locator('#c3').screenshot(), cg.evaluate('window.__abv.d3().sheets')
-    check(f'copper layers: with Layers apart, Inner 1 off hides its sheet ({sh0} -> {sh1}) and on again shows the same picture ({sh2})', sh0 == [0, 2, 3, 1] and sh1 == [0, 3, 1] and a1 != a0 and sh2 == sh0 and a2 == a0)
+    a0, sh0, q0 = cg.locator('#c3').screenshot(), cg.evaluate('window.__abv.d3().sheets'), cg.evaluate('window.__abv.d3pictures()')
+    cg.uncheck('#cu2'); cg.wait_for_timeout(700); a1, sh1, q1 = cg.locator('#c3').screenshot(), cg.evaluate('window.__abv.d3().sheets'), cg.evaluate('window.__abv.d3pictures()')
+    cg.check('#cu2'); cg.wait_for_timeout(700); sh2, q2 = cg.evaluate('window.__abv.d3().sheets'), cg.evaluate('window.__abv.d3pictures()')
+    hid = [x[0] for x in q1['sheets'] if not x[1]]
+    check(f'copper layers: with Layers apart, Inner 1 off hides its sheet ({sh0} -> {sh1}; hidden {hid}, the rest unmoved and unchanged) and on again shows exactly the same sheets ({sh2})',
+          sh0 == [0, 2, 3, 1] and sh1 == [0, 3, 1] and a1 != a0 and hid == [2] and [x[2:] for x in q1['sheets']] == [x[2:] for x in q0['sheets']] and sh2 == sh0 and q2 == q0)
     cg.uncheck('#cu3'); cg.wait_for_timeout(500)
     check('copper layers: the inner layer missing from the data has a switch too, and hides its empty sheet', cg.evaluate('window.__abv.d3().sheets') == [0, 2, 1])
     cg.check('#cu3'); cg.keyboard.press('Escape'); lay(cg, '#t3apart', 'fill', '0'); cg.wait_for_timeout(500)

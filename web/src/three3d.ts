@@ -666,6 +666,14 @@ export class View3D {
     this.cam.up.copy(new THREE.Vector3(0, 0, -1).transformDirection(this.bg.matrixWorld))
     this.cam.position.copy(eye); this.cam.lookAt(look); this.ctl.target.copy(look)
   }
+  /** For the tests: a hash of each face's picture and each stack-up sheet's (with whether it is shown), to compare drawings exactly. */
+  pictures() {
+    const h = (c: HTMLCanvasElement) => {   // read through a copy: reading a canvas itself makes Chrome draw it in software from then on
+      const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const cx = o.getContext('2d', { willReadFrequently: true })!; cx.drawImage(c, 0, 0)
+      const d = cx.getImageData(0, 0, o.width, o.height).data; let x = 0; for (let i = 0; i < d.length; i++) x = (Math.imul(x, 31) + d[i]) | 0; return x
+    }
+    return { faces: this.tex.map(t => h(t.c)), sheets: (this.sheets ?? []).map(x => [x.L, x.m.visible, x.m.position.z, h(x.c)]) }
+  }
   state() {
     return { built: this.built, ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
