@@ -1079,7 +1079,8 @@ with sync_playwright() as p:
     w4 = g.evaluate('window.__abv.d3()')
     check(f'3D: a mouse wheel turned slowly zooms and does not move the board ({w3["dist"]} -> {w4["dist"]}, target {w3["target"]} -> {w4["target"]})', w4['dist'] > w3['dist'] and w4['target'] == w3['target'])
     # the Easter egg: a small ship parked in a corner; a click takes off, the keys steer, Esc lands
-    g.evaluate('window.__abv.d3park()'); s3 = g.evaluate('window.__abv.d3()')   # it parks only one board load in three
+    check('3D: the Easter egg ship is parked on every board load', bool((g.evaluate('window.__abv.d3()').get('ship') or {}).get('parked')))
+    g.evaluate('window.__abv.d3park()'); s3 = g.evaluate('window.__abv.d3()')
     sp = s3['ship']['parked']; g.evaluate(f"window.__abv.d3peek({sp[0]}, {sp[1]}, 25)"); g.wait_for_timeout(600)
     xy = g.evaluate(f"window.__abv.d3at({sp[0]}, {sp[1]}, 0)"); r = g.locator('#c3').bounding_box()
     g.mouse.click(r['x'] + xy[0], r['y'] + xy[1] - 3); g.wait_for_timeout(400)

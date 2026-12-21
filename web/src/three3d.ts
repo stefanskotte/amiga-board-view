@@ -215,7 +215,7 @@ export class View3D {
       return b ? [{ ref: o.ref, val: o.val, cx: b.cx, cy: b.cy, w: b.w, l: b.l, a: b.a, h: b.h }] : []
     })
     this.ship = null; this.parked = null
-    if (Math.random() < 1 / 3) this.parkShip()   // the Easter egg is there only sometimes (Stefan, 17 December 2026)
+    this.parkShip()   // the Easter egg is parked on every board load (Stefan, 21 December 2026: "make it show up every time")
     this.reset(true); this.update()
   }
 
