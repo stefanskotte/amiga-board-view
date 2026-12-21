@@ -1,0 +1,1598 @@
+# Display names for this board's nets (tools/net_names.py checks them; see HANDOFF.md, "Net names").
+# Entries whose src starts with "layout <file>.lay6:" or "datasheet: supply pins" are written by tools/layout_names.py from
+# the board's own layout file and from datasheets: do not edit those, run it again. Other entries are kept as they are.
+Net-(CN450-Pad16):
+  name: GND
+  src: 'datasheet: supply pins of 19 chips (U141 7407, U177 HCT174, U215 F04, U353 LS125 and 15 more), pin numbers from where their pads lie; the pad names (GND on 833 pads, +5V on 640 pads) in ReAmiga4000CR.lay6
+    tell ground from +5V; the pad names on it in the layout: GND 833, +5V 1'
+Net-(CN450-Pad22):
+  name: PIXELSW
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN651-Pad1):
+  name: D23
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad2):
+  name: D7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad3):
+  name: D22
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad4):
+  name: D6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad6):
+  name: D21
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad7):
+  name: D5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad8):
+  name: D20
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad9):
+  name: D4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad10):
+  name: D19
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad11):
+  name: D3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad12):
+  name: D18
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad13):
+  name: D2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad14):
+  name: D17
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad15):
+  name: D1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad18):
+  name: D16
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad19):
+  name: D0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad20):
+  name: D24
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad21):
+  name: D8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad23):
+  name: D25
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad24):
+  name: D9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad25):
+  name: _BG30
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN651-Pad27):
+  name: D26
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad28):
+  name: D10
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad29):
+  name: D27
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad30):
+  name: D11
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad32):
+  name: D28
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad33):
+  name: D12
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad34):
+  name: _CBR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN651-Pad36):
+  name: D29
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad37):
+  name: D13
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad38):
+  name: D30
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad39):
+  name: D14
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad40):
+  name: D31
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 12 pads'
+Net-(CN651-Pad41):
+  name: D15
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad42):
+  name: _FPUCS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN651-Pad43):
+  name: _AS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad44):
+  name: _OCS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN651-Pad46):
+  name: _CIIN
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN651-Pad47):
+  name: CLK90_EXP
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN651-Pad48):
+  name: FC_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad49):
+  name: _IPL_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN651-Pad51):
+  name: _IPL_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN651-Pad52):
+  name: _RESET
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 11 pads'
+Net-(CN651-Pad53):
+  name: _IPL_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN651-Pad55):
+  name: _EBCLR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN651-Pad56):
+  name: _IPEND
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN651-Pad58):
+  name: _FPURST
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN651-Pad59):
+  name: _CPURST
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN651-Pad60):
+  name: EXTCPU
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN651-Pad61):
+  name: +5V
+  src: 'datasheet: supply pins of 19 chips (U141 7407, U177 HCT174, U215 F04, U353 LS125 and 15 more), pin numbers from where their pads lie; the pad names (GND on 833 pads, +5V on 640 pads) in ReAmiga4000CR.lay6
+    tell ground from +5V; the pad names on it in the layout: +5V 640, VREF 1'
+Net-(CN651-Pad62):
+  name: _BG
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN651-Pad63):
+  name: _RMC
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN651-Pad64):
+  name: _CIOUT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN651-Pad65):
+  name: _DBEN
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN651-Pad66):
+  name: _DS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 7 pads'
+Net-(CN651-Pad67):
+  name: _ECS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN651-Pad68):
+  name: A23
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad69):
+  name: A31
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad70):
+  name: _DSACK0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 7 pads'
+Net-(CN651-Pad72):
+  name: A22
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 7 pads'
+Net-(CN651-Pad73):
+  name: A30
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad74):
+  name: A21
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 7 pads'
+Net-(CN651-Pad75):
+  name: A29
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad76):
+  name: _INT2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad77):
+  name: A20
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 7 pads'
+Net-(CN651-Pad78):
+  name: A28
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad81):
+  name: A19
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad82):
+  name: A27
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad83):
+  name: A18
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad84):
+  name: A26
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad86):
+  name: A17
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad88):
+  name: _DMAEN
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN651-Pad89):
+  name: _SCSI
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN651-Pad90):
+  name: A16
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad92):
+  name: A15
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad93):
+  name: A7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad95):
+  name: A14
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad96):
+  name: A6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN651-Pad97):
+  name: _WAIT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN651-Pad99):
+  name: A13
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 11 pads'
+Net-(CN651-Pad100):
+  name: A5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad101):
+  name: A12
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad102):
+  name: A4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 11 pads'
+Net-(CN651-Pad104):
+  name: A11
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad105):
+  name: A3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 11 pads'
+Net-(CN651-Pad106):
+  name: _INT6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN651-Pad108):
+  name: A10
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad109):
+  name: A2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 11 pads'
+Net-(CN651-Pad110):
+  name: A9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad111):
+  name: A1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad113):
+  name: A8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 9 pads'
+Net-(CN651-Pad114):
+  name: A0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad115):
+  name: _EMUL
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN651-Pad117):
+  name: _BERR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad118):
+  name: _CBREQ
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN651-Pad119):
+  name: _BR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN651-Pad120):
+  name: _CBACK
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN651-Pad121):
+  name: _STERM
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad122):
+  name: FC_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad123):
+  name: _BOSS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN651-Pad124):
+  name: FC_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN651-Pad125):
+  name: EXT90
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN651-Pad126):
+  name: _RAMSLOT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN651-Pad127):
+  name: _SBR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN651-Pad129):
+  name: R_W
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(CN651-Pad130):
+  name: _BGACK
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN651-Pad131):
+  name: _DSACK1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(U101-Pad5):
+  name: CLK_FPU
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U101-Pad11):
+  name: SIZE_A0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U101-Pad55):
+  name: _SENSE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN352-Pad3):
+  name: _DKRD
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN352-Pad12):
+  name: _CHNG
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN900-Pad1):
+  name: _IDE_LED
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN900-Pad2):
+  name: _IDE_CS1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad8):
+  name: _IOR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad9):
+  name: _IOW
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad12):
+  name: IDE_D8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad13):
+  name: IDE_D9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad14):
+  name: IDE_D10
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad15):
+  name: IDE_D11
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad16):
+  name: IDE_D12
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad17):
+  name: IDE_D13
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad18):
+  name: IDE_D14
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad19):
+  name: IDE_D15
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad22):
+  name: _IDE_CS2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad32):
+  name: IDE_D7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad33):
+  name: IDE_D6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad34):
+  name: IDE_D5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad35):
+  name: IDE_D4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad36):
+  name: IDE_D3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad37):
+  name: IDE_D2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad38):
+  name: IDE_D1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN900-Pad39):
+  name: IDE_D0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN351-Pad18):
+  name: _RDY
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN351-Pad19):
+  name: SIDE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN351-Pad21):
+  name: _WPROT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN351-Pad22):
+  name: _TRK0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN351-Pad24):
+  name: _DKWDB
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN351-Pad27):
+  name: _MTRI
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN351-Pad29):
+  name: _SEL1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN351-Pad30):
+  name: _SEL0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN351-Pad31):
+  name: _INDEX
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U176-Pad24):
+  name: _ROMEN
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U854-Pad2):
+  name: RD_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad3):
+  name: RD_16
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad4):
+  name: RD_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad5):
+  name: RD_17
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad6):
+  name: RD_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad7):
+  name: RD_18
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad8):
+  name: RD_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad9):
+  name: RD_19
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad11):
+  name: _R_W
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 7 pads'
+Net-(U854-Pad12):
+  name: FASTRAMADDR_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad13):
+  name: FASTRAMADDR_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad14):
+  name: FASTRAMADDR_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad15):
+  name: FASTRAMADDR_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad16):
+  name: FASTRAMADDR_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad17):
+  name: FASTRAMADDR_5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad18):
+  name: FASTRAMADDR_6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad20):
+  name: RD_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad21):
+  name: RD_20
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad22):
+  name: RD_5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad23):
+  name: RD_21
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad24):
+  name: RD_6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad25):
+  name: RD_22
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad26):
+  name: RD_7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad27):
+  name: RD_23
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad31):
+  name: FASTRAMADDR_8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad32):
+  name: FASTRAMADDR_9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad40):
+  name: _CAS_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad41):
+  name: _CAS_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad42):
+  name: _CAS_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad43):
+  name: _CAS_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad47):
+  name: _WE0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad49):
+  name: RD_8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad50):
+  name: RD_24
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad51):
+  name: RD_9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad52):
+  name: RD_25
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad53):
+  name: RD_10
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad54):
+  name: RD_26
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad55):
+  name: RD_11
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad56):
+  name: RD_27
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad57):
+  name: RD_12
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad58):
+  name: RD_28
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad60):
+  name: RD_29
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad61):
+  name: RD_13
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad62):
+  name: RD_30
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad63):
+  name: RD_14
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad64):
+  name: RD_31
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U854-Pad65):
+  name: RD_15
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(RP176-Pad2):
+  name: RTCA0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP176-Pad3):
+  name: RTCA1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP176-Pad4):
+  name: RTCA2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP176-Pad5):
+  name: RTCA3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP176-Pad6):
+  name: _RTCW
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP176-Pad7):
+  name: _RTCR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP176-Pad8):
+  name: _ALARM
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(RP461-Pad2):
+  name: RGB_7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(RP461-Pad3):
+  name: RGB_6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP461-Pad4):
+  name: RGB_5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP461-Pad5):
+  name: RGB_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(RP461-Pad6):
+  name: RGB_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP461-Pad7):
+  name: RGB_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP461-Pad8):
+  name: RGB_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP461-Pad9):
+  name: RGB_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP463-Pad2):
+  name: RGB_23
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(RP463-Pad3):
+  name: RGB_22
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP463-Pad4):
+  name: RGB_21
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP463-Pad5):
+  name: RGB_20
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP463-Pad6):
+  name: RGB_19
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP463-Pad7):
+  name: RGB_18
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP463-Pad8):
+  name: RGB_17
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP463-Pad9):
+  name: RGB_16
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP462-Pad2):
+  name: RGB_15
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(RP462-Pad3):
+  name: RGB_14
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP462-Pad4):
+  name: RGB_13
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP462-Pad5):
+  name: RGB_12
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP462-Pad6):
+  name: RGB_11
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP462-Pad7):
+  name: RGB_10
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP462-Pad8):
+  name: RGB_9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(RP462-Pad9):
+  name: RGB_8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U178-Pad1):
+  name: _CS0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U178-Pad2):
+  name: RTCVCC
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 7 pads'
+Net-(U178-Pad3):
+  name: _FAIL
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U178-Pad4):
+  name: _XT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U178-Pad6):
+  name: XT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad1):
+  name: FLTLEFT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN452-Pad2):
+  name: FLTRIGHT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN452-Pad5):
+  name: ARED
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN452-Pad8):
+  name: +12V
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 11 pads'
+Net-(CN452-Pad9):
+  name: AGREEN
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN452-Pad12):
+  name: _BCSYNC
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN452-Pad13):
+  name: ABLUE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN452-Pad14):
+  name: _XCLKEN
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(CN452-Pad16):
+  name: BURST
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN452-Pad17):
+  name: _C4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad29):
+  name: -5V
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN452-Pad31):
+  name: INTCLK
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad32):
+  name: _VC1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad55):
+  name: VCDAC
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad57):
+  name: _VC3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad59):
+  name: _FIR1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN452-Pad71):
+  name: _LED
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN452-Pad73):
+  name: RAWLEFT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN452-Pad74):
+  name: AGND
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 23 pads'
+Net-(CN452-Pad75):
+  name: RAWRIGHT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(CN452-Pad78):
+  name: _EBR_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad79):
+  name: _EBR_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad80):
+  name: _EBR_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad81):
+  name: _EBG_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN452-Pad82):
+  name: _EBG_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN452-Pad83):
+  name: _EBG_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN452-Pad84):
+  name: _SLAVE_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad85):
+  name: _SLAVE_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN452-Pad86):
+  name: _SLAVE_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad7):
+  name: _OWN
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 7 pads'
+Net-(CN600-Pad9):
+  name: _SLAVE_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad14):
+  name: _EC3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad15):
+  name: ECDAC
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad16):
+  name: _EC1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad17):
+  name: _CACHE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad18):
+  name: _MTCR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad20):
+  name: -12V
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 7 pads'
+Net-(CN600-Pad21):
+  name: EA_5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad23):
+  name: EA_6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad24):
+  name: EA_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad26):
+  name: EA_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad27):
+  name: EA_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad28):
+  name: EA_7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad29):
+  name: EA_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad30):
+  name: EA_8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad31):
+  name: MS_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad32):
+  name: EA_9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad33):
+  name: MS_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad34):
+  name: EA_10
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad35):
+  name: MB_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad36):
+  name: EA_11
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad38):
+  name: EA_12
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad39):
+  name: EA_13
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad41):
+  name: EA_14
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad43):
+  name: EA_15
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad45):
+  name: EA_16
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad46):
+  name: _BINT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad47):
+  name: EA_17
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad48):
+  name: _MTACK
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad50):
+  name: ECLK
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad51):
+  name: _EDS0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad52):
+  name: EA_18
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad54):
+  name: EA_19
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad55):
+  name: _EHLT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad56):
+  name: EA_20
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad57):
+  name: EA_22
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad58):
+  name: EA_21
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad59):
+  name: EA_23
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad60):
+  name: _EBR_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad62):
+  name: _EBGACK
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad63):
+  name: ED_15
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad64):
+  name: _EBG_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad65):
+  name: ED_14
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad67):
+  name: ED_13
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad68):
+  name: READ
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad69):
+  name: ED_12
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad70):
+  name: _EDS2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad71):
+  name: ED_11
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad72):
+  name: _EDS3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad74):
+  name: _CCS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(CN600-Pad75):
+  name: ED_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad76):
+  name: ED_10
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad77):
+  name: ED_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad78):
+  name: ED_9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad79):
+  name: ED_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad80):
+  name: ED_8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(CN600-Pad81):
+  name: ED_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad82):
+  name: ED_7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad83):
+  name: ED_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad84):
+  name: ED_6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad86):
+  name: ED_5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad92):
+  name: E7M
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad93):
+  name: DOE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(CN600-Pad94):
+  name: _ERST
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad97):
+  name: _FCS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(CN600-Pad98):
+  name: _EDS1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(J110-Pad1):
+  name: CPUCLKA
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(J110-Pad3):
+  name: OSC_101
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(J104-Pad2):
+  name: CPUCLK_SOURCE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(J100-Pad2):
+  name: CLK90_SOURCE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(J852-Pad2):
+  name: RSIZE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(J151-Pad2):
+  name: ROMJP0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(J352-Pad3):
+  name: _SEL2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(J500-Pad2):
+  name: ISYNC (SOG)
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(J212-Pad2):
+  name: N_P
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(C400A-Pad1):
+  name: +AUD
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U104-Pad1):
+  name: OSC_104 (50M)
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U154-Pad1):
+  name: OSC_154 (28M)
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U300-Pad7):
+  name: _DSR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U300-Pad8):
+  name: _CTS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U300-Pad9):
+  name: _CD
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U300-Pad10):
+  name: _RTS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U300-Pad11):
+  name: _DTR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U300-Pad14):
+  name: _SIDE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U300-Pad18):
+  name: _SEL3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U300-Pad19):
+  name: _MTR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U300-Pad21):
+  name: _BHS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U300-Pad24):
+  name: CIARW
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U300-Pad25):
+  name: _CIA1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U300-Pad37):
+  name: _IORST
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 10 pads'
+Net-(U300-Pad38):
+  name: CIAADR_11
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U300-Pad39):
+  name: CIADR_10
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U300-Pad41):
+  name: CIADR_9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U300-Pad42):
+  name: CIADR_8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U350-Pad2):
+  name: OVL
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U350-Pad10):
+  name: _FIR0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U350-Pad25):
+  name: _CIA0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U350-Pad43):
+  name: _KBDAT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U350-Pad44):
+  name: _KBCLK
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U352-Pad10):
+  name: DKWE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U353-Pad10):
+  name: _DKWD
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U304-Pad10):
+  name: _TXD
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U305-Pad1):
+  name: _RXD
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U907-Pad12):
+  name: AS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U354-Pad8):
+  name: BR_W
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(U904-Pad19):
+  name: _IDE_BRIDGE_CUSTOM
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U901-Pad7):
+  name: CPUCLKB
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(U901-Pad19):
+  name: _IDE_IREG
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad8):
+  name: _INTENA
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad36):
+  name: _KBRST
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U150-Pad38):
+  name: ROMJP1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad54):
+  name: _OECD
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U150-Pad60):
+  name: _BLIT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U150-Pad61):
+  name: _BLISS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad62):
+  name: _REGEN
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad63):
+  name: _RAMEN
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad65):
+  name: C1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 8 pads'
+Net-(U150-Pad67):
+  name: 7M
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U150-Pad68):
+  name: 28M
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad70):
+  name: CLK90B
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U150-Pad75):
+  name: C3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 7 pads'
+Net-(U150-Pad76):
+  name: LLDS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad77):
+  name: LMDS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad78):
+  name: UMDS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad79):
+  name: UUDS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad82):
+  name: XCLK
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U150-Pad83):
+  name: _BIGZ
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U710-Pad1):
+  name: _BR30
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U710-Pad12):
+  name: _BGACK30
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(R168-Pad1):
+  name: _UMDS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(R170-Pad1):
+  name: _LLDS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(R167-Pad1):
+  name: _UUDS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(R169-Pad1):
+  name: _LMDS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad1):
+  name: BUFEN_
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 6 pads'
+Net-(U890-Pad62):
+  name: _WR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad63):
+  name: CLK90A
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U890-Pad64):
+  name: _CASLL
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad65):
+  name: _CASLH
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad66):
+  name: _CASHL
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad67):
+  name: _CASHH
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U890-Pad68):
+  name: _RAS0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U890-Pad71):
+  name: _RAS2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U890-Pad72):
+  name: _RAS3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U890-Pad73):
+  name: RSPEED
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad74):
+  name: MA0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad75):
+  name: MA1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad76):
+  name: MA2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad77):
+  name: MA3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad78):
+  name: MA4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad79):
+  name: MA5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad80):
+  name: MA6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad81):
+  name: MA7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad82):
+  name: MA8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U890-Pad83):
+  name: MA9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U707-Pad1):
+  name: XDIR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U707-Pad19):
+  name: _DBOE0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U703-Pad19):
+  name: _ABOE1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U177-Pad15):
+  name: _CLR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U975-Pad1):
+  name: BACK0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U975-Pad2):
+  name: RIGHT0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U975-Pad3):
+  name: DISABLE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U975-Pad6):
+  name: FORW
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U975-Pad7):
+  name: LEFT0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U975-Pad8):
+  name: MDAT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U975-Pad9):
+  name: BACK1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U975-Pad10):
+  name: LEFT1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U975-Pad11):
+  name: FORW1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U975-Pad14):
+  name: RIGHT1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U701-Pad2):
+  name: _CIPL_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U701-Pad3):
+  name: _CIPL_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U701-Pad4):
+  name: _CIPL_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U701-Pad7):
+  name: I7M
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U701-Pad18):
+  name: READLT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(R246-Pad1):
+  name: DRA_7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(R246-Pad2):
+  name: CMA_7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(R247-Pad1):
+  name: CMA_8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(R247-Pad2):
+  name: DRA_8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(R248-Pad1):
+  name: CMA_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(R248-Pad2):
+  name: DRA_9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U714-Pad12):
+  name: _MEMZ2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U714-Pad13):
+  name: _IOZ2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U714-Pad19):
+  name: _ADDRZ3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U700-Pad34):
+  name: _DB0E1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U700-Pad36):
+  name: XOEL
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U700-Pad37):
+  name: XSTORED
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U700-Pad43):
+  name: _ABOE2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U700-Pad44):
+  name: _ABOE0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U700-Pad59):
+  name: _SLAVE_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U700-Pad76):
+  name: _EBR_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U213-Pad1):
+  name: _CWE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U213-Pad2):
+  name: _CCRAS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U213-Pad3):
+  name: _CCCAS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U213-Pad7):
+  name: DRA_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U213-Pad9):
+  name: _INT3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U213-Pad14):
+  name: _BRIDGE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U213-Pad15):
+  name: BRIDGE_DIR
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U213-Pad16):
+  name: _KBLISS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U450-Pad2):
+  name: DRD_6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad3):
+  name: DRD_5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad4):
+  name: DRD_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad5):
+  name: DRD_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad6):
+  name: DRD_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad7):
+  name: DRD_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad8):
+  name: DRD_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad11):
+  name: WIDE
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U450-Pad12):
+  name: RGA_8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad13):
+  name: RGA_7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad14):
+  name: RGA_6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad15):
+  name: RGA_5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad16):
+  name: RGA_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad17):
+  name: RGA_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad18):
+  name: RGA_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad19):
+  name: RGA_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad28):
+  name: ZD
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U450-Pad58):
+  name: _BURST
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U450-Pad59):
+  name: DRD_31
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad60):
+  name: DRD_30
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad61):
+  name: DRD_29
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad62):
+  name: DRD_28
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad63):
+  name: DRD_27
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad64):
+  name: DRD_26
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad65):
+  name: DRD_25
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad66):
+  name: DRD_24
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad67):
+  name: DRD_23
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad68):
+  name: DRD_22
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad69):
+  name: DRD_21
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad70):
+  name: DRD_20
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad71):
+  name: DRD_19
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad72):
+  name: DRD_18
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad73):
+  name: DRD_17
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad74):
+  name: DRD_16
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U450-Pad75):
+  name: DRD_15
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad76):
+  name: DRD_14
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad77):
+  name: DRD_13
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad78):
+  name: DRD_12
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad79):
+  name: DRD_11
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad80):
+  name: DRD_10
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad81):
+  name: DRD_9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad82):
+  name: DRD_8
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U450-Pad84):
+  name: DRD_7
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U211-Pad18):
+  name: DMAL
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U211-Pad38):
+  name: C7M
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U211-Pad39):
+  name: CCKQ
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U211-Pad40):
+  name: CCK
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U211-Pad44):
+  name: _DRA1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U211-Pad45):
+  name: DRA_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U211-Pad46):
+  name: DRA_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U211-Pad47):
+  name: DRA_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U211-Pad48):
+  name: DRA_5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U211-Pad49):
+  name: DRA_6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U211-Pad55):
+  name: FREEBEER
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U211-Pad80):
+  name: _CSYNC
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(D507-Pad8):
+  name: VREF
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U459-Pad10):
+  name: _BLANK
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U402-Pad11):
+  name: RIGHT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U402-Pad14):
+  name: LEFT
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 4 pads'
+Net-(U460-Pad17):
+  name: COMP
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U460-Pad19):
+  name: FS_ADJUST
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(U400-Pad48):
+  name: POT_0X
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U400-Pad49):
+  name: POT_0Y
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U400-Pad51):
+  name: POT_1X
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U400-Pad52):
+  name: POT_1Y
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(U262-Pad8):
+  name: _CRAS
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U262-Pad9):
+  name: CMA_9
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U262-Pad11):
+  name: CMA_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U262-Pad12):
+  name: CMA_2
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U262-Pad13):
+  name: CMA_3
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U262-Pad25):
+  name: CMA_6
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U262-Pad26):
+  name: CMA_5
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(U262-Pad27):
+  name: CMA_4
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'
+Net-(R105-Pad1):
+  name: CPUCLK_EXP
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 2 pads'
+Net-(R894-Pad2):
+  name: _RAS_0
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 3 pads'
+Net-(R893-Pad2):
+  name: _RAS_1
+  src: 'layout ReAmiga4000CR.lay6: the pad name on 5 pads'

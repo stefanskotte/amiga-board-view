@@ -32,9 +32,10 @@ def base(name):
     m = ENDS.match(name.strip())
     return m.group(1) if m else name.strip()
 
-# Where a name may come from: a schematic sheet, a datasheet, a measurement, a check by someone named by role only, or
-# a naming issue on GitHub (tools/import_names.py: "issue #12 (schematic)"), never a person's name or handle.
-SRC = ('schematic', 'datasheet', 'measured', 'checked by ', 'issue #')
+# Where a name may come from: a schematic sheet, a datasheet, the board's own layout file (tools/layout_names.py), a
+# measurement, a check by someone named by role only, or a naming issue on GitHub (tools/import_names.py: "issue #12
+# (schematic)"), never a person's name or handle.
+SRC = ('schematic', 'datasheet', 'layout', 'measured', 'checked by ', 'issue #')
 FIELDS = {'name', 'src'}
 
 def path(root, bid, suggested=False):
@@ -117,8 +118,8 @@ def kind(ref):
     return 0 if CHIP.match(ref) else 1 if CONN.match(ref) else 2
 
 def check_src(src, what, fail):
-    if not isinstance(src, str) or not src.strip(): fail(f'{what} has no src: say where the name comes from (a schematic sheet and page, a datasheet, "measured", or "checked by <role>")')
-    if not src.strip().lower().startswith(SRC): fail(f'{what}: src "{src}" must start with schematic, datasheet, measured, "checked by <role>" or "issue #<number>"')
+    if not isinstance(src, str) or not src.strip(): fail(f'{what} has no src: say where the name comes from (a schematic sheet and page, a datasheet, the layout file, "measured", or "checked by <role>")')
+    if not src.strip().lower().startswith(SRC): fail(f'{what}: src "{src}" must start with schematic, datasheet, layout, measured, "checked by <role>" or "issue #<number>"')
     if '@' in src or re.search(r'\w#\d{4}\b', src): fail(f'{what}: src must not hold a handle or an e-mail address; name a role instead')
 
 def check_parts(entries, refs, rel):

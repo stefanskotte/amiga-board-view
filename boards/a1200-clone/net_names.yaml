@@ -1,0 +1,9 @@
+# Display names for this board's nets (tools/net_names.py checks them; see HANDOFF.md, "Net names").
+# Entries whose src starts with "layout <file>.lay6:" or "datasheet: supply pins" are written by tools/layout_names.py from
+# the board's own layout file and from datasheets: do not edit those, run it again. Other entries are kept as they are.
+Net-(U8-Pad1):
+  name: GND
+  src: 'datasheet: supply pins of 9 chips (U23 74F139, U26 74LS86, U28 1488, U29 1489 and 5 more), pin numbers from where their pads lie; U28 (1488) tells ground from +5V'
+Net-(U8-Pad22):
+  name: +5V
+  src: 'datasheet: supply pins of 7 chips (U23 74F139, U26 74LS86, U32 74HCT244, U43 74LS245 and 3 more), pin numbers from where their pads lie; U28 (1488) tells ground from +5V'

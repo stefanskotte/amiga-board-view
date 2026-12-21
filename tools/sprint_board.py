@@ -86,14 +86,7 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
     # Parts: a component's reference text (shape 1) and value text (shape 2); its pads in file order.
     refs = {o.component_id: o for o in objs if o.type == sprint.TEXT and o.shape == 1 and o.component_id}
     vals = {o.component_id: o.text for o in objs if o.type == sprint.TEXT and o.shape == 2 and o.component_id}
-    # A part with no reference is "(unnamed k)"; a reference the file repeats is "C13 (2)" from its second use on, so
-    # every part can be found, linked and noted on its own. The file's own text is never otherwise changed.
-    seen, unnamed = collections.Counter(), 0
-    for cid in sorted(refs):
-        t = refs[cid]; r = t.text.strip()
-        if not r: unnamed += 1; t.text = f'(unnamed {unnamed})'; continue
-        seen[r] += 1
-        t.text = r if seen[r] == 1 else f'{r} ({seen[r]})'
+    for cid, r in references(objs).items(): refs[cid].text = r
     # A through-hole pad whose ring is no wider than its hole has no copper: a bare (mounting) hole, left out.
     pads = [o for o in objs if o.type == sprint.SMD_PAD or (o.type == sprint.THT_PAD and o.outer > o.inner)]
     L = {k: gerber.read(open(p, encoding='latin-1').read()) for k, p in gerbers.items() if p}
@@ -216,6 +209,19 @@ def convert(lay6_path, gerbers, meta, board=None, px=0.025):
              pin_names='file-order', copper_only=True, plane_nets=plane_nets)
     print(meta['id'], f'Gerbers lined up at ({dx:.3f}, {dy:.3f}) mm by {hit} of {tot} top pads;', len(parts), 'parts,', len(nets), 'nets,', len(vias), 'vias')
     return d
+
+def references(objs):
+    """{component id: reference} as the board data names parts. A part with no reference is "(unnamed k)"; a reference
+    the file repeats is "C13 (2)" from its second use on, so every part can be found, linked and noted on its own. The
+    file's own text is never otherwise changed."""
+    refs = {o.component_id: o.text for o in objs if o.type == sprint.TEXT and o.shape == 1 and o.component_id}
+    seen, unnamed, out = collections.Counter(), 0, {}
+    for cid in sorted(refs):
+        r = refs[cid].strip()
+        if not r: unnamed += 1; out[cid] = f'(unnamed {unnamed})'; continue
+        seen[r] += 1
+        out[cid] = r if seen[r] == 1 else f'{r} ({seen[r]})'
+    return out
 
 def _name(o, refs, pads):
     t = refs.get(o.component_id)

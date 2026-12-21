@@ -1,0 +1,9 @@
+# Display names for this board's nets (tools/net_names.py checks them; see HANDOFF.md, "Net names").
+# Entries whose src starts with "layout <file>.lay6:" or "datasheet: supply pins" are written by tools/layout_names.py from
+# the board's own layout file and from datasheets: do not edit those, run it again. Other entries are kept as they are.
+Net-(TP6-Pad1):
+  name: GND
+  src: 'datasheet: supply pins of 3 chips (U34 74LS166, U35 74F373, U37 74F86), pin numbers from where their pads lie; printed GND beside CN5 pad 3, CN6 pad 1 in ReCD32.lay6 tell ground from +5V'
+Net-(C408-Pad1):
+  name: +5V
+  src: 'datasheet: supply pins of 3 chips (U34 74LS166, U35 74F373, U37 74F86), pin numbers from where their pads lie; printed GND beside CN5 pad 3, CN6 pad 1 in ReCD32.lay6 tell ground from +5V'

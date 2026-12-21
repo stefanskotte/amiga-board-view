@@ -1,0 +1,1427 @@
+# Display names for this board's nets (tools/net_names.py checks them; see HANDOFF.md, "Net names").
+# Entries whose src starts with "layout <file>.lay6:" or "datasheet: supply pins" are written by tools/layout_names.py from
+# the board's own layout file and from datasheets: do not edit those, run it again. Other entries are kept as they are.
+Net-(BRhole-Pad1):
+  name: GND
+  src: 'datasheet: supply pins of 37 chips (U103 74F08, U106 74F74, U195 74LS174, U204 74F04 and 33 more), pin numbers from where their pads lie; U304 (1488) tells ground from +5V; printed GND beside J483
+    pad 3, CN160 pad 2, CN160 pad 5 and 3 more in A3000D.lay6; the pad names on it in the layout: GND 9, N_VSYN_0 1, N_HSYCX2 1, R3 1, 18 others'
+Net-(R454-Pad1):
+  name: +5V
+  src: 'datasheet: supply pins of 35 chips (U103 74F08, U106 74F74, U195 74LS174, U204 74F04 and 31 more), pin numbers from where their pads lie; U304 (1488) tells ground from +5V; printed +5V beside CN160
+    pad 3, CN160 pad 6, CN160 pad 9 and 1 more in A3000D.lay6; the pad names on it in the layout: VCC 5, _HSYNC 1, TEST 1'
+Net-(R454-Pad2):
+  name: _HSYNC
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(R473-Pad2):
+  name: ORSTRW
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(FB486-Pad2):
+  name: N_C14M
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U471-Pad3):
+  name: VDE14M
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U471-Pad4):
+  name: G0
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U471-Pad5):
+  name: G1
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U471-Pad6):
+  name: G2
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U471-Pad7):
+  name: G3
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U471-Pad10):
+  name: G_DELAYED_2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U471-Pad11):
+  name: G_DELAYED_1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U471-Pad12):
+  name: G_DELAYED_0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(C412-Pad2):
+  name: P0Y
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(C480-Pad1):
+  name: +VID
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U472-Pad4):
+  name: B0
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U472-Pad5):
+  name: B1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U472-Pad6):
+  name: B2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U472-Pad9):
+  name: B_DELAYED_3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U472-Pad10):
+  name: B_DELAYED_2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U472-Pad11):
+  name: B_DELAYED_1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U472-Pad12):
+  name: B_DELAYED_0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U470-Pad4):
+  name: R0
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U470-Pad5):
+  name: R1
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U470-Pad6):
+  name: R2
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U470-Pad9):
+  name: R_DELAYED_3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U470-Pad10):
+  name: R_DELAYED_2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U470-Pad11):
+  name: R_DELAYED_1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U470-Pad12):
+  name: R_DELAYED_0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U477-Pad3):
+  name: U476-12
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad1):
+  name: DRD8
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad2):
+  name: DRD7
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad3):
+  name: DRD6
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad4):
+  name: DRD5
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad5):
+  name: DRD4
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad6):
+  name: DRD3
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U400-Pad7):
+  name: DRD2
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U400-Pad9):
+  name: DRD1
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U400-Pad10):
+  name: DRD0
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U400-Pad16):
+  name: _INT2
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad17):
+  name: _INT3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U400-Pad18):
+  name: _INT6
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U400-Pad19):
+  name: RGA8
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad20):
+  name: RGA7
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad21):
+  name: RGA6
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad22):
+  name: RGA5
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad23):
+  name: RGA4
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad24):
+  name: RGA3
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad25):
+  name: RGA2
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad26):
+  name: RGA1
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad28):
+  name: C1
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U400-Pad29):
+  name: C3
+  src: 'layout A3000D.lay6: the pad name on 8 pads'
+Net-(U400-Pad37):
+  name: _DKRD
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U400-Pad38):
+  name: _DKWD
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U400-Pad39):
+  name: DKWE
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad40):
+  name: _TxD
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U400-Pad41):
+  name: _RxD
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U400-Pad42):
+  name: DRD15
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad43):
+  name: DRD14
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad44):
+  name: DRD13
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad45):
+  name: DRD12
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad46):
+  name: DRD11
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad47):
+  name: DRD10
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U400-Pad48):
+  name: DRD9
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U478-Pad17):
+  name: BLU_D3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad18):
+  name: GRN_D2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad19):
+  name: RED_D0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad21):
+  name: B_01
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad22):
+  name: B_03
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad23):
+  name: RED_D3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad25):
+  name: GRN_D3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad26):
+  name: GRN_D1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad33):
+  name: _VSYNC
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U478-Pad34):
+  name: VDE28M
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U478-Pad36):
+  name: N_SNDBL_N_CSYNC
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad37):
+  name: N_BYPASS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad38):
+  name: BLU_D2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad39):
+  name: GRN_D0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad40):
+  name: BLU_D0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad41):
+  name: RED_C2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad42):
+  name: BLU_C2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad43):
+  name: BLU_C0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad44):
+  name: RED_C0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad45):
+  name: GRN_C2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad47):
+  name: BLU_C1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad48):
+  name: N_VSYN_0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad49):
+  name: RED_C3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad50):
+  name: BLU_D1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad51):
+  name: RED_C1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad52):
+  name: GRN_C3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad54):
+  name: BLU_C3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad55):
+  name: R_03
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad56):
+  name: R_01
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad57):
+  name: G_03
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad61):
+  name: B_02
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad62):
+  name: B_00
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad64):
+  name: G_01
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad65):
+  name: G_02
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad66):
+  name: R_00
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad67):
+  name: R_02
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U478-Pad68):
+  name: G_00
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U451-Pad6):
+  name: PIXELSW
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U451-Pad8):
+  name: _CSYNC
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U451-Pad11):
+  name: DR0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U451-Pad13):
+  name: DR1
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U451-Pad15):
+  name: DR2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U451-Pad17):
+  name: DR3
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U451-Pad18):
+  name: _BHS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U452-Pad2):
+  name: DG3
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U452-Pad4):
+  name: DG2
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U452-Pad6):
+  name: DG1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U452-Pad8):
+  name: DG0
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U452-Pad11):
+  name: DB0
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U452-Pad13):
+  name: DB1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U452-Pad15):
+  name: DB2
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U452-Pad17):
+  name: DB3
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(R487-Pad2):
+  name: U746-5V
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(J351-Pad1):
+  name: _RDY
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(J351-Pad2):
+  name: DF1-JP
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U450-Pad34):
+  name: _CDAC
+  src: 'layout A3000D.lay6: the pad name on 7 pads'
+Net-(U450-Pad35):
+  name: 7M
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U205-Pad1):
+  name: _RAMEN
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad2):
+  name: _REGEN
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad3):
+  name: _CWE
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U205-Pad4):
+  name: _BLISS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad13):
+  name: _BLIT
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U205-Pad15):
+  name: BR_W1
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad16):
+  name: _AS
+  src: 'layout A3000D.lay6: the pad name on 9 pads'
+Net-(U205-Pad21):
+  name: A2
+  src: 'layout A3000D.lay6: the pad name on 13 pads'
+Net-(U205-Pad22):
+  name: A4
+  src: 'layout A3000D.lay6: the pad name on 13 pads'
+Net-(U205-Pad38):
+  name: A20
+  src: 'layout A3000D.lay6: the pad name on 7 pads'
+Net-(U205-Pad42):
+  name: CMA4
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad43):
+  name: CMA6
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad45):
+  name: DRA0
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U205-Pad46):
+  name: CMA2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad47):
+  name: CMA5
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad48):
+  name: CMA7
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad53):
+  name: CMA1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad54):
+  name: CMA3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad55):
+  name: A19
+  src: 'layout A3000D.lay6: the pad name on 9 pads'
+Net-(U205-Pad56):
+  name: A8
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad58):
+  name: A12
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad59):
+  name: A14
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad60):
+  name: A6
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad62):
+  name: A17
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad63):
+  name: A18
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad64):
+  name: A16
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad65):
+  name: CMA8
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad66):
+  name: _UDS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad68):
+  name: _LDS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U205-Pad69):
+  name: _CASU
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U205-Pad70):
+  name: A13
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U205-Pad71):
+  name: A15
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad72):
+  name: A11
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad73):
+  name: A9
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U205-Pad74):
+  name: A1
+  src: 'layout A3000D.lay6: the pad name on 9 pads'
+Net-(U205-Pad76):
+  name: A7
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U205-Pad77):
+  name: A5
+  src: 'layout A3000D.lay6: the pad name on 12 pads'
+Net-(U205-Pad78):
+  name: A3
+  src: 'layout A3000D.lay6: the pad name on 13 pads'
+Net-(U205-Pad79):
+  name: DRA9
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U205-Pad80):
+  name: _CASL
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U205-Pad84):
+  name: _RESET
+  src: 'layout A3000D.lay6: the pad name on 8 pads'
+Net-(U195-Pad2):
+  name: RTCA3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U195-Pad5):
+  name: RTCA2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U195-Pad7):
+  name: RTCA1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U195-Pad9):
+  name: LATCH_ADR
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U195-Pad10):
+  name: RTCA0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(R193-Pad1):
+  name: _XT
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U190-Pad2):
+  name: _FAIL
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U190-Pad8):
+  name: _RTCR
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U190-Pad10):
+  name: _RTCW
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U190-Pad11):
+  name: D16
+  src: 'layout A3000D.lay6: the pad name on 12 pads'
+Net-(U190-Pad12):
+  name: D17
+  src: 'layout A3000D.lay6: the pad name on 12 pads'
+Net-(U190-Pad13):
+  name: D18
+  src: 'layout A3000D.lay6: the pad name on 12 pads'
+Net-(U190-Pad14):
+  name: D19
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(R307-Pad1):
+  name: PWRLED
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(RP251-Pad7):
+  name: CMA0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U251-Pad11):
+  name: _LMADR
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U252-Pad3):
+  name: _CRAS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U252-Pad10):
+  name: R_W
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U252-Pad11):
+  name: _R_W
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U203-Pad2):
+  name: _UUDS
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U203-Pad4):
+  name: _LMDS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U203-Pad13):
+  name: _CCAS7
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U203-Pad14):
+  name: _CCAS5
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U203-Pad15):
+  name: BRIDGE_DIR
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U203-Pad18):
+  name: _BRIDGE
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U202-Pad2):
+  name: _LLDS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U202-Pad4):
+  name: _UMDS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U202-Pad13):
+  name: CCAS6
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U204-Pad4):
+  name: C3Out
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U204-Pad8):
+  name: CLK
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U204-Pad11):
+  name: _DSACK1
+  src: 'layout A3000D.lay6: the pad name on 8 pads'
+Net-(FB111-Pad1):
+  name: 28M_OUT
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP201-Pad2):
+  name: _MC1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(R204-Pad2):
+  name: I7M
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U271-Pad1):
+  name: LUD16
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U271-Pad2):
+  name: LUD17
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U271-Pad18):
+  name: LUD19
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U271-Pad19):
+  name: LUD18
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U272-Pad1):
+  name: LUD20
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U272-Pad2):
+  name: LUD21
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U272-Pad18):
+  name: LUD23
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U272-Pad19):
+  name: LUD22
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U273-Pad1):
+  name: LUD24
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U273-Pad2):
+  name: LUD25
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U273-Pad18):
+  name: LUD27
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U273-Pad19):
+  name: LUD26
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U274-Pad1):
+  name: LUD28
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U274-Pad2):
+  name: LUD29
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U274-Pad18):
+  name: LUD31
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U274-Pad19):
+  name: LUD30
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP702-Pad5):
+  name: _CBR
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(RP702-Pad6):
+  name: _BOSS
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(RP609-Pad2):
+  name: _OWN
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(RP609-Pad5):
+  name: _PINT7
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP609-Pad7):
+  name: _PINT4
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP609-Pad8):
+  name: _CACHE
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U701-Pad12):
+  name: _BG
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U701-Pad13):
+  name: _BG30
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U701-Pad15):
+  name: _IPL2
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U701-Pad16):
+  name: _IPL1
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U701-Pad17):
+  name: _IPL0
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U708-Pad1):
+  name: _D2P
+  src: 'layout A3000D.lay6: the pad name on 8 pads'
+Net-(U708-Pad2):
+  name: D7
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U708-Pad3):
+  name: D6
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U708-Pad4):
+  name: D5
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U708-Pad5):
+  name: D4
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U708-Pad6):
+  name: D3
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U708-Pad7):
+  name: D2
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U708-Pad8):
+  name: D1
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U708-Pad9):
+  name: D0
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U708-Pad11):
+  name: EAD8
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U708-Pad12):
+  name: EAD9
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U708-Pad13):
+  name: EAD10
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U708-Pad14):
+  name: EAD11
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U708-Pad15):
+  name: EAD12
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U708-Pad16):
+  name: EAD13
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U708-Pad17):
+  name: EAD14
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U708-Pad18):
+  name: EAD15
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U708-Pad19):
+  name: _DBOE0
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U256-Pad13):
+  name: D15
+  src: 'layout A3000D.lay6: the pad name on 9 pads'
+Net-(U256-Pad14):
+  name: D14
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U256-Pad15):
+  name: D13
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U256-Pad16):
+  name: D12
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U256-Pad17):
+  name: D11
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U256-Pad18):
+  name: D10
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U256-Pad19):
+  name: D9
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U256-Pad20):
+  name: D8
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U256-Pad21):
+  name: _OECD
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U709-Pad11):
+  name: EAD16
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U709-Pad12):
+  name: EAD17
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U709-Pad13):
+  name: EAD18
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U709-Pad14):
+  name: EAD19
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U709-Pad15):
+  name: EAD20
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U709-Pad16):
+  name: EAD21
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U709-Pad17):
+  name: EAD22
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U709-Pad18):
+  name: EAD23
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U716-Pad11):
+  name: ED7
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U716-Pad12):
+  name: ED6
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U716-Pad13):
+  name: ED5
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U716-Pad14):
+  name: ED4
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U716-Pad15):
+  name: ED3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U716-Pad16):
+  name: ED2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U716-Pad17):
+  name: ED1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U716-Pad18):
+  name: ED0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U716-Pad19):
+  name: _DBR16
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U254-Pad13):
+  name: D31
+  src: 'layout A3000D.lay6: the pad name on 12 pads'
+Net-(U254-Pad14):
+  name: D30
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U254-Pad15):
+  name: D29
+  src: 'layout A3000D.lay6: the pad name on 12 pads'
+Net-(U254-Pad16):
+  name: D28
+  src: 'layout A3000D.lay6: the pad name on 12 pads'
+Net-(U254-Pad17):
+  name: D27
+  src: 'layout A3000D.lay6: the pad name on 10 pads'
+Net-(U254-Pad18):
+  name: D26
+  src: 'layout A3000D.lay6: the pad name on 12 pads'
+Net-(U254-Pad19):
+  name: D25
+  src: 'layout A3000D.lay6: the pad name on 12 pads'
+Net-(U254-Pad20):
+  name: D24
+  src: 'layout A3000D.lay6: the pad name on 12 pads'
+Net-(U714-Pad3):
+  name: EAD24
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U714-Pad4):
+  name: EAD25
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U714-Pad5):
+  name: EAD26
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U714-Pad6):
+  name: EAD27
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U714-Pad7):
+  name: EAD28
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U714-Pad8):
+  name: EAD29
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U714-Pad9):
+  name: EAD30
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U714-Pad11):
+  name: EAD31
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U714-Pad12):
+  name: _MEMZ2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U714-Pad13):
+  name: _IOZ2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U714-Pad14):
+  name: _CCS
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U714-Pad19):
+  name: _ADDRZ3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U253-Pad13):
+  name: D23
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U253-Pad14):
+  name: D22
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U253-Pad15):
+  name: D21
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U253-Pad16):
+  name: D20
+  src: 'layout A3000D.lay6: the pad name on 11 pads'
+Net-(U707-Pad21):
+  name: _DBOE1
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U707-Pad22):
+  name: DBLT
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U707-Pad23):
+  name: READLT
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U704-Pad9):
+  name: A21
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U704-Pad10):
+  name: A22
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U704-Pad11):
+  name: A23
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U704-Pad21):
+  name: _ABOE1
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U704-Pad23):
+  name: _FCS_B
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U705-Pad4):
+  name: A24
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U705-Pad5):
+  name: A25
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U705-Pad6):
+  name: A26
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U705-Pad7):
+  name: A27
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U705-Pad8):
+  name: A28
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U705-Pad9):
+  name: A29
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U705-Pad10):
+  name: A30
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U705-Pad11):
+  name: A31
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U705-Pad21):
+  name: _ABOE2
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(RP610-Pad3):
+  name: _EBCLR
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(RP610-Pad4):
+  name: _ERST
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP610-Pad5):
+  name: _EBGACK
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP610-Pad6):
+  name: _EHLT
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP610-Pad8):
+  name: _BINT
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U101-Pad13):
+  name: _FPURST
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U101-Pad20):
+  name: _DS
+  src: 'layout A3000D.lay6: the pad name on 7 pads'
+Net-(U101-Pad31):
+  name: _DSACK0
+  src: 'layout A3000D.lay6: the pad name on 7 pads'
+Net-(R699-Pad2):
+  name: _WAIT
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(Rp600-Pad2):
+  name: _EBR4
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(Rp600-Pad3):
+  name: _EBR3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(Rp600-Pad4):
+  name: _EBR2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(J103-Pad2):
+  name: FPUBERR
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(J103-Pad3):
+  name: _FPUCS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U700-Pad1):
+  name: _BGACK
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U700-Pad2):
+  name: _BR
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U700-Pad8):
+  name: _STERM
+  src: 'layout A3000D.lay6: the pad name on 7 pads'
+Net-(U700-Pad11):
+  name: _CIIN
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U700-Pad18):
+  name: E7M
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U700-Pad20):
+  name: _BERR
+  src: 'layout A3000D.lay6: the pad name on 7 pads'
+Net-(U700-Pad26):
+  name: ECDAC
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U700-Pad30):
+  name: FPUSIZE
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U700-Pad33):
+  name: MS0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U700-Pad36):
+  name: _FCS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U700-Pad43):
+  name: _CBREQ
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U700-Pad46):
+  name: MS2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U700-Pad48):
+  name: _CBACK
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U700-Pad60):
+  name: _SLAVE2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U700-Pad73):
+  name: _BIGZ
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U700-Pad76):
+  name: _SLAVE1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U700-Pad77):
+  name: _SLAVE3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U700-Pad80):
+  name: MS1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U700-Pad81):
+  name: _SBG
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U700-Pad82):
+  name: _RMC
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U700-Pad84):
+  name: _SBR
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(J100-Pad2):
+  name: EXT90
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP101-Pad5):
+  name: _DBEN
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(RP111-Pad3):
+  name: CPUCLKB
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(CN160-Pad7):
+  name: TICK
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U711-Pad8):
+  name: U711-8
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U713-Pad1):
+  name: _KBRST
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U713-Pad5):
+  name: _CPURST
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U713-Pad12):
+  name: CN802-40
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U710-Pad3):
+  name: _BGACK30
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U710-Pad11):
+  name: _BR30
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(J350-Pad2):
+  name: TBASE
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(J352-Pad1):
+  name: _FIR0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(J852-Pad2):
+  name: RSIZE
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(R803-Pad1):
+  name: INTB
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(R809-Pad1):
+  name: 14M
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad2):
+  name: OVL
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad3):
+  name: _LED
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U350-Pad4):
+  name: _CHNG
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U350-Pad5):
+  name: _WPROT
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U350-Pad10):
+  name: PPD0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad11):
+  name: PPD1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad12):
+  name: PPD2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad13):
+  name: PPD3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad14):
+  name: PPD4
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad15):
+  name: PPD5
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad16):
+  name: PPD6
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad17):
+  name: PPD7
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad22):
+  name: CIARW
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U350-Pad23):
+  name: _CIA0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U350-Pad25):
+  name: ECLK
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U350-Pad39):
+  name: _KBDAT
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(CN351-Pad19):
+  name: _SIDE
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(CN351-Pad23):
+  name: _DKWEB
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(CN351-Pad24):
+  name: _DKWDB
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(CN351-Pad25):
+  name: _STEP
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(CN351-Pad26):
+  name: DIR
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(CN351-Pad27):
+  name: _MTROD
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(CN351-Pad28):
+  name: U351-9
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(CN351-Pad29):
+  name: _SEL1
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(CN351-Pad30):
+  name: _SEL0
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(CN351-Pad31):
+  name: _INDEX
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(FB110-Pad1):
+  name: 28M
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP801-Pad2):
+  name: NC1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP801-Pad3):
+  name: NC2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP801-Pad4):
+  name: NC3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP801-Pad6):
+  name: NC5
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP801-Pad7):
+  name: NC6
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP801-Pad8):
+  name: NC7
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP801-Pad9):
+  name: _IORDY
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP801-Pad10):
+  name: _DREQ
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(EMI812-Pad1):
+  name: S_D2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI802-Pad1):
+  name: SCSI_CD
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI805-Pad1):
+  name: SCSI_ATN
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI806-Pad1):
+  name: SCSI_ACK
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI809-Pad1):
+  name: SCSI_SDP
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI810-Pad1):
+  name: S_D0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI811-Pad1):
+  name: S_D1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI813-Pad1):
+  name: S_D3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI814-Pad1):
+  name: S_D4
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI815-Pad1):
+  name: S_D5
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI816-Pad1):
+  name: S_D6
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI817-Pad1):
+  name: S_D7
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI808-Pad1):
+  name: SCSI_SEL
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(C362-Pad2):
+  name: _CENRST
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(EMI362-Pad3):
+  name: PBUSY
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(EMI363-Pad3):
+  name: PPOUT
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(EMI364-Pad3):
+  name: PSEL
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U800-Pad9):
+  name: _DACK
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U800-Pad11):
+  name: PD0
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U800-Pad12):
+  name: PD1
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U800-Pad13):
+  name: PD2
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U800-Pad14):
+  name: PD3
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U800-Pad15):
+  name: PD4
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U800-Pad16):
+  name: PD5
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U800-Pad17):
+  name: PD6
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U800-Pad18):
+  name: PD7
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U800-Pad21):
+  name: _CSS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U800-Pad22):
+  name: _IOW
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U800-Pad23):
+  name: _IOR
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U300-Pad6):
+  name: CTS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U300-Pad7):
+  name: CD
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U300-Pad8):
+  name: RTS
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U300-Pad9):
+  name: _DTR
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(U300-Pad15):
+  name: _SEL2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U300-Pad16):
+  name: _SEL3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U300-Pad17):
+  name: _MTR
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U300-Pad23):
+  name: _CIA1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(RP800-Pad1):
+  name: NC0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U802-Pad64):
+  name: _DMAEN
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U110-Pad2):
+  name: FC1
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U110-Pad15):
+  name: FC2
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U110-Pad16):
+  name: FC0
+  src: 'layout A3000D.lay6: the pad name on 6 pads'
+Net-(U110-Pad41):
+  name: _AVEC
+  src: 'layout A3000D.lay6: the pad name on 4 pads'
+Net-(U110-Pad43):
+  name: _RAMSLOT
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U110-Pad66):
+  name: _ROMEN
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(J851-Pad2):
+  name: _RSPEED
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad5):
+  name: FASTRAMADDR8
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad6):
+  name: FASTRAMADDR6
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad33):
+  name: FASTRAMADDR7
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad34):
+  name: FASTRAMADDR5
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad36):
+  name: _BUFEN
+  src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(U890-Pad56):
+  name: _CAS3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad57):
+  name: _RAS1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad58):
+  name: _RAS2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad61):
+  name: FASTRAMADDR4
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad64):
+  name: FASTRAMADDR1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad70):
+  name: _RAS3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad73):
+  name: _RAS0
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad76):
+  name: _CAS2
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U890-Pad78):
+  name: _WR
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI388-Pad3):
+  name: _MTRX
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI306-Pad3):
+  name: <<CD
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI300-Pad3):
+  name: '>>DTR'
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI305-Pad3):
+  name: <<DSR
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI304-Pad3):
+  name: <<CTS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI302-Pad3):
+  name: '>>RTS'
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI303-Pad3):
+  name: <<RxD
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI301-Pad3):
+  name: '>>TxD'
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U352-Pad1):
+  name: U353-8
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(U351-Pad3):
+  name: U353-3
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI433-Pad3):
+  name: RIGHT1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI432-Pad3):
+  name: LEFT1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI431-Pad3):
+  name: BACK1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI30-Pad3):
+  name: FORWARD1
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(EMI442-Pad3):
+  name: LEFT0
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(EMI441-Pad3):
+  name: BACK0
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(EMI440-Pad3):
+  name: FORWARD0
+  src: 'layout A3000D.lay6: the pad name on 3 pads'
+Net-(RP401-Pad6):
+  name: M0V
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(CN606-Pad26):
+  name: _CIOUT
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(CN606-Pad175):
+  name: _ECS
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
+Net-(CN606-Pad179):
+  name: _IPEND
+  src: 'layout A3000D.lay6: the pad name on 2 pads'
