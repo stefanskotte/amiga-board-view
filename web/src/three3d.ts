@@ -9,7 +9,7 @@ import { hitPad, hitTrack } from './hit'
 import type { Model, PadM, PartM } from './model'
 import { paint, paintLayer, type DrawState } from './render'
 import { centre } from './star'
-import { Viewport, WheelSort } from './view'
+import { Viewport, WheelSort, homeward } from './view'
 
 /** What the 3D view needs from the app. It shares the 2D view's state: the same signals, open part and star. */
 export interface Host3D {
@@ -384,17 +384,22 @@ export class View3D {
     this.moveCam(this.cam.position.clone().add(m), t.clone().add(m))
   }
   /** Zoom by moving the camera towards (f < 1) or away from the point it looks at. */
-  dolly(f: number) { const t = this.ctl.target; this.moveCam(t.clone().add(this.cam.position.clone().sub(t).multiplyScalar(f)), t.clone()) }
+  dolly(f: number) {
+    const t = this.ctl.target, eye = this.cam.position.clone().sub(t), d = eye.length(), to = new THREE.Vector3().fromArray(homeward(t.toArray() as [number, number, number], d, d * f, this.home()))
+    this.moveCam(to.clone().add(eye.multiplyScalar(f)), to)
+  }
   /** Look straight down at the board, keeping where it is. */
   layFlat() {
     const t = this.ctl.target, d = this.cam.position.distanceTo(t)
     this.moveCam(new THREE.Vector3(t.x, t.y + d, t.z + 0.001), t.clone(), false, true)
   }
   /** The starting view: the board a little tilted, top up, nothing turned. */
+  /** The distance that shows the whole board. */
+  private home() { return this.size * 1.75 * Math.max(1, (this.H || 1) / (this.W || 1)) }
   reset(now = false) {
     this.turn = 0; this.turnTo = Math.round(this.turnTo / (2 * Math.PI)) * 2 * Math.PI   // the nearest whole turn, so it never spins round
     this.anim('turn', this.gTurn.rotation.y, this.turnTo, v => { this.gTurn.rotation.y = v }, now)
-    const d = this.size * 1.75 * Math.max(1, (this.H || 1) / (this.W || 1))   // the whole board in view, tilted towards you
+    const d = this.home()   // the whole board in view, tilted towards you
     this.moveCam(new THREE.Vector3(0, d * 0.86, d * 0.5), new THREE.Vector3(0, 0, 0), now, true)
   }
   /** Look down at a board point on the top face from d mm away (for the tests: the ship is too small to click from afar). */
@@ -555,7 +560,11 @@ export class View3D {
       e.preventDefault(); if (this.fly || !this.ctl.enabled) return
       const w = this.wsort.gesture(e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey, this.H, e.timeStamp), t = this.ctl.target, cam = this.cam
       const eye = cam.position.clone().sub(t), d = eye.length()
-      if ('zoom' in w) eye.setLength(Math.max(5, Math.min(this.size * 8, d * w.zoom))), cam.position.copy(t).add(eye)
+      if ('zoom' in w) {
+        eye.setLength(Math.max(5, Math.min(this.size * 8, d * w.zoom)))
+        t.fromArray(homeward(t.toArray() as [number, number, number], d, eye.length(), this.home()))   // zooming out brings the pivot back to the board
+        cam.position.copy(t).add(eye)
+      }
       else { this.panBy(-w.pan[0], -w.pan[1]); return }   // the board goes the way the page would scroll
       this.moved = true; this.h.hover(null, [0, 0]); this.draw()
     }, { passive: false })

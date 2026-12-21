@@ -76,3 +76,13 @@ export class WheelSort {
     return wheelGesture(dx, dy, mode, ctrl, H, this.pad)
   }
 }
+
+/** The 3D pivot (the point the view turns about) after a zoom from distance d0 to d1, home being the distance that shows
+ * the whole board. Zooming in leaves it where it is; zooming out moves it toward the board's middle (0, 0, 0) in step,
+ * so it is back there once the whole board is in view. Without this a pan to the board's edge left the board turning
+ * about that edge after zooming out (reported 21 December 2026). */
+export function homeward(t: [number, number, number], d0: number, d1: number, home: number): [number, number, number] {
+  if (d1 <= d0) return t
+  const k = d1 >= home || d0 >= home ? 0 : (home - d1) / (home - d0)
+  return k === 0 ? [0, 0, 0] : [t[0] * k, t[1] * k, t[2] * k]
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Viewport, WheelZoom, WheelSort, wheelGesture } from './view'
+import { Viewport, WheelZoom, WheelSort, homeward, wheelGesture } from './view'
 
 const v = () => { const x = new Viewport(); x.W = 800; x.H = 600; return x }
 
@@ -131,5 +131,21 @@ describe('WheelSort: one decision per gesture', () => {
     const s = new WheelSort()
     expect('zoom' in s.gesture(0, -3, 0, true, 800, 1000)).toBe(true)
     expect('zoom' in s.gesture(0, 3, 1, false, 800, 2000)).toBe(true)
+  })
+})
+
+describe('homeward: zooming out brings the 3D pivot back to the board', () => {
+  it('leaves the pivot alone when zooming in', () => {
+    expect(homeward([50, 0, 0], 200, 150, 600)).toEqual([50, 0, 0])
+  })
+  it('moves the pivot toward the middle in step with the zoom out', () => {
+    const t = homeward([50, 0, 0], 200, 400, 600)   // half way from 200 to the whole-board distance 600
+    expect(t[0]).toBeCloseTo(25); expect(t[1]).toBe(0); expect(t[2]).toBe(0)
+  })
+  it('is back at the middle once the whole board is in view', () => {
+    expect(homeward([50, -20, 3], 200, 900, 600)).toEqual([0, 0, 0])
+  })
+  it('a pivot already past the whole-board distance goes to the middle on zoom out', () => {
+    expect(homeward([50, 0, 0], 700, 800, 600)).toEqual([0, 0, 0])
   })
 })

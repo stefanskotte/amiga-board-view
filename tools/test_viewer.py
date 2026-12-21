@@ -1077,11 +1077,26 @@ with sync_playwright() as p:
     check(f'3D: a pinch zooms in and leaves the spot ({w1["dist"]} -> {w2["dist"]})', w2['dist'] < w1['dist'] * 0.8 and w2['target'] == w1['target'])
     for _ in range(3): g.mouse.wheel(0, 100)
     g.wait_for_timeout(400); w3 = g.evaluate('window.__abv.d3()')
-    check(f'3D: a mouse wheel notch zooms out ({w2["dist"]} -> {w3["dist"]})', w3['dist'] > w2['dist'] and w3['target'] == w2['target'])
+    def homeward(t0, t1):   # a zoom out moves the pivot only toward the board's middle (homeward in view.ts), never sideways: no pan
+        n = sum(v * v for v in t0) ** 0.5
+        if n < 2: return all(abs(v) <= 1 for v in t1)
+        k = sum(a * b for a, b in zip(t0, t1)) / (n * n)
+        return -0.01 <= k <= 1.01 and all(abs(b - k * a) <= 1.5 for a, b in zip(t0, t1))
+    check(f'3D: a mouse wheel notch zooms out ({w2["dist"]} -> {w3["dist"]}, target {w2["target"]} -> {w3["target"]})', w3['dist'] > w2['dist'] and homeward(w2['target'], w3['target']))
     # a Mac mouse wheel turned slowly sends lone 12-13 px notches: each zooms, none moves the board (it panned, 18 December 2026)
     for _ in range(3): g.mouse.wheel(0, 13); g.wait_for_timeout(400)
     w4 = g.evaluate('window.__abv.d3()')
-    check(f'3D: a mouse wheel turned slowly zooms and does not move the board ({w3["dist"]} -> {w4["dist"]}, target {w3["target"]} -> {w4["target"]})', w4['dist'] > w3['dist'] and w4['target'] == w3['target'])
+    check(f'3D: a mouse wheel turned slowly zooms and does not move the board ({w3["dist"]} -> {w4["dist"]}, target {w3["target"]} -> {w4["target"]})', w4['dist'] > w3['dist'] and homeward(w3['target'], w4['target']))
+    # a pan to the board's edge, the panel closed, then a zoom out: the view turns about the board again, not the edge (21 December 2026)
+    r3 = g.locator('#c3').bounding_box(); mx, my = r3['x'] + r3['width'] / 2, r3['y'] + r3['height'] / 2
+    g.mouse.move(mx, my)
+    for _ in range(6): g.mouse.wheel(0, -120); g.wait_for_timeout(60)
+    g.mouse.down(button='right'); g.mouse.move(mx - 300, my, steps=10); g.mouse.up(button='right'); g.wait_for_timeout(300)
+    p0 = g.evaluate('window.__abv.d3().target')
+    for _ in range(12): g.mouse.wheel(0, 120); g.wait_for_timeout(60)
+    g.wait_for_timeout(300); p1 = g.evaluate('window.__abv.d3().target')
+    check(f'3D: zooming out after a pan brings the pivot back to the board ({p0} -> {p1})', p0 != [0, 0, 0] and p1 == [0, 0, 0])
+    g.click('#t3reset'); g.wait_for_timeout(600)
     # the Easter egg: a small ship parked in a corner; a click takes off, the keys steer, Esc lands
     check('3D: the Easter egg ship is parked on every board load', bool((g.evaluate('window.__abv.d3()').get('ship') or {}).get('parked')))
     g.evaluate('window.__abv.d3park()'); s3 = g.evaluate('window.__abv.d3()')
