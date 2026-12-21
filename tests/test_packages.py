@@ -186,5 +186,81 @@ def test_a_bead_a_diode_or_an_emi_part_on_two_leads_far_apart_lies_between_them(
     for ref in ('FB201', 'CR501', 'E102'): assert package(ref, '', far) == 'axial'
     assert package('FB216', '', [(0, 0, True), (5.08, 0, True)]) is None       # 5 mm: may stand up
     assert package('F501', '', far) is None                                    # a fuse may be a standing polyfuse
-    assert package('C1', '', far) is None and package('R1', '', far) is None   # film boxes and standing resistors exist
+    assert package('C1', '', far) is None                                      # film boxes stand on 10 mm
     assert package('FB1', '', [(0, 0, False), (10.16, 0, False)]) is None
+
+def test_a_resistor_or_a_diode_on_two_leads_far_apart_lies_between_them():
+    for d in (7.62, 10.16, 12.7, 15.24): assert package('R101', '', [(0, 0, True), (d, 0, True)]) == 'axial'
+    assert package('D501', '', [(0, 0, True), (0, 12.7, True)]) == 'axial'
+    assert package('R1', '', [(0, 0, True), (5.08, 0, True)]) is None           # 5 mm: may stand
+    assert package('R1', '', [(0, 0, False), (10.16, 0, False)]) is None        # surface pads: a chip, not leads
+    assert package('R1', '', [(0, 0, True), (10.16, 0, True), (5, 3, True)]) is None
+
+def test_a_capacitor_lies_down_only_on_half_inch_leads():
+    assert package('C301', '', [(0, 0, True), (12.7, 0, True)]) == 'axial'     # no box capacitor has a 12.7 mm pitch
+    for d in (5.0, 7.5, 10.0, 10.16, 15.0, 15.24, 22.5):                        # box and disc capacitors stand on these
+        assert package('C1', '', [(0, 0, True), (d, 0, True)]) is None, d
+    assert package('C1', '', [(0, 0, False), (12.7, 0, False)]) is None
+    assert package('C1', 'C_Rect_L11.5mm_W2.0mm_P10.00mm_MKT', [(0, 0, True), (10.0, 0, True)]) is None
+
+from packages import four_pad, bare_ohms, rca, refine
+
+def e4(n1='1', far=-10.16, nets=('right', 'GNDA', 'out', 'right')):
+    """The A500+ EMI_Filter_Long place: pads 1, 2, 3 at 2.54 mm and a second pad 1 further out, (name, x, y, th, net)."""
+    return [(n1, -2.54, 0, True, nets[0]), ('2', 0, 0, True, nets[1]), ('3', 2.54, 0, True, nets[2]), (n1, far, 0, True, nets[3])]
+
+def test_a_four_pad_filter_place_with_a_capacitance_and_a_grounded_middle_is_a_filter():
+    for v in ('270p', '10n', '6800p', '0.1u', '470pF', '1nF'): assert four_pad('E305', v, e4(), False) == 'emi', v
+    assert four_pad('E305', '270p', e4(nets=('right', 'out2', 'out', 'right')), False) is None   # middle pad not grounded
+    assert four_pad('E305', '270p', e4(nets=('right', '', 'out', 'right')), False) is None       # middle pad on no net
+
+def test_a_four_pad_filter_place_with_a_resistance_takes_a_two_lead_part_lying_on_the_outer_pads():
+    assert four_pad('E502', '47 1/2W', e4(far=-12.83), False) == 'axial'
+    for v in ('4.7k', '68R', '1M', '220 Ohm', '68\u03a9'): assert four_pad('E1', v, e4(), False) == 'axial', v
+    assert four_pad('FB101', '68', e4(), True) == 'axial'      # a bare number, on a board whose capacitors all carry a unit
+    assert four_pad('FB101', '68', e4(), False) is None        # elsewhere a bare number may be picofarads
+
+def test_a_four_pad_filter_place_that_the_data_cannot_tell_stays_a_box():
+    for v in ('FERR', '', 'FB', '?'): assert four_pad('E431', v, e4(), True) is None, v
+    assert four_pad('E104', '270p', [(p[0] if i < 3 else '4',) + p[1:] for i, p in enumerate(e4())], False) is None   # the far pad is not pad 1 again
+    assert four_pad('E104', '270p', [p if i < 3 else (p[0], -10.16, 2.0, True, p[4]) for i, p in enumerate(e4())], False) is None   # not in the row
+    assert four_pad('C1', '270p', e4(), False) is None         # only filter places (E, EMI, FB)
+    assert four_pad('E1', '270p', e4()[:3], False) is None
+
+def test_bare_numbers_are_ohms_only_where_every_capacitor_value_carries_a_unit():
+    parts = lambda *vals: [[f'C{i}', v, 0, [], []] for i, v in enumerate(vals)] + [['R1', '68', 0, [], []]]
+    assert bare_ohms(parts('330n', '10n', '100u', '47p', '1000p', '22u', '4.7u', '0.1uF', '1nF', '22p'))
+    assert not bare_ohms(parts('330n', '10n', '100u', '47p', '1000p', '22u', '4.7u', '0.1uF', '1nF', '22'))   # one bare capacitor value
+    assert not bare_ohms(parts('330n', '10n'))                                                           # too few to tell
+    assert not bare_ohms(parts(*[''] * 12))
+
+RECT = [[0, 0, 10000, 0, 10000, 8000, 0, 8000, 0, 0]]   # a board 100 x 80 mm, in 0.01 mm
+
+def jack(x, y, toward=(0, -1)):
+    """An RCA jack's pads: two 7.5 mm apart and a third 4 mm off their middle, towards `toward` (0.01 mm)."""
+    ux, uy = -toward[1], toward[0]
+    return [(x - 375 * ux, y - 375 * uy), (x + 375 * ux, y + 375 * uy), (x + 400 * toward[0], y + 400 * toward[1])]
+
+def test_an_rca_jack_faces_the_board_edge_its_third_pad_points_at():
+    assert rca(jack(3000, 700), RECT) == (0, -1)                     # 7 mm from the top edge, third pad towards it
+    assert rca(jack(9300, 4000, (1, 0)), RECT) == (1, 0)             # at the right edge
+    assert rca(jack(3000, 700, (0, 1)), RECT) is None                # third pad away from the nearest edge: the pads disagree
+    assert rca(jack(3000, 3000), RECT) is None                       # 30 mm from any edge: no edge to face
+    assert rca(jack(600, 900), RECT) is None                         # in a corner, the side edge is nearer: not told
+    assert rca(jack(3000, 700)[:2], RECT) is None
+    assert rca([(2625, 700), (3375, 700), (3000, 100)], RECT) is None   # third pad 6 mm off: not the jack's pattern
+    assert rca([(2500, 700), (3500, 700), (3000, 300)], RECT) is None   # pair 10 mm apart
+
+def body8(): return [0, 0, 100, 0, 100, 50, 300, 'other']
+
+def test_refine_draws_jacks_and_filter_places_and_leaves_the_rest():
+    def p9(pin, x, y, net, layer=2): return [pin, x, y, 160, 160, 0, 0, layer, net]
+    nets = ['right', 'GNDA', 'out', 'sig', 'GND']
+    ef = [p9('1', 1000, 5000, 0), p9('2', 1254, 5000, 1), p9('3', 1508, 5000, 2), p9('1', -16, 5000, 0)]
+    cn = [p9(str(i + 1), x, y, 3) for i, (x, y) in enumerate(jack(3000, 700))]
+    parts = [['E305', '270p', 0, ef, [], body8()], ['E431', 'FERR', 0, ef, [], body8()], ['CN3', '', 0, cn, [], body8()],
+             ['U1', '', 0, cn, [], body8()], ['CN4', '', 0, [p9(str(i + 1), x, y, 3) for i, (x, y) in enumerate(jack(3000, 3000))], [], body8()]]
+    got = refine(parts, nets, RECT)
+    assert got == {'E305': 'emi', 'CN3': 'rca'}
+    assert parts[0][5][8] == 'emi' and len(parts[1][5]) == 8 and parts[2][5][8] == 'rca' and len(parts[3][5]) == 8
+    assert parts[2][5][7] == 'conn' and parts[2][5][6] >= 1000   # a jack stands about 12 mm tall

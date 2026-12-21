@@ -174,3 +174,39 @@ describe('more kinds (21 December 2026): EMI filters, oscillator cans and trimme
     expect(shapeOf('trimmer', [th(1, 0, 0)], box(0, 0, 137, 137, 300))).toBeNull()
   })
 })
+
+describe('filter places, lying parts and RCA jacks (21 December 2026)', () => {
+  const th = (n: number | string, x: number, y: number) => ({ ...pad(n, x, y, 160, 160), L: 2 })
+  // the A500+ EMI_Filter_Long place: pads 1, 2, 3 at 2.54 mm and a second pad 1 10.16 mm out
+  const place = [th(1, 0, 0), th(2, 254, 0), th(3, 508, 0), th(1, -762, 0)]
+  it('puts a filter on the three pads in a row of a four-pad place and leaves the far pad bare', () => {
+    const s = shapeOf('emi', place, box(-127, 0, 1295, 381, 300, 'other'))!
+    const b = bodies(s); expect(b).toHaveLength(1)
+    expect(b[0].x).toBeCloseTo(254)
+    const legs = metal(s); expect(legs).toHaveLength(3)
+    expect(legs.some(l => Math.hypot(l.x + 762, l.y) < 1)).toBe(false)
+  })
+  it('lays a two-lead part of a four-pad place from the far pad to the other end', () => {
+    const s = shapeOf('axial', place, box(-127, 0, 1295, 381, 300, 'other'))!
+    const rod = s.find(p => p.s === 'rod')!
+    expect(rod.x).toBeCloseTo((508 - 762) / 2); expect(rod.y).toBeCloseTo(0)
+    expect(rod.w).toBeLessThan(1270 - 150); expect(rod.l).toBeCloseTo(250)   // the usual size, not the silkscreen's
+    const feet = metal(s).filter(p => p.z0 === 0)
+    expect(feet).toHaveLength(2)
+    for (const x of [-762, 508]) expect(feet.some(l => Math.hypot(l.x - x, l.y) < 1)).toBe(true)
+  })
+  it('turns an RCA jack to face the side its third pad is on, the sleeve out past it', () => {
+    for (const s of [1, -1]) {
+      const ps = [th(1, -375, 0), th(2, 375, 0), th(3, 0, -400 * s)], sh = shapeOf('rca', ps, box(0, -100 * s, 1000, 900, 1250, 'conn'))!
+      const sleeve = sh.find(p => p.s === 'rod' && p.role === 'metal')!
+      expect(Math.sign(sleeve.y)).toBe(-s); expect(Math.abs(sleeve.y)).toBeGreaterThan(400)   // in front of the third pad
+      expect(sleeve.x).toBeCloseTo(0)
+      expect(Math.abs(Math.sin(sleeve.a))).toBeCloseTo(1)                                     // lying across the pin row
+      expect(sleeve.z0).toBeGreaterThan(0)
+      const house = bodies(sh).find(p => p.s === 'box')!
+      expect(house.z1).toBeGreaterThan(sleeve.z1); expect(Math.abs(house.y)).toBeLessThan(Math.abs(sleeve.y))
+    }
+    expect(shapeOf('rca', [th(1, -375, 0), th(2, 375, 0)], box(0, 0, 1000, 900, 1250))).toBeNull()
+    expect(shapeOf('rca', [th(1, -375, 0), th(2, 375, 0), th(3, 300, -400)], box(0, 0, 1000, 900, 1250))).toBeNull()   // not the jack's pattern
+  })
+})

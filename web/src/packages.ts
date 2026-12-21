@@ -132,7 +132,10 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       return f0.out
     }
     case 'axial': case 'chip': {
-      if (L0.length !== 2) return null
+      // a filter place with a second pad 1 (packages.py four_pad): the two-lead part lies on the two pads furthest apart
+      const four = kind === 'axial' && pads.length === 4
+      if (four) pads = farthest(pads)
+      else if (L0.length !== 2) return null
       const ang = Math.atan2(pads[1].y - pads[0].y, pads[1].x - pads[0].x), f = new Frame((pads[0].x + pads[1].x) / 2, (pads[0].y + pads[1].y) / 2, ang)
       const L = pads.map(p => f.loc(p)), dist = Math.abs(L[1].u - L[0].u)
       if (kind === 'chip') {
@@ -142,7 +145,7 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
         return f.out
       }
       // a box no wider than the pads is the pads' own extent (no silkscreen outline): the usual size then, not the pads'
-      const long = Math.max(b.w, b.l), short = Math.min(b.w, b.l), bare = short <= Math.max(...L.map(p => p.sv)) + 10
+      const long = Math.max(b.w, b.l), short = Math.min(b.w, b.l), bare = four || short <= Math.max(...L.map(p => p.sv)) + 10
       const len = Math.min(long > 100 && !bare ? long - 24 : dist * 0.6, dist - 150), dia = short > 80 && short < len && !bare ? short - 24 : 250
       if (len < 100) return null
       const zc = 20 + dia / 2
@@ -187,8 +190,10 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       return f.out
     }
     case 'emi': {   // a three-terminal EMI filter: a flat dipped block standing on its row of three leads
-      if (L0.length !== 3) return null
-      const r = rowsAlongU(f0, L0, 1); if (!r) return null
+      // in a four-pad place the filter takes the three pads 2.54 mm apart; the far pad 1 stays bare
+      const P3 = L0.length === 4 ? L0.filter(p => L0.some(q => q !== p && Math.hypot(q.u - p.u, q.v - p.v) <= 300)) : L0
+      if (P3.length !== 3) return null
+      const r = rowsAlongU(f0, P3, 1); if (!r) return null
       const [f, L] = r, [u0, u1] = ext(L.map(p => p.u)), v = L[0].v, z0 = 100, top = Math.max(400, Math.min(H, 900))
       f.put('box', 'body', (u0 + u1) / 2, v, z0, top, u1 - u0 + 220, 280, 0, EMI)
       for (const p of L) f.put('box', 'metal', p.u, v, 0, z0 + 20, 50, 50)
@@ -211,6 +216,22 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       f.put('box', 'body', 0, 0, top + 30, top + 45, d * 0.5, 40, Math.PI / 4, DARK)
       return f.out
     }
+    case 'rca': {   // an RCA jack lying on the board, its opening towards the third pin (packages.py rca: the board edge agrees)
+      if (pads.length !== 3) return null
+      for (let i = 0; i < 3; i++) {
+        const [A, Z] = pads.filter((_, j) => j !== i), C = pads[i], d = Math.hypot(Z.x - A.x, Z.y - A.y)
+        if (d < 700 || d > 800) continue
+        const f = new Frame((A.x + Z.x) / 2, (A.y + Z.y) / 2, Math.atan2(Z.y - A.y, Z.x - A.x)), c = f.loc(C)
+        if (Math.abs(c.u) > 30 || Math.abs(c.v) < 300 || Math.abs(c.v) > 550) continue
+        const s = Math.sign(c.v), off = Math.abs(c.v), top = Math.max(900, Math.min(H, 1300)), zc = 650, front = off + 250
+        f.put('box', 'body', 0, s * (front - 200) / 2, 0, top, d + 300, front + 200, 0, DARK)                   // the housing over the pins
+        f.put('rod', 'metal', 0, s * (front + 400), zc - 400, zc + 400, 800, 800, Math.PI / 2, undefined, true)              // the sleeve, out towards the edge
+        f.put('rod', 'body', 0, s * (front + 405), zc - 175, zc + 175, 800, 350, Math.PI / 2, DARK)           // its insulator, seen from the end
+        f.put('rod', 'metal', 0, s * (front + 415), zc - 60, zc + 60, 800, 120, Math.PI / 2)                  // the centre pin
+        return f.out
+      }
+      return null
+    }
     case 'header': case 'socket': case 'idc': {
       const r = rowsAlongU(f0, L0, 1) ?? rowsAlongU(f0, L0, 2); if (!r) return null
       const [f, L, vs] = r, [u0, u1] = ext(L.map(p => p.u)), v0 = Math.min(...vs), v1 = Math.max(...vs), mu = (u0 + u1) / 2, mv = (v0 + v1) / 2
@@ -221,6 +242,15 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
     }
   }
   return null
+}
+
+/** The two pads furthest apart, in their order in the list. */
+function farthest<T extends { x: number; y: number }>(ps: T[]): T[] {
+  let best: [number, number] = [0, 1], m = -1
+  for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+    const d = Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y); if (d > m) { m = d; best = [i, j] }
+  }
+  return [ps[best[0]], ps[best[1]]]
 }
 
 /** Gull-wing leads: an arm out of the body's side and a foot on the pad. `out` is the side each pad is on. */

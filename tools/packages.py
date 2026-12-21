@@ -156,7 +156,7 @@ def package(ref, fp, pads):
         if p and abs(p - 1.27) <= E and n in PLCC_PADS and fam != 'qfp': return 'plcc'
         if p and 0.3 <= p <= 0.85 and fam != 'plcc': return 'qfp'
         if fam: return None
-    if fam == 'sot23' or fam is None and pre in ('Q', 'T', 'D', 'VR', 'U'):
+    if fam == 'sot23' or fam is None and pre in ('Q', 'T', 'D', 'VR', 'U') and n == 3:
         return 'sot23' if smd and sot3(pads) else None
     if fam in ('radial', 'axial'): return fam if n == 2 and th else None
     if fam == 'chip': return 'chip' if n == 2 and smd and 0.5 <= math.dist(pads[0][:2], pads[1][:2]) <= 7 else None
@@ -166,8 +166,13 @@ def package(ref, fp, pads):
         return 'osc' if g and abs(abs(g[1]) - 7.62) <= E and any(abs(g[0] - w) <= E for w in (7.62, 15.24)) else None
     if fam is None and pre in ('EMI', 'E') and n == 3 and th and (one := _line(pads)) and abs(one - 2.54) <= E: return 'emi'
     # a ferrite bead, a diode (CR, Commodore's name) or an EMI part on two leads 7.5 mm or more apart lies between them:
-    # parts that stand up have their leads 5 mm apart or less. Not a fuse (polyfuses stand on 7.5 mm), C or R (film boxes)
+    # parts that stand up have their leads 5 mm apart or less. Not a fuse (polyfuses stand on 7.5 mm)
     if fam is None and pre in ('FB', 'CR', 'E') and n == 2 and th and math.dist(pads[0][:2], pads[1][:2]) >= 7.5: return 'axial'
+    # resistors and diodes too (21 December 2026): on every board here a two-lead resistor or diode 7.5 mm or more apart
+    # is a lying part (KiCad R_Axial, D_DO-35/41). A capacitor lies only on 12.7 mm leads: box and disc capacitors stand
+    # on 5, 7.5, 10 (or 10.16 on an inch grid), 15 and 22.5 mm, and no box has a 12.7 mm pitch
+    if fam is None and pre in ('R', 'D') and n == 2 and th and math.dist(pads[0][:2], pads[1][:2]) >= 7.5: return 'axial'
+    if fam is None and pre == 'C' and n == 2 and th and abs(math.dist(pads[0][:2], pads[1][:2]) - 12.7) <= 0.1: return 'axial'
     if fam is None and pre in ('TC', 'VC') and n == 2 and th and 4.5 <= math.dist(pads[0][:2], pads[1][:2]) <= 5.6: return 'trimmer'
     if fam is None and pre == 'CP' and th and n >= 4 and (one := _line(pads)) and abs(one - 2.54) <= E: return 'sip'   # a capacitor pack
     if not f and th and n >= 2 and pre in ('J', 'JP', 'CN', 'CON', 'RP', 'RN'):   # not P, X or HY: modules and crystals use those too   # no name at all: a tenth-inch pin grid
@@ -178,3 +183,87 @@ def package(ref, fp, pads):
     if fam in ('header', 'socket', 'idc') and pre not in CONNECTORS: return None
     if fam in ('dsub', 'header', 'socket', 'idc'): return fam if th and n >= 1 else None
     return None
+
+# --- places whose shape needs more than the pads: the part's value and nets, or the board's edge (21 December 2026) ---
+
+GROUND = re.compile(r'(A|D)?(GND|GROUND)A?|VSS|0V', re.I)
+CAP = re.compile(r'\d+(\.\d+)?\s*[pnu\u00b5]F?', re.I)                  # 270p, 10n, 0.1u, 470pF
+OHMS = re.compile(r'\d+(\.\d+)?\s*([kKM]|R|\s*ohms?|\u03a9)?(\s+\d+/\d+\s*W|\s*\d+(\.\d+)?\s*W)?', re.I)
+BARE = re.compile(r'\d+(\.\d+)?')
+
+def _net_name(n):
+    return (n or '').split('/')[-1].lstrip('~')
+
+def bare_ohms(parts):
+    """True when a bare number is a resistance on this board: every capacitor value on it carries a unit (p, n, u),
+    at least ten of them, so a value such as '68' can only be ohms (the A500+: 84 capacitor values, all with a unit)."""
+    vals = [p[1].strip() for p in parts if prefix(p[0]) == 'C' and p[1].strip()]
+    return len(vals) >= 10 and all(CAP.fullmatch(v) for v in vals)
+
+def four_pad(ref, value, pads, bare):
+    """An EMI filter place with a second pad 1 (KiCad EMI_Filter_Long on the A500+): pads 1, 2, 3 in a row at 2.54 mm
+    and pad 1 again further out on the same line. It takes a three-terminal filter on 1, 2, 3 or a two-lead part lying
+    from the far pad 1 to pad 3. The part's own value tells which: a capacitance is a filter (and its middle pad must be
+    on ground), a resistance a two-lead part; anything else ('FERR': a bead, which may stand) stays a box (None).
+    pads: [(name, x, y, through_hole, net name)] in mm; bare: a bare number is ohms on this board (bare_ohms)."""
+    if prefix(ref) not in ('E', 'EMI', 'FB') or len(pads) != 4 or not all(p[3] for p in pads): return None
+    by = {}
+    for p in pads: by.setdefault(p[0], []).append(p)
+    if sorted(by) != ['1', '2', '3'] or len(by['1']) != 2: return None
+    two, three = by['2'][0], by['3'][0]
+    near, far = sorted(by['1'], key=lambda p: math.dist(p[1:3], two[1:3]))
+    if not (abs(math.dist(near[1:3], two[1:3]) - 2.54) <= E and abs(math.dist(three[1:3], two[1:3]) - 2.54) <= E): return None
+    row = [near, two, three, far]
+    if _line([p[1:4] for p in row[:3]]) is None or len(_groups([p[2] for p in row])) != 1 and len(_groups([p[1] for p in row])) != 1: return None
+    if math.dist(far[1:3], near[1:3]) < 5: return None
+    v = (value or '').strip()
+    if CAP.fullmatch(v): return 'emi' if GROUND.fullmatch(_net_name(two[4])) else None
+    if OHMS.fullmatch(v) and (not BARE.fullmatch(v) or bare): return 'axial'
+    return None
+
+def _cross(o, d, s):
+    """How far along the ray o + t d (d a unit vector) it crosses segment s, or None."""
+    (x0, y0, x1, y1), ex, ey = s, s[2] - s[0], s[3] - s[1]
+    den = d[0] * ey - d[1] * ex
+    if abs(den) < 1e-9: return None
+    t = ((x0 - o[0]) * ey - (y0 - o[1]) * ex) / den; u = ((x0 - o[0]) * d[1] - (y0 - o[1]) * d[0]) / den
+    return t if t > 0 and 0 <= u <= 1 else None
+
+def rca(pads, outline, reach=1200):
+    """The way an RCA jack's opening faces, as a unit vector, or None. pads: [(x, y)] in 0.01 mm, outline: the board's
+    edge polylines. The jack's pattern: two pins 7 to 8 mm apart and a third on their centre line 3 to 5.5 mm off
+    (every such part on these boards is an RCA jack: audio and composite video). The opening faces the board edge: the
+    nearest edge straight out from the pins must lie towards the third pin, within `reach` (12 mm), and nearer than
+    the edge in any other of the four directions (a jack in a corner is not told)."""
+    if len(pads) != 3: return None
+    for i in range(3):
+        a, b = [pads[j] for j in range(3) if j != i]; c = pads[i]
+        ab = math.dist(a, b)
+        if not 700 <= ab <= 800: continue
+        ux, uy = (b[0] - a[0]) / ab, (b[1] - a[1]) / ab; mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        along = (c[0] - mx) * ux + (c[1] - my) * uy; off = (c[0] - mx) * -uy + (c[1] - my) * ux
+        if abs(along) > 30 or not 300 <= abs(off) <= 550: continue
+        v = (-uy * math.copysign(1, off), ux * math.copysign(1, off))      # towards the third pin
+        o = ((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3)
+        segs = [(pl[k], pl[k + 1], pl[k + 2], pl[k + 3]) for pl in outline for k in range(0, len(pl) - 3, 2)]
+        def hit(d):
+            ts = [t for s in segs if (t := _cross(o, d, s)) is not None]
+            return min(ts) if ts else math.inf
+        out = hit(v)
+        if out > reach or any(hit(d) <= out for d in ((-v[0], -v[1]), (ux, uy), (-ux, -uy))): return None
+        return (round(v[0], 6) + 0.0, round(v[1], 6) + 0.0)
+    return None
+
+def refine(parts, nets, outline):
+    """Kinds that need the part's value and nets or the board's edge, set on the parts' bodies: four-pad filter places
+    (four_pad) and RCA jacks (rca: a connector reference, CN, J or P). Returns {reference: kind}."""
+    bare = bare_ohms(parts); out = {}
+    for p in parts:
+        if len(p) < 6 or not p[5] or not p[5][6] > 0 or len(p[5]) > 8: continue
+        pre = prefix(p[0]); P = p[3]; k = None
+        if pre in ('E', 'EMI', 'FB') and len(P) == 4:
+            k = four_pad(p[0], p[1], [(q[0], q[1] / 100, q[2] / 100, q[7] == 2, nets[q[8]] if q[8] >= 0 else '') for q in P], bare)
+        elif pre in ('CN', 'J', 'P') and len(P) == 3 and rca([(q[1], q[2]) for q in P], outline):
+            k = 'rca'; p[5][6] = 1250; p[5][7] = 'conn'   # an RCA jack's housing stands about 12.5 mm
+        if k: p[5] = p[5][:8] + [k]; out[p[0]] = k
+    return out
