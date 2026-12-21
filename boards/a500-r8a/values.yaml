@@ -1,0 +1,28 @@
+# Part values Amiga Board View adds: Chris's data has none. Checked by tools/part_values.py at every build;
+# see HANDOFF.md, "Added part values". Parts left blank had too few pins to compare, a pin that differs, or no source.
+sources:
+  raemixx500: {board: a500p, cite: 'Rämixx500, an open remake of the A500+ Rev 8A.1 (github.com/SukkoPera/Raemixx500, CC BY-NC-SA 4.0): the symbol names of its KiCad design, as on the A500+ board here'}
+values:
+  U1: {value: 68000D, from: raemixx500}
+  U3: {value: PAULA, from: raemixx500}
+  U4: {value: DENISE, from: raemixx500}
+  U5: {value: GARY_5719, from: raemixx500}
+  U7: {value: VIA_8520, from: raemixx500}
+  U10: {value: 74LS244, from: raemixx500}
+  U11: {value: 74LS373, from: raemixx500}
+  U13: {value: 74LS373, from: raemixx500}
+  U16: {value: XX4256, from: raemixx500}
+  U17: {value: XX4256, from: raemixx500}
+  U18: {value: XX4256, from: raemixx500}
+  U19: {value: XX4256, from: raemixx500}
+  U20: {value: XX4256, from: raemixx500}
+  U21: {value: XX4256, from: raemixx500}
+  U22: {value: XX4256, from: raemixx500}
+  U23: {value: XX4256, from: raemixx500}
+  U32: {value: 74LS139, from: raemixx500}
+  U33: {value: 74LS258, from: raemixx500}
+  U34: {value: 74LS373, from: raemixx500}
+  U35: {value: 74LS244, from: raemixx500}
+  U36: {value: 74LS05, from: raemixx500}
+  U37: {value: 74LS32, from: raemixx500}
+  U38: {value: MC1488, from: raemixx500}

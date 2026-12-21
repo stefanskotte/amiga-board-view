@@ -1,0 +1,766 @@
+# Part values Amiga Board View adds: Chris's data has none. Checked by tools/part_values.py at every build;
+# see HANDOFF.md, "Added part values". Parts left blank had too few pins to compare, a pin that differs, or no source.
+sources:
+  a4000: {board: a4000, cite: 'A4000 Rev B parts list (A4000B_BOM.xls, github.com/Acill/A4000RevB, GPL-3.0), as on the A4000 Rev B board here'}
+values:
+  BT176: {value: 'Battery, NICAD, Rechargeable, 3.6V', from: a4000}
+  C102: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C103: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C104: {value: 'Capacitor, SM, MLC, X7R, .01 uF (1206)', from: a4000}
+  C106: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C130: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C131: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C140: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C141: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C145: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C150: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C152: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C154A: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C154B: {value: 'Capacitor, SM, MLC, X7R, .01 uF (1206)', from: a4000}
+  C175: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C176: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C177: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C178: {value: 'Capacitor, SM, MLC, NPO, 56pF (1206)', from: a4000}
+  C179: {value: 'Capacitor, SM, MLC, NPO, 22pF (1206)', from: a4000}
+  C181: {value: 'Capacitor, SM, Elec. Alum. 100uF 6.3V ''D''', from: a4000}
+  C185: {value: 'Capacitor, Elec. Alum. Radial 470uF 16V', from: a4000}
+  C186: {value: 'Capacitor, SM, MLC, X7R, .01 uF (1206)', from: a4000}
+  C187: {value: 'Capacitor, SM, Elec. Alum. 47uF 16V ''D''', from: a4000}
+  C188: {value: 'Capacitor, SM, Elec. Alum. 47uF 16V ''D''', from: a4000}
+  C189: {value: 'Capacitor, SM, Elec. Alum. 47uF 16V ''D''', from: a4000}
+  C190: {value: 'Capacitor, SM, Elec. Alum. 47uF 16V ''D''', from: a4000}
+  C191: {value: 'Capacitor, SM, Elec. Alum. 47uF 16V ''D''', from: a4000}
+  C192: {value: 'Capacitor, SM, Elec. Alum. 47uF 16V ''D''', from: a4000}
+  C193: {value: 'Capacitor, SM, MLC, X7R, .01 uF (1206)', from: a4000}
+  C194: {value: 'Capacitor, SM, Elec. Alum. 47uF 16V ''D''', from: a4000}
+  C195: {value: 'Capacitor, SM, MLC, X7R, .01 uF (1206)', from: a4000}
+  C196: {value: 'Capacitor, SM, Elec. Alum. 47uF 16V ''D''', from: a4000}
+  C198: {value: 'Capacitor, SM, Elec. Alum. 22uF 16V ''C''', from: a4000}
+  C199: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C200: {value: 'Capacitor, SM, Elec. Alum. 4.7uF 25V ''A''', from: a4000}
+  C201: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C205: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C211A: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C211B: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C211C: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C212: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C213: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C215: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C216: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C250A: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C250C: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C300: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C305: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C311: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C317: {value: 'Capacitor, SM, Elec. Alum. 22uF 16V ''C''', from: a4000}
+  C318: {value: 'Capacitor, SM, Elec. Alum. 22uF 16V ''C''', from: a4000}
+  C350: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C351: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C352: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C353: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C354: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C355: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C400A: {value: 'Capacitor, Elec. Alum. Radial 470uF 16V', from: a4000}
+  C400B: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C402A: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C402B: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C403: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C404: {value: 'Capacitor, SM, Elec. Alum. 4.7uF 25V ''A''', from: a4000}
+  C405: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C406: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C407: {value: 'Capacitor, SM, Elec. Alum. 47uF 16V ''D''', from: a4000}
+  C408: {value: 'Capacitor, SM, Elec. Alum. 47uF 16V ''D''', from: a4000}
+  C409: {value: 'Capacitor, SM, MLC, X7R, .01 uF (1206)', from: a4000}
+  C411: {value: 'Capacitor, SM, MLC, X7R, .047uF (1206)', from: a4000}
+  C412: {value: 'Capacitor, SM, MLC, X7R, .047uF (1206)', from: a4000}
+  C413: {value: 'Capacitor, SM, MLC, X7R, .047uF (1206)', from: a4000}
+  C414: {value: 'Capacitor, SM, MLC, X7R, .047uF (1206)', from: a4000}
+  C430: {value: 'Capacitor, SM, MLC, X7R, .047uF (1206)', from: a4000}
+  C431: {value: 'Capacitor, SM, MLC, X7R, 6800pF (1206)', from: a4000}
+  C432: {value: 'Capacitor, SM, MLC, X7R, 3900pF (1206)', from: a4000}
+  C433: {value: 'Capacitor, SM, Elec. Alum. 22uF 16V ''C''', from: a4000}
+  C440: {value: 'Capacitor, SM, MLC, X7R, .047uF (1206)', from: a4000}
+  C441: {value: 'Capacitor, SM, MLC, X7R, 6800pF (1206)', from: a4000}
+  C442: {value: 'Capacitor, SM, MLC, X7R, 3900pF (1206)', from: a4000}
+  C443: {value: 'Capacitor, SM, Elec. Alum. 22uF 16V ''C''', from: a4000}
+  C446: {value: 'Capacitor, SM, MLC, NPO, 330pF (1206)', from: a4000}
+  C447: {value: 'Capacitor, SM, MLC, NPO, 330pF (1206)', from: a4000}
+  C450: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C455: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C455B: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C456: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C456B: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C457: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C457B: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C458: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C458B: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C459: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C460A: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C460B: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C460C: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C460D: {value: 'Capacitor, SM, MLC, X7R, .01 uF (1206)', from: a4000}
+  C460E: {value: 'Capacitor, SM, MLC, X7R, .01 uF (1206)', from: a4000}
+  C460F: {value: 'Capacitor, SM, MLC, X7R, .01 uF (1206)', from: a4000}
+  C460G: {value: 'Capacitor, SM, Elec. Alum. 10uF 25V ''C''', from: a4000}
+  C485: {value: 'Capacitor, SM, MLC, NPO, 22pF (1206)', from: a4000}
+  C500: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C511: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C512: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C513: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C700: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C701: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C702: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C703: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C704: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C706: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C707: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C708: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C710: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C711: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C714: {value: 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', from: a4000}
+  C860: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C890: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C891: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C892: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C893: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C894: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C901: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C902: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C903: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C904: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C907: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C975: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C976: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  C990: {value: 'Capacitor, SM, Ceramic, 0.1uF (1206)', from: a4000}
+  CN175: {value: '6 Pin MINI DIN, Female', from: a4000}
+  CN200: {value: 3 x .1" SIL, from: a4000}
+  CN300: {value: Stacked DB25 Male/Female (missionary), from: a4000}
+  CN302: {value: 3 x .1" SIL, from: a4000}
+  CN303: {value: 3 x .1" SIL, from: a4000}
+  CN350: {value: Stacked DB25 Male/Female (missionary), from: a4000}
+  CN351: {value: 34 DIL .1' x .1" Header, from: a4000}
+  CN352: {value: DB23 Female, from: a4000}
+  CN402: {value: RCA Jack (White), from: a4000}
+  CN403: {value: RCA Jack (Red), from: a4000}
+  CN404: {value: 3 x .1" SIL, from: a4000}
+  CN450: {value: DB23 Male, from: a4000}
+  CN452: {value: 100 Pin Edge Card Connector, from: a4000}
+  CN600: {value: 100 Pin Edge Card Connector, from: a4000}
+  CN651: {value: 200 Pin KEL200 Female/Receptacle Conn., from: a4000}
+  CN900: {value: 40 DIL .1" x .1" Header, from: a4000}
+  CN975: {value: DB9 Male, from: a4000}
+  CN976: {value: DB9 Male, from: a4000}
+  D175: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D176: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D177: {value: 'Diode, SMT, 1 N4148 (SOT23)', from: a4000}
+  D178: {value: 'Diode, SMT, 1 N4148 (SOT23)', from: a4000}
+  D300: {value: 'Diode, SMT, 1 N4148 (SOT23)', from: a4000}
+  D305: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D306: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D307: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D360: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D361: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D362: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D363: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D500: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D501: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D502: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D503: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D504: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  D505: {value: 'Diode, SM, 1N4001 (MELF)', from: a4000}
+  EC182: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC183: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC184: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC300: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC301: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC302: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC303: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC304: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC305: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC306: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC307: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC308: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC309: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC350: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC351: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC352: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC353: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC354: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC355: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC356: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC357: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC358: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC359: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC360: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC361: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC362: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC363: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC364: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC365: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC366: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC367: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC368: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC369: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC370: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC371: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC372: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC373: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC374: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC375: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC376: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC377: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC378: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC379: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC410: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC411: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC451: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC452: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC453: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC454: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC455: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC456: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC457: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC458: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC459: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC460: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC461: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC462: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC463: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC464: {value: 'Capacitor, SM, MLC, NPO, 100pF (1206)', from: a4000}
+  EC976: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC977: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC978: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC979: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC980: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC981: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC982: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC983: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC984: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC985: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC986: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC987: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC988: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  EC989: {value: 'Capacitor, SM, MLC, NPO, 47pF (1206)', from: a4000}
+  ER175: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER176: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER300: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER301: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER302: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER303: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER304: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER305: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER306: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER307: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER350: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER351: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER352: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER353: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER354: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER355: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER356: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER357: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER358: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER359: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER360: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER361: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER362: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER363: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER367: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER368: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER369: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER370: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER371: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER372: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER373: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER374: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER375: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER376: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER377: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER378: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER379: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER453: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER458: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER459: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER460: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER461: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER475: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  ER976: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER977: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER978: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER979: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER980: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER981: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER982: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER983: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER984: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER985: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER986: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER987: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER988: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  ER989: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  F175: {value: 'Varistor Switch, Self Resetting 1.85A', from: a4000}
+  FB177: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB308: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB309: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB364: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB365: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB366: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB401: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB410: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  FB411: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  FB462: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB463: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB464: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB476: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  FB710: {value: 'Fitter, Ferrite, SMT (1206)', from: a4000}
+  FB975: {value: 'Filter, Ferrite, SMT (1812)', from: a4000}
+  J100: {value: 3 x .1" SIL, from: a4000}
+  J104: {value: 3 x .1" SIL, from: a4000}
+  J151: {value: 3 x .1" SIL, from: a4000}
+  J212: {value: 3 x .1" SIL, from: a4000}
+  J213: {value: 3 x .1" SIL, from: a4000}
+  J214: {value: 3 x .1" SIL, from: a4000}
+  J352: {value: 3 x .1" SIL, from: a4000}
+  J500: {value: 3 x .1" SIL, from: a4000}
+  J501: {value: 3 x .1" SIL, from: a4000}
+  J502: {value: 3 x .1" SIL, from: a4000}
+  J852: {value: 3 x .1" SIL, from: a4000}
+  J975: {value: 12 DIL .1" x .1' Header, from: a4000}
+  Q300: {value: 'IC, SMD, NPN, Transistor, 2N3904 (SOT23)', from: a4000}
+  Q400: {value: 'IC, SMD, PNP, Transistor, 2N3906 (SOT23)', from: a4000}
+  Q430: {value: 'Transistor, SM, N-Channel JFET MMBF102L', from: a4000}
+  Q440: {value: 'Transistor, SM, N-Channel JFET MMBF102L', from: a4000}
+  Q901: {value: 'IC, SMD, NPN, Transistor, 2N3904 (SOT23)', from: a4000}
+  R1: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R2: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R3: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R4: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R5: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R6: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R7: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R8: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R9: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R10: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R11: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R12: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R13: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R14: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R15: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R16: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R17: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R18: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R19: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R20: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R21: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R22: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R23: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R24: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R25: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R26: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R27: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R28: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R29: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R30: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R31: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R32: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R33: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R34: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R35: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R36: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R37: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R38: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R39: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R40: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R41: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R42: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R43: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R44: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R45: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R46: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R47: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R48: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R49: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R50: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R51: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R52: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R53: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R54: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R55: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R56: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R57: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R58: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R59: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R60: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R61: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R62: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R63: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R64: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R65: {value: 'Resistor, Chip, 1/8W, 5%, 680 Ohm (1206)', from: a4000}
+  R66: {value: 'Resistor, Chip, 1/8W, 5%, 680 Ohm (1206)', from: a4000}
+  R67: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R68: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R70: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R71: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R72: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R73: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R74: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R75: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R76: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R77: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R78: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R79: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R80: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R81: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R82: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R83: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R84: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R85: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R86: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R87: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R88: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R101: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R102: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R103: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R104: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R105: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R106: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R111: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R112: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R120: {value: 'Resistor, Chip, 1/8W, 5%, 470 Ohm (1206)', from: a4000}
+  R121: {value: 'Resistor, Chip, 1/8W, 5%, 470 Ohm (1206)', from: a4000}
+  R122: {value: 'Resistor, Chip, 1/8W, 5%, 470 Ohm (1206)', from: a4000}
+  R125: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R126: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R127: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R128: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R151: {value: 'Resistor, Chip, 1/8W, 5%, 3.3K Ohm (1206)', from: a4000}
+  R161: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R162: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R165: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R166: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R167: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R168: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R169: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R170: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R171: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R172: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R173: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R175: {value: 'Resistor, Chip, 1/8W, 5%, 470 Ohm (1206)', from: a4000}
+  R176: {value: 'Resistor, SM, 1W, 5%, 20 Ohm (2512)', from: a4000}
+  R177: {value: 'Resistor, SM, 1W, 5%, 20 Ohm (2512)', from: a4000}
+  R178: {value: 'Resistor, Chip, 1/8W, 5%, 470 Ohm (1206)', from: a4000}
+  R179: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R180: {value: 'Resistor, Chip, 1/8W, 5%, 100K Ohm (1206)', from: a4000}
+  R181: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R182: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R206: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R207: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R208: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R211: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R212: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R213: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R214: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R215: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R216: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R217: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R218: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R222: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R223: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R231: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R232: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R233: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R234: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R235: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R236: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R237: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R239: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R240: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R241: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R242: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R243: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R244: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R245: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R246: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R247: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R248: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R249: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R301: {value: 'Resistor, Chip, 1/8W, 5%, 220 Ohm (1206)', from: a4000}
+  R302: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R305: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R306: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R307: {value: 'Resistor, Chip, 1/8W, 5%, 220 Ohm (1206)', from: a4000}
+  R311: {value: 'Resistor, Chip, 1/8W, 5%, 120 Ohm (1206)', from: a4000}
+  R355: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R356: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R357: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R358: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R359: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R360: {value: 'Resistor, Chip, 1/8W, 5%, 3.3K Ohm (1206)', from: a4000}
+  R361: {value: 'Resistor, Chip, 1/8W, 5%, 3.3K Ohm (1206)', from: a4000}
+  R371: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R381: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R382: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R383: {value: 'Resistor, SM, 1W, 5%, 47 Ohm (2512)', from: a4000}
+  R400: {value: 'Resistor, SM, 1W, 5%, 1 Ohm (2512)', from: a4000}
+  R401: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R402: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R403: {value: 'Resistor, Chip, 1/8W, 5%, 1 Ohm (1206)', from: a4000}
+  R403A: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R403B: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R403C: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R403D: {value: 'Resistor, Chip, 1/8W, 5%, 2.4K Ohm (1206)', from: a4000}
+  R403E: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R403F: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R403G: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R403H: {value: 'Resistor, Chip, 1/8W, 5%, 2.4K Ohm (1206)', from: a4000}
+  R404: {value: 'Resistor, Chip, 1/8W, 5%, 1 Ohm (1206)', from: a4000}
+  R405: {value: 'Resistor, Chip, 1/8W, 5%, 1.2K Ohm (1206)', from: a4000}
+  R406: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R407: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R408: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R430: {value: 'Resistor, Chip, 1/8W, 5%, 750 Ohm (1206)', from: a4000}
+  R431: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R432: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R433: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R434: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R435: {value: 'Resistor, Chip, 1/8W, 5%, 470K Ohm (1206)', from: a4000}
+  R440: {value: 'Resistor, Chip, 1/8W, 5%, 750 Ohm (1206)', from: a4000}
+  R441: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R442: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R443: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R444: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R445: {value: 'Resistor, Chip, 1/8W, 5%, 470K Ohm (1206)', from: a4000}
+  R451: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R455A: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R455B: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R455C: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R455D: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R455E: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R455F: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R455G: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R455H: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R456A: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R456B: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R456C: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R456D: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R456E: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R456F: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R456G: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R456H: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R457: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R457A: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R457B: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R457C: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R457D: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R457E: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R457F: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R457G: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R457H: {value: 'Resistor, Chip, 1/10W, 5%, 47 Ohm (0805)', from: a4000}
+  R458: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R458A: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R458B: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R459: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R460: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R461: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R462: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R463: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R464: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R465: {value: 'Resistor, Chip, 1/8W, 5%, 1 Ohm (1206) / or: Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R500: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R501: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R502: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R503: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R504: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R505: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R506: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R507: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R508: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R509: {value: 'Resistor, Chip, 1/8W, 1%, 562 Ohm (1206)', from: a4000}
+  R510: {value: 'Resistor Chip, 1/8W, 5%, 75 Ohm (1206)', from: a4000}
+  R511: {value: 'Resistor Chip, 1/8W, 5%, 75 Ohm (1206)', from: a4000}
+  R512: {value: 'Resistor Chip, 1/8W, 5%, 75 Ohm (1206)', from: a4000}
+  R513: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R514: {value: 'Resistor, Chip, 1/8W, 5%, 10 K Ohm (1206)', from: a4000}
+  R515: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R520: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R521: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R522: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R523: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R524: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R525: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R526: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R527: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R528: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R529: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R530: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R531: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R532: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R533: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R534: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R535: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R536: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R537: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R538: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R539: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R540: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R541: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R542: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R543: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R545: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R546: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R547: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R548: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R612: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R613: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R614: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R615: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R616: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R617: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R618: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R619: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R620: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R621: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R622: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R623: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R624: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R625: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R626: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R630: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R631: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R632: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R633: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R634: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R635: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R639: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R651: {value: 'Resistor, Chip, 1/8W, 5%, 470 Ohm (1206)', from: a4000}
+  R652: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R660: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R661: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R701: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R702: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R703: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R704: {value: 'Resistor, Chip, 1/8W, 5%, 47 Ohm (1206)', from: a4000}
+  R708: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R709: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R710: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R711: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R712: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R720: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R721: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R722: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R861: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R862: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R871: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R881: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R882: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R883: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R884: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R885: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R886: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R887: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R888: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R889: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R890: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R891: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R892: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R893: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R894: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R895: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R896: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R897: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R898: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R899: {value: 'Resistor, Chip, 1/8W, 5%, 33 Ohm (1206)', from: a4000}
+  R902: {value: 'Resistor, Chip, 1/8W, 5%, 11 K Ohm (1206)', from: a4000}
+  R903: {value: 'Resistor, Chip, 1/8W, 5%, 11 K Ohm (1206)', from: a4000}
+  R904: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R905: {value: 'Resistor, Chip, 1/8W, 5%, 2.7K Ohm (1206)', from: a4000}
+  R911: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R912: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R975: {value: 'Resistor, Chip, 1/8W, 5%, 1.0K Ohm (1206)', from: a4000}
+  R981: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R982: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R983: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R984: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R985: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R986: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R987: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R988: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R989: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R990: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R991: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R992: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R993: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  R994: {value: 'Resistor, Chip, 1/8W, 5%, 4.7K Ohm (1206)', from: a4000}
+  RP176: {value: 'Res. Netwk., SIP, 8 Pin, 7 Element, 10K Ohm', from: a4000}
+  RP351: {value: 'Res. Netwk., SIP, 10 Pin, 9 Element, 1K Ohm', from: a4000}
+  RP461: {value: 'Res. Netwk., SIP, 9 Pin, 8 Element, 1K Ohm', from: a4000}
+  RP462: {value: 'Res. Netwk., SIP, 9 Pin, 8 Element, 1K Ohm', from: a4000}
+  RP463: {value: 'Res. Netwk., SIP, 9 Pin, 8 Element, 1K Ohm', from: a4000}
+  U102: {value: 'Delay Line, 5 Tap, 25ns', from: a4000}
+  U103: {value: 74FCT244T DIP package, from: a4000}
+  U104: {value: 'Oscillator, 50 MHz, T.H. Can', from: a4000}
+  U106: {value: '74F74, SOIC package', from: a4000}
+  U130: {value: '74F08, SOIC package', from: a4000}
+  U131: {value: '7406, SOIC package', from: a4000}
+  U140: {value: '74F32, SOIC package', from: a4000}
+  U141: {value: '7407, SOIC package', from: a4000}
+  U145: {value: '74F521, SOIC package', from: a4000}
+  U150: {value: 'IC, LSI, FAT GARY, FOO8B', from: a4000}
+  U154: {value: 'Oscillator, 28.63636 MHz, T.H. can / or: Oscillator, 28.37516 MHz, T.H.can', from: a4000}
+  U175: {value: 'IC, Kickstart ROM (HIGH) 150ns', from: a4000}
+  U176: {value: 'IC, Kickstart ROM (LOW) 150ns', from: a4000}
+  U177: {value: '74HCT174, SOIC package', from: a4000}
+  U178: {value: 'IC, Ricoh, Real Time Clock, RP5C01', from: a4000}
+  U198: {value: 'IC, Voltage Regulator, Fixed Output, 7905', from: a4000}
+  U205: {value: '74HC4066, SOIC package', from: a4000}
+  U211: {value: 'IC, CSG, 8374, ALICE', from: a4000}
+  U212: {value: 'IC, PAL 22V10-10 CAS Gen Content: 391392-03', from: a4000}
+  U213: {value: 'IC, PAL, 16L8-10 Chip RAM Ctrl Content: 391412-01', from: a4000}
+  U215: {value: '74F04, SOIC package', from: a4000}
+  U216: {value: '74F841, SOIC package', from: a4000}
+  U250: {value: 'IC, BRIDGETTE', from: a4000}
+  U300: {value: 'IC, SM, LSI, CIA 8520A-1', from: a4000}
+  U304: {value: 'IC, SMD, Quad Line Driver, 1488 SOIC', from: a4000}
+  U305: {value: 'IC, SMD, Quad Line Receiver, 1489 SOIC', from: a4000}
+  U311: {value: '7407, SOIC package', from: a4000}
+  U350: {value: 'IC, SM, LSI, CIA 8520A-1', from: a4000}
+  U351: {value: '74LS74A, SOIC package', from: a4000}
+  U352: {value: '74LS38, SOIC package', from: a4000}
+  U353: {value: '74LS125A, SOIC package', from: a4000}
+  U354: {value: '74HCT174, SOIC package', from: a4000}
+  U355: {value: '74LS125A, SOIC package', from: a4000}
+  U400: {value: 'IC, 8364R7 PAULA', from: a4000}
+  U402: {value: 'IC, SMD, Op Amp, Quad JFET, LF347', from: a4000}
+  U403: {value: 'IC, SMD, Op Amp, Dual, LM833', from: a4000}
+  U450: {value: 'IC, CSG, 4203, LISA', from: a4000}
+  U455: {value: '74FCT245T, SOIC package', from: a4000}
+  U456: {value: '74FCT245T, SOIC package', from: a4000}
+  U457: {value: '74FCT245T, SOIC package', from: a4000}
+  U458: {value: '74FCT245T, SOIC package', from: a4000}
+  U459: {value: '74F74, SOIC package', from: a4000}
+  U460: {value: 'IC, VideoDAC, Triple 8-BIT, ADV7120', from: a4000}
+  U700: {value: 'IC, LSI, FAT BUSTER, F0131', from: a4000}
+  U701: {value: 'IC, PAL, 16R4-15 Arb & int. Content: 391359-04', from: a4000}
+  U702: {value: '74FCT646T, SOIC package', from: a4000}
+  U703: {value: '74FCT646T, SOIC package', from: a4000}
+  U704: {value: '74F245, SOIC package', from: a4000}
+  U706: {value: '74FCT646T, SOIC package', from: a4000}
+  U707: {value: '74F245, SOIC package', from: a4000}
+  U708: {value: '74F245, SOIC package', from: a4000}
+  U710: {value: '74F08, SOIC package', from: a4000}
+  U711: {value: '74F86, SOIC package', from: a4000}
+  U714: {value: 'IC, PAL, 16L8-10 Zorro Decode Content: 391199-03', from: a4000}
+  U890: {value: 'IC, FAT RAMSEY, F012G', from: a4000}
+  U891: {value: '74F245, SOIC package', from: a4000}
+  U892: {value: '74F245, SOIC package', from: a4000}
+  U893: {value: '74F245, SOIC package', from: a4000}
+  U894: {value: '74F245, SOIC package', from: a4000}
+  U901: {value: 'IC, PAL, 16L8-15 IDE Decode Content: 391199-04', from: a4000}
+  U902: {value: 'IC, PAL, 16R6-15 Programmed PLCC20, IDE state Content: 391403-02', from: a4000}
+  U903: {value: '74HCT245, SOIC package', from: a4000}
+  U904: {value: '74HCT245, SOIC package', from: a4000}
+  U907: {value: '74HCT174, SOIC package', from: a4000}
+  U975: {value: '74HCT166, SOIC package', from: a4000}
+  U976: {value: '74HCT166, SOIC package', from: a4000}
+  VC190: {value: 'Capacitor, Trimmer, Ceramic, 6.8-45pF', from: a4000}
+  Y176: {value: 'Crystal, 32.768 KHz, T.H.', from: a4000}

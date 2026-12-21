@@ -1371,6 +1371,16 @@ with sync_playwright() as p:
         check(f'a part without a value reads "no value in the source data" and says why ({nv})', bool(t) and t[0] == 'no value in the source data' and 'gives no value' in t[1])
     else: check('a board without values to test the label on', False)
     g.close()
+    # ---- a part value this project added says so, with its source and check; the board's description counts them
+    g = open_page(b, '#board=a1200-r2b&part=U2'); g.wait_for_timeout(300)
+    av = g.evaluate("() => [document.querySelector('#out .phead .pval.added')?.textContent ?? '', document.querySelector('#out .addedval')?.textContent ?? '', document.querySelector('#infob .valnote')?.textContent ?? '']")
+    check(f'A1200 Rev 2B U2: the added value is shown, marked, with its source and check ({av[1][:60]}...)',
+          av[0] == '8374 Alice (AA Agnus)' and av[1].startswith('Value added by Amiga Board View; the source data has none. From Commodore schematic A1200 Rev 2') and 'none differ' in av[1])
+    check('A1200 Rev 2B: Source and licence counts the added values and names their source', av[2].startswith('Part values: ') and 'Commodore schematic A1200 Rev 2 (AmigaWiki)' in av[2])
+    g.close()
+    g = open_page(b, '#board=a4000&part=U211'); g.wait_for_timeout(300)
+    check('A4000 U211: a value from the source data is not marked as added', g.locator('#out .addedval').count() == 0 and g.locator('#out .phead .pval.added').count() == 0)
+    g.close()
     # ---- a schematic of another revision says so in the board's source description
     g = open_page(b, '#board=a500-r8a'); g.wait_for_timeout(300)
     rn = g.evaluate("() => document.querySelector('#infob .revnote')?.textContent ?? ''")

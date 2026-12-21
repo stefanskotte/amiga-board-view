@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, NO_VALUE_WHY, disputeText, sameNetPassive, revisionNote, sheetText } from './panel'
-import type { BoardData, Dispute } from './types'
+import { cleanValue, generated, kindOf, openSignal, pairUnknown, valueText, NO_VALUE_WHY, disputeText, sameNetPassive, revisionNote, sheetText, addedValue, valuesNote } from './panel'
+import type { BoardData, BoardMeta, Dispute } from './types'
 import { recolour, type Palette } from './theme'
 
 describe('part values', () => {
@@ -160,5 +160,20 @@ describe('sameNetPassive', () => {
     for (const r of ['U5', 'CN1', 'JP2', 'RN3', 'RP1', 'Q4', 'TP6', 'X1']) expect(sameNetPassive(p(r, 4, 4)), r).toBe(-1)
     expect(sameNetPassive(p('R1', 4, 4, 4))).toBe(-1)
     expect(sameNetPassive(p('C1', 4))).toBe(-1)
+  })
+})
+
+describe('added part values', () => {
+  const d = { added_values: [['U2', 'Commodore schematic A1200 Rev 2 (AmigaWiki), page 2: "U2 8374 Alice (AA Agnus)"', 'Checked against the schematic, page 3: 16 of 16 pins compared agree (16 of them signals), none differ. Package as a1200-clone U2: 84 pins, surface, 1.27 mm.']] } as unknown as BoardData
+  it('says where a value this project added comes from and how it was checked', () => {
+    expect(addedValue(d, 'U2')).toBe('Value added by Amiga Board View; the source data has none. From Commodore schematic A1200 Rev 2 (AmigaWiki), page 2: "U2 8374 Alice (AA Agnus)". Checked against the schematic, page 3: 16 of 16 pins compared agree (16 of them signals), none differ. Package as a1200-clone U2: 84 pins, surface, 1.27 mm.')
+    expect(addedValue(d, 'U3')).toBeNull()
+    expect(addedValue({} as BoardData, 'U2')).toBeNull()
+  })
+  it('sums them up for the board', () => {
+    expect(valuesNote({ values: { count: 14, from: ['Commodore schematic A1200 Rev 2 (AmigaWiki)'] } } as unknown as BoardMeta))
+      .toBe('Part values: 14 added by Amiga Board View, where the source data has none, from Commodore schematic A1200 Rev 2 (AmigaWiki). Each part says how its value was checked.')
+    expect(valuesNote({ values: { count: 1, from: ['a', 'b'] } } as unknown as BoardMeta)).toBe('Part values: 1 added by Amiga Board View, where the source data has none, from a and b. Each part says how its value was checked.')
+    expect(valuesNote({} as BoardMeta)).toBeNull()
   })
 })

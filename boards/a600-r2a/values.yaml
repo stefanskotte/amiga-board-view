@@ -1,0 +1,15 @@
+# Part values Amiga Board View adds: Chris's data has none. Checked by tools/part_values.py at every build;
+# see HANDOFF.md, "Added part values". Parts left blank had too few pins to compare, a pin that differs, or no source.
+sources:
+  sheet: {set: A600_R2, cite: Commodore schematic A600 Rev 2 (AmigaWiki)}
+values:
+  U2: {value: 8375 ECS Agnus, from: sheet, row: [2, U2 8375 ECS Agnus A300/A500+], pages: [3], package: a1200-clone U2, note: 'Packaged as the A1200 clone''s Alice (AA Agnus): both are 84-pin PLCCs'}
+  U3: {value: 8364 Paula, from: sheet, row: [2, U3 8364 Paula], pages: [6], package: a1200-clone U3}
+  U5: {value: 4145-20 Gayle Gate Array, from: sheet, row: [2, U5 4145-20 Gayle Gate Array], pages: [3, 9, 12], package: a1200-clone U5}
+  U6: {value: 'ROM 256Kx16, 200 nS', from: sheet, row: [2, 'U6 asst ROM 256Kx16, 200 nS'], pages: [11], package: a1200-clone U6A}
+  U7: {value: 8520 Amiga VIA, from: sheet, row: [2, 'U7-8 8520 Amiga VIA, 1 MHz'], pages: [8], package: a1200-clone U7}
+  U8: {value: 8520 Amiga VIA, from: sheet, row: [2, 'U7-8 8520 Amiga VIA, 1 MHz'], pages: [8], package: a1200-clone U8}
+  U26: {value: 74F00, from: sheet, label: [4, 74F00], pages: [4], package: recd32 U25}
+  U33: {value: 74LS74A, from: sheet, label: [5, 74LS74A], pages: [5], package: a4000 U351}
+  U41: {value: 74LS245, from: sheet, label: [12, 74LS245], pages: [12], package: a1200-clone U43}
+  U43: {value: 74LS245, from: sheet, label: [12, 74LS245], pages: [12], package: a1200-clone U43}

@@ -6,7 +6,7 @@ from manifest import load_boards, load_sets
 from licences import licence_url
 import pinouts
 import models_place, yaml
-import net_names, packs
+import net_names, packs, part_values
 
 # who made the 3D models, as the board's Source and licence says it
 CREDIT = {'kavanoz': {'by': 'kavanoz', 'licence': 'free to use, says their author'},
@@ -62,7 +62,14 @@ def export(root, out):
         friendly = net_names.load_parts(root, m['id'], [p[0] for p in b['parts']])
         # how resistor packs are wired inside (packs.yaml): only these are followed through, pin to pin
         pk = packs.load(root, m['id'], {p[0]: [q[0] for q in p[3]] for p in b['parts']}, b.get('pin_names') == 'file-order')
+        # part values this project adds where the source data has none (values.yaml), each checked against its source's
+        # pins and package: set in the parts, with the source and evidence beside them; never in build/boards.json
+        added = part_values.for_board(root, m, B)
+        if added:
+            vals = {r: v for r, v, _, _ in added}
+            b = {**b, 'parts': [[p[0], vals.get(p[0], p[1]), *p[2:]] for p in b['parts']]}
         extra = {**({'packs': pk} if pk else {}),
+                 **({'added_values': [[r, s, e] for r, _, s, e in added]} if added else {}),
                  **({'net_names': [[i, n, s] for i, (n, s) in sorted(named.items())]} if named else {}),
                  **({'suggest': sugg, 'suggest_same_revision': bool(m['schematic']['same_revision'])} if sugg else {}),
                  **({'part_names': [[r, n, s] for r, (n, s) in sorted(friendly.items())]} if friendly else {})}
@@ -73,6 +80,7 @@ def export(root, out):
                           licence_url=licence_url(m['licence']), source_url=src['url'],
                           schematic_url=m.get('schematic_url'), note=m.get('note'), silkscreen=b.get('silkscreen_from'), exposed=b.get('exposed_from'), bytes=os.path.getsize(f),
                           schematic=m.get('schematic'), ports=bool(ports),
+                          **({'values': {'count': len(added), 'from': [s['cite'] for s in part_values.load(root, m['id'])['sources'].values()]}} if added else {}),
                           **({'models': credits(placed, authors)} if placed else {})))
     with open(os.path.join(out, 'models.json'), 'w', encoding='utf8') as h:   # the meshes the boards use, loaded with the 3D view
         json.dump({k: meshes[k] for k in sorted(used)}, h, separators=(',', ':'))

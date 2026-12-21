@@ -1,0 +1,78 @@
+# Part values Amiga Board View adds: Chris's data has none. Checked by tools/part_values.py at every build;
+# see HANDOFF.md, "Added part values". Parts left blank had too few pins to compare, a pin that differs, or no source.
+sources:
+  a4000: {board: a4000, cite: 'A4000 Rev B parts list (A4000B_BOM.xls, github.com/Acill/A4000RevB, GPL-3.0), as on the A4000 Rev B board here'}
+  sheet: {set: A4000_Rb, cite: Commodore schematic A4000 Rev B (AmigaWiki)}
+values:
+  D500: {value: 1N4001, from: sheet, label: [10, 1N4001], pages: [10], package: a4000 D362}
+  D501: {value: 1N4001, from: sheet, label: [10, 1N4001], pages: [10], package: a4000 D362}
+  Q300: {value: 'IC, SMD, NPN, Transistor, 2N3904 (SOT23)', from: a4000}
+  Q400: {value: 'IC, SMD, PNP, Transistor, 2N3906 (SOT23)', from: a4000}
+  Q430: {value: 'Transistor, SM, N-Channel JFET MMBF102L', from: a4000}
+  Q440: {value: 'Transistor, SM, N-Channel JFET MMBF102L', from: a4000}
+  Q901: {value: 'IC, SMD, NPN, Transistor, 2N3904 (SOT23)', from: a4000}
+  U102: {value: 'Delay Line, 5 Tap, 25ns', from: a4000}
+  U103: {value: 74FCT244T DIP package, from: a4000}
+  U104: {value: 'Oscillator, 50 MHz, T.H. Can', from: a4000}
+  U106: {value: '74F74, SOIC package', from: a4000}
+  U130: {value: '74F08, SOIC package', from: a4000}
+  U140: {value: '74F32, SOIC package', from: a4000}
+  U141: {value: '7407, SOIC package', from: a4000}
+  U145: {value: '74F521, SOIC package', from: a4000}
+  U150: {value: 'IC, LSI, FAT GARY, FOO8B', from: a4000}
+  U154: {value: 'Oscillator, 28.63636 MHz, T.H. can / or: Oscillator, 28.37516 MHz, T.H.can', from: a4000}
+  U175: {value: 'IC, Kickstart ROM (HIGH) 150ns', from: a4000}
+  U176: {value: 'IC, Kickstart ROM (LOW) 150ns', from: a4000}
+  U177: {value: '74HCT174, SOIC package', from: a4000}
+  U178: {value: 'IC, Ricoh, Real Time Clock, RP5C01', from: a4000}
+  U198: {value: 'IC, Voltage Regulator, Fixed Output, 7905', from: a4000}
+  U205: {value: '74HC4066, SOIC package', from: a4000}
+  U211: {value: 'IC, CSG, 8374, ALICE', from: a4000}
+  U212: {value: 'IC, PAL 22V10-10 CAS Gen Content: 391392-03', from: a4000}
+  U213: {value: 'IC, PAL, 16L8-10 Chip RAM Ctrl Content: 391412-01', from: a4000}
+  U215: {value: '74F04, SOIC package', from: a4000}
+  U216: {value: '74F841, SOIC package', from: a4000}
+  U250: {value: 'IC, BRIDGETTE', from: a4000}
+  U300: {value: 'IC, SM, LSI, CIA 8520A-1', from: a4000}
+  U304: {value: 'IC, SMD, Quad Line Driver, 1488 SOIC', from: a4000}
+  U305: {value: 'IC, SMD, Quad Line Receiver, 1489 SOIC', from: a4000}
+  U311: {value: '7407, SOIC package', from: a4000}
+  U350: {value: 'IC, SM, LSI, CIA 8520A-1', from: a4000}
+  U351: {value: '74LS74A, SOIC package', from: a4000}
+  U352: {value: '74LS38, SOIC package', from: a4000}
+  U353: {value: '74LS125A, SOIC package', from: a4000}
+  U354: {value: '74HCT174, SOIC package', from: a4000}
+  U355: {value: '74LS125A, SOIC package', from: a4000}
+  U400: {value: 'IC, 8364R7 PAULA', from: a4000}
+  U402: {value: 'IC, SMD, Op Amp, Quad JFET, LF347', from: a4000}
+  U403: {value: 'IC, SMD, Op Amp, Dual, LM833', from: a4000}
+  U450: {value: 'IC, CSG, 4203, LISA', from: a4000}
+  U455: {value: '74FCT245T, SOIC package', from: a4000}
+  U456: {value: '74FCT245T, SOIC package', from: a4000}
+  U457: {value: '74FCT245T, SOIC package', from: a4000}
+  U458: {value: '74FCT245T, SOIC package', from: a4000}
+  U459: {value: '74F74, SOIC package', from: a4000}
+  U460: {value: 'IC, VideoDAC, Triple 8-BIT, ADV7120', from: a4000}
+  U701: {value: 'IC, PAL, 16R4-15 Arb & int. Content: 391359-04', from: a4000}
+  U702: {value: '74FCT646T, SOIC package', from: a4000}
+  U703: {value: '74FCT646T, SOIC package', from: a4000}
+  U704: {value: '74F245, SOIC package', from: a4000}
+  U706: {value: '74FCT646T, SOIC package', from: a4000}
+  U707: {value: '74F245, SOIC package', from: a4000}
+  U708: {value: '74F245, SOIC package', from: a4000}
+  U710: {value: '74F08, SOIC package', from: a4000}
+  U711: {value: '74F86, SOIC package', from: a4000}
+  U714: {value: 'IC, PAL, 16L8-10 Zorro Decode Content: 391199-03', from: a4000}
+  U890: {value: 'IC, FAT RAMSEY, F012G', from: a4000}
+  U891: {value: '74F245, SOIC package', from: a4000}
+  U892: {value: '74F245, SOIC package', from: a4000}
+  U893: {value: '74F245, SOIC package', from: a4000}
+  U894: {value: '74F245, SOIC package', from: a4000}
+  U901: {value: 'IC, PAL, 16L8-15 IDE Decode Content: 391199-04', from: a4000}
+  U902: {value: 'IC, PAL, 16R6-15 Programmed PLCC20, IDE state Content: 391403-02', from: a4000}
+  U903: {value: '74HCT245, SOIC package', from: a4000}
+  U904: {value: '74HCT245, SOIC package', from: a4000}
+  U907: {value: '74HCT174, SOIC package', from: a4000}
+  U975: {value: '74HCT166, SOIC package', from: a4000}
+  U976: {value: '74HCT166, SOIC package', from: a4000}
+  Y176: {value: 'Crystal, 32.768 KHz, T.H.', from: a4000}

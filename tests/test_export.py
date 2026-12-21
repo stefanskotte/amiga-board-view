@@ -40,6 +40,9 @@ def test_board_file_matches_boards_json(out):
         assert f.pop('format') == 1 and f.pop('id') == b['id']
         f.pop('power'); f.pop('pinouts', None); f.pop('models', None)
         for k in ('net_names', 'suggest', 'suggest_same_revision', 'part_names', 'packs'): f.pop(k, None)   # from boards/<id>/*.yaml, not boards.json
+        added = {r for r, _, _ in f.pop('added_values', [])}   # values.yaml: the only change to the parts
+        for p in f['parts']:
+            if p[0] in added: p[1] = ''
         assert f == {k: v for k, v in b.items() if k not in ('id', 'name', 'kind', 'src', 'lic', 'silkscreen_from', 'exposed_from')}
         assert next(x for x in idx if x['id'] == b['id'])['bytes'] == os.path.getsize(d / (b['id'] + '.json'))
 
@@ -49,6 +52,26 @@ def test_suggestions_go_to_the_board_file_not_boards_json(out):
     f = json.load(open(d / 'a1200-r2b.json', encoding='utf8'))
     assert f['suggest_same_revision'] is False and any(s[1] == '_DS' for s in f['suggest'])
     assert all('suggest' not in b for b in json.load(open(BJ, encoding='utf8')))
+
+@need_build
+def test_added_part_values_go_to_the_board_file_with_their_source(out):
+    d, idx = out
+    f = json.load(open(d / 'a1200-r2b.json', encoding='utf8'))
+    parts = {p[0]: p for p in f['parts']}
+    u2 = next(a for a in f['added_values'] if a[0] == 'U2')
+    assert parts['U2'][1] == '8374 Alice (AA Agnus)' and 'Commodore schematic A1200 Rev 2' in u2[1] and 'none differ' in u2[2]
+    assert parts['U4'][1] == ''   # too few pins compared: left blank
+    assert all(p[1] == '' for p in next(b for b in json.load(open(BJ, encoding='utf8')) if b['id'] == 'a1200-r2b')['parts'] if p[0] == 'U2')
+    i = {b['id']: b for b in idx}
+    assert i['a1200-r2b']['values'] == {'count': len(f['added_values']), 'from': ['Commodore schematic A1200 Rev 2 (AmigaWiki)']}
+    assert 'values' not in i['a4000'] and 'added_values' not in json.load(open(d / 'a4000.json', encoding='utf8'))
+
+def test_a_bad_values_file_stops_the_export(tmp_path, monkeypatch):
+    import part_values, export_data
+    real = part_values.load
+    monkeypatch.setattr(part_values, 'load', lambda r, i: {**real(r, i), 'values': {'U2': {'value': 'Lisa', 'from': 'sheet'}}} if i == 'a1200-r2b' else real(r, i))
+    with pytest.raises(part_values.PartValuesError, match='a1200-r2b/values.yaml: U2'):
+        export_data.export(ROOT, str(tmp_path))
 
 @need_build
 def test_board_files_under_3mb_gzipped(out):

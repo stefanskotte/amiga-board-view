@@ -51,6 +51,9 @@ export interface BoardData {
   suggest_same_revision?: boolean
   /** Friendly names for chips and connectors (boards/<id>/part_names.yaml): [ref, name, where it comes from]. */
   part_names?: [string, string, string][]
+  /** Part values this project added where the source data has none (boards/<id>/values.yaml), already set in parts:
+   *  [ref, where the value comes from, how it was checked]. */
+  added_values?: [string, string, string][]
   /** How resistor packs are wired inside (boards/<id>/packs.yaml): [ref, wiring, where that comes from]. Only adjacent
    *  (1-2, 3-4 ...) and opposite (i to N + 1 - i) packs pass a signal; any pack not listed is not known. */
   packs?: [string, 'adjacent' | 'opposite' | 'bussed' | 'terminator' | 'unfitted', string][]
@@ -80,6 +83,8 @@ export interface BoardMeta {
   schematic?: { set: string; same_revision: boolean; note?: string } | null
   /** The board has checked port pinouts. Missing in older files. */
   ports?: boolean
+  /** How many part values this project added (values.yaml), and their sources. */
+  values?: { count: number; from: string[] }
   /** Who made the 3D models drawn on this board, when it has any. */
   models?: { by: string; licence: string; url?: string; licence_url?: string; parts?: string[] }[]
 }

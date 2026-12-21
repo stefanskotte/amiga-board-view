@@ -282,6 +282,8 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   if (star?.prev) { const b = el('button', 'btn btn-xs', '← ' + star.prev); b.title = 'Back to ' + star.prev; b.setAttribute('aria-label', 'Back to ' + star.prev); b.onclick = act.back; h.append(b) }
   const c = el('button', 'btn btn-xs', 'Close'); c.onclick = act.close; h.append(c)
   out.append(h, el('p', 'psub', (p.th ? 'through-hole' : (p.side ? 'bottom' : 'top') + ' side') + ' · ' + pinCount(m, p.pads.length)))
+  const av = addedValue(m.data, p.ref)
+  if (av) { pv.classList.add('added'); pv.title = av; out.append(el('p', 'm addedval', av)) }
   const same = sameNetPassive(p)
   if (same >= 0) out.append(el('p', 'm warn samenet', `Both ${m.pin}s are on the same net (${netLong(m.data, same)}) in this board's data. `
     + `A part like this is not normally wired that way, so the source data may be wrong here, or the part may be a jumper or link. Check it on the board.`))
@@ -422,6 +424,19 @@ export function revisionNote(s: { set: string; same_revision: boolean; note?: st
   return (s.note ?? 'This schematic is for another revision of the board.') + ' Pin names and part numbers on the sheets may differ from this board.'
 }
 
+/** For a part whose value this project added (values.yaml): where it comes from and how it was checked; else null. */
+export function addedValue(d: BoardData, ref: string): string | null {
+  const a = d.added_values?.find(x => x[0] === ref)
+  return a ? `Value added by Amiga Board View; the source data has none. From ${a[1]}. ${a[2]}` : null
+}
+
+/** One line on the part values this project added to the board, for its source description; null when none. */
+export function valuesNote(b: BoardMeta): string | null {
+  if (!b.values?.count) return null
+  const f = b.values.from, from = f.length > 1 ? f.slice(0, -1).join(', ') + ' and ' + f[f.length - 1] : f[0]
+  return `Part values: ${b.values.count} added by Amiga Board View, where the source data has none, from ${from}. Each part says how its value was checked.`
+}
+
 /** Where the board comes from and under what licence, with links. */
 export function renderInfo(info: HTMLElement, b: BoardMeta) {
   const src = el('div', '', 'Source: ')
@@ -432,6 +447,7 @@ export function renderInfo(info: HTMLElement, b: BoardMeta) {
   if (b.schematic_url) info.append(link('Original schematics on AmigaWiki', b.schematic_url))
   if (b.note) info.append(el('div', '', b.note))
   const rn = revisionNote(b.schematic); if (rn) info.append(el('div', 'revnote', rn))
+  const vn = valuesNote(b); if (vn) info.append(el('div', 'valnote', vn))
   if (b.models?.length) {   // credit for the 3D models drawn on this board
     const d = el('div', '', 'Some 3D parts are models by ')
     b.models.forEach((x, i) => {
@@ -452,6 +468,7 @@ export function renderAbout(box: HTMLElement, boards: BoardMeta[]) {
     src.append(link(b.credit, b.source_url), ' (', link(b.licence, b.licence_url), ')')
     const what = el('td', '', b.kind); if (b.note) what.append(el('div', 'm', b.note))
     const rn = revisionNote(b.schematic); if (rn) what.append(el('div', 'm', rn))
+    const vn = valuesNote(b); if (vn) what.append(el('div', 'm', vn))
     r.append(el('td', '', b.name), what, src); t.append(r)
   }
   box.replaceChildren(t)
