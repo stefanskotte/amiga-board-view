@@ -15,7 +15,8 @@ export interface Host {
   open(): OpenBoard | null
   /** Show it in the viewer; the panel stays on the chat. Returns what could not be shown, or ''. */
   show(l: LinkState): string
-  say(t: string): void
+  /** For a screen reader; seen: also on screen, for something that did not work. */
+  say(t: string, seen?: boolean): void
 }
 
 /** The sheets each reference is printed on, as tools/mcp_data.py works them out for the MCP server. */
@@ -33,19 +34,19 @@ z.config({ jitless: true })   // the page's rules allow no code made from text
 
 type Get = (path: string) => Promise<unknown>
 /** The boards as this page has them: the open one as it is, others fetched from the site when asked about. */
-export function pageSource(host: Pick<Host, 'boards' | 'open'>, get: Get): Source {
-  const kept = new Map<string, Promise<Model>>()
+export function pageSource(host: Pick<Host, 'boards' | 'open'>, get: Get): Source & { loaded(id: string): Model | undefined } {
+  const kept = new Map<string, Promise<Model>>(), ready = new Map<string, Model>()
   const load = async (id: string): Promise<Model> => {
     const o = host.open(), m = o?.meta.id === id ? o.model : buildModel(await get(`data/${encodeURIComponent(id)}.json`) as BoardData)
     const s = host.boards().find(b => b.id === id)?.schematic; if (!s) return m
     const [index, set] = await Promise.all([get('data/sch/index.json'), get(`data/sch/${encodeURIComponent(s.set)}.json`)]).catch(() => [null, null]) as [{ id: string; title: string }[] | null, { pages: { words: [string][] }[] } | null]
     if (!index || !set) return m   // without its sheets the board still answers
-    const sheets: Sheets = { title: index.find(x => x.id === s.set)?.title ?? s.set, same_revision: !!s.same_revision, on: sheetsOn(new Set(m.parts.map(p => p.ref)), set.pages) }
+    const sheets: Sheets = { title: index.find(x => x.id === s.set)?.title ?? s.set, same_revision: !!s.same_revision, on: sheetsOn(new Set(m.parts.map(p => p.ref)), set.pages), pages: set.pages.length }
     return { ...m, data: { ...m.data, sheets } as BoardData }
   }
   return {
-    index: async () => host.boards(),
-    board: id => { let p = kept.get(id); if (!p) { p = load(id); p.catch(() => kept.delete(id)); kept.set(id, p) } return p },
+    index: async () => host.boards(), loaded: id => ready.get(id),
+    board: id => { let p = kept.get(id); if (!p) { p = load(id); p.then(m => ready.set(id, m), () => kept.delete(id)); kept.set(id, p) } return p },
   }
 }
 
@@ -54,10 +55,11 @@ export function chatTools(host: Host, src: Source): Tool[] {
   return [...boardTools(src), {
     name: 'show_on_board', title: 'Show on the board',
     description: 'Point at something in the viewer beside this chat, on the board that is open there: open a part (and pin), light up signals, or open a schematic sheet. It replaces what is shown now. Use it for the one place the person should look first.',
-    inputSchema: z.object({ part: ref.optional().describe('Reference, such as "U12"'), pin: ref.optional().describe('A pin of that part'), signals: z.array(ref).max(6).optional().describe('Signal names or ids'), sheet: z.number().int().min(1).max(200).optional().describe('Schematic sheet number, from get_part') }),
+    inputSchema: z.object({ board: ref.describe('The id of the board you mean; it must be the one that is open'), part: ref.optional().describe('Reference, such as "U12"'), pin: ref.optional().describe('A pin of that part'), signals: z.array(ref).max(6).optional().describe('Signal names or ids'), sheet: z.number().int().min(1).max(200).optional().describe('Schematic sheet number, from get_part') }),
     outputSchema: z.object({}),
     async run(a) {
-      const l = a as LinkState, o = host.open(); if (!o) throw new AskError('No board is open in the viewer.')
+      const { board, ...l } = a as LinkState, o = host.open(); if (!o) throw new AskError('No board is open in the viewer.')
+      if (board !== o.meta.id) throw new AskError(`Nothing shown: the viewer now has ${o.meta.name} (id ${o.meta.id}) open, not ${board}. Tell the person; parts with the same reference differ between boards.`)
       if (!l.part && !l.signals?.length && !l.sheet) throw new AskError('Say what to show: a part, signals or a sheet.')
       if (l.sheet && !o.meta.schematic) throw new AskError('This board has no schematic here.')
       const signals = l.signals?.map(s => { const p = resolvePoint(o.model, s); if (p.net < 0) throw new AskError(`${p.label} has no known signal.`); return o.model.data.nets[p.net] })
@@ -75,7 +77,7 @@ export const SYSTEM = `${INSTRUCTIONS}
 
 You are in a chat in a narrow panel beside the board itself, in the viewer.
 - Each message starts with a <viewer> note, written by the page, of what is open there. "This board" is that one: use its id and do not ask which revision unless something the person says does not fit it.
-- Do not write web addresses. To point at something, write it in double square brackets and it becomes a button that opens it: [[U12]] for a part, [[CN9.3]] for a pin, [[_STERM]] for a signal, [[sheet 5]] for a schematic sheet. Use only names that a tool returned.
+- This replaces the rule above about giving links: do not write web addresses. To point at something, write it in double square brackets and it becomes a button that opens it: [[U12]] for a part, [[CN9.3]] for a pin, [[_STERM]] for a signal, [[sheet 5]] for a schematic sheet. These mean the board named in the <viewer> note of the question you are answering. For any other board put its id first: [[a500p:U12]]. Use only names that a tool returned.
 - Use show_on_board once you know where the person should look first.
 - Keep it short: short paragraphs and lists, no tables. Answer in the person's language.`
 
@@ -85,12 +87,21 @@ export function viewerNote(o: OpenBoard | null): string {
   return `<viewer>Board: ${o.meta.name} (id ${o.meta.id}).${o.part ? ` Open part: ${o.part}${o.pin ? `, pin ${o.pin}` : ''}.` : ''}${o.signals.length ? ` Followed signals: ${o.signals.slice(0, 8).join(', ')}.` : ''}${o.meta.schematic ? '' : ' It has no schematic here.'}</viewer>`
 }
 
+export interface Known { meta: BoardMeta; model: Model }
 /** What a [[name]] or a link to this site opens; null when the board has no such thing, and then it stays plain text. */
-export function target(v: string, o: { meta: BoardMeta; model: Model } | null): { label: string; link: LinkState } | null {
-  if (v.startsWith(SITE)) { const l = parseHash(v.slice(SITE.length)); return l.board ? { label: '', link: l } : null }
-  if (!o) return null
-  const at = (label: string, l: LinkState) => ({ label, link: { board: o.meta.id, ...l } })
-  const sheet = /^sheet[\s:]*(\d{1,3})$/i.exec(v); if (sheet) return o.meta.schematic && +sheet[1] > 0 ? at(`Sheet ${+sheet[1]}`, { sheet: +sheet[1] }) : null
+export function target(v: string, here: Known | null, find: (id: string) => Known | null = () => null): { label: string; link: LinkState } | null {
+  // a link says what it opens itself: the model's own words for it could name something else
+  if (v.startsWith(SITE)) {
+    const l = parseHash(v.slice(SITE.length)), k = l.board === here?.meta.id ? here : find(l.board ?? ''); if (!k) return null
+    const what = [l.part && l.part + (l.pin ? '.' + l.pin : ''), ...l.signals ?? [], l.sheet && `sheet ${l.sheet}`].filter(Boolean)
+    return { label: [...k === here && what.length ? [] : [k.meta.name + (what.length ? ':' : '')], what.join(', ')].filter(Boolean).join(' '), link: { board: k.meta.id, part: l.part, pin: l.pin, signals: l.signals, sheet: l.sheet } }
+  }
+  const other = /^([a-z0-9-]+):\s*(.+)$/.exec(v), far = other && other[1] !== here?.meta.id ? find(other[1]) : null
+  const o = far ?? here; if (!o) return null
+  if (other && (far || other[1] === here?.meta.id)) v = other[2]
+  const at = (label: string, l: LinkState) => ({ label: far ? `${far.meta.name}: ${label}` : label, link: { board: o.meta.id, ...l } })
+  const pages = (o.model.data as { sheets?: Sheets }).sheets?.pages ?? Infinity
+  const sheet = /^sheet[\s:]*(\d{1,3})$/i.exec(v); if (sheet) return o.meta.schematic && +sheet[1] > 0 && +sheet[1] <= pages ? at(`Sheet ${+sheet[1]}`, { sheet: +sheet[1] }) : null
   const p = o.model.parts.find(x => x.ref.toLowerCase() === v.toLowerCase()); if (p) return at(p.ref, { part: p.ref })
   try { const q = resolvePoint(o.model, v); return q.pad ? at(q.label, { part: q.pad.part.ref, pin: q.pad.n }) : at(q.label, { signals: [o.model.data.nets[q.net]] }) } catch { return null }
 }

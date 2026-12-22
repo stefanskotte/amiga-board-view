@@ -36,7 +36,14 @@ describe('an answer as text', () => {
     expect(target('u1', o)).toEqual({ label: 'U1', link: { board: 'fx', part: 'U1' } }); expect(target('U1.1', o)).toEqual({ label: 'U1.1', link: { board: 'fx', part: 'U1', pin: '1' } })
     expect(target('A1', o)?.link).toEqual({ board: 'fx', signals: ['A1'] }); expect(target('U99', o)).toBeNull(); expect(target('sheet 2', o)).toBeNull()
     expect(target('sheet 2', { model, meta: { ...meta, schematic: { set: 's', same_revision: true } } })?.link).toEqual({ board: 'fx', sheet: 2 })
-    expect(target('https://amigainfo.com/#board=a4000&part=U1', null)?.link).toEqual({ board: 'a4000', part: 'U1' })
+  })
+  it('names another board on the button, and labels a link by what it opens', () => {
+    const o = { meta, model }, far = { meta: { ...meta, id: 'a4000', name: 'A4000' }, model }, find = (id: string) => id === 'a4000' ? far : null
+    expect(target('a4000:U1', o, find)).toEqual({ label: 'A4000: U1', link: { board: 'a4000', part: 'U1' } }); expect(target('a500p:U1', o, find)).toBeNull(); expect(target('fx:U1', o, find)?.label).toBe('U1')
+    expect(target('https://amigainfo.com/#board=fx&part=U1&pin=2', o, find)?.label).toBe('U1.2'); expect(target('https://amigainfo.com/#board=a4000&part=U1&signal=A1&sheet=3', o, find)?.label).toBe('A4000: U1, A1, sheet 3')
+    expect(target('https://amigainfo.com/#board=nope&part=U1', o, find)).toBeNull()
+    const sch = { meta: { ...meta, schematic: { set: 's', same_revision: true } }, model: { ...model, data: { ...model.data, sheets: { title: '', same_revision: true, on: {}, pages: 16 } } } as typeof model }
+    expect(target('sheet 16', sch)?.label).toBe('Sheet 16'); expect(target('sheet 17', sch)).toBeNull()
   })
 })
 
@@ -69,9 +76,10 @@ describe('what the model may do', () => {
   })
   it('shows only what is there, and reports what could not be shown', async () => {
     const show = vi.fn(() => ''), t = chatTools(host({ show }), pageSource(host(), async () => null)).at(-1)!
-    await t.run({ part: 'U1', signals: ['A1'] }); expect(show).toHaveBeenCalledWith({ part: 'U1', signals: ['A1'] })
-    await expect(t.run({ signals: ['NOPE'] })).rejects.toThrow('no signal'); await expect(t.run({ sheet: 2 })).rejects.toThrow('no schematic'); await expect(t.run({})).rejects.toThrow('Say what')
-    await expect(chatTools(host({ show: () => 'Part U7 not found.' }), pageSource(host(), async () => null)).at(-1)!.run({ part: 'U7' })).rejects.toThrow('not found')
+    await t.run({ board: 'fx', part: 'U1', signals: ['A1'] }); expect(show).toHaveBeenCalledWith({ part: 'U1', signals: ['A1'] })
+    await expect(t.run({ board: 'fx', signals: ['NOPE'] })).rejects.toThrow('no signal'); await expect(t.run({ board: 'fx', sheet: 2 })).rejects.toThrow('no schematic'); await expect(t.run({ board: 'fx' })).rejects.toThrow('Say what')
+    show.mockClear(); await expect(t.run({ board: 'a600-r2a', part: 'U1' })).rejects.toThrow('now has Fixture Rev 1'); expect(show).not.toHaveBeenCalled()
+    await expect(chatTools(host({ show: () => 'Part U7 not found.' }), pageSource(host(), async () => null)).at(-1)!.run({ board: 'fx', part: 'U7' })).rejects.toThrow('not found')
   })
   it('sheets are worked out as for the MCP server: a parts table counts only alone', () => {
     const w = (...x: string[]) => ({ words: x.map(t => [t] as [string]) })
@@ -125,6 +133,20 @@ describe('providers', () => {
     expect(b).toMatchObject({ thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, fallbacks: 'default', stream: true }); expect(b.messages).toHaveLength(3)
     expect(b.messages[1].content[0]).toMatchObject({ type: 'thinking', thinking: '', signature: 'S' }); expect(b.messages[2].content).toEqual([{ type: 'tool_result', tool_use_id: 'c1', content: 'R', is_error: false }])
     s.user('Q2'); expect(await go(s)).toMatchObject({ calls: [], stop: 'refused' })
+  })
+  it('a declined question is taken out, so the next one is not declined for it', async () => {
+    const msg = (reason: string, text = '') => ev({ type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } }, ...text ? [{ type: 'content_block_start', index: 0, content_block: { type: 'text', text } }, { type: 'content_block_stop', index: 0 }] : [], { type: 'message_delta', delta: { stop_reason: reason, stop_sequence: null }, usage: { output_tokens: 2 } }, { type: 'message_stop' }).replace(/data: (\{"type":"(\w+)")/g, 'event: $2\ndata: $1')
+    const chat = (finish_reason: string) => ev({ choices: [{ delta: { content: 'x' }, finish_reason }] }), oa = (o: object) => ev({ type: 'response.completed', response: o })
+    for (const [id, no, yes, key] of [['anthropic', msg('refusal'), msg('end_turn', 'x'), 'messages'], ['openrouter', chat('content_filter'), chat('stop'), 'messages'], ['openai', oa({ status: 'incomplete', incomplete_details: { reason: 'content_filter' } }), oa({ status: 'completed' }), 'input']] as const) {
+      const sent = play(no, yes), s = start(id, 'claude-opus-5-6'); expect((await go(s)).stop, id).toBe('refused'); s.user('Q2'); await go(s)
+      expect(sent[1].body[key].filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content), id).toEqual(['Q2'])
+    }
+  })
+  it('Claude: after another model took over partway, the first one’s thinking and calls are left out and not run', async () => {
+    const blocks = [{ type: 'thinking', thinking: 't', signature: 'S' }, { type: 'text', text: 'a' }, { type: 'tool_use', id: 'old', name: 'get_part', input: {} }, { type: 'fallback', from: { model: 'a' }, to: { model: 'b' } }, { type: 'thinking', thinking: 'u', signature: 'T' }, { type: 'tool_use', id: 'c1', name: 'get_part', input: {} }]
+    const wrap = (stop: string, bs: object[]) => ev({ type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } }, ...bs.flatMap((content_block, index) => [{ type: 'content_block_start', index, content_block }, { type: 'content_block_stop', index }]), { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 2 } }, { type: 'message_stop' }).replace(/data: (\{"type":"(\w+)")/g, 'event: $2\ndata: $1')
+    const sent = play(wrap('tool_use', blocks), wrap('end_turn', [{ type: 'text', text: 'x' }])), s = start('anthropic', 'claude-opus-5-6'), a = await go(s)
+    expect(a.calls.map(c => c.id)).toEqual(['c1']); s.results(result); await go(s); expect(sent[1].body.messages[1].content.map((b: { type: string }) => b.type)).toEqual(['text', 'fallback', 'thinking', 'tool_use'])
   })
   it('an answer that breaks off is an error, and nothing half goes into the history', async () => {
     const half = ev({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', function: { name: 'get_part', arguments: '{"pa' } }] }, finish_reason: null }] })

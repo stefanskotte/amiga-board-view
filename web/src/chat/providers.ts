@@ -10,6 +10,7 @@ export interface Result { id: string; name: string; text: string; error: boolean
 /** tools: run the calls and go on. cut: the reply hit its length limit. refused: the provider declined. */
 export type Stop = 'tools' | 'end' | 'cut' | 'refused'
 export interface Session {
+  /** A question. If the model declines it, it is taken out again with all that followed: left in, it would be declined again. */
   user(text: string): void
   /** One reply. Nothing is added to the history unless it arrived whole. */
   turn(onText: (t: string) => void, signal: AbortSignal): Promise<{ calls: Call[]; stop: Stop }>
@@ -68,9 +69,10 @@ export class ChatReply {
 }
 function chatSession(who: string, base: string, more: Json) {
   return (key: string, model: string, system: string, tools: ToolSpec[]): Session => {
+    let asked = 0
     const messages: Json[] = [{ role: 'system', content: system }], T = tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } }))
     return {
-      user: t => { messages.push({ role: 'user', content: t }) },
+      user: t => { asked = messages.length; messages.push({ role: 'user', content: t }) },
       results: rs => { for (const r of rs) messages.push({ role: 'tool', tool_call_id: r.id, name: r.name, content: r.text }) },
       async turn(onText, signal) {
         const r = await http(who, base + '/chat/completions', key, { model, messages, tools: T, stream: true, ...more }, signal), m = new ChatReply()
@@ -82,7 +84,7 @@ function chatSession(who: string, base: string, more: Json) {
         if (!m.finish) throw new ChatError(`The answer from ${who} broke off. Ask again.`)
         m.calls = m.calls.filter(Boolean); m.calls.forEach((c, i) => { c.id ??= `call_${messages.length}_${i}` })
         if (!m.text && !m.calls.length && m.finish !== 'content_filter') throw new ChatError(m.finish === 'length' ? 'The model used its whole answer on thinking. Ask something narrower.' : `${who} sent an empty answer. Ask again.`)
-        if (m.finish === 'content_filter') return { calls: [], stop: 'refused' }
+        if (m.finish === 'content_filter') { messages.length = asked; return { calls: [], stop: 'refused' } }
         messages.push(m.message())
         const stop: Stop = m.finish === 'length' ? 'cut' : m.calls.length ? 'tools' : 'end'
         return { calls: m.calls.map(c => ({ id: c.id, name: c.function.name, args: args(c.function.arguments) })), stop }
@@ -93,9 +95,10 @@ function chatSession(who: string, base: string, more: Json) {
 
 // ---- OpenAI: Responses, as its newer models call tools only there. Nothing is stored at OpenAI (store: false).
 const openaiSession = (key: string, model: string, system: string, tools: ToolSpec[]): Session => {
+  let asked = 0
   const input: Json[] = [], T = tools.map(t => ({ type: 'function', name: t.name, description: t.description, parameters: t.schema, strict: false }))
   return {
-    user: t => { input.push({ role: 'user', content: t }) },
+    user: t => { asked = input.length; input.push({ role: 'user', content: t }) },
     results: rs => { for (const r of rs) input.push({ type: 'function_call_output', call_id: r.id, output: r.text }) },
     async turn(onText, signal) {
       const r = await http('OpenAI', 'https://api.openai.com/v1/responses', key, { model, instructions: system, input, tools: T, stream: true, store: false, max_output_tokens: MAX }, signal)
@@ -111,7 +114,7 @@ const openaiSession = (key: string, model: string, system: string, tools: ToolSp
         else if (e.type === 'error') throw explain(0, 'OpenAI', e.message ?? e.error?.message)
       }
       if (!end) throw new ChatError('The answer from OpenAI broke off. Ask again.')
-      if (end.incomplete_details?.reason === 'content_filter') return { calls: [], stop: 'refused' }
+      if (end.incomplete_details?.reason === 'content_filter') { input.length = asked; return { calls: [], stop: 'refused' } }
       const cut = end.status === 'incomplete', whole = items.filter(x => x.status !== 'incomplete' && x.status !== 'in_progress')
       const calls = whole.filter(x => x.type === 'function_call')
       // a reasoning item may only go back together with what followed it
@@ -135,20 +138,23 @@ const FALLBACK = /^claude-(opus-5|sonnet-5-[56]|fable-5)/
 /** The models that take adaptive thinking and an effort. */
 const THINKS = /^claude-(opus|sonnet|haiku|fable|mythos)-5|^claude-(opus|sonnet)-4-[6-9]/
 const claudeSession = (key: string, model: string, system: string, tools: ToolSpec[]): Session => {
+  let asked = 0
   const c = claude(key), messages: Anthropic.Beta.BetaMessageParam[] = []
   const T = tools.map(t => ({ name: t.name, description: t.description, input_schema: t.schema as Anthropic.Beta.BetaTool.InputSchema, eager_input_streaming: true }))   // every input is checked against its schema before it is used (ask in mcp/tools.ts)
   return {
-    user: t => { messages.push({ role: 'user', content: t }) },
+    user: t => { asked = messages.length; messages.push({ role: 'user', content: t }) },
     results: rs => { messages.push({ role: 'user', content: rs.map(r => ({ type: 'tool_result' as const, tool_use_id: r.id, content: r.text, is_error: r.error })) }) },
     async turn(onText, signal) {
       try {
         const s = c.beta.messages.stream({ model, max_tokens: MAX, system, messages, tools: T, cache_control: { type: 'ephemeral' }, ...THINKS.test(model) ? { thinking: { type: 'adaptive' as const }, output_config: { effort: 'medium' as const } } : {}, ...FALLBACK.test(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {} }, { signal })
         s.on('text', t => onText(t))
         const m = await s.finalMessage()
-        if (m.stop_reason === 'refusal') return { calls: [], stop: 'refused' }   // a declined reply does not go back
-        if (m.content.length) messages.push({ role: 'assistant', content: m.content as Anthropic.Beta.BetaContentBlockParam[] })
-        const calls = m.content.flatMap(b => b.type === 'tool_use' ? [{ id: b.id, name: b.name, args: b.input }] : [])
-        return { calls, stop: m.stop_reason === 'max_tokens' || m.stop_reason === 'model_context_window_exceeded' ? 'cut' : m.stop_reason === 'tool_use' ? 'tools' : 'end' }
+        if (m.stop_reason === 'refusal') { messages.length = asked; return { calls: [], stop: 'refused' } }
+        // another model took over partway: what the first one thought and called does not go back, and its calls are not run
+        const over = m.content.map(b => b.type as string).lastIndexOf('fallback'), content = m.content.filter((b, i) => i >= over || !['thinking', 'redacted_thinking', 'connector_text', 'tool_use'].includes(b.type))
+        if (content.length) messages.push({ role: 'assistant', content: content as Anthropic.Beta.BetaContentBlockParam[] })
+        const calls = content.flatMap(b => b.type === 'tool_use' ? [{ id: b.id, name: b.name, args: b.input }] : [])
+        return { calls, stop: m.stop_reason === 'max_tokens' || m.stop_reason === 'model_context_window_exceeded' ? 'cut' : calls.length ? 'tools' : 'end' }
       } catch (e) { throw claudeError(e) }
     },
   }

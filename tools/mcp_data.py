@@ -32,15 +32,16 @@ def write_mcp(dist):
     return size + put('index.json', index)
 
 # The addresses the page may contact: this site, and the four model providers a visitor can bring a key for (web/src/chat/).
-# A key typed into the chat can then go nowhere else, even if something got into the page.
+# And the visit counter of web/src/stats.ts, this project's own Plausible: that one script and the one address it reports to.
 PROVIDERS = ['https://openrouter.ai', 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com']
+STATS = ['https://plausible.kostmemo.dk/js/pa-3Vk7UgI9D772fn0Rr_yut.js', 'https://plausible.kostmemo.dk/api/event']
 
 def csp(html):
-    """The page's Content-Security-Policy: only its own inline scripts, by their hashes, and files from this site."""
+    """The page's Content-Security-Policy: only its own inline scripts, by their hashes, files from this site, and the visit counter."""
     code = [m[1] for m in re.finditer(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S)]
     hashes = ' '.join("'sha256-" + base64.b64encode(hashlib.sha256(c.encode()).digest()).decode() + "'" for c in code)
-    return '; '.join(["default-src 'self'", f"script-src 'self' {hashes}", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data: blob:", "worker-src 'self' blob:",
-                      "connect-src 'self' blob: data: " + ' '.join(PROVIDERS), "object-src 'none'", "base-uri 'none'", "form-action 'none'"])
+    return '; '.join(["default-src 'self'", f"script-src 'self' {hashes} {STATS[0]}", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data: blob:", "worker-src 'self' blob:",
+                      "connect-src 'self' blob: data: " + ' '.join(PROVIDERS + STATS[1:]), "object-src 'none'", "base-uri 'none'", "form-action 'none'"])
 
 def vercel(html):
     """vercel.json for the built site. The offline file is a download and keeps its own rules."""

@@ -16,7 +16,7 @@ export type SlimBoard = Omit<BoardData, 'parts' | 'tracks' | 'vias' | 'polys' | 
   parts: [string, string, 0 | 1, [string, 0 | 1 | 2, number][]][]
   /** The schematic sheets (1-based) each reference is printed on. */
   sheets?: Sheets }
-export interface Sheets { title: string; same_revision: boolean; on: Record<string, number[]> }
+export interface Sheets { title: string; same_revision: boolean; on: Record<string, number[]>; pages?: number }
 export const fromSlim = (s: SlimBoard): Model => buildModel({ ...s, tracks: [], vias: [], polys: [], outline: [],
   parts: s.parts.map(([r, v, side, pads]) => [r, v, side, pads.map(([n, L, net]) => [n, 0, 0, 1, 1, 0, 0, L, net]), []]) })
 

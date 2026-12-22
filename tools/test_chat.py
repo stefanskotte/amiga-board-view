@@ -37,7 +37,7 @@ def provider(route):
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel='chrome')
     def page(ctx, hash='#board=a600-r2a', **k):
-        p = ctx.new_page(); p.on('pageerror', lambda e: err.append(str(e))); p.on('console', lambda m: m.type == 'error' and 'status of 4' not in m.text and err.append(m.text))
+        p = ctx.new_page(); p.on('pageerror', lambda e: err.append(str(e))); p.on('console', lambda m: m.type == 'error' and not re.search('status of (4|503)', m.text) and err.append(m.text))
         p.goto(URL + hash); until(p, 'window.__abv && window.__abv.ready', timeout=30000); return p
     ctx = b.new_context(viewport={'width': 1400, 'height': 900})
     for h in ('https://openrouter.ai/api/**', 'https://api.openai.com/**'): ctx.route(h, provider)
@@ -61,7 +61,7 @@ with sync_playwright() as pw:
 
     # ---- a question: a lookup, showing it, the answer with its buttons
     script += [ev(d({'content': 'Let me look.'}), d({'tool_calls': [call(0, 'get_part', board='a600-r2a', part='U12'), call(1, 'compare_paths', board='a600-r2a', dead=['CN9.3'], working=['CN6.2'])]}), d({}, 'tool_calls')),
-               ev(d({'tool_calls': [call(0, 'show_on_board', part='U12', pin='23')]}), d({}, 'tool_calls')), ev(*[d({'content': c}) for c in re.findall(r'.{1,9}', ANSWER, re.S)], d({}, 'stop'))]
+               ev(d({'tool_calls': [call(0, 'show_on_board', board='a600-r2a', part='U12', pin='23')]}), d({}, 'tool_calls')), ev(*[d({'content': c}) for c in re.findall(r'.{1,9}', ANSWER, re.S)], d({}, 'stop'))]
     n = len(got); p.fill('.chask textarea', 'No video on RGB?'); p.press('.chask textarea', 'Enter'); p.wait_for_selector('.chlog ol li:nth-child(2)'); p.wait_for_selector('.chask .btn-primary:visible')
     asks = [s for s in sent if s['url'].endswith('/chat/completions')]; ms = asks[-1]['body']['messages']; tools = [m for m in ms if m['role'] == 'tool']
     check('three turns, with the key for the provider only', len(asks) == 3 and all(s['auth'] == 'Bearer stand-in-key' for s in asks))
@@ -70,11 +70,11 @@ with sync_playwright() as pw:
     check('comparing paths works in the page', 'only_on_dead' in json.loads(tools[1]['content'])); check('showing it reports back', json.loads(tools[2]['content']) == {'shown': True, 'board': 'a600-r2a'})
     check('the viewer shows the pin and the chat stays in view', 'pin=23' in p.url and p.is_visible('.chask') and p.get_attribute('#taba', 'aria-selected') == 'true')
     check('it says what it looked up', any('Looked up U12' in t for t in p.locator('.chdo').all_inner_texts()) and any(t.startswith('Compared CN9.3') for t in p.locator('.chdo').all_inner_texts()))
-    check('names on the board are buttons, others and markup are text', p.locator('.chref').all_inner_texts() == ['U12', 'U12.23', 'Sheet 5', 'map'] and 'U999 is not here. <img src=x' in p.inner_text('.chans') and p.locator('.chans img').count() == 0)
+    check('names on the board are buttons, others and markup are text', p.locator('.chref').all_inner_texts() == ['U12', 'U12.23', 'Sheet 5', 'CN9'] and 'U999 is not here. <img src=x' in p.inner_text('.chans') and p.locator('.chans img').count() == 0)
     check('our own server got nothing of the chat', all('/data/' in u or not u.startswith(URL) for u in got[n:]))
     r = p.evaluate("[...document.querySelectorAll('.chref')].map(x => x.getBoundingClientRect().height)"); check(f'the buttons fit a line of text, and Stop is there only while it works {r}', max(r) < 24 and not p.is_visible('.chask >> text=Stop'))
     p.screenshot(path=R + '/build/shots/chat-answer.png')
-    p.click('.chref >> text=map'); p.wait_for_timeout(200); check('a button opens its part', 'part=CN9' in p.url and p.is_visible('.chask'))
+    p.click('.chref >> text=CN9'); p.wait_for_timeout(200); check('a button opens its part', 'part=CN9' in p.url and p.is_visible('.chask'))
     p.click('.chref >> text=Sheet 5'); until(p, "location.hash.includes('sheet=5')"); check('a sheet opens beside the board, and the part stays open', 'part=CN9' in p.url and p.is_visible('#sc') and p.is_visible('.chask')); p.click('#schb')
 
     # ---- errors, going on, another board
@@ -95,6 +95,9 @@ with sync_playwright() as pw:
     p.fill('.chkey input', 'right'); p.check('.chk input'); p.click('.chkey button'); p.wait_for_selector('.chask'); check('a key is remembered only when asked', p.evaluate("[sessionStorage.getItem('abv-key-openai'), localStorage.getItem('abv-key-openai')]") == [None, 'right'])
     check('the site’s address is all a provider sees of the page', all(s['referer'] == '' for s in sent)); clean = list(err)
     check('the page may contact nobody else', p.evaluate("fetch('https://example.com/').then(() => 'sent', () => 'blocked')") == 'blocked'); err[:] = clean
+    # a provider that cannot be reached must not leave its saved key behind unseen
+    ctx.route('https://api.openai.com/**', lambda r: r.fulfill(status=503, headers=CORS, json={'error': {'message': 'busy'}})); p.reload(); until(p, 'window.__abv && window.__abv.ready', 30000); p.click('#agentb'); p.wait_for_selector('.chsaved')
+    check('a saved key that cannot be used now can still be forgotten', 'has a problem' in p.inner_text('.cherr')); p.click('.chsaved >> text=Forget it'); check('and then it is gone', p.evaluate("localStorage.getItem('abv-key-openai')") is None)
     p.set_viewport_size({'width': 390, 'height': 800}); p.wait_for_timeout(200); w = p.evaluate("(() => { const a = document.getElementById('agent'); return [a.scrollWidth, a.clientWidth] })()"); check(f'it fits a phone {w}', w[0] <= w[1]); p.screenshot(path=R + '/build/shots/chat-phone.png')
     p.keyboard.press('Escape'); ctx.close()
     # ---- everything else still works under the page's rules: a schematic sheet and 3D

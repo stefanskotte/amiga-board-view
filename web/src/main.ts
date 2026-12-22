@@ -345,7 +345,7 @@ function openChat() {
   chat.catch(() => { chat = null; const b = el('button', 'btn btn-sm', 'Try again'); b.onclick = openChat; box.replaceChildren(el('p', 'm', 'Could not load the chat. Check your connection.'), b) })
 }
 const chatHost: ChatHost = {
-  boards: () => boards, say,
+  boards: () => boards, say: (t, seen) => seen ? toast(t) : say(t),
   open: () => meta && model && !solo && !loading ? { meta, model, part: part?.ref ?? null, pin: pinSel?.n ?? null, signals: st.sel.map(s => netLong(model!.data, s.n)) } : null,
   show(l) {
     if (!meta || !model || solo || loading) return 'No board is open in the viewer.'

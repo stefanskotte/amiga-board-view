@@ -4,7 +4,7 @@ import { el } from '../panel'
 import { formatHash } from '../url'
 import { SITE } from '../../mcp/board'
 import type { Tool } from '../../mcp/tools'
-import { answer, chatTools, pageSource, specs, SYSTEM, target, viewerNote, type Host, type OpenBoard } from './agent'
+import { answer, chatTools, pageSource, specs, SYSTEM, target, viewerNote, type Host, type Known, type OpenBoard } from './agent'
 import { Keys, exchange, signInUrl, type Box, type Pending } from './keys'
 import { ChatError, PROVIDERS, provider, type ModelInfo, type Provider, type Session } from './providers'
 import { blocks, inline } from './text'
@@ -24,7 +24,9 @@ const doing = (name: string, args: unknown) => (DOING[name]?.((args && typeof ar
 
 export function mountChat(root: HTMLElement, host: Host, returned: { code: string | null; pending: Pending } | null) {
   const tab = box(() => sessionStorage), browser = box(() => localStorage), keys = new Keys(tab, browser)
-  const tools: Tool[] = chatTools(host, pageSource(host, async p => { const r = await fetch(p); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() }))
+  const source = pageSource(host, async p => { const r = await fetch(p); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
+  const tools: Tool[] = chatTools(host, source)
+  const known = (id: string): Known | null => { const meta = host.boards().find(b => b.id === id), model = source.loaded(id); return meta && model ? { meta, model } : null }
   const toolSpecs = specs(tools)
   let now: Provider | undefined, session: Session | null = null, stop: AbortController | null = null
 
@@ -32,13 +34,18 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
   function connect(note = '', pick = provider(browser.getItem(LAST)) ?? PROVIDERS[0]) {
     stop?.abort(); session = null; now = undefined
     const names = el('div', 'agt'), body = el('div'), msg = el('p', 'cherr', note); names.setAttribute('role', 'group'); names.setAttribute('aria-label', 'Whose model'); msg.setAttribute('role', 'alert'); msg.hidden = !note
+    /** A key that is still kept here, for example when the provider could not be reached. */
+    const saved = (p: Provider): Node[] => {
+      if (!keys.get(p.id)) return []
+      const r = el('p', 'chsaved', `A key for ${p.name} is saved here. `); r.append(button('Use it', () => open(p)), button('Forget it', () => { keys.forget(p.id); r.replaceChildren(`The ${p.name} key is forgotten here.`) })); return [r]
+    }
     const show = (p: Provider) => {
       for (const b of names.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === p.id))
       const keep = el('input') as HTMLInputElement, lab = el('label', 'chk'); keep.type = 'checkbox'; keep.className = 'checkbox checkbox-xs'; lab.append(keep, ' Remember it on this device')
       const fail = (e: unknown) => { msg.textContent = (e as Error).message; msg.hidden = false }
       if (p.id === 'openrouter') {
-        const b = button('Sign in with OpenRouter', async () => { b.disabled = true; try { location.assign(await signInUrl(new URL(location.href), keep.checked, tab)) } catch (e) { b.disabled = false; fail(e) } }, 'btn btn-sm btn-primary')
-        body.replaceChildren(el('p', '', p.hint), el('p', 'm', 'It suggests a limit of $5 and an end date for this sign-in; you can change both there.'), b, lab)
+        const b = button('Sign in with OpenRouter', async () => { try { location.assign(await signInUrl(new URL(location.href), keep.checked, tab)) } catch (e) { fail(e) } }, 'btn btn-sm btn-primary')
+        body.replaceChildren(el('p', '', p.hint), el('p', 'm', 'It suggests a limit of $5 and an end date for this sign-in; you can change both there.'), b, lab, ...saved(p))
         return
       }
       const f = el('form', 'chkey') as HTMLFormElement, i = el('input') as HTMLInputElement, b = button('Connect', () => {}, 'btn btn-sm btn-primary'); b.type = 'submit'
@@ -50,7 +57,7 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
         try { const ms = await p.models(key); i.value = ''; keys.set(p.id, key, keep.checked); open(p, ms) } catch (x) { b.disabled = false; fail(x) }
       }
       const h = el('p', '', p.hint + ' '); h.append(out('Get a key', p.keys))
-      body.replaceChildren(h, f, lab, el('p', 'm', `The key goes from this page straight to ${p.name}, never to this site, and is forgotten when you close the tab unless you tick the box. Anyone with your key can spend on it, so use one with a low limit that you can delete.`))
+      body.replaceChildren(h, f, lab, el('p', 'm', `The key goes from this page straight to ${p.name}, never to this site, and is forgotten when you close the tab unless you tick the box. Anyone with your key can spend on it, so use one with a low limit that you can delete.`), ...saved(p))
     }
     for (const p of PROVIDERS) { const b = button(p.name, () => { msg.hidden = true; show(p) }); b.dataset.id = p.id; names.append(b) }
     root.replaceChildren(el('h3', '', 'Ask about this board'), el('p', '', 'Chat with your own AI model here: “no video on RGB, but composite works”. It looks up the real connections, and can show you the part, signal or sheet it means.'), names, body, msg)
@@ -70,7 +77,7 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
     sel.value = has(saved) ? saved! : p.prefer.find(has) ?? ms[0].id
     const fresh = () => { stop?.abort(); session = p.session(key, sel.value, SYSTEM, toolSpecs); log.replaceChildren(hello()) }
     sel.onchange = () => { browser.setItem(MODEL(p.id), sel.value); fresh(); host.say('New chat with the chosen model.') }
-    const head = el('div', 'chhead'); head.append(sel, button('New chat', () => { fresh(); ta.focus() }), button('Disconnect', () => { keys.forget(p.id); connect(p.id === 'openrouter' ? 'Disconnected. You can also delete the key in your OpenRouter settings.' : 'Disconnected; the key is forgotten here.', p) }))
+    const head = el('div', 'chhead'); head.append(sel, button('New chat', () => { fresh(); ta.focus() }), button('Disconnect', () => { keys.forget(p.id); connect(p.id === 'openrouter' ? 'Disconnected. You can also delete the key in your OpenRouter settings.' : `Disconnected; the ${p.name} key is forgotten here.`, p) }))
     function hello() {
       const d = el('div'); d.append(el('p', 'm', 'Say what does not work and what still does. Changing the model starts a new chat.'))
       for (const q of ['No video on RGB, but composite works. What should I check?', 'It does not boot: a black screen. Where do I start?']) d.append(button(q, () => { ta.value = q; ta.focus() }, 'lnk chq'))
@@ -102,7 +109,7 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
         }, mine.signal)
         if (due) { cancelAnimationFrame(due); paint() }
         if (why === 'cut') line('The answer reached its length limit.')
-        else if (why === 'refused') line('The model declined to answer this.')
+        else if (why === 'refused') line('The model declined to answer this. The question is left out from here on, so you can go on with another.')
         else if (why === 'steps') line('It has made many lookups without an answer yet.', 'Go on')
         host.say('Answer ready.')
       } catch (e) {
@@ -117,10 +124,10 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
   function render(text: string, o: OpenBoard | null): Node[] {
     const line = (s: string): Node[] => inline(s).map(x => {
       if (x.k === 'ref' || x.k === 'link') {
-        const t = target(x.k === 'link' ? x.href : x.v, o)
-        if (t) return button(t.label || (x.k === 'link' ? x.v : ''), () => {
+        const here = o && { meta: o.meta, model: source.loaded(o.meta.id) ?? o.model }, t = target(x.k === 'link' ? x.href : x.v, here, known)
+        if (t) return button(t.label, () => {
           if (t.link.board !== host.open()?.meta.id) { location.hash = formatHash(t.link); return }
-          const missed = host.show(t.link); host.say(missed || `Showing ${t.label || x.v}.`)
+          const missed = host.show(t.link); host.say(missed || `Showing ${t.label}.`, !!missed)
         }, 'chref')
         return x.k === 'link' && !x.href.startsWith(SITE) ? out(x.v === x.href ? x.v : `${x.v} (${new URL(x.href).host})`, x.href) : el('span', '', x.v)   // not on this board: plain text, no button
       }

@@ -48,7 +48,10 @@ def test_the_page_may_run_only_its_own_scripts_and_reach_only_the_model_provider
     csp = dict(x.split(' ', 1) for x in v['headers'][0]['headers'][0]['value'].split('; '))
     for c in re.findall(r'<script(?![^>]*src=)[^>]*>(.*?)</script>', read('index.html'), re.S):
         assert 'sha256-' + base64.b64encode(hashlib.sha256(c.encode()).digest()).decode() in csp['script-src']
-    assert 'unsafe' not in csp['script-src'] and csp['connect-src'].split() == ["'self'", 'blob:', 'data:', 'https://openrouter.ai', 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com']
+    assert 'unsafe' not in csp['script-src'] and csp['connect-src'].split() == ["'self'", 'blob:', 'data:', 'https://openrouter.ai', 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com', 'https://plausible.kostmemo.dk/api/event']
+    # the visit counter does nothing on a test server, so only this notices when the policy would block it
+    script = re.search(r"SCRIPT = '([^']+)'", open(os.path.join(ROOT, 'web', 'src', 'stats.ts'), encoding='utf8').read())[1]
+    assert [x for x in csp['script-src'].split() if x.startswith('http')] == [script]
 
 def test_chat_is_a_file_of_its_own_and_not_in_the_offline_file():
     assert 'compare_paths' in read('chat.js') and 'Apache License' in read('chat.LICENSES.txt')
