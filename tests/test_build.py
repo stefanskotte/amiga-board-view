@@ -36,8 +36,25 @@ def test_named_amiga_board_view():
         h = read(f)
         assert '<title>Amiga Board View</title>' in h and '<h1>Amiga Board View</h1>' in h and 'Board Tracer' not in h
 
-def test_vercel_config_pins_frankfurt():
-    assert json.load(open(os.path.join(D, 'vercel.json'))) == {'regions': ['fra1']}
+def test_vercel_config_pins_frankfurt_and_serves_mcp():
+    v = json.load(open(os.path.join(D, 'vercel.json')))
+    assert v['regions'] == ['fra1'] and v['rewrites'] == [{'source': '/mcp', 'destination': '/api/mcp'}]
+    assert list(v['functions']) == ['api/mcp.mjs'] and os.path.isfile(os.path.join(D, 'api', 'mcp.mjs'))
+
+def test_mcp_boards_have_every_pin_and_no_geometry():
+    api = os.path.join(D, 'api', '_data')
+    assert sorted(os.listdir(api)) == sorted([i + '.json' for i in ids()] + ['index.json'])
+    for i in ids():
+        full, s = json.loads(read(f'data/{i}.json')), json.loads(read(f'api/_data/{i}.json'))
+        assert s['nets'] == full['nets'] and s.get('disputed') == full.get('disputed') and 'tracks' not in s
+        assert [[p[0], [[a[0], a[2]] for a in p[3]]] for p in s['parts']] == [[p[0], [[a[0], a[8]] for a in p[3]]] for p in full['parts']]
+    a600 = json.loads(read('api/_data/a600-r2a.json'))
+    assert a600['sheets']['on']['U12'] == [5] and a600['sheets']['same_revision'] is False
+
+def test_mcp_bundle_needs_no_packages():
+    import re
+    outside = set(re.findall(r'^import .*?from ["\']([^"\']+)["\']', read('api/mcp.mjs'), re.M))
+    assert all(m.startswith('node:') for m in outside), outside
 
 def test_site_loads_3d_only_when_asked():
     """three.js is about 600 kB: the site fetches it the first time 3D is opened, so the board view never waits for it."""

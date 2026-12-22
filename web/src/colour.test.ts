@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { NOTE_COLOURS, COLOURS, flagColours, nextColour } from './colour'
 import { DARK, THEMES } from './theme'
 import { STATUS } from './status'
-// @ts-expect-error the web app has no Node types; vitest runs under Node
 import { readFileSync } from 'node:fs'
 
 /** The board background of each theme in app.css. */

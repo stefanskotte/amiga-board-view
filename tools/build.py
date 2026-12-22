@@ -8,6 +8,7 @@ from make_offline import make_offline
 from manifest import load_sets
 from licences import licence_url
 from schematics import convert
+from mcp_data import write_mcp, VERCEL
 
 data = os.path.join(R, 'web', 'public', 'data')
 export(R, data)                                                               # one file per board, plus data/index.json
@@ -28,6 +29,8 @@ shutil.copytree(os.path.join(src, 'standard_fonts'), os.path.join(pj, 'standard_
 subprocess.run(['npm', '--prefix', os.path.join(R, 'web'), 'run', 'build'], check=True)   # dist/index.html, copies data/ beside it
 dist = os.path.join(R, 'dist')
 off = make_offline(dist, data)                                                # dist/Amiga-Board-View.html
-with open(os.path.join(dist, 'vercel.json'), 'w') as f: f.write(json.dumps({'regions': ['fra1']}))
+mcp = write_mcp(dist)                                                         # dist/api/_data/, read by dist/api/mcp.mjs (the MCP server)
+with open(os.path.join(dist, 'vercel.json'), 'w') as f: f.write(json.dumps(VERCEL))
+print('MCP server data', round(mcp / 1e6, 1), 'MB')
 print('previews', round(sum(sizes.values()) / 1000), 'kB, largest', max(sizes, key=sizes.get), round(max(sizes.values()) / 1000), 'kB')
 print('site', os.path.getsize(os.path.join(dist, 'index.html')) // 1000, 'kB; offline file', round(os.path.getsize(off) / 1e6, 1), 'MB')

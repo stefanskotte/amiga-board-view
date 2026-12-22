@@ -3,6 +3,7 @@ import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex, loadPreview } from './data'
 import { hitPad, hitPart, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, pinsTitle, type Box, type Model, type PadM, type PartM } from './model'
+import { renderAgents } from './agents'
 import { cleanValue, disputeText, el, openSignal, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, pair, pairStar, star, type StarDest } from './star'
 import { COLOURS, paint, type DrawState } from './render'
@@ -243,7 +244,7 @@ function copperSwitches(d: BoardData) {
   $('cul').replaceChildren(...ls.map(([L, has]) => {
     const i = el('input', 'toggle toggle-xs toggle-primary'), lb = el('label', 'c'); i.type = 'checkbox'; i.id = 'cu' + L; i.checked = copperOn[L]
     i.onchange = () => { copperOn[L] = i.checked; readLayers() }
-    lb.title = has ? `Show or hide ${CU_LONG[L]}: its tracks, copper areas and pads. Vias and through-hole pads stay while any layer is shown; followed signals are always drawn in 2D`
+    lb.title = has ? `Show or hide ${CU_LONG[L]}: its tracks, copper areas and pads. Vias and through-hole pads stay while any layer is shown; a followed signal is hidden on it too`
       : `${CU_LONG[L][0].toUpperCase() + CU_LONG[L].slice(1)} is not in the source data: in 3D, with Layers apart, it is an empty sheet`
     lb.append(i, CU_NAME[L]); return lb
   }))
@@ -293,6 +294,7 @@ function render() {
 }
 /** The Notes tab and the count on the Notes button. */
 function renderNotes() {
+  agentTab()
   if (!nui.notes) { $('ncount').textContent = '0'; return }
   const n = nui.count(); $('ncount').textContent = String(n); $('nbtn').title = `Your ${n} note${n === 1 ? '' : 's'} on this board`
   nui.renderTab($('notes')); nui.renderLayers($('nsrcs'))
@@ -304,19 +306,27 @@ function covered(): [number, number] {
   if (!paneOpen() || wide.matches) return [0, 0]   // from 1100 px the panel is a column of its own, beside the board
   return matchMedia('(max-width: 760px)').matches ? [0, pane.offsetHeight] : [pane.offsetWidth, 0]
 }
-function showPane(tab?: 'd' | 'n') {
-  if (tab) setTab(tab)
-  if (paneOpen()) return
-  document.body.classList.add('pane'); $('pbtn').setAttribute('aria-pressed', 'true'); draw()
+function showPane(tab?: Tab) {
+  const was = paneOpen()
+  document.body.classList.add('pane'); if (tab) setTab(tab)
+  if (was) return
+  $('pbtn').setAttribute('aria-pressed', 'true'); draw()
 }
 function hidePane() {
   if (!paneOpen()) return
-  nui.commit(); document.body.classList.remove('pane'); $('pbtn').setAttribute('aria-pressed', 'false'); draw()
+  nui.commit(); document.body.classList.remove('pane'); for (const b of ['pbtn', 'nbtn', 'agentb']) $(b).setAttribute('aria-pressed', 'false'); draw()
   if (pane.contains(document.activeElement)) cv.focus({ preventScroll: true })
 }
-function setTab(t: 'd' | 'n') {
-  const d = t === 'd'; $('tabd').setAttribute('aria-selected', String(d)); $('tabn').setAttribute('aria-selected', String(!d))
-  out.hidden = !d || mode === 'build'; $('build').hidden = !d || mode !== 'build'; $('notes').hidden = d; $('nbtn').setAttribute('aria-pressed', String(!d && paneOpen()))
+type Tab = 'd' | 'n' | 'a'
+function setTab(t: Tab) {
+  for (const [id, x] of [['tabd', 'd'], ['tabn', 'n'], ['taba', 'a']]) $(id).setAttribute('aria-selected', String(t === x))
+  out.hidden = t !== 'd' || mode === 'build'; $('build').hidden = t !== 'd' || mode !== 'build'; $('notes').hidden = t !== 'n'; $('agent').hidden = t !== 'a'
+  $('nbtn').setAttribute('aria-pressed', String(t === 'n' && paneOpen())); $('agentb').setAttribute('aria-pressed', String(t === 'a' && paneOpen())); agentTab()
+}
+/** The Agent tab (connect your own agent), in the panel so that it never covers the board; for the board on screen. */
+function agentTab() {
+  const box = $('agent'), k = solo ? '' : meta?.id ?? ''; if (box.hidden || box.dataset.board === k) return   // drawn once a board, so its scroll and choice stay
+  box.dataset.board = k; renderAgents(box, solo || !meta ? null : { id: meta.id, name: meta.name }, say)
 }
 // ---- the minimap: at the top of the panel when zoomed in (nothing floats over the board). On by default except on a
 // phone, where the panel is a sheet over the board with no room to spare; the choice is kept in this browser.
@@ -333,10 +343,11 @@ function setMini(on: boolean) {
 }
 miniBox.onchange = () => setMini(miniBox.checked)
 $('mmx').onclick = () => { setMini(false); toast('Minimap off. Turn it on again under More.') }
-$('tabd').onclick = () => setTab('d'); $('tabn').onclick = () => setTab('n')
+$('tabd').onclick = () => setTab('d'); $('tabn').onclick = () => setTab('n'); $('taba').onclick = () => setTab('a')
+$('agentb').onclick = () => { if (paneOpen() && !$('agent').hidden) hidePane(); else { closeMenus(); showPane('a') } }
 $('px').onclick = hidePane
 $('pbtn').onclick = () => paneOpen() ? hidePane() : showPane()
-$('nbtn').onclick = () => paneOpen() && !$('notes').hidden ? hidePane() : (showPane('n'), $('nbtn').setAttribute('aria-pressed', 'true'))
+$('nbtn').onclick = () => paneOpen() && !$('notes').hidden ? hidePane() : showPane('n')
 /** Add a signal without touching the panel; a ninth drops the oldest. */
 function select(n: number) {
   if (st.sel.some(s => s.n === n)) return
@@ -1206,6 +1217,10 @@ function showHelp() { closeMenus(); $<HTMLDialogElement>('aboutd').close(); if (
 $('abhelp').onclick = e => { e.preventDefault(); showHelp() }
 $('hhow').onclick = showHelp
 $('helpb').onclick = showHelp
+const agentd = $<HTMLDialogElement>('agentd')
+/** Connect your agent (the MCP server at /mcp), from the start page; on a board it is the panel's Agent tab. Not in the offline file, which uses no network. */
+function showAgents() { if (offline) return; closeMenus(); renderAgents($('agbody'), null, say); if (!agentd.open) agentd.showModal() }
+$('hagent').onclick = showAgents
 $('habout').onclick = () => $<HTMLDialogElement>('aboutd').showModal()
 { // the divider between the details panel and what is left of it, from 1100 px: drag, or arrow keys
   const d = $('pd'), set = (w: number) => { w = Math.round(Math.max(260, Math.min(Math.max(320, innerWidth * 0.55), w))); document.body.style.setProperty('--pww', w + 'px'); try { localStorage.setItem('abv-pw', String(w)) } catch { /* not kept */ } }
@@ -1243,7 +1258,7 @@ function setMode(m: 'repair' | 'build', quiet = false) {
   document.body.classList.toggle('building', m === 'build')
   $('mrep').setAttribute('aria-pressed', String(m === 'repair')); $('mbld').setAttribute('aria-pressed', String(m === 'build'))
   $('tabd').textContent = m === 'build' ? 'Build' : 'Details'
-  setTab($('notes').hidden ? 'd' : 'n')
+  setTab(!$('notes').hidden ? 'n' : !$('agent').hidden ? 'a' : 'd')
   if (!quiet) { if (m === 'build') showPane('d'); render(); draw(); say(m === 'build' ? 'Build mode: tick parts off as you place them.' : 'Repair mode.') }
 }
 $('mrep').onclick = () => setMode('repair'); $('mbld').onclick = () => setMode('build')
@@ -1312,7 +1327,7 @@ loadIndex().then(async list => {
   renderAbout($('abb'), boards)
   projects.migrate(boards); renderProjects()
   const l = parseHash(location.hash)
-  if (!l.schematic && !l.board) { showHome(); return }
+  if (!l.schematic && !l.board) { const ask = location.hash === '#connect'; showHome(); if (ask) showAgents(); return }   // #connect: where /mcp sends a browser
   await open(l.schematic ? 'sch:' + l.schematic : l.board ?? boards[0].id, l)
 }).catch(e => {
   const hint = location.protocol === 'file:' ? ' This page needs a web server. To use the viewer from disk, open Amiga-Board-View.html instead.' : ' Check your connection and reload the page.'

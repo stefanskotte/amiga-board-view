@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { DARK, THEMES } from './theme'
-// @ts-expect-error the web app has no Node types; vitest runs under Node
 import { readFileSync } from 'node:fs'
 
 /** The board colours each theme sets in app.css, by name (--b-tin -> tin). */

@@ -1346,6 +1346,28 @@ with sync_playwright() as p:
     g.keyboard.press('Escape'); g.wait_for_timeout(150)
     g.click('#mbtn'); g.wait_for_timeout(100)
     check('More has How it works', g.is_visible('#helpb'))
+    # ---- Connect your agent: from the start page, the top bar and #connect; not in the offline file
+    g.keyboard.press('Escape'); g.wait_for_timeout(100)
+    if offline: check('the offline file has no Connect your agent', not g.is_visible('#hagent') and g.evaluate("() => !document.getElementById('agentb').offsetParent"))
+    else:
+        g.click('#hagent'); g.wait_for_timeout(150); at = g.inner_text('#agentd')
+        check('the start page opens Connect your agent, with the address and a prompt that asks for the board', g.evaluate("document.getElementById('agentd').open") and 'https://amigainfo.com/mcp' in at and '[board and revision]' in at)
+        g.evaluate("() => { navigator.clipboard.writeText = async t => { window.__txt = t } }")
+        g.click('#agentd button[data-id=claude-code]'); g.click('#agentd .agb button'); g.wait_for_timeout(50)
+        check('picking Claude Code copies its command', g.evaluate('window.__txt') == 'claude mcp add --transport http --scope user amiga-board-view https://amigainfo.com/mcp')
+        g.keyboard.press('Escape'); a = open_page(b, '#board=a600-r2a'); a.wait_for_timeout(300); a.click('#agentb'); a.wait_for_timeout(150)
+        r = a.evaluate("() => { const c = document.getElementById('v').getBoundingClientRect(), p = document.getElementById('agent').getBoundingClientRect(); return [c.right, p.left, document.querySelectorAll('dialog[open]').length] }")
+        check(f'on a board it is a tab of the side panel, beside the board and not over it ({r})', a.is_visible('#agent') and r[0] <= r[1] and r[2] == 0 and a.get_attribute('#agentb', 'aria-pressed') == 'true')
+        check('on a board the prompt names it, and the client last picked is kept', 'A600 Rev 2A (board id a600-r2a)' in a.inner_text('#agent') and a.get_attribute('#agent button[data-id=claude-code]', 'aria-pressed') == 'true')
+        wide = []
+        for w in (1100, 1280, 1331, 1440):
+            a.set_viewport_size({'width': w, 'height': 720}); a.wait_for_timeout(100); wide.append(a.evaluate("() => { const r = document.getElementById('pbtn').getBoundingClientRect(); return r.right <= innerWidth && document.getElementById('b').offsetWidth >= 100 }"))
+        check(f'the top bar has room for it: Details and the board list stay whole ({wide})', all(wide))
+        a.click('#agentb'); a.wait_for_timeout(100); check('the same button closes the panel again', not a.is_visible('#agent') and a.get_attribute('#agentb', 'aria-pressed') == 'false')
+        a.close(); a = open_page(b, ''); a.set_viewport_size({'width': 390, 'height': 800}); a.click('#hagent'); a.wait_for_timeout(150)
+        check('it fits a phone', a.evaluate("() => { const r = document.querySelector('#agentd .modal-box'); return r.scrollWidth <= r.clientWidth && r.getBoundingClientRect().right <= innerWidth }"))
+        a.close(); a = open_page(b, '#connect'); a.wait_for_timeout(300)
+        check('#connect opens it on the start page', a.evaluate("window.__abv.home() && document.getElementById('agentd').open")); a.close()
     g.keyboard.press('Escape'); g.wait_for_timeout(100)
     for w, h in ((1280, 720), (1440, 900)):
         g.set_viewport_size({'width': w, 'height': h}); g.wait_for_timeout(200)
@@ -1737,6 +1759,17 @@ with sync_playwright() as p:
     check(f'copper layers: a top pad cannot be clicked with Top off ({smd[0]}.{smd[1]}: {p_on} -> {p_off})', p_on == f'{smd[0]}.{smd[1]}' and p_off is None)
     cg.check('#cu0'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'top-back')
     check(f'copper layers: Top on again gives back the same pixels ({cg.evaluate(CDIFF, ["base", "top-back"])} bytes differ) and the same clicks', cg.evaluate(CDIFF, ['base', 'top-back']) == 0 and cg.evaluate(mid) == n0 and cg.evaluate(pad_at, smd[2:]) == p_on)
+    # a followed signal keeps to the switches too (owner, 22 December 2026: "2d should match" the 3D view)
+    MIDPX = "n => { const s = window.__snaps[n], c = document.getElementById('c'), i = ((c.height >> 1) * c.width + (c.width >> 1)) * 4; return [...s.slice(i, i + 3)] }"
+    cg.keyboard.press('Escape'); bx = cg.locator('#c').bounding_box(); vw = cg.evaluate('(() => { const v = window.__abv.view(); return [v.W / 2, v.H / 2] })()')
+    cg.mouse.click(bx['x'] + vw[0], bx['y'] + vw[1]); cg.mouse.move(bx['x'] + 5, bx['y'] + 5); cg.wait_for_timeout(500)
+    cg.evaluate("([x, y]) => { const v = window.__abv.view(); v.k = 0.5; v.ox = v.W / 2 - x * v.k * v.sx; v.oy = v.H / 2 - y * v.k; window.__abv.redraw() }", tt); cg.wait_for_timeout(500)
+    cg.evaluate(CSNAP, 'sig'); cg.click('#laybtn'); cg.uncheck('#cu0'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'sig-off')
+    cg.check('#cu0'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'sig-back'); m_on, m_off = cg.evaluate(MIDPX, 'sig'), cg.evaluate(MIDPX, 'sig-off')
+    check(f'copper layers: a followed signal on the top copper is hidden with Top off ({cg.evaluate(MIDPX, "base")} plain, {m_on} followed, {m_off} off) and comes back exactly',
+          m_on != cg.evaluate(MIDPX, 'base') and m_off != m_on and cg.evaluate(CDIFF, ['sig', 'sig-back']) == 0)
+    cg.keyboard.press('Escape'); cg.evaluate("document.getElementById('clr').click()"); cg.wait_for_timeout(300)
+    check('copper layers: no signal is followed any more, so the 3D faces below show the copper alone', 'signal=' not in cg.evaluate('location.hash')); cg.click('#laybtn')
     cg.evaluate('window.__abv.fit()'); cg.check('#inn'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'inner')
     cg.uncheck('#cu2'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'inner-off'); d_in = cg.evaluate(CDIFF, ['inner', 'inner-off'])
     cg.check('#cu2'); cg.wait_for_timeout(400); cg.evaluate(CSNAP, 'inner-back')

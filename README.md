@@ -51,6 +51,10 @@ Each port type is one file in `pinouts/`, with every pin's signal and the source
 
 Thanks to Acill, scratje, SukkoPera, rhaamo, John Hertell, Róbert Tihanyi and amigawiki.org for opening up their work.
 
+## Ask your own agent
+
+`https://amigainfo.com/mcp` is an MCP server for Claude, ChatGPT, Codex, VS Code, Cursor and others: read-only, no account. Ask "no video on RGB, but composite works" and the agent traces both paths on your board and suggests what to check. The connections come from the board data; the causes are the agent's reasoning. **Connect your agent** on the site has the steps for each client.
+
 ## Use it offline
 
 The site loads one board at a time. For the bench there is also one HTML file with every board inside: build it yourself (below) and use `dist/Amiga-Board-View.html`. It works from your disk with no network.
