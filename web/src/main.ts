@@ -308,7 +308,7 @@ function covered(): [number, number] {
 }
 function showPane(tab?: Tab) {
   const was = paneOpen()
-  document.body.classList.add('pane'); if (tab) setTab(tab)
+  document.body.classList.add('pane'); setTab(tab ?? tabNow())
   if (was) return
   $('pbtn').setAttribute('aria-pressed', 'true'); draw()
 }
@@ -318,6 +318,7 @@ function hidePane() {
   if (pane.contains(document.activeElement)) cv.focus({ preventScroll: true })
 }
 type Tab = 'd' | 'n' | 'a'
+const tabNow = (): Tab => !$('notes').hidden ? 'n' : !$('agent').hidden ? 'a' : 'd'
 function setTab(t: Tab) {
   for (const [id, x] of [['tabd', 'd'], ['tabn', 'n'], ['taba', 'a']]) $(id).setAttribute('aria-selected', String(t === x))
   out.hidden = t !== 'd' || mode === 'build'; $('build').hidden = t !== 'd' || mode !== 'build'; $('notes').hidden = t !== 'n'; $('agent').hidden = t !== 'a'
@@ -1258,7 +1259,7 @@ function setMode(m: 'repair' | 'build', quiet = false) {
   document.body.classList.toggle('building', m === 'build')
   $('mrep').setAttribute('aria-pressed', String(m === 'repair')); $('mbld').setAttribute('aria-pressed', String(m === 'build'))
   $('tabd').textContent = m === 'build' ? 'Build' : 'Details'
-  setTab(!$('notes').hidden ? 'n' : !$('agent').hidden ? 'a' : 'd')
+  setTab(tabNow())
   if (!quiet) { if (m === 'build') showPane('d'); render(); draw(); say(m === 'build' ? 'Build mode: tick parts off as you place them.' : 'Repair mode.') }
 }
 $('mrep').onclick = () => setMode('repair'); $('mbld').onclick = () => setMode('build')

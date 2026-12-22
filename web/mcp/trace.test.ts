@@ -24,6 +24,9 @@ describe('which board', () => {
   it('takes an id, a name, or the only match', () => {
     expect(resolveBoard(boards, 'a600-r2a').id).toBe('a600-r2a'); expect(resolveBoard(boards, 'Amiga A600').id).toBe('a600-r2a'); expect(resolveBoard(boards, 'A500 rev 8a').id).toBe('a500-r8a')
   })
+  it('a revision that is not here is refused, not found inside the model number', () => {
+    for (const q of ['A500 Rev 5', 'A600 rev 6', 'A4000 rev 4']) expect(() => resolveBoard(boards, q), q).toThrow(/There is no .* Of that model/)
+  })
   it('never picks when several fit: it lists them', () => {
     expect(() => resolveBoard(boards, 'A500')).toThrow(/a500p .*a500-r8a/); expect(() => resolveBoard(boards, 'A4000')).toThrow(/which revision/); expect(() => resolveBoard(boards, 'C64')).toThrow(/No board/)
     expect(() => resolveBoard(boards, ' ')).toThrow(AskError)
@@ -40,7 +43,8 @@ describe('which pin or signal', () => {
     expect(pinInfo(m, P('U1.8').pad!)).toMatchObject({ status: 'unknown', signal: null, why: expect.stringContaining('not proof') })
     expect(pinInfo(m, P('U1.9').pad!)).toMatchObject({ status: 'disputed', signal: null, why: expect.stringMatching(/netlist says _STERM.*_IOW/) })
   })
-  it('knows a supply by its name when the board does not list it', () => { expect(isRail(m, 1)).toBe(true); expect(isRail(m, 0)).toBe(true); expect(isRail(m, 2)).toBe(false) })
+  it('knows a supply by its name when the board does not list it', () => { expect(isRail(m, 1)).toBe(true); expect(isRail(m, 0)).toBe(true); expect(isRail(m, 2)).toBe(false)
+    const sig = fromSlim({ ...slim, nets: ['-AS', '-VMA', '-VSYNC', '-AV', '-12V', 'AGND'], power: [], disputed: [], parts: [] }); expect([0, 1, 2, 3, 4, 5].map(n => isRail(sig, n))).toEqual([false, false, false, true, true, true]) })
 })
 describe('trace', () => {
   it('goes back through filter, transistor and resistor to the chip, and says what each is', () => {
@@ -60,7 +64,22 @@ describe('trace', () => {
   })
   it('says when it stops at the depth asked for', () => expect(trace(m, P('CN1.1'), 1).stopped.some(s => /Trace from here/.test(s.why))).toBe(true))
 })
+describe('parts between signals', () => {
+  const b = fromSlim({ format: 1, id: 'p', nets: ['GND', 'IN', 'OUT', 'X', 'Y'], power: [0], parts: [
+    ['CN1', '', 0, [['1', 2, 2]]], ['E1', '', 0, [['1', 0, 2], ['2', 0, 0], ['3', 0, 1], ['3', 0, 1]]], ['HY1', 'hybrid', 0, [['1', 0, 1], ['2', 0, 3], ['3', 0, 4]]],
+    ['E2', '10nF', 0, [['1', 0, 3], ['2', 0, 4]]], ['D1', '', 0, [['1', 0, 4], ['2', 0, 1], ['3', 0, 2]]]] })
+  it('a three-pin filter with a grounded pin is passed and said to be one; a hybrid is an end', () => {
+    const t = trace(b, resolvePoint(b, 'CN1.1'), 6); expect(t.signals[1].by!.kind).toMatch(/three-pin filter/); expect(t.ends.map(e => e.part)).toContain('HY1 (hybrid)')
+  })
+  it('a part it cannot pass is reported with its other signals, and a filter that is a capacitor by value is one', () => {
+    const t = trace(b, resolvePoint(b, 'X'), 6); expect(t.signals[1].by!.kind).toMatch(/^capacitor/); expect(t.stopped).toEqual([{ at: 'D1.1', why: expect.stringContaining('2 IN, 3 OUT') }])
+  })
+})
 describe('compare', () => {
+  it('refuses an unknown, disputed or supply pin: else every part would look suspect', () => {
+    for (const q of ['U1.8', 'U1.9']) expect(() => compare(m, [P('CN1.1')], [P(q)], 6)).toThrow(/cannot be compared/)
+    expect(() => compare(m, [P('CN1.1')], [P('+VOUT')], 6)).toThrow(/supply or ground/)
+  })
   it('red dead, composite alive: the transistor and its supply are on the dead path only, the encoder on both by different pins', () => {
     const c = compare(m, [P('CN1.1')], [P('CN2.1')], 6)
     expect(c.only_on_dead.map(x => x.part)).toEqual(expect.arrayContaining(['Q1 (2N3904)', 'R1 (1K)', 'E1', 'CN1'])); expect(c.on_both).toEqual([{ part: 'U1 (CXA1145)', on: ['CN1.1', 'CN2.1'], pins: ['1 (CN1.1)', '3 (CN2.1)'] }])

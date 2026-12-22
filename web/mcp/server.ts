@@ -5,7 +5,7 @@ import type { Model } from '../src/model'
 import { partName } from '../src/names'
 import { natural, search } from '../src/search'
 import type { BoardMeta } from '../src/types'
-import { AskError, boardHead, findPart, link, partLine, pinInfo, portOf, resolveBoard, resolvePoint, resolveSignal, sheetsOf, signalOf } from './board'
+import { AskError, boardHead, disputedOn, findPart, link, partLine, pinInfo, portOf, resolveBoard, resolvePoint, resolveSignal, sheetsOf, signalOf } from './board'
 import { compare, trace } from './trace'
 
 /** Where the boards come from: files beside the function on the site, or a folder in the tests. */
@@ -45,7 +45,8 @@ const asking = async (f: () => Promise<Out>) => {
 
 export function buildServer(src: Source): McpServer {
   const s = new McpServer({ name: 'amiga-board-view', title: 'Amiga Board View', version: '1.0.0', websiteUrl: 'https://amigainfo.com/' }, { instructions: INSTRUCTIONS })
-  const open = async (q: string) => { const b = resolveBoard(await src.index(), q), m = await src.board(b.id); return { b, m, board: boardHead(b, m) } }
+  const open = async (q: string) => { const b = resolveBoard(await src.index(), q), m = await src.board(b.id), head = boardHead(b, m)
+    return { b, m, board: q.trim() === b.id ? head : { ...head, matched: `"${q}" was taken as this board, the only one here that fits. Check that the user's revision is the same.` } } }
 
   s.registerTool('list_boards', {
     title: 'List boards', annotations: readOnly, description: 'Every Amiga board here, with its id, what it is, its source and licence, and how it differs from the original. Use it to settle the exact revision first.',
@@ -81,7 +82,7 @@ export function buildServer(src: Source): McpServer {
   }))
 
   s.registerTool('get_signal', {
-    title: 'Look up a signal', annotations: readOnly, description: 'Every pin on one signal: the places to probe it, chips and connectors first.',
+    title: 'Look up a signal', annotations: readOnly, description: 'Every pin the data has on one signal: the places to probe it, chips and connectors first. Pins the netlist claims for it but the copper does not are listed apart, as disputed.',
     inputSchema: z.object({ board, signal: point }), outputSchema: z.object({ board: head, signal: z.looseObject({}), pins: z.array(z.string()), url: z.string() }).loose(),
   }, async a => asking(async () => {
     const { b, m, board } = await open(a.board)
@@ -90,7 +91,7 @@ export function buildServer(src: Source): McpServer {
     if (n < 0) throw new AskError(`${at!.label}: ${pinInfo(m, at!.pad!).why}`)
     const rank = (r: string) => /^(U|IC|XU)\d/i.test(r) ? 0 : /^(CN|J|P|JP|XCN)\d/i.test(r) ? 1 : 2
     const pins = [...m.nets[n].pins].sort((x, y) => rank(x.part.ref) - rank(y.part.ref) || natural(x.part.ref, y.part.ref) || natural(x.n, y.n))
-    return { board, signal: signalOf(m, n), pins: pins.slice(0, 150).map(d => `${partLine(m, d.part)}.${d.n}`), ...pins.length > 150 ? { more: pins.length - 150 } : {}, url: link(b.id, { signals: [m.data.nets[n]] }) }
+    return { board, signal: signalOf(m, n), pins: pins.slice(0, 150).map(d => `${partLine(m, d.part)}.${d.n}`), ...pins.length > 150 ? { more: pins.length - 150 } : {}, ...disputedOn(m, n).length ? { disputed: disputedOn(m, n).slice(0, 60), disputed_note: 'The netlist puts these pins on this signal, but the traced copper does not agree. Unknown until measured.' } : {}, url: link(b.id, { signals: [m.data.nets[n]] }) }
   }))
 
   s.registerTool('trace_signal', {

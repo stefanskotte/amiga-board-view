@@ -12,7 +12,7 @@ sources:
     commit: c1e6d800eb0974feca70a45a721eebae184ade7b
     licence: CC BY-SA 4.0
 note: 'Chris''s notes: Late production revision, uses 512k x 8 DRAM chips and Budgie Rev.A. Mouse port on separate panel. Converted from Chris''s Amiga PCB Explorer data: parts and netlist from his parts list, connections from his copper artwork. Where the netlist and the copper disagree, the pin is shown as unknown (2 of 3437 pins); 1374 pins the netlist leaves unnamed take the name of their copper. The power and ground planes are not traced, so plane pins keep their netlist names. There is no board outline in the data: the edge drawn is a rectangle around the pads. Pin 3 of XU33 is placed off the board in the data and is left out.'
-power_nets: ['VCC', '+12V', '-12V', '+AV', '-AV']
+power_nets: ['VCC', '+12V', '-12V', '+AV', '-AV', 'VIDEO', 'AUDIO']   # AUDIO is Paula's analogue ground, tied to ground by a bead; this board's data names its ground VIDEO
 known_track_mismatches: 1   # track ends on pins shown as unknown, where the netlist and the copper disagree
 schematic: {set: A1200_R2, same_revision: false, note: 'This schematic is the A1200 Rev 2; this board is the Rev 2B.'}
 models: a1200

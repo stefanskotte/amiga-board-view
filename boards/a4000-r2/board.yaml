@@ -12,6 +12,6 @@ sources:
     commit: c1e6d800eb0974feca70a45a721eebae184ade7b
     licence: CC BY-SA 4.0
 note: 'Chris''s notes: Early production revision, NiCd battery. Converted from Chris''s Amiga PCB Explorer data: parts and netlist from his parts list, connections from his copper artwork. Where the netlist and the copper disagree, the pin is shown as unknown (147 of 4215 pins); 738 pins the netlist leaves unnamed take the name of their copper. The power and ground planes are not traced, so plane pins keep their netlist names. There is no board outline in the data: the edge drawn is a rectangle around the pads.'
-power_nets: ['GROUND', '+5V', '+12V', '-12V', '-5V', '+AV', '-AV', '+AVID', '+5V_USER', '+12V_USER']
+power_nets: ['GROUND', '+5V', '+12V', '-12V', '-5V', '+AV', '-AV', '+AVID', '+5V_USER', '+12V_USER', 'AUDIO']   # AUDIO is Paula's analogue ground, tied to ground by a bead
 known_track_mismatches: 7   # track ends on pins shown as unknown, where the netlist and the copper disagree
 schematic: {set: A4000_Rb, same_revision: false, note: 'This schematic is the A4000 Rev B; this board is the Rev 2.'}

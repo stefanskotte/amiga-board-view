@@ -49,7 +49,8 @@ def test_mcp_boards_have_every_pin_and_no_geometry():
         assert s['nets'] == full['nets'] and s.get('disputed') == full.get('disputed') and 'tracks' not in s
         assert [[p[0], [[a[0], a[2]] for a in p[3]]] for p in s['parts']] == [[p[0], [[a[0], a[8]] for a in p[3]]] for p in full['parts']]
     a600 = json.loads(read('api/_data/a600-r2a.json'))
-    assert a600['sheets']['on']['U12'] == [5] and a600['sheets']['same_revision'] is False
+    # sheet 5 has the video encoder, sheet 7 its power pins
+    assert a600['sheets']['on']['U12'] == [5, 7] and a600['sheets']['same_revision'] is False
 
 def test_mcp_bundle_needs_no_packages():
     import re

@@ -4,6 +4,7 @@ import { buildModel, COPPER_ONLY, FILE_ORDER, type Model, type PadM, type PartM 
 import { displayName, generated, joinsText, kindOf, partName, suggestion } from '../src/names'
 import { natural, search } from '../src/search'
 import type { BoardData, BoardMeta, Pinouts } from '../src/types'
+import { seriesKind } from '../src/through'
 import { formatHash, type LinkState } from '../src/url'
 
 export const SITE = 'https://amigainfo.com/'
@@ -24,16 +25,20 @@ export function resolveBoard(index: BoardMeta[], q: string): BoardMeta {
   const exact = index.find(b => b.id === q.trim()) ?? index.find(b => flat(b.name) === flat(q))
   if (exact) return exact
   const words = q.toLowerCase().split(/[^a-z0-9+.]+/).filter(w => w && w !== 'amiga' && w !== 'commodore')
-  const hits = words.length ? index.filter(b => { const t = `${b.id} ${b.name}`.toLowerCase(); return words.every(w => t.includes(w)) }) : []
+  // word by word from its start, so that the 5 of "Rev 5" is not found in A500, nor the 1 of "Rev 1" in 1.7's 17
+  const fits = (b: BoardMeta, w: string) => `${b.id} ${b.name}`.toLowerCase().split(/[^a-z0-9+.]+/).some(t => t.startsWith(w) && !(/\d$/.test(w) && /^\d/.test(t.slice(w.length))))
+  const asked = words.filter(w => w !== 'rev' && w !== 'revision'), hits = asked.length ? index.filter(b => asked.every(w => fits(b, w))) : []
   if (hits.length === 1) return hits[0]
   const list = (bs: BoardMeta[]) => bs.map(b => `${b.id} (${b.name})`).join(', ')
+  const model = asked.filter(w => /[a-z]/.test(w) && /\d/.test(w)), near = hits.length || !model.length ? [] : index.filter(b => model.every(w => fits(b, w)))
+  if (near.length) throw new AskError(`There is no "${q}" here. Of that model there is: ${list(near)}. Another revision differs in parts and connections: ask before using one as a guide, and say that you did.`)
   throw new AskError(hits.length ? `"${q}" could be any of these boards; ask which revision it is, then use its id: ${list(hits)}`
     : `No board here matches "${q}". Boards: ${list(index)}`)
 }
 
 /** What every answer says about its board: where the data is from and what it cannot tell. */
 export function boardHead(b: BoardMeta, m?: Model) {
-  const limits = m ? [...m.data.copper_only ? [COPPER_ONLY] : [], ...m.data.pin_names ? [FILE_ORDER] : []] : []
+  const limits = m ? [...m.data.disputed?.length ? [`${m.data.disputed.length} pins of this board are disputed: its netlist and its copper disagree, so they are on no signal here and a list or trace can lack them.`] : [], ...m.data.copper_only ? [COPPER_ONLY] : [], ...m.data.pin_names ? [FILE_ORDER] : []] : []
   return { id: b.id, name: b.name, kind: b.kind, source: b.credit, source_url: b.source_url, licence: b.licence, note: b.note, limits, url: link(b.id) }
 }
 /** The schematic sheets with a part, each a link that opens the board and the sheet side by side. */
@@ -44,13 +49,16 @@ export function sheetsOf(m: Model, board: string, ref: string) {
 export const link = (board: string, s: LinkState = {}) => SITE + formatHash({ board, ...s })
 
 /** A supply or ground, by the board's own list or by its name (+VOUT, -5V, AGND): a trace never runs along one. */
-const RAIL = /^(\+|-\d|-[AV]|_?([ADS]?GND|GROUND|VCC|VDD|VSS|VEE)([ _].*)?$)/i
+const RAIL = /^(\+|-\d|-AV(ID)?$|_?([ADS]?GND|GROUND|VCC|VDD|VSS|VEE)([ _].*)?$)/i
 export const isRail = (m: Model, n: number) => n >= 0 && (!!m.data.power?.includes(n) || !!m.data.plane_nets?.includes(n) || RAIL.test(m.data.nets[n]) || RAIL.test(displayName(m.data, n) ?? ''))
 
-export interface Signal { name: string; id: string; named: boolean; pins: number; supply: boolean; note?: string }
+export interface Signal { name: string; id: string; named: boolean; pins: number; supply: boolean; note?: string
+  /** Pins the netlist puts on this signal where the copper disagrees: on no signal in the data. */
+  disputed_pins?: number }
+export const disputedOn = (m: Model, n: number) => (m.data.disputed ?? []).filter(x => x[2] === m.data.nets[n]).map(x => `${x[0]}.${x[1]}`)
 export function signalOf(m: Model, n: number): Signal {
   const id = m.data.nets[n], x = displayName(m.data, n), s = suggestion(m.data, n)
-  return { name: x ?? id, id, named: !!x || !generated(id), pins: m.nets[n].pins.length, supply: isRail(m, n), ...s ? { note: s.text } : {} }
+  return { name: x ?? id, id, named: !!x || !generated(id), pins: m.nets[n].pins.length, supply: isRail(m, n), ...disputedOn(m, n).length ? { disputed_pins: disputedOn(m, n).length } : {}, ...s ? { note: s.text } : {} }
 }
 
 export interface PinInfo { part: string; pin: string; status: 'known' | 'unknown' | 'disputed'; signal: Signal | null; joins?: string; why?: string }
@@ -103,4 +111,5 @@ export function resolvePoint(m: Model, q: string): Point {
 }
 
 export const portOf = (m: Model, ref: string): Pinouts['ports'][number] | undefined => m.data.pinouts?.ports.find(p => p.ref === ref)
-export const chips = (o: PartM) => kindOf(o.ref) < 2 && !/^Q\d/i.test(o.ref)
+/** Where a trace ends: chips, hybrids and connectors, by their letters, or by a dozen pins on a part that is no resistor pack. */
+export const chips = (o: PartM) => !/^(Q|JP|XJP|SW)\d/i.test(o.ref) && (kindOf(o.ref) < 2 || /^(HY\d|U-)/i.test(o.ref) || (o.pads.length >= 12 && seriesKind(o) !== 'pack'))

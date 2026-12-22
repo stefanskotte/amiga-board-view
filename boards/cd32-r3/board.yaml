@@ -12,6 +12,6 @@ sources:
     commit: c1e6d800eb0974feca70a45a721eebae184ade7b
     licence: CC BY-SA 4.0
 note: 'Chris''s notes: First production revision. Converted from Chris''s Amiga PCB Explorer data: parts and netlist from his parts list, connections from his copper artwork. Where the netlist and the copper disagree, the pin is shown as unknown (94 of 2543 pins); 802 pins the netlist leaves unnamed take the name of their copper. The power and ground planes are not traced, so plane pins keep their netlist names. There is no board outline in the data: the edge drawn is a rectangle around the pads.'
-power_nets: ['GROUND', 'VCC', '+12V', '+AV', '+VID']
+power_nets: ['GROUND', 'VCC', '+12V', '+AV', '+VID', 'AUDIO']   # AUDIO is Paula's analogue ground, tied to ground by a bead
 known_track_mismatches: 160   # track ends on pins shown as unknown, where the netlist and the copper disagree
 schematic: {set: CD32_R3, same_revision: true}

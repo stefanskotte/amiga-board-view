@@ -1358,9 +1358,11 @@ with sync_playwright() as p:
         g.keyboard.press('Escape'); a = open_page(b, '#board=a600-r2a'); a.wait_for_timeout(300); a.click('#agentb'); a.wait_for_timeout(150)
         r = a.evaluate("() => { const c = document.getElementById('v').getBoundingClientRect(), p = document.getElementById('agent').getBoundingClientRect(); return [c.right, p.left, document.querySelectorAll('dialog[open]').length] }")
         check(f'on a board it is a tab of the side panel, beside the board and not over it ({r})', a.is_visible('#agent') and r[0] <= r[1] and r[2] == 0 and a.get_attribute('#agentb', 'aria-pressed') == 'true')
-        check('on a board the prompt names it, and the client last picked is kept', 'A600 Rev 2A (board id a600-r2a)' in a.inner_text('#agent') and a.get_attribute('#agent button[data-id=claude-code]', 'aria-pressed') == 'true')
+        a.click('#agent button[data-id=codex]'); a.reload(); a.wait_for_function('window.__abv && window.__abv.ready', timeout=30000); a.wait_for_timeout(300); a.click('#agentb'); a.wait_for_timeout(150)
+        check('on a board the prompt names it, and the client last picked is kept', 'A600 Rev 2A (board id a600-r2a)' in a.inner_text('#agent') and a.get_attribute('#agent button[data-id=codex]', 'aria-pressed') == 'true')
+        a.click('#px'); a.click('#pbtn'); check('opened again with Details, the tab and its button agree', a.is_visible('#agent') and a.get_attribute('#agentb', 'aria-pressed') == 'true')
         wide = []
-        for w in (1100, 1280, 1331, 1440):
+        for w in (1100, 1280, 1399, 1400, 1440):
             a.set_viewport_size({'width': w, 'height': 720}); a.wait_for_timeout(100); wide.append(a.evaluate("() => { const r = document.getElementById('pbtn').getBoundingClientRect(); return r.right <= innerWidth && document.getElementById('b').offsetWidth >= 100 }"))
         check(f'the top bar has room for it: Details and the board list stay whole ({wide})', all(wide))
         a.click('#agentb'); a.wait_for_timeout(100); check('the same button closes the panel again', not a.is_visible('#agent') and a.get_attribute('#agentb', 'aria-pressed') == 'false')

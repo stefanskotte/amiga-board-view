@@ -12,6 +12,6 @@ sources:
     commit: c1e6d800eb0974feca70a45a721eebae184ade7b
     licence: CC BY-SA 4.0
 note: 'Chris''s notes: Last production revision. Board has minor issues with current code base which will be fixed with the next update. Converted from Chris''s Amiga PCB Explorer data: parts and netlist from his parts list, connections from his copper artwork. Where the netlist and the copper disagree, the pin is shown as unknown (315 of 5423 pins; none is settled by the schematic, because on each of them the schematic confirms more than one name on the copper); 1073 pins the netlist leaves unnamed take the name of their copper. The power and ground planes are not traced, so plane pins keep their netlist names. There is no board outline in the data: the edge drawn is a rectangle around the pads.'
-power_nets: ['GROUND', '+5V', '+12V', '-12V', '-5V', '+AVID', '+5V_USER', '+12V_USER', '+5V_SCSI']
+power_nets: ['GROUND', '+5V', '+12V', '-12V', '-5V', '+AVID', '+5V_USER', '+12V_USER', '+5V_SCSI', 'AUDIO']   # AUDIO is Paula's analogue ground, tied to ground by a bead
 known_track_mismatches: 16   # track ends on pins shown as unknown, where the netlist and the copper disagree
 schematic: {set: A4000T_R4, same_revision: true}
