@@ -1699,6 +1699,8 @@ with sync_playwright() as p:
         check(f'held silkscreen: {what}, the board at rest is drawn exactly as without the cache ({nd} bytes differ)', nd == 0)
     MOVE = "([z, n]) => new Promise(r => { let i = 0; const f = () => { const v = window.__abv.view(); v.zoomAt(v.W / 2, v.H / 2, z); v.ox += 4; v.oy += 2; window.__abv.redraw(); ++i < n ? requestAnimationFrame(f) : requestAnimationFrame(() => requestAnimationFrame(r)) }; requestAnimationFrame(f) })"
     # a pan: the held bitmap is moved by whole pixels, so the moving frame is nearly the still one (only the far side's faint copy may differ)
+    # from rest: panned straight after a zoom, the layer is still the zoomed copy, in place but softer, and on a slow machine that was compared here
+    g.wait_for_timeout(400)
     g.evaluate(MOVE, [1, 15]); g.evaluate(KEEP, 'moving'); g.wait_for_timeout(400); g.evaluate(KEEP, 'still')
     g.evaluate("document.getElementById('scr').click()"); g.wait_for_timeout(200); g.evaluate(KEEP, 'none'); g.evaluate("document.getElementById('scr').click()")
     BIG = "([p, q]) => { const a = window.__snaps[p], b = window.__snaps[q]; let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 64) n++; return n }"
