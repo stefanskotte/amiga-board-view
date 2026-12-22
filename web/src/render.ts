@@ -15,7 +15,7 @@ import { layerOn, padOn, throughOn, type Copper } from './copper'
 export const COLOURS = DARK.sel
 
 export interface Layers { other: boolean; inner: boolean; pour: boolean; silk: boolean; labels: boolean; screen?: boolean; exposed?: boolean; marks?: boolean; op?: Opacity
-  /** The copper layers shown, by layer number (copper.ts); left out, all are. Chosen signals are drawn on every layer. */
+  /** The copper layers shown, by layer number (copper.ts); left out, all are. Chosen signals keep to them too. */
   copper?: Copper }
 export interface Selected { n: number; c: string }
 /** The star view of the open part: lines to every part it shares a signal with. hot: the line under the cursor or list row. */
@@ -160,6 +160,7 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   for (const sel of s.sel) {
     const np = P.net[sel.n], n = m.nets[sel.n]
     for (const L of [far, 2, 3, near]) {
+      if (!on(L)) continue   // a layer switched off hides the signal's copper there too, as its sheet does in 3D
       for (const [l, p] of np.poly) if (l === L) { cx.fillStyle = sel.c; cx.globalAlpha = 0.22; cx.fill(p); cx.globalAlpha = 1 }
       if (L === near) { cx.setLineDash([]); tr(np.t[L], sel.c, 1, 2); continue }
       cx.strokeStyle = sel.c; cx.globalAlpha = 0.75   // dashed: a dash pattern for each width, so wide tracks keep their gaps
@@ -167,10 +168,10 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
       cx.globalAlpha = 1
     }
     cx.setLineDash([]); cx.fillStyle = sel.c
-    for (const q of n.vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 * px), 0, 7); cx.fill() }
-    for (const d of n.pins) { cx.fill(P.pad.get(d)!); if (k * Math.min(d.w, d.h) < 5) { cx.beginPath(); cx.arc(d.x, d.y, 3 * px, 0, 7); cx.fill() } }
+    if (thru) for (const q of n.vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 * px), 0, 7); cx.fill() }
+    for (const d of n.pins) { if (!padOn(cu, d.L)) continue; cx.fill(P.pad.get(d)!); if (k * Math.min(d.w, d.h) < 5) { cx.beginPath(); cx.arc(d.x, d.y, 3 * px, 0, 7); cx.fill() } }
   }
-  if (s.thru) drawThrough(cx, m, P, s.thru, k, side)
+  if (s.thru) drawThrough(cx, m, P, s.thru, k, side, cu)
   if (s.shared?.length) drawShared(cx, s.shared, v, dpr)
   if (s.hover) { cx.strokeStyle = pal.text; cx.lineWidth = 2 * px; cx.stroke(P.pad.get(s.hover)!) }
   let again = false
@@ -210,18 +211,19 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
 
 /** A net reached through a series part: its tracks in long dashes, its copper areas faint and its pads as rings, in the
  *  followed signal's colour, so it never reads as the signal itself. The parts passed through get a dashed box. */
-function drawThrough(cx: CanvasRenderingContext2D, m: Model, P: Paths, t: ThroughDraw, k: number, side: 0 | 1) {
+function drawThrough(cx: CanvasRenderingContext2D, m: Model, P: Paths, t: ThroughDraw, k: number, side: 0 | 1, cu: Copper) {
   const px = 1 / k
   for (const sel of t.nets) {
     const np = P.net[sel.n], n = m.nets[sel.n]
     for (const L of [1 - side, 2, 3, side]) {
+      if (!layerOn(cu, L)) continue
       for (const [l, p] of np.poly) if (l === L) { cx.fillStyle = sel.c; cx.globalAlpha = 0.1; cx.fill(p) }
       cx.strokeStyle = sel.c; cx.globalAlpha = L === side ? 0.85 : 0.5
       for (const w in np.t[L]) { const lw = Math.max(+w, 1.5 * px); cx.lineWidth = lw; cx.setLineDash([6 * px + 2 * lw, 4 * px + 2 * lw]); cx.stroke(np.t[L][w]) }
     }
     cx.setLineDash([]); cx.globalAlpha = 1; cx.strokeStyle = sel.c; cx.lineWidth = 1.5 * px
-    for (const q of n.vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 * px), 0, 7); cx.stroke() }
-    for (const d of n.pins) { cx.stroke(P.pad.get(d)!); if (k * Math.min(d.w, d.h) < 5) { cx.beginPath(); cx.arc(d.x, d.y, 3 * px, 0, 7); cx.stroke() } }
+    if (throughOn(cu)) for (const q of n.vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 * px), 0, 7); cx.stroke() }
+    for (const d of n.pins) { if (!padOn(cu, d.L)) continue; cx.stroke(P.pad.get(d)!); if (k * Math.min(d.w, d.h) < 5) { cx.beginPath(); cx.arc(d.x, d.y, 3 * px, 0, 7); cx.stroke() } }
   }
   cx.lineWidth = 1.5 * px
   for (const { part, c } of t.via) {
