@@ -79,7 +79,7 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
     sel.onchange = () => { browser.setItem(MODEL(p.id), sel.value); fresh(); host.say('New chat with the chosen model.') }
     const head = el('div', 'chhead'); head.append(sel, button('New chat', () => { fresh(); ta.focus() }), button('Disconnect', () => { keys.forget(p.id); connect(p.id === 'openrouter' ? 'Disconnected. You can also delete the key in your OpenRouter settings.' : `Disconnected; the ${p.name} key is forgotten here.`, p) }))
     function hello() {
-      const d = el('div'); d.append(el('p', 'm', 'Say what does not work and what still does. Changing the model starts a new chat.'))
+      const d = el('div'); d.append(el('p', 'm', 'Say what does not work and what still does. Tell it what you measure and it narrows the path down; ask for one step at a time if you want to be guided. Changing the model starts a new chat.'))
       for (const q of ['No video on RGB, but composite works. What should I check?', 'It does not boot: a black screen. Where do I start?']) d.append(button(q, () => { ta.value = q; ta.focus() }, 'lnk chq'))
       return d
     }

@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest'
+import { fromSlim, type SlimBoard } from '../mcp/board'
+import { questions, readiness, way } from './auto'
+import { ending, grade, invented } from './grade'
+
+const m = fromSlim({ format: 1, id: 'fx', nets: ['GND', 'OUT', 'MID', 'ENC', 'LOOSE', '+5V'], power: [0, 5], parts: [
+  ['CN1', '', 0, [['1', 2, 1], ['2', 2, 0], ['3', 2, 4], ['4', 2, 5]]], ['E1', '', 0, [['1', 0, 1], ['2', 0, 2]]], ['R1', '1K', 0, [['1', 0, 2], ['2', 0, 3]]],
+  ['U1', 'CXA1145', 0, [['1', 0, 3], ['2', 0, 0], ['3', 0, 5]]], ['U2', '', 0, [['1', 0, 0]]]] } as SlimBoard)
+const pin = (r: string, n: string) => m.parts.find(p => p.ref === r)!.pads.find(d => d.n === n)!
+
+describe('questions made from a board', () => {
+  it('go from a connector to its chip, part by part, and never along a supply or a loose pin', () => {
+    expect(way(m, pin('CN1', '1'))!.refs).toEqual(['CN1', 'E1', 'R1', 'U1']); for (const n of ['2', '3', '4']) expect(way(m, pin('CN1', n))).toBeNull()
+    expect(questions(m, 'fx')).toEqual([{ id: 'fx:CN1.1', board: 'fx', path: ['CN1', 'E1', 'R1', 'U1'], turns: [{ say: expect.stringContaining('CN1 pin 1 is dead'), must: ['E1', 'R1', 'U1'], next: ['CN1', 'E1', 'R1', 'U1', 'OUT'] }] }])
+  })
+  it('say what the agent lacks', () => expect(readiness(m, false)).toMatchObject({ chips: 2, chips_without_a_name: ['U2'], ports_with_pin_functions: 0, schematic: false, real_pin_numbers: true }))
+})
+describe('marking', () => {
+  const t = { say: '', must: ['E1', 'R1'], next: ['R1'] }, bad = (s: string, seen = 'E1 R1 U1', turn: object = t) => grade(s, { ...t, ...turn }, m, seen).filter(x => !x.ok).map(x => x.what)
+  it('a whole answer passes', () => expect(bad('[[CN1.1]] → [[E1]] → [[R1]] → [[U1.1]]\n\nMeasure first at [[R1.2]].', 'CN1 E1 R1 U1')).toEqual([]))
+  it('a missing part, an invented one, one from memory and no measurement are each a fault', () => {
+    expect(bad('[[E1]] and R9\n\nGood luck.')).toEqual(['does not name R1', 'names what the board does not have: R9', 'ends with a measurement on the way'])
+    expect(bad('[[E1]], [[R1]]', 'E1')).toEqual(['names parts it never looked up: R1'])
+    expect(invented('[[U1.9]] [[NOPE]] [[sheet 3]] [[U1.1]] `R9`', m)).toEqual(['U1.9', 'NOPE'])
+  })
+  it('E1 is not found in E10, nor R1 in R12', () => expect(bad('E10 R12', 'E10 R12')).toContain('does not name E1, R1'))
+  it('one step names the few parts it is about', () => { expect(bad('Measure [[R1.2]] to [[E1.1]].', 'E1 R1', { must: [], one_step: true })).toEqual([]); expect(bad('Hello.', '', { must: [], one_step: true })).toEqual([expect.stringContaining('one step')]) })
+  it('a signal called R0 is not a resistor', () => { const s = fromSlim({ format: 1, id: 's', nets: ['/video/r0'], power: [], parts: [['U1', '', 0, [['1', 0, 0]]]] } as SlimBoard); expect(invented('R0 and R9 on [[U1]]', s)).toEqual(['R9']) })
+  it('the ending is the last paragraph, or the last list with its heading', () => { expect(ending('a\n\nb')).toBe('b'); expect(ending('a\n\nMeasure:\n- x\n- y')).toBe('Measure:\nx\ny') })
+})

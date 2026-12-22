@@ -371,7 +371,7 @@ function setMini(on: boolean) {
 miniBox.onchange = () => setMini(miniBox.checked)
 $('mmx').onclick = () => { setMini(false); toast('Minimap off. Turn it on again under More.') }
 $('tabd').onclick = () => setTab('d'); $('tabn').onclick = () => setTab('n'); $('taba').onclick = () => setTab('a')
-$('agentb').onclick = () => { if (paneOpen() && !$('agent').hidden) hidePane(); else { closeMenus(); showPane('a') } }
+$('agentb').onclick = () => { if (atHome()) showAgents(); else if (paneOpen() && !$('agent').hidden) hidePane(); else { closeMenus(); showPane('a') } }
 $('px').onclick = hidePane
 $('pbtn').onclick = () => paneOpen() ? hidePane() : showPane()
 $('nbtn').onclick = () => paneOpen() && !$('notes').hidden ? hidePane() : showPane('n')

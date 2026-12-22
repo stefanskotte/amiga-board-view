@@ -1349,6 +1349,8 @@ with sync_playwright() as p:
     g.keyboard.press('Escape'); g.wait_for_timeout(100)
     if offline: check('the offline file has no Connect your agent', not g.is_visible('#hagent') and g.evaluate("() => !document.getElementById('agentb').offsetParent"))
     else:
+        check('Connect your agent is in the start page’s top bar, in words', g.is_visible('#agentb') and g.inner_text('#agentb').strip() == 'Connect your agent')
+        g.click('#agentb'); g.wait_for_timeout(150); check('and opens the same window', g.evaluate("document.getElementById('agentd').open")); g.keyboard.press('Escape'); g.wait_for_timeout(100)
         g.click('#hagent'); g.wait_for_timeout(150); at = g.inner_text('#agentd')
         check('the start page opens Connect your agent, with the address and a prompt that asks for the board', g.evaluate("document.getElementById('agentd').open") and 'https://amigainfo.com/mcp' in at and '[board and revision]' in at)
         g.evaluate("() => { navigator.clipboard.writeText = async t => { window.__txt = t } }")
@@ -1365,7 +1367,7 @@ with sync_playwright() as p:
             a.set_viewport_size({'width': w, 'height': 720}); a.wait_for_timeout(100); wide.append(a.evaluate("() => { const r = document.getElementById('pbtn').getBoundingClientRect(); return r.right <= innerWidth && document.getElementById('b').offsetWidth >= 100 }"))
         check(f'the top bar has room for it: Details and the board list stay whole ({wide})', all(wide))
         a.click('#agentb'); a.wait_for_timeout(100); check('the same button closes the panel again', not a.is_visible('#agent') and a.get_attribute('#agentb', 'aria-pressed') == 'false')
-        a.close(); a = open_page(b, ''); a.set_viewport_size({'width': 390, 'height': 800}); a.click('#hagent'); a.wait_for_timeout(150)
+        a.close(); a = open_page(b, ''); a.set_viewport_size({'width': 390, 'height': 800}); a.click('#menub'); a.click('#agentb'); a.wait_for_timeout(150)   # on a phone it is in the menu
         check('it fits a phone', a.evaluate("() => { const r = document.querySelector('#agentd .modal-box'); return r.scrollWidth <= r.clientWidth && r.getBoundingClientRect().right <= innerWidth }"))
         a.close(); a = open_page(b, '#connect'); a.wait_for_timeout(300)
         check('#connect opens it on the start page', a.evaluate("window.__abv.home() && document.getElementById('agentd').open")); a.close()

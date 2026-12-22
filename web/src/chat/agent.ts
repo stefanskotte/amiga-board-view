@@ -56,7 +56,7 @@ export function chatTools(host: Host, src: Source): Tool[] {
     name: 'show_on_board', title: 'Show on the board',
     description: 'Point at something in the viewer beside this chat, on the board that is open there: open a part (and pin), light up signals, or open a schematic sheet. It replaces what is shown now. Use it for the one place the person should look first.',
     inputSchema: z.object({ board: ref.describe('The id of the board you mean; it must be the one that is open'), part: ref.optional().describe('Reference, such as "U12"'), pin: ref.optional().describe('A pin of that part'), signals: z.array(ref).max(6).optional().describe('Signal names or ids'), sheet: z.number().int().min(1).max(200).optional().describe('Schematic sheet number, from get_part') }),
-    outputSchema: z.object({}),
+    outputSchema: z.looseObject({ shown: z.boolean() }),
     async run(a) {
       const { board, ...l } = a as LinkState, o = host.open(); if (!o) throw new AskError('No board is open in the viewer.')
       if (board !== o.meta.id) throw new AskError(`Nothing shown: the viewer now has ${o.meta.name} (id ${o.meta.id}) open, not ${board}. Tell the person; parts with the same reference differ between boards.`)
@@ -79,7 +79,7 @@ You are in a chat in a narrow panel beside the board itself, in the viewer.
 - Each message starts with a <viewer> note, written by the page, of what is open there. "This board" is that one: use its id and do not ask which revision unless something the person says does not fit it.
 - This replaces the rule above about giving links: do not write web addresses. To point at something, write it in double square brackets and it becomes a button that opens it: [[U12]] for a part, [[CN9.3]] for a pin, [[_STERM]] for a signal, [[sheet 5]] for a schematic sheet. These mean the board named in the <viewer> note of the question you are answering. For any other board put its id first: [[a500p:U12]]. Use only names that a tool returned.
 - Use show_on_board once you know where the person should look first.
-- Keep it short: short paragraphs and lists, no tables. Answer in the person's language.`
+- Keep the wording short, never the way itself: short paragraphs and lists, no tables. Answer in the person's language.`
 
 /** What the page tells the model with each question. */
 export function viewerNote(o: OpenBoard | null): string {

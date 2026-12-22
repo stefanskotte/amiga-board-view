@@ -10,5 +10,5 @@
     "resolveJsonModule": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "mcp", "vite.config.ts"]
+  "include": ["src", "mcp", "eval", "vite.config.ts"]
 }

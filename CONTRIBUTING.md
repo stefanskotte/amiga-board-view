@@ -24,7 +24,8 @@ The steps are the same for people and for coding agents. They are written out in
 2. Write `boards/<id>/board.yaml`, with each source pinned to an exact git commit or zip checksum.
 3. Run the converter and read its report. Explain each mismatch it finds; don't change the data to hide one.
 4. Link the board's schematic and its port pinouts where they exist.
-5. Run the checks and open a pull request with their results.
+5. Try the repair agent on the board: one command asks it questions made from the board's netlist and marks the answers.
+6. Run the checks and open a pull request with their results.
 
 Every pull request is converted and checked automatically. Branches of this repo also get a preview link.
 

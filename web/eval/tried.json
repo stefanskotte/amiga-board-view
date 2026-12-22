@@ -1,0 +1,176 @@
+{
+ "a4000": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 5,
+  "without_a_fault": 5
+ },
+ "a500p": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 7,
+  "without_a_fault": 7
+ },
+ "a2000": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 5,
+  "without_a_fault": 5
+ },
+ "rea1200-r10": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea1200-r11": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea1200-r12": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea1200-r14": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea1200-r141": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea1200-r15": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea1200-r17": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "a1200-clone": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea3000": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea4000cr": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "recd32": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "a500-r8a": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "a600-r2a": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 10,
+  "without_a_fault": 10
+ },
+ "a1200-r1d1": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "a1200-r2b": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 5,
+  "without_a_fault": 5
+ },
+ "a4000-r2": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "a4000-rb-chris": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "a4000t-r4": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "cd32-r3": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "cd32-r41": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 3,
+  "without_a_fault": 3
+ },
+ "a2386": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "a4092": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea4091-r4": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea4091-r3": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "rea4091-mini": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ },
+ "a4770": {
+  "date": "2026-12-22",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 2
+ }
+}

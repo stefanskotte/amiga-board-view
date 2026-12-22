@@ -58,7 +58,26 @@ Never put email addresses or private paths in any file. `tools/check_public.py` 
 - Port pinouts: `boards/<id>/pinouts.yaml` (see `boards/a4000/pinouts.yaml`). Only boards with real pin numbers can have them. A Sprint board's pads are numbered in file order, not by pin.
 - `.venv/bin/python tools/export_data.py` compares every port pin with the board's nets. Explain each difference in `known`, with the reason.
 
-## 5. Check and open a pull request
+## 5. Try the repair agent on it
+
+The Agent tab and `https://amigainfo.com/mcp` answer from the board data, so the new board is in both once `tools/build.py` has run. Nothing needs registering. Two things do need you:
+
+```
+.venv/bin/python tools/build.py
+node web/eval/run.mjs --ready <id>
+node web/eval/run.mjs --board <id> --record
+```
+
+- `--ready` lists what the agent has to go on and what it lacks: chips without a name, connectors without pin functions, unnamed signals, disputed pins. Fill in what a source gives (`part_names.yaml`, `pinouts.yaml`, `net_names.yaml`, `values.yaml`) and leave the rest unknown. Put what stays missing in the pull request.
+- `--board` asks a real model repair questions about the board and marks the answers against its netlist. The questions are made from the netlist, so you need not write any. It uses Claude Code and its sign-in; `--via openrouter --model <model>` uses `OPENROUTER_API_KEY` from the environment instead. It costs tokens, so CI never runs it.
+- Read the answers it saves in `build/eval/`. When one is marked wrong, find out why: the board data, the lookups (`web/mcp/`), the instructions (`INSTRUCTIONS` in `web/mcp/tools.ts`) or the marking (`web/eval/grade.ts`). **Never loosen a check to make a wrong answer pass.**
+- `--record` notes the result in `web/eval/tried.json`. `tests/test_agent.py` fails until every board is there without a fault.
+- If you know a fault this board is known for, add it to `web/eval/cases.json` with the parts the netlist shows on its way.
+- If you can't run a model, say so in the pull request, and a maintainer will.
+
+Run `--board <id> --record` again after changing a board's connections or names, and `node web/eval/run.mjs` after changing the instructions or the lookups.
+
+## 6. Check and open a pull request
 
 ```
 .venv/bin/python tools/build.py
@@ -74,4 +93,5 @@ Never put email addresses or private paths in any file. `tools/check_public.py` 
 Open a pull request whose description has:
 - the converter's output for the board;
 - the mismatches and what each one is;
-- the licence and where it is written.
+- the licence and where it is written;
+- what `--ready` says the agent lacks on this board.

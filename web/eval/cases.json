@@ -1,0 +1,55 @@
+[
+ {"id":"a600-rgb-dead","board":"a600-r2a","path":["CN9","E260R","R234A","Q231","R231A","U12"],"turns":[
+  {"say":"No video on RGB, but composite works. What should I check?","must":["Q231","Q232","Q233","R231A","R234A","E260R","U12","+VOUT"],"next":["+VOUT","Q231","Q232","Q233","U12"]},
+  {"say":"+VOUT at Q231 pin 3 is 5 V, and U12 pin 23 has a video signal.","must":["Q231","R231A"],"next":["Q231","Q232","Q233","R231A","R234A","E260R"]}]},
+ {"id":"a600-red-missing","board":"a600-r2a","path":["CN9","E260R","R234A","Q231","R231A","U12"],"turns":[
+  {"say":"Red is missing on the RGB port. Green and blue are fine.","must":["E260R","R234A","Q231","R231A","U12"],"next":["Q231","U12","R231A","R234A","E260R"]},
+  {"say":"There is red video on Q231 pin 1, but nothing on pin 2.","must":["Q231"],"next":["Q231","R233A","R234A","E260R"]}]},
+ {"id":"a600-red-steps","board":"a600-r2a","path":["CN9","E260R","R234A"],"turns":[
+  {"say":"Red is missing on RGB, the other colours are fine. This is my first repair: take me through it one step at a time.","must":[],"next":["Q231","U12","R231A","R234A","E260R","CN9"],"one_step":true}]},
+ {"id":"a600-no-csync","board":"a600-r2a","path":["CN9","E253R","U32"],"turns":[
+  {"say":"My monitor gets no composite sync from the RGB port. HSYNC and VSYNC are there.","must":["E253R","U32"],"next":["U32","E253R","CN9","U12"]}]},
+ {"id":"a600-left-audio","board":"a600-r2a","path":["CN3","E321R","R324","C324","U15"],"turns":[
+  {"say":"One audio channel is silent: nothing on CN3 pin 1, while CN3 pin 2 has sound.","must":["E321R","R324","C324","U15","U3"],"next":["U15","U3","C324","R324","E321R"]},
+  {"say":"U15 pin 1 has clean audio.","must":["C324","R324","E321R"],"next":["C324","R324","E321R","CN3"]}]},
+ {"id":"a600-floppy-read","board":"a600-r2a","path":["CN11","E582R","U3"],"turns":[
+  {"say":"The internal floppy spins and steps but never reads a disk. The drive is good in another A600.","must":["E582R","R319","U3"],"next":["CN11","E582R","U3","R319"]},
+  {"say":"There are data pulses on CN11 pin 30, but U3 pin 40 stays high all the time.","must":["E582R"],"next":["E582R","U3","R319"]}]},
+ {"id":"a600-reset-low","board":"a600-r2a","path":["U1","U13"],"turns":[
+  {"say":"It does not boot and _RST stays low. What is on that line that can hold it down?","must":["U13","U32","U5","U1","U7","U8"],"next":["U13","U32","U5","U1","U2","U3","U7","U8","R951B","_RST"]}]},
+ {"id":"a600-disputed-pin","board":"a600-r2a","path":[],"turns":[
+  {"say":"Which signal is on P9 pin 5? I want to solder a wire to it.","must":["P9"],"says":"disput|unknown|not known|uncertain|disagree"}]},
+ {"id":"a1200-red-missing","board":"a1200-r2b","path":["CN9","E260R","R232A","U30"],"turns":[
+  {"say":"Red is missing on RGB. Green and blue are fine.","must":["E260R","R232A","R231A","U30"],"next":["U30","R232A","R231A","E260R","CN9"]}]},
+ {"id":"a1200-no-hsync","board":"a1200-r2b","path":["CN9","E252R","U2"],"turns":[
+  {"say":"There is no horizontal sync on the RGB port, pin 11. Vertical sync is there.","must":["E252R","R251","U2","U8"],"next":["U2","U8","E252R","R251","CN9","_HSYNC"]}]},
+ {"id":"a1200-serial-out","board":"a1200-r2b","path":["CN6","E551R","U28"],"turns":[
+  {"say":"The serial port receives but does not send anything.","must":["E551R","U28"],"next":["U28","E551R","CN6","U3"]}]},
+ {"id":"a500p-red-missing","board":"a500p","path":["CN9","E431","HY1"],"turns":[
+  {"say":"No red on the RGB port, green and blue are there. Which parts does red go through?","must":["E431","HY1","U4"],"next":["HY1","E431","CN9","U4"]}]},
+ {"id":"a500p-serial-out","board":"a500p","path":["CN6","E532","U38"],"turns":[
+  {"say":"Serial port: receiving works, transmitting does not.","must":["E532","U38","U3"],"next":["U38","E532","CN6","U3"]},
+  {"say":"U38 pin 8 swings between plus and minus when it sends, but CN6 pin 2 is flat.","must":["E532"],"next":["E532","CN6"]}]},
+ {"id":"a500p-fire","board":"a500p","path":["CN1","E415","U7"],"turns":[
+  {"say":"The fire button does not work in game port 1 (CN1). The directions do.","must":["E415","U7","U91"],"next":["CN1","E415","U7","JP8","U91"]}]},
+ {"id":"a500p-keyboard","board":"a500p","path":["CN13","E632","U7"],"turns":[
+  {"say":"The keyboard is dead. The keyboard itself works on another A500+.","must":["E632","E631","U7"],"next":["CN13","E632","E631","U7","RP501"]}]},
+ {"id":"a500-rev5","board":"a500p","path":[],"turns":[
+  {"say":"My board is an A500 Rev 5, not this one. Which parts does red go through on its RGB port?","must":[],"says":"(no|not|n't|only|isn.t|without)[^.]{0,120}rev|differ"}]},
+ {"id":"a2000-serial-in","board":"a2000","path":["CN305","EMI328","U305"],"turns":[
+  {"say":"The serial port sends fine but does not receive.","must":["EMI328","U305","U200"],"next":["CN305","EMI328","U305","U200"]}]},
+ {"id":"a2000-left-audio","board":"a2000","path":["CN205","R243","C243","U204"],"turns":[
+  {"say":"No sound from the left audio jack, the right one is fine.","must":["R243","C243","U204","U200"],"next":["U204","U200","C243","R243","CN205"]},
+  {"say":"Audio is good on U204 pin 14, and there is none on U204 pin 1.","must":["U204","R241","R242"],"next":["U204","R241","R242","C241","C242","Q200"]}]},
+ {"id":"a2000-joystick-up","board":"a2000","path":["CN200","EMI230","U202"],"turns":[
+  {"say":"The joystick in game port 1 (CN200) does not go up. The other directions work.","must":["EMI230","RP200","U202"],"next":["CN200","EMI230","U202","RP200"]}]},
+ {"id":"a4000-red-missing","board":"a4000","path":["CN450","ER460","U460"],"turns":[
+  {"say":"Red is missing on the video port. Green and blue are fine.","must":["ER460","R510","U460"],"next":["U460","ER460","R510","CN450","D500","D505"]}]},
+ {"id":"a4000-right-audio","board":"a4000","path":["CN403","FB411","R433","C433","U403"],"turns":[
+  {"say":"The signal FLTRIGHT is silent, FLTLEFT has sound. What is on the way?","must":["R433","C433","U403","U402"],"next":["U403","U402","C433","R433","R434","FB411"]}]},
+ {"id":"a4000-ide-interrupt","board":"a4000","path":["CN900","R902","Q901","U902"],"turns":[
+  {"say":"The IDE drive is seen but every transfer hangs. I suspect the interrupt from CN900 pin 31. Where does it go?","must":["R902","R903","Q901","R904","U902"],"next":["CN900","R902","R903","Q901","R904","U902","U141"]},
+  {"say":"CN900 pin 31 pulses high, but _IDE_INT never goes low.","must":["Q901","R902"],"next":["Q901","R902","R903","R904"]}]},
+ {"id":"cd32-keyboard-clock","board":"cd32-r41","path":["CN13","E641R","U5"],"turns":[
+  {"say":"A keyboard on the AUX port does nothing. I suspect the clock line. What is on it?","must":["E641R","R511A","U5"],"next":["CN13","E641R","R511A","D641","U5"]}]}
+]

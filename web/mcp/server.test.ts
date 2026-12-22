@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { fixture } from '../src/fixture'
 import { buildModel } from '../src/model'
 import type { BoardMeta } from '../src/types'
+import { createMcpHandler } from '@modelcontextprotocol/server'
+import { chatTools } from '../src/chat/agent'
 import { serve } from './handler'
+import { buildServer } from './server'
 
 const meta = { id: 'fx', name: 'Fixture Rev 1', kind: 'Test', credit: 'me', licence: 'CC0', licence_url: '', source_url: 'https://example.com', schematic_url: null, note: null, bytes: 1 } as BoardMeta
 const h = serve({ index: async () => [meta, { ...meta, id: 'fx2', name: 'Fixture Rev 2' }], board: async () => buildModel(fixture) })
@@ -38,4 +41,10 @@ describe.each(['legacy', 'modern'] as const)('over HTTP, %s client', mode => {
 })
 it('a browser is sent to the page that explains it', async () => {
   const r = await h.fetch(new Request('http://test.local/mcp', { headers: { accept: 'text/html' } })); expect([r.status, r.headers.get('location')]).toEqual([302, '/#connect'])
+})
+it('the chat’s own tool answers over MCP too, as web/eval asks it', async () => {
+  const src = { index: async () => [meta], board: async () => buildModel(fixture) }, model = buildModel(fixture)
+  const tools = chatTools({ boards: () => [meta], open: () => ({ meta, model, part: null, pin: null, signals: [] }), show: () => '', say: () => {} }, src), x = createMcpHandler(() => buildServer(src, tools))
+  const c = new Client({ name: 't', version: '1' }); await c.connect(new StreamableHTTPClientTransport(new URL('http://test.local/mcp'), { fetch: (u, i) => x.fetch(new Request(u, i)) })); await c.listTools()
+  expect((await c.callTool({ name: 'show_on_board', arguments: { board: 'fx', part: 'U1' } })).structuredContent).toEqual({ shown: true, board: 'fx' })
 })
