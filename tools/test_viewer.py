@@ -1361,7 +1361,7 @@ with sync_playwright() as p:
         a.click('#agmore summary'); check('on a board the prompt names it, and the client last picked is kept', 'A600 Rev 2A (board id a600-r2a)' in a.inner_text('#agent') and a.get_attribute('#agent button[data-id=codex]', 'aria-pressed') == 'true')
         a.click('#px'); a.click('#pbtn'); check('opened again with Details, the tab and its button agree', a.is_visible('#agent') and a.get_attribute('#agentb', 'aria-pressed') == 'true')
         wide = []
-        for w in (1100, 1280, 1400, 1499, 1500):
+        for w in (1100, 1251, 1280, 1400, 1499, 1500):
             a.set_viewport_size({'width': w, 'height': 720}); a.wait_for_timeout(100); wide.append(a.evaluate("() => { const r = document.getElementById('pbtn').getBoundingClientRect(); return r.right <= innerWidth && document.getElementById('b').offsetWidth >= 100 }"))
         check(f'the top bar has room for it: Details and the board list stay whole ({wide})', all(wide))
         a.click('#agentb'); a.wait_for_timeout(100); check('the same button closes the panel again', not a.is_visible('#agent') and a.get_attribute('#agentb', 'aria-pressed') == 'false')
