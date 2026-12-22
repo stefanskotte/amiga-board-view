@@ -1,0 +1,21 @@
+# Display names for this board's nets (tools/net_names.py checks them; see HANDOFF.md, "Net names").
+# Suggested in the naming issues, each checked by eye against the sheet's pin names and numbers and this board's pins.
+# Issues 70 and 71 had green and blue the other way round: the sheet has U12 pin 22 G_OUT (R231B), pin 21 B_OUT (R231C).
+Net-(U31-2): {name: R3 (U4 - U31), src: 'schematic A600 Rev 2, page 5 (issue #55)'}
+Net-(U31-4): {name: R2 (U4 - U31), src: 'schematic A600 Rev 2, page 5 (issue #54)'}
+Net-(U31-6): {name: R1 (U4 - U31), src: 'schematic A600 Rev 2, page 5 (issue #53)'}
+Net-(U31-8): {name: R0 (U4 - U31), src: 'schematic A600 Rev 2, page 5 (issue #52)'}
+Net-(U31-11): {name: G3 (U4 - U31), src: 'schematic A600 Rev 2, page 5 (issue #44)'}
+Net-(U31-13): {name: G2 (U4 - U31), src: 'schematic A600 Rev 2, page 5 (issue #45)'}
+Net-(U31-15): {name: G1 (U4 - U31), src: 'schematic A600 Rev 2, page 5 (issue #46)'}
+Net-(U31-17): {name: G0 (U4 - U31), src: 'schematic A600 Rev 2, page 5 (issue #47)'}
+Net-(U32-2): {name: B3 (U4 - U32), src: 'schematic A600 Rev 2, page 5 (issue #48)'}
+Net-(U32-4): {name: B2 (U4 - U32), src: 'schematic A600 Rev 2, page 5 (issue #49)'}
+Net-(U32-6): {name: B1 (U4 - U32), src: 'schematic A600 Rev 2, page 5 (issue #50)'}
+Net-(U32-8): {name: B0 (U4 - U32), src: 'schematic A600 Rev 2, page 5 (issue #51)'}
+Net-(C211-2): {name: R_IN (C211 - U12), src: 'schematic A600 Rev 2, page 5 (issue #67)'}
+Net-(C212-2): {name: G_IN (C212 - U12), src: 'schematic A600 Rev 2, page 5 (issue #68)'}
+Net-(C213-2): {name: B_IN (C213 - U12), src: 'schematic A600 Rev 2, page 5 (issue #69)'}
+Net-(R231A-1): {name: R_OUT (U12 - R231A), src: 'schematic A600 Rev 2, page 5 (issue #72)'}
+Net-(R231B-1): {name: G_OUT (U12 - R231B), src: 'schematic A600 Rev 2, page 5 (issue #71)'}
+Net-(R231C-1): {name: B_OUT (U12 - R231C), src: 'schematic A600 Rev 2, page 5 (issue #70)'}

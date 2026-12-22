@@ -1,7 +1,7 @@
-"""Turn open "naming" issues (the Name form, .github/ISSUE_TEMPLATE/name.yml) into proposed entries in
+"""Turn open "Name: ..." issues (the Name form, .github/ISSUE_TEMPLATE/name.yml) into proposed entries in
 boards/<id>/net_names.yaml and part_names.yaml, for the owner to review and commit.
 
-Usage: import_names.py              (reads open issues with gh: gh issue list --label naming --json number,title,body)
+Usage: import_names.py              (reads open issues with gh whose title starts "Name: ", as the form fills it in)
        import_names.py --from F     (reads that JSON instead, as gh writes it)
        import_names.py --dry-run    (says what it would add, writes nothing)
 
@@ -79,8 +79,9 @@ def write(add, root=R):
 if __name__ == '__main__':
     args = sys.argv[1:]; dry = '--dry-run' in args
     if '--from' in args: issues = json.load(open(args[args.index('--from') + 1], encoding='utf8'))
-    else: issues = json.loads(subprocess.run(['gh', 'issue', 'list', '-R', REPO, '--label', 'naming', '--state', 'open', '--limit', '500',
+    else: issues = json.loads(subprocess.run(['gh', 'issue', 'list', '-R', REPO, '--state', 'open', '--limit', '500',
                                               '--json', 'number,title,body'], check=True, capture_output=True, text=True).stdout)
+    issues = [i for i in issues if i.get('title', 'Name: ').startswith('Name: ')]   # not by label: GitHub drops a form's label the repo does not have
     add, skip = plan(issues)
     for bid, f, key, e, n in add: print(f'#{n}: boards/{bid}/{f}: {key}: {e["name"]} ({e["src"]})')
     for n, why in skip: print(f'#{n}: skipped: {why}')

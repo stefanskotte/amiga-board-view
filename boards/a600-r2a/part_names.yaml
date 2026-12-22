@@ -1,0 +1,13 @@
+# Friendly names for chips and connectors (tools/net_names.py checks them; see HANDOFF.md, "Net names").
+# Suggested in the naming issues, checked against the sheet. Issue 56 says 8373R4; the sheet gives no R4.
+U1: {name: 68000 CPU, src: 'schematic A600 Rev 2, page 3 (issue #58)'}
+U2: {name: 8375 Agnus, src: 'schematic A600 Rev 2, page 3 (issue #57)'}
+U3: {name: 8364 Paula, src: 'schematic A600 Rev 2, page 6 (issue #62)'}
+U4: {name: 8373 Denise, src: 'schematic A600 Rev 2, page 5 (issue #56)'}
+U5: {name: Gayle, src: 'schematic A600 Rev 2, page 3 (issue #59)'}
+U6: {name: Kickstart ROM, src: 'schematic A600 Rev 2, page 11 (issue #63)'}
+U7: {name: 8520 CIA (ODD/A), src: 'schematic A600 Rev 2, page 8 (issue #60)'}
+U8: {name: 8520 CIA (EVEN/B), src: 'schematic A600 Rev 2, page 8 (issue #61)'}
+U12: {name: Video Encoder, src: 'schematic A600 Rev 2, page 5 (issue #66)'}
+CN15: {name: PCMCIA Port, src: 'schematic A600 Rev 2, page 12 (issue #65)'}
+CN16: {name: IDE Port, src: 'schematic A600 Rev 2, page 13 (issue #64)'}
