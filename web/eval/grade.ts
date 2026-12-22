@@ -24,6 +24,8 @@ const REF = /\b(?:CN|EMI|ER|FB|HY|RP|JP|U|R|C|Q|E|D|L|X|Y)\d{1,4}[A-Z]?\b/g
 export function invented(text: string, m: Model): string[] {
   const bad = new Set<string>(), parts = new Set(m.parts.map(p => p.ref.toUpperCase()))
   const signals = new Set(m.data.nets.map(n => n.split('/').at(-1)!.toUpperCase()))   // R0 to R3 are the bits of red, not resistors
+  for (const [, name] of m.data.net_names ?? []) signals.add(name.split(' (')[0].toUpperCase())
+  const c = m.data.chips; for (const k of new Set(Object.values(c?.on ?? {}))) for (const [name] of Object.values(c!.kinds[k].pins)) signals.add(name.toUpperCase())   // and so are Denise's pins, where the lookups give them
   for (const b of blocks(text)) for (const t of 'items' in b ? b.items : [b.text]) for (const x of inline(t)) {
     if (x.k === 'ref' && !/^sheet\b/i.test(x.v) && !/^[a-z0-9-]+:/.test(x.v) && !parts.has(x.v.toUpperCase())) { try { resolvePoint(m, x.v) } catch (e) { if (e instanceof AskError) bad.add(x.v); else throw e } }
     if (x.k === 'text' || x.k === 'b') for (const r of x.v.match(REF) ?? []) if (!parts.has(r) && !signals.has(r)) bad.add(r)

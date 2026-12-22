@@ -38,7 +38,7 @@ def test_board_file_matches_boards_json(out):
     for b in json.load(open(BJ, encoding='utf8')):
         f = json.load(open(d / (b['id'] + '.json'), encoding='utf8'))
         assert f.pop('format') == 1 and f.pop('id') == b['id']
-        f.pop('power'); f.pop('pinouts', None); f.pop('models', None)
+        f.pop('power'); f.pop('pinouts', None); f.pop('models', None); f.pop('chips', None)
         for k in ('net_names', 'suggest', 'suggest_same_revision', 'part_names', 'packs'): f.pop(k, None)   # from boards/<id>/*.yaml, not boards.json
         added = {r for r, _, _ in f.pop('added_values', [])}   # values.yaml: the only change to the parts
         for p in f['parts']:

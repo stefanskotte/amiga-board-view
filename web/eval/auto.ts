@@ -40,5 +40,5 @@ export function readiness(m: Model, schematic: boolean) {
   const chips = m.parts.filter(p => /^(U|IC)\d/i.test(p.ref)), plugs = m.parts.filter(p => PLUG.test(p.ref) && p.pads.length > 4)
   const pads = m.parts.flatMap(p => p.pads), state = (s: string) => pads.filter(d => pinInfo(m, d).status === s).length
   return { chips: chips.length, chips_without_a_name: chips.filter(p => partLine(m, p) === p.ref).map(p => p.ref), ports_with_pin_functions: m.data.pinouts?.ports.length ?? 0,
-    connectors_without: plugs.filter(p => !portOf(m, p.ref)).map(p => p.ref), signals: m.nets.length, signals_without_a_name: m.nets.filter((_, n) => m.nets[n].pins.length > 1 && !signalOf(m, n).named).length, disputed_pins: state('disputed'), schematic, real_pin_numbers: m.pin === 'pin' }
+    connectors_without: plugs.filter(p => !portOf(m, p.ref)).map(p => p.ref), chips_with_pin_roles: Object.keys(m.data.chips?.on ?? {}).length, chips_whose_pins_do_not_fit: m.data.chips?.refused ?? {}, signals: m.nets.length, signals_without_a_name: m.nets.filter((_, n) => m.nets[n].pins.length > 1 && !signalOf(m, n).named).length, disputed_pins: state('disputed'), schematic, real_pin_numbers: m.pin === 'pin' }
 }

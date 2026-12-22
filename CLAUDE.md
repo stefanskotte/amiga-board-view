@@ -14,7 +14,7 @@ npm --prefix web test                  # viewer unit tests
 .venv/bin/python tools/test_chat.py    # the Agent tab's chat, with a stand-in for the model providers
 node web/eval/run.mjs                  # repair questions to a real model, marked against the netlist; by hand, costs tokens
 ```
-The viewer is the TypeScript app in `web/`. Edit `web/`, never `dist/`. Each board is `boards/<id>/board.yaml`; adding one is `AGENTS.md`, including trying the repair agent on it. Before committing: `.venv/bin/python tools/check_public.py` and `.venv/bin/pytest tests`.
+The viewer is the TypeScript app in `web/`. Edit `web/`, never `dist/`. Each board is `boards/<id>/board.yaml`; what chips' pins do is `chips/`; adding one is `AGENTS.md`, including trying the repair agent on it. Before committing: `.venv/bin/python tools/check_public.py` and `.venv/bin/pytest tests`.
 
 ## Constraints
 - Board data comes from openly licensed projects, schematics, scans or measurements. One exception: Chris's own amigapcb.org data, which Stefan holds and published under CC BY-SA 4.0 at github.com/stefanskotte/amigapcb-data (16 December 2026), credited to Chris. Nothing comes from beavertail.co.uk or other PCB Explorer clones, and never publish their app code, mirroring tools or request files (reasons in `HANDOFF.md`).

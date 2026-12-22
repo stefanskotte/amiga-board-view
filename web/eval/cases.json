@@ -19,6 +19,8 @@
   {"say":"It does not boot and _RST stays low. What is on that line that can hold it down?","must":["U13","U32","U5","U1","U7","U8"],"next":["U13","U32","U5","U1","U2","U3","U7","U8","R951B","_RST"]}]},
  {"id":"a600-disputed-pin","board":"a600-r2a","path":[],"turns":[
   {"say":"Which signal is on P9 pin 5? I want to solder a wire to it.","must":["P9"],"says":"disput|unknown|not known|uncertain|disagree"}]},
+ {"id":"a1200-digital-red","board":"a1200-r2b","path":["CN9","E254R","R233A","U32","R261A","U30"],"turns":[
+  {"say":"The digital red (DR) on the video port is dead. Digital green and blue work, and so does the normal RGB picture.","must":["E254R","R233A","U32","U30"],"next":["U32","R233A","E254R","R261A","U30","CN9"]}]},
  {"id":"a1200-red-missing","board":"a1200-r2b","path":["CN9","E260R","R232A","U30"],"turns":[
   {"say":"Red is missing on RGB. Green and blue are fine.","must":["E260R","R232A","R231A","U30"],"next":["U30","R232A","R231A","E260R","CN9"]}]},
  {"id":"a1200-no-hsync","board":"a1200-r2b","path":["CN9","E252R","U2"],"turns":[

@@ -5,6 +5,7 @@
 import type { Model, PadM, PartM } from '../src/model'
 import { natural } from '../src/search'
 import { packWiring, partners, seriesKind, type Packs } from '../src/through'
+import { roleOf, type Role } from './roles'
 import { AskError, chips, isRail, partLine, pinInfo, signalOf, type Point, type Signal } from './board'
 
 /** A signal on more pins than this is a bus or a shared line: it is reported, not followed further. */
@@ -13,7 +14,7 @@ export const BUSY = 14
 const ROWS = 60, LONG = 100
 export interface Hop { through: string; ref: string; kind: string; from_pin: string; to_pin: string; from_signal: string }
 export interface Reached { step: number; signal: Signal; by: Hop | null; parts: string[] }
-export interface End { part: string; pin: string; signal: string; step: number }
+export interface End extends Partial<Role> { part: string; pin: string; signal: string; step: number }
 export interface Trace {
   from: string; start: ReturnType<typeof pinInfo> | Signal
   signals: Reached[]; ends: End[]; supplies: { supply: string; through: string; from_signal: string }[]; stopped: { at: string; why: string }[]
@@ -57,7 +58,7 @@ function walk(m: Model, p: Point, depth: number): Walk {
       for (const d of pins) {
         const o = d.part
         if (chips(o)) {
-          touch(o, step); out.ends.push({ part: partLine(m, o), pin: d.n, signal: name(n), step })
+          touch(o, step); out.ends.push({ part: partLine(m, o), pin: d.n, signal: name(n), step, ...roleOf(m, o.ref, d.n) })
           out.endPins.set(o, (out.endPins.get(o) ?? new Set()).add(d.n)); continue
         }
         const c = crossing(m, o, d, packs); touch(o, step)

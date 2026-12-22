@@ -46,6 +46,7 @@ Each port type is one file in `pinouts/`, with every pin's signal and the source
 ## Licences
 
 - **Code** (everything in `tools/`, `web/` and `tests/`): GPL-3.0-or-later, see `LICENSE`. The licences of the packages inside the chat are in `chat.LICENSES.txt` on the site.
+- **Chip pins** (`chips/logic.yaml`) are read from the [KiCad symbol library](https://gitlab.com/kicad/libraries/kicad-symbols), CC BY-SA 4.0, and stay under that licence. `chips/custom.yaml` names its sources per chip.
 - **Board data** keeps the licence of the source it comes from, listed per board above and in each `board.yaml`. The site and the offline file combine boards side by side. No board's data is relicensed.
 - The site is free and non-commercial, as some of the sources require.
 

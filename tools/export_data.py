@@ -4,6 +4,7 @@ import json, os, re, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, R + '/tools')
 from manifest import load_boards, load_sets
 from licences import licence_url
+import chips
 import pinouts
 import models_place, yaml
 import net_names, packs, part_values
@@ -35,6 +36,7 @@ def export(root, out):
     meshes = {f[:-5]: json.load(open(os.path.join(root, 'models', 'mesh', f), encoding='utf8')) for f in os.listdir(os.path.join(root, 'models', 'mesh'))}
     authors = {k: v['by'] for k, v in yaml.safe_load(open(os.path.join(root, 'models', 'models.yaml'), encoding='utf8')).items()}
     defs, srcs = pinouts.load_defs(root)
+    kinds, match, chip_src = chips.load(root)
     titles = {s['id']: s['title'] for s in load_sets(root, include_private=True)}
     for m in load_boards(root):
         b = B[m['id']]
@@ -68,7 +70,10 @@ def export(root, out):
         if added:
             vals = {r: v for r, v, _, _ in added}
             b = {**b, 'parts': [[p[0], vals.get(p[0], p[1]), *p[2:]] for p in b['parts']]}
+        # what the pins of its chips do (chips/*.yaml), for the chips this board's own supplies and pin order bear out
+        on, refused = chips.roles(b, kinds, match, power, {r: n for r, (n, _) in friendly.items()})
         extra = {**({'packs': pk} if pk else {}),
+                 **({'chips': chips.export(on, kinds, chip_src, refused)} if on or refused else {}),
                  **({'added_values': [[r, s, e] for r, _, s, e in added]} if added else {}),
                  **({'net_names': [[i, n, s] for i, (n, s) in sorted(named.items())]} if named else {}),
                  **({'suggest': sugg, 'suggest_same_revision': bool(m['schematic']['same_revision'])} if sugg else {}),

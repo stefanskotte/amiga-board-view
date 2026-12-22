@@ -25,6 +25,12 @@ describe('marking', () => {
   })
   it('E1 is not found in E10, nor R1 in R12', () => expect(bad('E10 R12', 'E10 R12')).toContain('does not name E1, R1'))
   it('one step names the few parts it is about', () => { expect(bad('Measure [[R1.2]] to [[E1.1]].', 'E1 R1', { must: [], one_step: true })).toEqual([]); expect(bad('Hello.', '', { must: [], one_step: true })).toEqual([expect.stringContaining('one step')]) })
+  it('nor is a signal whose given name is R0', () => { const b = { format: 1, id: 's', nets: ['Net-(U1-1)'], power: [], parts: [['U1', '', 0, [['1', 0, 0]]]], net_names: [[0, 'R0 (U1 - U1)', 'sheet']] }
+    expect(invented('R0 and R9 on [[U1]]', fromSlim(b as unknown as SlimBoard))).toEqual(['R9']) })
+  it('nor is a chip pin called R0, on a board where that chip is proved', () => {
+    const b = { format: 1, id: 's', nets: ['a'], power: [], parts: [['U1', '', 0, [['1', 0, 0]]]] }, chips = { sources: {}, on: { U1: 'x' }, kinds: { x: { about: '', src: [], pins: { 1: ['R0', 'out'] }, makes: {} } } }
+    expect(invented('R0 and R9 on [[U1]]', fromSlim({ ...b, chips } as unknown as SlimBoard))).toEqual(['R9']); expect(invented('R0 on [[U1]]', fromSlim(b as unknown as SlimBoard))).toEqual(['R0'])
+  })
   it('a signal called R0 is not a resistor', () => { const s = fromSlim({ format: 1, id: 's', nets: ['/video/r0'], power: [], parts: [['U1', '', 0, [['1', 0, 0]]]] } as SlimBoard); expect(invented('R0 and R9 on [[U1]]', s)).toEqual(['R9']) })
   it('the ending is the last paragraph, or the last list with its heading', () => { expect(ending('a\n\nb')).toBe('b'); expect(ending('a\n\nMeasure:\n- x\n- y')).toBe('Measure:\nx\ny') })
 })

@@ -1247,7 +1247,6 @@ $('helpb').onclick = showHelp
 const agentd = $<HTMLDialogElement>('agentd')
 /** Connect your agent (the MCP server at /mcp), from the start page; on a board it is the panel's Agent tab. Not in the offline file, which uses no network. */
 function showAgents() { if (offline) return; closeMenus(); renderAgents($('agbody'), null, say); if (!agentd.open) agentd.showModal() }
-$('hagent').onclick = showAgents
 $('habout').onclick = () => $<HTMLDialogElement>('aboutd').showModal()
 { // the divider between the details panel and what is left of it, from 1100 px: drag, or arrow keys
   const d = $('pd'), set = (w: number) => { w = Math.round(Math.max(260, Math.min(Math.max(320, innerWidth * 0.55), w))); document.body.style.setProperty('--pww', w + 'px'); try { localStorage.setItem('abv-pw', String(w)) } catch { /* not kept */ } }

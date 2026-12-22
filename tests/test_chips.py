@@ -1,0 +1,63 @@
+"""Pin roles (chips/*.yaml, tools/chips.py): right in themselves, and given only where the board bears them out."""
+import copy, json, os, re, sys
+import pytest
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import chips, pinouts
+
+DEFS, MATCH, SRC = chips.load(ROOT)
+DIRS = {'in', 'out', 'both', 'tri', 'oc', 'oe', 'supply', 'passive', 'nc', 'unknown'}
+BOARDS = {b['id']: b for b in json.load(open(os.path.join(ROOT, 'build', 'boards.json'), encoding='utf8'))}
+
+def data(bid): return json.load(open(os.path.join(ROOT, 'web', 'public', 'data', bid + '.json'), encoding='utf8'))
+
+def test_definitions():
+    for k, c in DEFS.items():
+        assert list(sorted(c['pins'])) == list(range(1, len(c['pins']) + 1)), k
+        assert all(p[1] in DIRS for p in c['pins'].values()), k
+        assert all(s in SRC for s in c['src']), k
+        assert sum(p[1] == 'supply' for p in c['pins'].values()) >= 2, k
+    assert {r['chip'] for r in MATCH} <= set(DEFS)
+
+@pytest.mark.parametrize('value, key', [('74F245, SOIC package', '74245'), ('74LS74A', '7474'), ('7407, SOIC package', '7407'), ('FCT245T', '74245'), ('LS38', '7438'),
+                                        ('74LS125A, SOIC package', '74125'), ('74LVC07APW_118', '7407'), ('SN74ABT16245ADGGR', None), ('8374 Alice', None), ('F0131', None), ('27C400', None), ('72F125', None)])
+def test_family(value, key): assert chips.family(value) == key
+
+@pytest.mark.parametrize('key, out, frm, by', [('7400', 3, [1, 2], []), ('74244', 18, [2], [1]), ('74244', 9, [11], [19]), ('74245', 18, [2], [1, 19]), ('74245', 2, [18], [1, 19]), ('74157', 4, [2, 3], [1, 15]),
+                                               ('74258', 9, [11, 10], [1, 15]), ('74373', 19, [18], [1, 11]), ('74174', 2, [3], [1, 9]), ('1489', 3, [1], [2]), ('1488', 11, [12, 13], []), ('vidiot', 7, [3, 4, 5, 6], []),
+                                               ('MAX232', 14, [11], []), ('LM358', 1, [2, 3], []), ('4066', 1, [2], [13])])
+def test_makes(key, out, frm, by):
+    f, b = chips.makes(DEFS[key])[out]; assert (sorted(f), sorted(b)) == (sorted(frm), sorted(by))
+
+@pytest.mark.parametrize('key, page, box', [('8520-44', 8, (330, 120, 480, 470)), ('8364-52', 6, (270, 300, 376, 595)), ('8373-52', 5, (260, 235, 372, 500))])
+def test_plcc_pins_are_as_the_a600_sheet_prints_them(key, page, box):
+    """The number stands outside the symbol, the name just inside it, on one line."""
+    pdf = os.path.join(ROOT, 'sources', 'schematics', 'A600_R2.pdf')
+    if not os.path.exists(pdf): pytest.skip('the schematic is not fetched')
+    words = [w for w in pinouts.page_words(pdf, page) if box[0] <= w[0] <= box[2] and box[1] <= w[1] <= box[3]]
+    seen = {}
+    for n in words:
+        if not re.fullmatch(r'\d+', n[4]): continue
+        for w in words:
+            if re.fullmatch(r'_?[A-Z][A-Za-z0-9]*', w[4]) and abs(w[1] - n[1] - 2) < 1.2 and (0 < w[0] - n[0] < 13 or 0 < n[0] - w[0] < 18.5): seen.setdefault(int(n[4]), set()).add(w[4])
+    same = {'SP': 'S', 'CNT': 'C', '_FLAG': '_F', 'TOD': 'TICK', 'R/_W': '_W', '_CSYNC': 'BLANK'}   # the sheet calls Denise's sync input BLANK; its signal is _CSYNC
+    pins = {n: same.get(p[0], p[0]).upper() for n, p in DEFS[key]['pins'].items() if p[1] not in ('nc', 'supply')}
+    read = {n: {x.upper() for x in seen.get(n, ())} for n in pins}
+    wrong = {n: (pins[n], read[n]) for n in pins if read[n] and pins[n] not in read[n]}
+    assert not wrong; assert sum(bool(r) for r in read.values()) >= 0.9 * len(pins), {n for n in pins if not read[n]}
+
+def turned(p, how):
+    n = len(p[3]); q = copy.deepcopy(p); f = {'turned': lambda i: (i + n // 2 - 1) % n + 1, 'mirrored': lambda i: n + 1 - i}[how]
+    for a in q[3]: a[0] = str(f(int(a[0])))
+    return q
+
+@pytest.mark.parametrize('bid', sorted(BOARDS))
+def test_board(bid):
+    d = data(bid); called = {r: n for r, n, _ in d.get('part_names', [])}; on, _ = chips.roles(d, DEFS, MATCH, d['power'], called); got = d.get('chips') or {'on': {}}
+    assert got['on'] == dict(sorted(on.items()))
+    two = {d['nets'][n]: v for n, v in chips.drivers(d, on, DEFS).items() if len(v) > 1}
+    assert not two, 'two chips that always drive one signal: a definition or a value is wrong'
+    for how in ('turned', 'mirrored'):   # the same chips numbered wrongly are refused
+        logic = [r for r, k in on.items() if re.match(r'74', k)]
+        if not logic: continue
+        bad = {**d, 'parts': [turned(p, how) if p[0] in logic else p for p in d['parts']]}
+        assert not set(chips.roles(bad, DEFS, MATCH, d['power'], called)[0]) & set(logic)

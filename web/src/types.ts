@@ -19,6 +19,8 @@ export interface BoardData {
   parts: Part[]
   /** Port pinouts from pinouts/*.yaml and boards/<id>/pinouts.yaml, each pin checked against this board's net. */
   pinouts?: Pinouts
+  /** What the pins of the chips do, for the parts tools/chips.py could prove on this board. */
+  chips?: Chips
   /** Power and ground nets, named by hand in board.yaml. Missing in older files. */
   power?: number[]
   outline: number[][]
@@ -111,3 +113,11 @@ export interface Pinouts { sources: Record<string, { cite: string; url: string }
 export type Dispute = [string, string, string, number, ([string, number, string[]][])?, ([string, number, number, number] | null)?]
 /** Where on the schematic: page (0-based) and a spot (a pin stub's outer end) in PDF points, y down. */
 export type SheetSpot = [page: number, x: number, y: number]
+
+export type PinDir = 'in' | 'out' | 'both' | 'tri' | 'oc' | 'oe' | 'supply' | 'passive' | 'nc' | 'unknown'
+export interface ChipKind { about: string; src: string[]; pins: Record<string, [name: string, dir: PinDir]>
+  /** Output pin: the pins its signal comes from, and the pins that switch it. */
+  makes: Record<string, [from: string[], by: string[]]> }
+export interface Chips { sources: Record<string, string>; on: Record<string, string>; kinds: Record<string, ChipKind>
+  /** Parts whose value names a chip here, but which the board does not bear out, and why. */
+  refused?: Record<string, string> }

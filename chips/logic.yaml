@@ -1,0 +1,671 @@
+# What the pins of standard chips do. Written by tools/fetch_chips.py from the KiCad symbol library (CC BY-SA 4.0, with
+# its exception for designs): https://gitlab.com/kicad/libraries/kicad-symbols. Do not edit: chips/custom.yaml adds to it.
+# pins: number: [name, direction, gate]. Pins with the same gate number belong to one gate.
+"7400":
+  about: 'quad 2-input NAND gate'
+  symbol: "74xx:74LS00"
+  pins:
+    1: ["", in, 1]
+    2: ["", in, 1]
+    3: ["", out, 1]
+    4: ["", in, 2]
+    5: ["", in, 2]
+    6: ["", out, 2]
+    7: ["GND", supply, 5]
+    8: ["", out, 3]
+    9: ["", in, 3]
+    10: ["", in, 3]
+    11: ["", out, 4]
+    12: ["", in, 4]
+    13: ["", in, 4]
+    14: ["VCC", supply, 5]
+"7404":
+  about: 'Hex Inverter'
+  symbol: "74xx:74LS04"
+  pins:
+    1: ["", in, 1]
+    2: ["", out, 1]
+    3: ["", in, 2]
+    4: ["", out, 2]
+    5: ["", in, 3]
+    6: ["", out, 3]
+    7: ["GND", supply, 7]
+    8: ["", out, 4]
+    9: ["", in, 4]
+    10: ["", out, 5]
+    11: ["", in, 5]
+    12: ["", out, 6]
+    13: ["", in, 6]
+    14: ["VCC", supply, 7]
+"7405":
+  about: 'Inverter Open Collect'
+  symbol: "74xx:74LS05"
+  pins:
+    1: ["", in, 1]
+    2: ["", oc, 1]
+    3: ["", in, 2]
+    4: ["", oc, 2]
+    5: ["", in, 3]
+    6: ["", oc, 3]
+    7: ["GND", supply, 7]
+    8: ["", oc, 4]
+    9: ["", in, 4]
+    10: ["", oc, 5]
+    11: ["", in, 5]
+    12: ["", oc, 6]
+    13: ["", in, 6]
+    14: ["VCC", supply, 7]
+"7406":
+  about: 'Inverter Open Collect'
+  symbol: "74xx:74LS06"
+  pins:
+    1: ["", in, 1]
+    2: ["", oc, 1]
+    3: ["", in, 2]
+    4: ["", oc, 2]
+    5: ["", in, 3]
+    6: ["", oc, 3]
+    7: ["GND", supply, 7]
+    8: ["", oc, 4]
+    9: ["", in, 4]
+    10: ["", oc, 5]
+    11: ["", in, 5]
+    12: ["", oc, 6]
+    13: ["", in, 6]
+    14: ["VCC", supply, 7]
+"7407":
+  about: 'Hex Buffers and Drivers With Open Collector High Voltage Outputs'
+  symbol: "74xx:74LS07"
+  pins:
+    1: ["", in, 1]
+    2: ["", oc, 1]
+    3: ["", in, 2]
+    4: ["", oc, 2]
+    5: ["", in, 3]
+    6: ["", oc, 3]
+    7: ["GND", supply, 7]
+    8: ["", oc, 4]
+    9: ["", in, 4]
+    10: ["", oc, 5]
+    11: ["", in, 5]
+    12: ["", oc, 6]
+    13: ["", in, 6]
+    14: ["VCC", supply, 7]
+"7408":
+  about: 'Quad And2'
+  symbol: "74xx:74LS08"
+  pins:
+    1: ["", in, 1]
+    2: ["", in, 1]
+    3: ["", out, 1]
+    4: ["", in, 2]
+    5: ["", in, 2]
+    6: ["", out, 2]
+    7: ["GND", supply, 5]
+    8: ["", out, 3]
+    9: ["", in, 3]
+    10: ["", in, 3]
+    11: ["", out, 4]
+    12: ["", in, 4]
+    13: ["", in, 4]
+    14: ["VCC", supply, 5]
+"7414":
+  about: 'Hex inverter schmitt trigger'
+  symbol: "74xx:74LS14"
+  pins:
+    1: ["", in, 1]
+    2: ["", out, 1]
+    3: ["", in, 2]
+    4: ["", out, 2]
+    5: ["", in, 3]
+    6: ["", out, 3]
+    7: ["GND", supply, 7]
+    8: ["", out, 4]
+    9: ["", in, 4]
+    10: ["", out, 5]
+    11: ["", in, 5]
+    12: ["", out, 6]
+    13: ["", in, 6]
+    14: ["VCC", supply, 7]
+"7432":
+  about: 'Quad 2-input OR'
+  symbol: "74xx:74LS32"
+  pins:
+    1: ["", in, 1]
+    2: ["", in, 1]
+    3: ["", out, 1]
+    4: ["", in, 2]
+    5: ["", in, 2]
+    6: ["", out, 2]
+    7: ["GND", supply, 5]
+    8: ["", out, 3]
+    9: ["", in, 3]
+    10: ["", in, 3]
+    11: ["", out, 4]
+    12: ["", in, 4]
+    13: ["", in, 4]
+    14: ["VCC", supply, 5]
+"7438":
+  about: 'Quad Buffer 2-input NAND Open collector'
+  symbol: "74xx:74LS38"
+  pins:
+    1: ["", in, 1]
+    2: ["", in, 1]
+    3: ["", oc, 1]
+    4: ["", in, 2]
+    5: ["", in, 2]
+    6: ["", oc, 2]
+    7: ["GND", supply, 5]
+    8: ["", oc, 3]
+    9: ["", in, 3]
+    10: ["", in, 3]
+    11: ["", oc, 4]
+    12: ["", in, 4]
+    13: ["", in, 4]
+    14: ["VCC", supply, 5]
+"7474":
+  about: 'Dual D Flip-flop, Set & Reset'
+  symbol: "74xx:74LS74"
+  pins:
+    1: ["_R", in, 1]
+    2: ["D", in, 1]
+    3: ["C", in, 1]
+    4: ["_S", in, 1]
+    5: ["Q", out, 1]
+    6: ["_Q", out, 1]
+    7: ["GND", supply, 3]
+    8: ["_Q", out, 2]
+    9: ["Q", out, 2]
+    10: ["_S", in, 2]
+    11: ["C", in, 2]
+    12: ["D", in, 2]
+    13: ["_R", in, 2]
+    14: ["VCC", supply, 3]
+"7486":
+  about: 'Quad 2-input XOR'
+  symbol: "74xx:74LS86"
+  pins:
+    1: ["", in, 1]
+    2: ["", in, 1]
+    3: ["", out, 1]
+    4: ["", in, 2]
+    5: ["", in, 2]
+    6: ["", out, 2]
+    7: ["GND", supply, 5]
+    8: ["", out, 3]
+    9: ["", in, 3]
+    10: ["", in, 3]
+    11: ["", out, 4]
+    12: ["", in, 4]
+    13: ["", in, 4]
+    14: ["VCC", supply, 5]
+"74125":
+  about: 'Quad buffer 3-State outputs'
+  symbol: "74xx:74LS125"
+  pins:
+    1: ["", in, 1]
+    2: ["", in, 1]
+    3: ["", tri, 1]
+    4: ["", in, 2]
+    5: ["", in, 2]
+    6: ["", tri, 2]
+    7: ["GND", supply, 5]
+    8: ["", tri, 3]
+    9: ["", in, 3]
+    10: ["", in, 3]
+    11: ["", tri, 4]
+    12: ["", in, 4]
+    13: ["", in, 4]
+    14: ["VCC", supply, 5]
+"74138":
+  about: 'Decoder 3 to 8 active low outputs'
+  symbol: "74xx:74LS138"
+  pins:
+    1: ["A0", in, 1]
+    2: ["A1", in, 1]
+    3: ["A2", in, 1]
+    4: ["E1", in, 1]
+    5: ["E2", in, 1]
+    6: ["E3", in, 1]
+    7: ["O7", out, 1]
+    8: ["GND", supply, 1]
+    9: ["O6", out, 1]
+    10: ["O5", out, 1]
+    11: ["O4", out, 1]
+    12: ["O3", out, 1]
+    13: ["O2", out, 1]
+    14: ["O1", out, 1]
+    15: ["O0", out, 1]
+    16: ["VCC", supply, 1]
+"74139":
+  about: 'Dual Decoder 1 of 4, Active low outputs'
+  symbol: "74xx:74LS139"
+  pins:
+    1: ["E", in, 1]
+    2: ["A0", in, 1]
+    3: ["A1", in, 1]
+    4: ["O0", out, 1]
+    5: ["O1", out, 1]
+    6: ["O2", out, 1]
+    7: ["O3", out, 1]
+    8: ["GND", supply, 3]
+    9: ["O3", out, 2]
+    10: ["O2", out, 2]
+    11: ["O1", out, 2]
+    12: ["O0", out, 2]
+    13: ["A1", in, 2]
+    14: ["A0", in, 2]
+    15: ["E", in, 2]
+    16: ["VCC", supply, 3]
+"74148":
+  about: 'Priority Encoder 3 to 8 cascadable'
+  symbol: "74xx:74LS148"
+  pins:
+    1: ["I4", in, 1]
+    2: ["I5", in, 1]
+    3: ["I6", in, 1]
+    4: ["I7", in, 1]
+    5: ["EI", in, 1]
+    6: ["S2", out, 1]
+    7: ["S1", out, 1]
+    8: ["GND", supply, 1]
+    9: ["S0", out, 1]
+    10: ["IO", in, 1]
+    11: ["I1", in, 1]
+    12: ["I2", in, 1]
+    13: ["I3", in, 1]
+    14: ["GS", out, 1]
+    15: ["EO", out, 1]
+    16: ["VCC", supply, 1]
+"74157":
+  about: 'Quad 2 to 1 line Multiplexer'
+  symbol: "74xx:74LS157"
+  pins:
+    1: ["S", in, 1]
+    2: ["I0a", in, 1]
+    3: ["I1a", in, 1]
+    4: ["Za", out, 1]
+    5: ["I0b", in, 1]
+    6: ["I1b", in, 1]
+    7: ["Zb", out, 1]
+    8: ["GND", supply, 1]
+    9: ["Zc", out, 1]
+    10: ["I1c", in, 1]
+    11: ["I0c", in, 1]
+    12: ["Zd", out, 1]
+    13: ["I1d", in, 1]
+    14: ["I0d", in, 1]
+    15: ["E", in, 1]
+    16: ["VCC", supply, 1]
+"74163":
+  about: 'Synchronous 4-bit programmable binary Counter'
+  symbol: "74xx:74LS163"
+  pins:
+    1: ["_MR", in, 1]
+    2: ["CP", in, 1]
+    3: ["D0", in, 1]
+    4: ["D1", in, 1]
+    5: ["D2", in, 1]
+    6: ["D3", in, 1]
+    7: ["CEP", in, 1]
+    8: ["GND", supply, 1]
+    9: ["_PE", in, 1]
+    10: ["CET", in, 1]
+    11: ["Q3", out, 1]
+    12: ["Q2", out, 1]
+    13: ["Q1", out, 1]
+    14: ["Q0", out, 1]
+    15: ["TC", out, 1]
+    16: ["VCC", supply, 1]
+"74166":
+  about: 'Shift Register 8-bit, parallel load'
+  symbol: "74xx:74LS166"
+  pins:
+    1: ["Ds", in, 1]
+    2: ["A", in, 1]
+    3: ["B", in, 1]
+    4: ["C", in, 1]
+    5: ["D", in, 1]
+    6: ["CE", in, 1]
+    7: ["Clk", in, 1]
+    8: ["GND", supply, 1]
+    9: ["Clr", in, 1]
+    10: ["E", in, 1]
+    11: ["F", in, 1]
+    12: ["G", in, 1]
+    13: ["Qh", out, 1]
+    14: ["H", in, 1]
+    15: ["PE", in, 1]
+    16: ["VCC", supply, 1]
+"74174":
+  about: 'Hex D-type Flip-Flop, reset'
+  symbol: "74xx:74LS174"
+  pins:
+    1: ["_Mr", in, 1]
+    2: ["Q0", out, 1]
+    3: ["D0", in, 1]
+    4: ["D1", in, 1]
+    5: ["Q1", out, 1]
+    6: ["D2", in, 1]
+    7: ["Q2", out, 1]
+    8: ["GND", supply, 1]
+    9: ["Cp", in, 1]
+    10: ["Q3", out, 1]
+    11: ["D3", in, 1]
+    12: ["Q4", out, 1]
+    13: ["D4", in, 1]
+    14: ["D5", in, 1]
+    15: ["Q5", out, 1]
+    16: ["VCC", supply, 1]
+"74240":
+  about: 'Octal Buffer and Line Driver With 3-State Output, active-low enables, inverting outputs'
+  symbol: "74xx:74LS240"
+  pins:
+    1: ["OEa", in, 1]
+    2: ["I0a", in, 1]
+    3: ["O3b", tri, 1]
+    4: ["I1a", in, 1]
+    5: ["O2b", tri, 1]
+    6: ["I2a", in, 1]
+    7: ["O1b", tri, 1]
+    8: ["I3a", in, 1]
+    9: ["O0b", tri, 1]
+    10: ["GND", supply, 1]
+    11: ["I0b", in, 1]
+    12: ["O3a", tri, 1]
+    13: ["I1b", in, 1]
+    14: ["O2a", tri, 1]
+    15: ["I2b", in, 1]
+    16: ["O1a", tri, 1]
+    17: ["I3b", in, 1]
+    18: ["O0a", tri, 1]
+    19: ["OEb", in, 1]
+    20: ["VCC", supply, 1]
+"74244":
+  about: 'Octal Buffer and Line Driver With 3-State Output, active-low enables, non-inverting outputs'
+  symbol: "74xx:74LS244"
+  pins:
+    1: ["OEa", in, 1]
+    2: ["I0a", in, 1]
+    3: ["O3b", tri, 1]
+    4: ["I1a", in, 1]
+    5: ["O2b", tri, 1]
+    6: ["I2a", in, 1]
+    7: ["O1b", tri, 1]
+    8: ["I3a", in, 1]
+    9: ["O0b", tri, 1]
+    10: ["GND", supply, 1]
+    11: ["I0b", in, 1]
+    12: ["O3a", tri, 1]
+    13: ["I1b", in, 1]
+    14: ["O2a", tri, 1]
+    15: ["I2b", in, 1]
+    16: ["O1a", tri, 1]
+    17: ["I3b", in, 1]
+    18: ["O0a", tri, 1]
+    19: ["OEb", in, 1]
+    20: ["VCC", supply, 1]
+"74245":
+  about: 'Octal BUS Transceivers, 3-State outputs'
+  symbol: "74xx:74LS245"
+  pins:
+    1: ["A->B", in, 1]
+    2: ["A0", tri, 1]
+    3: ["A1", tri, 1]
+    4: ["A2", tri, 1]
+    5: ["A3", tri, 1]
+    6: ["A4", tri, 1]
+    7: ["A5", tri, 1]
+    8: ["A6", tri, 1]
+    9: ["A7", tri, 1]
+    10: ["GND", supply, 1]
+    11: ["B7", tri, 1]
+    12: ["B6", tri, 1]
+    13: ["B5", tri, 1]
+    14: ["B4", tri, 1]
+    15: ["B3", tri, 1]
+    16: ["B2", tri, 1]
+    17: ["B1", tri, 1]
+    18: ["B0", tri, 1]
+    19: ["CE", in, 1]
+    20: ["VCC", supply, 1]
+"74258":
+  about: 'Quad 2 to 1 Multiplexer, inverting'
+  symbol: "74xx:74LS258"
+  pins:
+    1: ["S", in, 1]
+    2: ["I0a", in, 1]
+    3: ["I1a", in, 1]
+    4: ["Za", tri, 1]
+    5: ["I0b", in, 1]
+    6: ["I1b", in, 1]
+    7: ["Zb", tri, 1]
+    8: ["GND", supply, 1]
+    9: ["Zd", tri, 1]
+    10: ["I1d", in, 1]
+    11: ["I0d", in, 1]
+    12: ["Zc", tri, 1]
+    13: ["I1c", in, 1]
+    14: ["I0c", in, 1]
+    15: ["OE", in, 1]
+    16: ["VCC", supply, 1]
+"74373":
+  about: '8-bit Latch, 3-state outputs'
+  symbol: "74xx:74LS373"
+  pins:
+    1: ["OE", in, 1]
+    2: ["O0", tri, 1]
+    3: ["D0", in, 1]
+    4: ["D1", in, 1]
+    5: ["O1", tri, 1]
+    6: ["O2", tri, 1]
+    7: ["D2", in, 1]
+    8: ["D3", in, 1]
+    9: ["O3", tri, 1]
+    10: ["GND", supply, 1]
+    11: ["LE", in, 1]
+    12: ["O4", tri, 1]
+    13: ["D4", in, 1]
+    14: ["D5", in, 1]
+    15: ["O5", tri, 1]
+    16: ["O6", tri, 1]
+    17: ["D6", in, 1]
+    18: ["D7", in, 1]
+    19: ["O7", tri, 1]
+    20: ["VCC", supply, 1]
+"74374":
+  about: '8-bit Register, 3-state outputs'
+  symbol: "74xx:74LS374"
+  pins:
+    1: ["OE", in, 1]
+    2: ["O0", tri, 1]
+    3: ["D0", in, 1]
+    4: ["D1", in, 1]
+    5: ["O1", tri, 1]
+    6: ["O2", tri, 1]
+    7: ["D2", in, 1]
+    8: ["D3", in, 1]
+    9: ["O3", tri, 1]
+    10: ["GND", supply, 1]
+    11: ["Cp", in, 1]
+    12: ["O4", tri, 1]
+    13: ["D4", in, 1]
+    14: ["D5", in, 1]
+    15: ["O5", tri, 1]
+    16: ["O6", tri, 1]
+    17: ["D6", in, 1]
+    18: ["D7", in, 1]
+    19: ["O7", tri, 1]
+    20: ["VCC", supply, 1]
+"4066":
+  about: 'Quad 20V analog SPST 1:1 switch, DIP-14'
+  symbol: "Analog_Switch:CD4066BE"
+  pins:
+    1: ["", both, 1]
+    2: ["", both, 1]
+    3: ["", both, 2]
+    4: ["", both, 2]
+    5: ["", in, 2]
+    6: ["", in, 3]
+    7: ["V_{SS}", supply, 5]
+    8: ["", both, 3]
+    9: ["", both, 3]
+    10: ["", both, 4]
+    11: ["", both, 4]
+    12: ["", in, 4]
+    13: ["", in, 1]
+    14: ["V_{DD}", supply, 5]
+"LM358":
+  about: 'Low-Power, Dual Operational Amplifiers, DIP-8/SOIC-8/TO-99-8'
+  symbol: "Amplifier_Operational:LM358"
+  pins:
+    1: ["", out, 1]
+    2: ["-", in, 1]
+    3: ["+", in, 1]
+    4: ["V-", supply, 3]
+    5: ["+", in, 2]
+    6: ["-", in, 2]
+    7: ["", out, 2]
+    8: ["V+", supply, 3]
+"LM339":
+  about: 'Quad Differential Comparators, SOIC-14/TSSOP-14'
+  symbol: "Comparator:LM339"
+  pins:
+    1: ["", oc, 2]
+    2: ["", oc, 1]
+    3: ["V+", supply, 5]
+    4: ["-", in, 1]
+    5: ["+", in, 1]
+    6: ["-", in, 2]
+    7: ["+", in, 2]
+    8: ["-", in, 4]
+    9: ["+", in, 4]
+    10: ["-", in, 3]
+    11: ["+", in, 3]
+    12: ["V-", supply, 5]
+    13: ["", oc, 3]
+    14: ["", oc, 4]
+"NE555":
+  about: 'Precision Timers, 555 compatible, PDIP-8'
+  symbol: "Timer:NE555P"
+  pins:
+    1: ["GND", supply, 0]
+    2: ["TRIG", in, 1]
+    3: ["OUT", out, 1]
+    4: ["_RST", in, 1]
+    5: ["CONT", passive, 1]
+    6: ["THRES", in, 1]
+    7: ["DISCH", in, 1]
+    8: ["VCC", supply, 0]
+"MAX232":
+  about: 'Dual RS232 driver/receiver, 5V supply, 120kb/s, 0C-70C'
+  symbol: "Interface_UART:MAX232"
+  pins:
+    1: ["C1+", passive, 1]
+    2: ["VS+", supply, 1]
+    3: ["C1-", passive, 1]
+    4: ["C2+", passive, 1]
+    5: ["C2-", passive, 1]
+    6: ["VS-", supply, 1]
+    7: ["T2OUT", out, 1]
+    8: ["R2IN", in, 1]
+    9: ["R2OUT", out, 1]
+    10: ["T2IN", in, 1]
+    11: ["T1IN", in, 1]
+    12: ["R1OUT", out, 1]
+    13: ["R1IN", in, 1]
+    14: ["T1OUT", out, 1]
+    15: ["GND", supply, 1]
+    16: ["VCC", supply, 1]
+"CXA1145":
+  about: 'Analog RGB to composite video encoder, compatible with NTSC/PAL systems, built-in 75 ohms output drivers, built-in audio buffer, DIP-24'
+  symbol: "Video:CXA1145P"
+  pins:
+    1: ["GND_1", supply, 1]
+    2: ["R_IN", in, 1]
+    3: ["G_IN", in, 1]
+    4: ["B_IN", in, 1]
+    5: ["XO_OUT", out, 1]
+    6: ["XO_IN", in, 1]
+    7: ["NTSC/_PAL_IN", in, 1]
+    8: ["AUDIO_IN", in, 1]
+    9: ["AUDIO_OUT", out, 1]
+    10: ["C_SYNC_IN", in, 1]
+    11: ["C_SYNC_OUT", out, 1]
+    12: ["V_{CC}_1", supply, 1]
+    13: ["I_REF", in, 1]
+    14: ["V_REF", out, 1]
+    15: ["C_OUT", out, 1]
+    16: ["Y_OUT", out, 1]
+    17: ["C_IN", in, 1]
+    18: ["Y_IN", in, 1]
+    19: ["V_{CC}_2", supply, 1]
+    20: ["C_VIDEO_OUT", out, 1]
+    21: ["B_OUT", out, 1]
+    22: ["G_OUT", out, 1]
+    23: ["R_OUT", out, 1]
+    24: ["GND_2", supply, 1]
+"27C256":
+  about: 'OTP EPROM 256 KiBit'
+  symbol: "Memory_EPROM:27C256"
+  pins:
+    1: ["VPP", in, 1]
+    2: ["A12", in, 1]
+    3: ["A7", in, 1]
+    4: ["A6", in, 1]
+    5: ["A5", in, 1]
+    6: ["A4", in, 1]
+    7: ["A3", in, 1]
+    8: ["A2", in, 1]
+    9: ["A1", in, 1]
+    10: ["A0", in, 1]
+    11: ["D0", tri, 1]
+    12: ["D1", tri, 1]
+    13: ["D2", tri, 1]
+    14: ["GND", supply, 1]
+    15: ["D3", tri, 1]
+    16: ["D4", tri, 1]
+    17: ["D5", tri, 1]
+    18: ["D6", tri, 1]
+    19: ["D7", tri, 1]
+    20: ["_CE", in, 1]
+    21: ["A10", in, 1]
+    22: ["_OE", in, 1]
+    23: ["A11", in, 1]
+    24: ["A9", in, 1]
+    25: ["A8", in, 1]
+    26: ["A13", in, 1]
+    27: ["A14", in, 1]
+    28: ["VCC", supply, 1]
+"27C512":
+  about: 'OTP EPROM 512 KiBit'
+  symbol: "Memory_EPROM:27C512"
+  pins:
+    1: ["A15", in, 1]
+    2: ["A12", in, 1]
+    3: ["A7", in, 1]
+    4: ["A6", in, 1]
+    5: ["A5", in, 1]
+    6: ["A4", in, 1]
+    7: ["A3", in, 1]
+    8: ["A2", in, 1]
+    9: ["A1", in, 1]
+    10: ["A0", in, 1]
+    11: ["D0", tri, 1]
+    12: ["D1", tri, 1]
+    13: ["D2", tri, 1]
+    14: ["GND", supply, 1]
+    15: ["D3", tri, 1]
+    16: ["D4", tri, 1]
+    17: ["D5", tri, 1]
+    18: ["D6", tri, 1]
+    19: ["D7", tri, 1]
+    20: ["_CE", in, 1]
+    21: ["A10", in, 1]
+    22: ["_OE", in, 1]
+    23: ["A11", in, 1]
+    24: ["A9", in, 1]
+    25: ["A8", in, 1]
+    26: ["A13", in, 1]
+    27: ["A14", in, 1]
+    28: ["VCC", supply, 1]

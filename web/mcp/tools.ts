@@ -6,6 +6,7 @@ import { partName } from '../src/names'
 import { natural, search } from '../src/search'
 import type { BoardMeta } from '../src/types'
 import { AskError, boardHead, disputedOn, findPart, link, partLine, pinInfo, portOf, resolveBoard, resolvePoint, resolveSignal, sheetsOf, signalOf } from './board'
+import { kindOn, roleOf } from './roles'
 import { compare, trace } from './trace'
 
 /** Where the boards come from: files beside the function on the site, or a folder in the tests. */
@@ -33,6 +34,7 @@ Rules:
 - Call parts and signals by the names the tools give, in full. A shortened signal name can read as a part: R3 for the third bit of red is a resistor to the person at the bench.
 - "unknown" and "disputed" pins are exactly that. Say so and suggest measuring.
 - Causes are your inference from the connections, so say that. The tools do not know what usually fails. Expected voltages and waveforms are not in the data either: say where yours come from.
+- Many chips have pin roles: input or output, and which inputs make an output. A signal is made at the output, so look there first, and carry the way on through a buffer or gate by comes_from and goes_to. A pin with no role has none in the data: do not state one as if it had. A role is of the chip, by the value the source gives the part.
 - A part in a path means it has pins on both signals. A capacitor, transistor or unvalued filter changes or blocks what gets through, as each step says.
 - Pass on the board's source and any limits, and give the links: they open the viewer at that part or signal, and a schematic link opens the sheet beside the board.
 - Mains and CRT voltages are dangerous. Probing for shorts and resistance is done with the power off.
@@ -76,19 +78,20 @@ export function boardTools(src: Source): Tool[] {
   })
 
   tool('get_part', {
-    title: 'Look up a part', description: 'One part: its value, its side, links to it on the board and on its schematic sheet, and each pin with its signal and what else that signal joins. For a port, also what each pin is for. Pins the data does not know are marked unknown or disputed.',
+    title: 'Look up a part', description: 'One part: its value, its side, links to it on the board and on its schematic sheet, and each pin with its signal and what else that signal joins. For a port, also what each pin is for; for many chips, what each pin does (input, output, supply) and which inputs make which output. Pins the data does not know are marked unknown or disputed.',
     inputSchema: z.object({ board, part: z.string().min(1).max(40).describe('Reference, such as "U12" or "CN9"'), pins: z.array(z.string().max(12)).max(60).optional().describe('Only these pins') }),
     outputSchema: z.object({ board: head, part: z.string(), value: z.string().nullable(), pins: rows }).loose(),
   }, async a => {
-    const { b, m, board } = await open(a.board), o = findPart(m, a.part), port = portOf(m, o.ref), want = a.pins?.map(x => x.toLowerCase())
+    const { b, m, board } = await open(a.board), o = findPart(m, a.part), port = portOf(m, o.ref), chip = kindOn(m, o.ref), want = a.pins?.map(x => x.toLowerCase())
     const pads = o.pads.filter(d => !want || want.includes(d.n.toLowerCase())).sort((x, y) => natural(x.n, y.n))
     if (!pads.length) throw new AskError(`${o.ref} has none of those pins. It has: ${o.pads.map(d => d.n).sort(natural).slice(0, 80).join(', ')}`)
     const added = m.data.added_values?.find(v => v[0] === o.ref)
     return { board, part: o.ref, value: o.val || null, ...added ? { value_from: added[1] } : {}, name: partName(m.data, o.ref), side: o.side ? 'bottom' : 'top', url: link(b.id, { part: o.ref }), ...sheetsOf(m, b.id, o.ref),
       ...port ? { port: { name: port.name, note: port.note } } : {},
+      ...chip ? { chip: { is: chip.about, pin_roles_from: chip.src.map(s => m.data.chips!.sources[s]) } } : {},
       pins: pads.map(d => {
         const { part: _, ...i } = pinInfo(m, d), q = port?.pins.find(x => x[0] === d.n)
-        return { ...i, ...q ? { function: q[1] ?? 'not confirmed', ...q[2] ? { about: q[2] } : {}, ...q[7] ? { port_note: q[7] } : {} } : {} }
+        return { ...i, ...roleOf(m, o.ref, d.n), ...q ? { function: q[1] ?? 'not confirmed', ...q[2] ? { about: q[2] } : {}, ...q[7] ? { port_note: q[7] } : {} } : {} }
       }) }
   })
 
@@ -101,8 +104,9 @@ export function boardTools(src: Source): Tool[] {
     try { at = resolvePoint(m, a.signal); n = at.net } catch (e) { if (!(e instanceof AskError)) throw e; n = resolveSignal(m, a.signal) }
     if (n < 0) throw new AskError(`${at!.label}: ${pinInfo(m, at!.pad!).why}`)
     const rank = (r: string) => /^(U|IC|XU)\d/i.test(r) ? 0 : /^(CN|J|P|JP|XCN)\d/i.test(r) ? 1 : 2
+    const says = (ref: string, pin: string) => { const r = roleOf(m, ref, pin); return r ? ` [${r.role.split(/[:(]/)[0].trim()}]` : '' }
     const pins = [...m.nets[n].pins].sort((x, y) => rank(x.part.ref) - rank(y.part.ref) || natural(x.part.ref, y.part.ref) || natural(x.n, y.n))
-    return { board, signal: signalOf(m, n), pins: pins.slice(0, 150).map(d => `${partLine(m, d.part)}.${d.n}`), ...pins.length > 150 ? { more: pins.length - 150 } : {}, ...disputedOn(m, n).length ? { disputed: disputedOn(m, n).slice(0, 60), disputed_note: 'The netlist puts these pins on this signal, but the traced copper does not agree. Unknown until measured.' } : {}, url: link(b.id, { signals: [m.data.nets[n]] }) }
+    return { board, signal: signalOf(m, n), pins: pins.slice(0, 150).map(d => `${partLine(m, d.part)}.${d.n}${says(d.part.ref, d.n)}`), ...pins.length > 150 ? { more: pins.length - 150 } : {}, ...disputedOn(m, n).length ? { disputed: disputedOn(m, n).slice(0, 60), disputed_note: 'The netlist puts these pins on this signal, but the traced copper does not agree. Unknown until measured.' } : {}, url: link(b.id, { signals: [m.data.nets[n]] }) }
   })
 
   tool('trace_signal', {

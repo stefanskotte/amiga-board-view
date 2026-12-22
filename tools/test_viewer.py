@@ -1347,11 +1347,10 @@ with sync_playwright() as p:
     check('More has How it works', g.is_visible('#helpb'))
     # ---- Connect your agent: from the start page, the top bar and #connect; not in the offline file
     g.keyboard.press('Escape'); g.wait_for_timeout(100)
-    if offline: check('the offline file has no Connect your agent', not g.is_visible('#hagent') and g.evaluate("() => !document.getElementById('agentb').offsetParent"))
+    if offline: check('the offline file has no Connect your agent', g.evaluate("() => !document.getElementById('agentb').offsetParent"))
     else:
         check('Connect your agent is in the start page’s top bar, in words', g.is_visible('#agentb') and g.inner_text('#agentb').strip() == 'Connect your agent')
-        g.click('#agentb'); g.wait_for_timeout(150); check('and opens the same window', g.evaluate("document.getElementById('agentd').open")); g.keyboard.press('Escape'); g.wait_for_timeout(100)
-        g.click('#hagent'); g.wait_for_timeout(150); at = g.inner_text('#agentd')
+        g.click('#agentb'); g.wait_for_timeout(150); at = g.inner_text('#agentd')
         check('the start page opens Connect your agent, with the address and a prompt that asks for the board', g.evaluate("document.getElementById('agentd').open") and 'https://amigainfo.com/mcp' in at and '[board and revision]' in at)
         g.evaluate("() => { navigator.clipboard.writeText = async t => { window.__txt = t } }")
         g.click('#agentd button[data-id=claude-code]'); g.click('#agentd .agb button'); g.wait_for_timeout(50)

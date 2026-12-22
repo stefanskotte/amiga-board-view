@@ -104,8 +104,8 @@
  "a1200-r2b": {
   "date": "2026-12-22",
   "model": "opus",
-  "questions": 5,
-  "without_a_fault": 5
+  "questions": 6,
+  "without_a_fault": 6
  },
  "a4000-r2": {
   "date": "2026-12-22",

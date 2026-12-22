@@ -1,0 +1,23 @@
+# Which value on a part means which chip. value: a pattern the part's value must hold; pads: how many numbered pins it has.
+# A match is only a claim: tools/chips.py then proves it on the board (supplies, order of the pins) or drops it.
+# Standard logic (74LS245, 74F245, FCT245T ...) needs no line here: the number after the family names it.
+- {chip: "8364", value: 'paula|8364', pads: 48}
+- {chip: "8364-52", value: 'paula|8364', pads: 52}
+- {chip: "8373", value: 'denise', pads: 48}
+- {chip: "8373-52", value: 'denise', pads: 52}
+- {chip: "8520", value: '8520', pads: 40}
+- {chip: "8520-44", value: '8520', pads: 44}
+- {chip: "8372", value: '^AGNUS8372$', pads: 84}
+- {chip: "5719", value: 'gary.?5719', pads: 48}
+- {chip: "vidiot", value: 'vidiot|videohybrid', pads: 22}
+- {chip: "68000", value: '^(MC)?68000D?$', pads: 64}
+- {chip: "1488", value: '\b(MC)?1488\b', pads: 14}
+- {chip: "1489", value: '\b(MC)?1489\b', pads: 14}
+- {chip: "LF347", value: '\bLF347\b', pads: 14}
+- {chip: "LM339", value: '\bLM339\b', pads: 14}
+- {chip: "LM358", value: '\b(LM358|LM833|LF353|MC34182)\b', pads: 8}   # one pinout for these dual op amps
+- {chip: "NE555", value: '\bNE555\b', pads: 8}
+- {chip: "MAX232", value: '\bMAX232\b', pads: 16}
+- {chip: "CXA1145", value: '\bCXA1145\b', pads: 24}
+- {chip: "27C256", value: '27c256', pads: 28}
+- {chip: "27C512", value: '27c512', pads: 28}

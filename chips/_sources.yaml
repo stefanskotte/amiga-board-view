@@ -1,0 +1,7 @@
+# Sources cited by the chip definitions.
+kicad: {cite: "KiCad symbol library (CC BY-SA 4.0)", url: "https://gitlab.com/kicad/libraries/kicad-symbols"}
+rhaamo: {cite: "A2000 Rev 6.2 remake, KiCad symbols (CC0)", url: "https://github.com/rhaamo/kicad-amiga2000"}
+compared: {cite: "Raemixx500 KiCad symbols, compared pin by pin: a direction the two do not agree on is unknown", url: "https://github.com/SukkoPera/Raemixx500"}
+hrm-j: {cite: "Amiga Hardware Reference Manual, 3rd edition, Appendix J (pin directions)", url: "https://archive.org/details/commodore-amiga-tech-ref-series-amiga-hardware-reference-manual-3rd-edition"}
+hrm-f: {cite: "Amiga Hardware Reference Manual, 3rd edition, Appendix F (8520)", url: "https://archive.org/details/commodore-amiga-tech-ref-series-amiga-hardware-reference-manual-3rd-edition"}
+a600-sheet: {cite: "Commodore A600 Rev 2 schematic (pin numbers and names)", url: "https://www.amigawiki.org/doku.php?id=en:service:schematics"}
