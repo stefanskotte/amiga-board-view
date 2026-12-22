@@ -3,7 +3,7 @@ every pad resolves to its own signal (exact counts), search, links in the addres
 Usage: test_viewer.py           (opens the offline file dist/Amiga-Board-View.html from file://)
        test_viewer.py --serve   (serves dist/ over http on a free port, as the live site does)
        test_viewer.py URL       (for example a preview or the live site)"""
-import functools, http.server, json, os, re, sys, threading, time, urllib.parse
+import json, os, re, sys, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.makedirs(R + '/build/shots', exist_ok=True)
@@ -20,10 +20,9 @@ PADS = """async id => { const a = window.__abv; await a.load(id); const m = a.mo
     if (h && h.net == d.net) ok++; else bad.push(o.ref + '.' + d.n) } }
   a.setSide(0); a.fit(); return [ok, bad.length, bad.slice(0, 10)] }"""
 
-srv = None
 if len(sys.argv) > 1 and sys.argv[1] == '--serve':
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(type('Quiet', (http.server.SimpleHTTPRequestHandler,), {'log_message': lambda *a: None}), directory=R + '/dist'))
-    threading.Thread(target=srv.serve_forever, daemon=True).start(); URL = f'http://127.0.0.1:{srv.server_address[1]}/'
+    from site_server import serve
+    URL = serve(R + '/dist', rules=False)   # test_chat.py runs under the live site's headers
 else:
     URL = sys.argv[1] if len(sys.argv) > 1 else 'file://' + R + '/dist/Amiga-Board-View.html'
 print('testing', URL)
@@ -1358,8 +1357,8 @@ with sync_playwright() as p:
         g.keyboard.press('Escape'); a = open_page(b, '#board=a600-r2a'); a.wait_for_timeout(300); a.click('#agentb'); a.wait_for_timeout(150)
         r = a.evaluate("() => { const c = document.getElementById('v').getBoundingClientRect(), p = document.getElementById('agent').getBoundingClientRect(); return [c.right, p.left, document.querySelectorAll('dialog[open]').length] }")
         check(f'on a board it is a tab of the side panel, beside the board and not over it ({r})', a.is_visible('#agent') and r[0] <= r[1] and r[2] == 0 and a.get_attribute('#agentb', 'aria-pressed') == 'true')
-        a.click('#agent button[data-id=codex]'); a.reload(); a.wait_for_function('window.__abv && window.__abv.ready', timeout=30000); a.wait_for_timeout(300); a.click('#agentb'); a.wait_for_timeout(150)
-        check('on a board the prompt names it, and the client last picked is kept', 'A600 Rev 2A (board id a600-r2a)' in a.inner_text('#agent') and a.get_attribute('#agent button[data-id=codex]', 'aria-pressed') == 'true')
+        a.click('#agmore summary'); a.click('#agent button[data-id=codex]'); a.reload(); a.wait_for_function('window.__abv && window.__abv.ready', timeout=30000); a.wait_for_timeout(300); a.click('#agentb'); a.wait_for_timeout(150)
+        a.click('#agmore summary'); check('on a board the prompt names it, and the client last picked is kept', 'A600 Rev 2A (board id a600-r2a)' in a.inner_text('#agent') and a.get_attribute('#agent button[data-id=codex]', 'aria-pressed') == 'true')
         a.click('#px'); a.click('#pbtn'); check('opened again with Details, the tab and its button agree', a.is_visible('#agent') and a.get_attribute('#agentb', 'aria-pressed') == 'true')
         wide = []
         for w in (1100, 1280, 1400, 1499, 1500):
@@ -1970,6 +1969,5 @@ with sync_playwright() as p:
     check(f'on a phone the project button sits in the bar and its menu fits the screen ({bx}, {pb})', bx and bx['y'] < 90 and pb and pb['x'] >= 0 and pb['x'] + pb['width'] <= 390)
     g.close()
     b.close()
-if srv: srv.shutdown()
 if err or fail: sys.exit(f'FAILED {fail} {err}')
 print('all passed')

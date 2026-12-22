@@ -4,6 +4,8 @@ import { STALE, latestOnly, loadBoard, loadIndex, loadPreview } from './data'
 import { hitPad, hitPart, hitTrack } from './hit'
 import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, pinsTitle, type Box, type Model, type PadM, type PartM } from './model'
 import { renderAgents } from './agents'
+import type { Host as ChatHost } from './chat/agent'
+import { takeReturn } from './chat/keys'
 import { cleanValue, disputeText, el, openSignal, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, pair, pairStar, star, type StarDest } from './star'
 import { COLOURS, paint, type DrawState } from './render'
@@ -36,7 +38,7 @@ import { statusOfKey } from './status'
 import type { Status } from './notes'
 import { boxOf, copperLayers } from './board3d'
 import { buildKey } from './progress'
-declare global { var ABV3D: typeof import('./three3d') | undefined }
+declare global { var ABV3D: typeof import('./three3d') | undefined; var ABVChat: typeof import('./chat/ui') | undefined }
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
 const cv = $<HTMLCanvasElement>('c'), cx = cv.getContext('2d')!, out = $('out'), search = $<HTMLInputElement>('s'), pick = $<HTMLSelectElement>('b')
@@ -327,7 +329,31 @@ function setTab(t: Tab) {
 /** The Agent tab (connect your own agent), in the panel so that it never covers the board; for the board on screen. */
 function agentTab() {
   const box = $('agent'), k = solo ? '' : meta?.id ?? ''; if (box.hidden || box.dataset.board === k) return   // drawn once a board, so its scroll and choice stay
-  box.dataset.board = k; renderAgents(box, solo || !meta ? null : { id: meta.id, name: meta.name }, say)
+  box.dataset.board = k; renderAgents($('agown'), solo || !meta ? null : { id: meta.id, name: meta.name }, say); openChat()
+}
+/** The chat (chat/ui.ts) comes in chat.js the first time the tab is opened. It stays as it is when another board is opened. */
+let chat: Promise<void> | null = null
+const signedIn = offline ? null : (() => { try { return takeReturn(new URL(location.href), sessionStorage) } catch { return null } })()   // back from OpenRouter: before anything reads the address
+if (signedIn) history.replaceState(null, '', location.pathname + signedIn.hash)
+function openChat() {
+  if (offline || chat) return
+  const box = $('chat'); box.replaceChildren(el('p', 'm', 'Loading the chat…'))
+  chat = new Promise<void>((ok, no) => {
+    const sc = document.createElement('script'); sc.src = new URL('chat.js', document.baseURI).href
+    sc.onload = () => globalThis.ABVChat ? ok() : no(); sc.onerror = () => no(); document.head.append(sc)
+  }).then(() => globalThis.ABVChat!.mountChat(box, chatHost, signedIn))
+  chat.catch(() => { chat = null; const b = el('button', 'btn btn-sm', 'Try again'); b.onclick = openChat; box.replaceChildren(el('p', 'm', 'Could not load the chat. Check your connection.'), b) })
+}
+const chatHost: ChatHost = {
+  boards: () => boards, say,
+  open: () => meta && model && !solo && !loading ? { meta, model, part: part?.ref ?? null, pin: pinSel?.n ?? null, signals: st.sel.map(s => netLong(model!.data, s.n)) } : null,
+  show(l) {
+    if (!meta || !model || solo || loading) return 'No board is open in the viewer.'
+    if (l.sheet && sch.set && l.sheet > sch.set.pages.length) return `The schematic has ${sch.set.pages.length} sheets.`
+    if (l.sheet && !l.part && !l.signals?.length) { openSch(true); sch.show(l.sheet - 1); return '' }   // the open part stays open
+    applyLink({ ...l, ...in3d ? { view: '3d' as const } : {} }, [], !!l.signals?.length); showPane('a')
+    return notice
+  },
 }
 // ---- the minimap: at the top of the panel when zoomed in (nothing floats over the board). On by default except on a
 // phone, where the panel is a sheet over the board with no room to spare; the choice is kept in this browser.
@@ -1330,6 +1356,7 @@ loadIndex().then(async list => {
   const l = parseHash(location.hash)
   if (!l.schematic && !l.board) { const ask = location.hash === '#connect'; showHome(); if (ask) showAgents(); return }   // #connect: where /mcp sends a browser
   await open(l.schematic ? 'sch:' + l.schematic : l.board ?? boards[0].id, l)
+  if (signedIn) showPane('a')
 }).catch(e => {
   const hint = location.protocol === 'file:' ? ' This page needs a web server. To use the viewer from disk, open Amiga-Board-View.html instead.' : ' Check your connection and reload the page.'
   out.replaceChildren(el('p', 'm notice', `Could not load the board list (${(e as Error).message}).${hint}`))

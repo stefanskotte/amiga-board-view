@@ -11,6 +11,7 @@ npm --prefix web ci                    # once; Node 24
 .venv/bin/python tools/build.py        # -> dist/: index.html + data/ (site), Amiga-Board-View.html (offline)
 npm --prefix web test                  # viewer unit tests
 .venv/bin/python tools/test_viewer.py  # offline file from file://; --serve for the site. Needs Google Chrome
+.venv/bin/python tools/test_chat.py    # the Agent tab's chat, with a stand-in for the model providers
 ```
 The viewer is the TypeScript app in `web/`. Edit `web/`, never `dist/`. Each board is `boards/<id>/board.yaml`. Before committing: `.venv/bin/python tools/check_public.py` and `.venv/bin/pytest tests`.
 

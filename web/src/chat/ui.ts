@@ -1,0 +1,146 @@
+/** The chat in the Agent tab: pick whose model answers, then ask. Built as dist/chat.js, which the site fetches the
+ *  first time the tab is opened; the offline file has none of it. */
+import { el } from '../panel'
+import { formatHash } from '../url'
+import { SITE } from '../../mcp/board'
+import type { Tool } from '../../mcp/tools'
+import { answer, chatTools, pageSource, specs, SYSTEM, target, viewerNote, type Host, type OpenBoard } from './agent'
+import { Keys, exchange, signInUrl, type Box, type Pending } from './keys'
+import { ChatError, PROVIDERS, provider, type ModelInfo, type Provider, type Session } from './providers'
+import { blocks, inline } from './text'
+
+const LAST = 'abv-chat-provider', MODEL = (p: string) => 'abv-chat-model-' + p
+const NO_BOX: Box = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+const box = (f: () => Storage): Box => { try { const s = f(); s.getItem('x'); return s } catch { const m = new Map<string, string>(); return { ...NO_BOX, getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: k => void m.delete(k) } } }
+const button = (text: string, f: () => void, c = 'btn btn-sm') => { const b = el('button', c, text) as HTMLButtonElement; b.type = 'button'; b.onclick = f; return b }
+const out = (text: string, href: string) => { const a = el('a', '', text) as HTMLAnchorElement; a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a }
+
+const DOING: Record<string, (a: Record<string, unknown>) => string> = {
+  list_boards: () => 'Looked at the list of boards', search_board: a => `Searched for “${a.query}”`, get_part: a => `Looked up ${a.part}`, get_signal: a => `Looked up ${a.signal}`,
+  trace_signal: a => `Traced ${a.from}`, compare_paths: a => `Compared ${[a.dead].flat().join(', ')} with ${[a.working].flat().join(', ')}`,
+  show_on_board: a => `Showed ${[a.part && a.pin ? `${a.part}.${a.pin}` : a.part, ...[a.signals ?? []].flat(), a.sheet && `sheet ${a.sheet}`].filter(Boolean).join(', ')} on the board`,
+}
+const doing = (name: string, args: unknown) => (DOING[name]?.((args && typeof args === 'object' ? args : {}) as Record<string, unknown>) ?? 'Looked something up').slice(0, 140)
+
+export function mountChat(root: HTMLElement, host: Host, returned: { code: string | null; pending: Pending } | null) {
+  const tab = box(() => sessionStorage), browser = box(() => localStorage), keys = new Keys(tab, browser)
+  const tools: Tool[] = chatTools(host, pageSource(host, async p => { const r = await fetch(p); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() }))
+  const toolSpecs = specs(tools)
+  let now: Provider | undefined, session: Session | null = null, stop: AbortController | null = null
+
+  // ---- not connected: whose model?
+  function connect(note = '', pick = provider(browser.getItem(LAST)) ?? PROVIDERS[0]) {
+    stop?.abort(); session = null; now = undefined
+    const names = el('div', 'agt'), body = el('div'), msg = el('p', 'cherr', note); names.setAttribute('role', 'group'); names.setAttribute('aria-label', 'Whose model'); msg.setAttribute('role', 'alert'); msg.hidden = !note
+    const show = (p: Provider) => {
+      for (const b of names.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === p.id))
+      const keep = el('input') as HTMLInputElement, lab = el('label', 'chk'); keep.type = 'checkbox'; keep.className = 'checkbox checkbox-xs'; lab.append(keep, ' Remember it on this device')
+      const fail = (e: unknown) => { msg.textContent = (e as Error).message; msg.hidden = false }
+      if (p.id === 'openrouter') {
+        const b = button('Sign in with OpenRouter', async () => { b.disabled = true; try { location.assign(await signInUrl(new URL(location.href), keep.checked, tab)) } catch (e) { b.disabled = false; fail(e) } }, 'btn btn-sm btn-primary')
+        body.replaceChildren(el('p', '', p.hint), el('p', 'm', 'It suggests a limit of $5 and an end date for this sign-in; you can change both there.'), b, lab)
+        return
+      }
+      const f = el('form', 'chkey') as HTMLFormElement, i = el('input') as HTMLInputElement, b = button('Connect', () => {}, 'btn btn-sm btn-primary'); b.type = 'submit'
+      i.type = 'password'; i.autocomplete = 'off'; i.spellcheck = false; i.required = true; i.placeholder = `${p.name} API key`; i.setAttribute('aria-label', `${p.name} API key`)
+      f.append(i, b)
+      f.onsubmit = async e => {
+        e.preventDefault(); const key = i.value.trim(); if (!key) return
+        b.disabled = true; msg.hidden = true
+        try { const ms = await p.models(key); i.value = ''; keys.set(p.id, key, keep.checked); open(p, ms) } catch (x) { b.disabled = false; fail(x) }
+      }
+      const h = el('p', '', p.hint + ' '); h.append(out('Get a key', p.keys))
+      body.replaceChildren(h, f, lab, el('p', 'm', `The key goes from this page straight to ${p.name}, never to this site, and is forgotten when you close the tab unless you tick the box. Anyone with your key can spend on it, so use one with a low limit that you can delete.`))
+    }
+    for (const p of PROVIDERS) { const b = button(p.name, () => { msg.hidden = true; show(p) }); b.dataset.id = p.id; names.append(b) }
+    root.replaceChildren(el('h3', '', 'Ask about this board'), el('p', '', 'Chat with your own AI model here: “no video on RGB, but composite works”. It looks up the real connections, and can show you the part, signal or sheet it means.'), names, body, msg)
+    show(pick)
+  }
+
+  // ---- connected
+  async function open(p: Provider, ms?: ModelInfo[]) {
+    const key = keys.get(p.id); if (!key) return connect('', p)
+    if (!ms) { root.replaceChildren(el('p', 'm', `Connecting to ${p.name}…`)); try { ms = await p.models(key) } catch (e) { if ((e as ChatError).status === 401) keys.forget(p.id); return connect((e as Error).message, p) } }
+    if (!ms.length) return connect(`${p.name} lists no model this key can chat with.`, p)
+    now = p; browser.setItem(LAST, p.id)
+    const sel = el('select') as HTMLSelectElement, log = el('div', 'chlog'), form = el('form', 'chask') as HTMLFormElement, ta = el('textarea') as HTMLTextAreaElement, go = button('Ask', () => {}, 'btn btn-sm btn-primary'), end = button('Stop', () => stop?.abort())
+    sel.setAttribute('aria-label', p.id === 'openrouter' ? 'Model, through OpenRouter' : `${p.name} model`); sel.title = sel.getAttribute('aria-label')!; go.type = 'submit'; end.hidden = true
+    for (const g of new Set(ms.map(m => m.group))) { const o = document.createElement('optgroup'); o.label = g; for (const m of ms.filter(x => x.group === g)) o.append(new Option(m.name, m.id)); sel.append(o) }
+    const has = (id: string | null) => !!id && ms.some(m => m.id === id), saved = browser.getItem(MODEL(p.id))
+    sel.value = has(saved) ? saved! : p.prefer.find(has) ?? ms[0].id
+    const fresh = () => { stop?.abort(); session = p.session(key, sel.value, SYSTEM, toolSpecs); log.replaceChildren(hello()) }
+    sel.onchange = () => { browser.setItem(MODEL(p.id), sel.value); fresh(); host.say('New chat with the chosen model.') }
+    const head = el('div', 'chhead'); head.append(sel, button('New chat', () => { fresh(); ta.focus() }), button('Disconnect', () => { keys.forget(p.id); connect(p.id === 'openrouter' ? 'Disconnected. You can also delete the key in your OpenRouter settings.' : 'Disconnected; the key is forgotten here.', p) }))
+    function hello() {
+      const d = el('div'); d.append(el('p', 'm', 'Say what does not work and what still does. Changing the model starts a new chat.'))
+      for (const q of ['No video on RGB, but composite works. What should I check?', 'It does not boot: a black screen. Where do I start?']) d.append(button(q, () => { ta.value = q; ta.focus() }, 'lnk chq'))
+      return d
+    }
+    ta.rows = 2; ta.placeholder = 'Ask about this board…'; ta.setAttribute('aria-label', 'Ask about this board')
+    ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit() } }
+    form.append(ta, go, end)
+    form.onsubmit = e => {
+      e.preventDefault(); const q = ta.value.trim(); if (!q || stop) return
+      const o = host.open(); ta.value = ''
+      if (!log.querySelector('.chme')) log.replaceChildren()
+      log.append(el('p', 'chme', q)); session!.user(`${viewerNote(o)}\n${q}`); run(o)
+    }
+    /** Ask for (the rest of) an answer to what the history ends with. */
+    async function run(o: OpenBoard | null) {
+      const mine = stop = new AbortController(), s = session!, d = el('div', 'chans'); log.append(d); go.hidden = true; end.hidden = false
+      const wait = el('p', 'm chwait', 'Thinking…'); d.append(wait)
+      let text = '', part: HTMLElement | null = null, due = 0
+      const near = () => root.parentElement!.scrollHeight - root.parentElement!.scrollTop - root.parentElement!.clientHeight < 160
+      const paint = () => { due = 0; if (!part) return; const n = near(); part.replaceChildren(...render(text, o)); if (n) form.scrollIntoView({ block: 'end' }) }
+      const line = (t: string, again?: string) => { const l = el('p', 'm', t + ' '); if (again) l.append(button(again, () => { l.remove(); if (!stop) run(o) })); d.append(l) }
+      form.scrollIntoView({ block: 'end' })
+      try {
+        const why = await answer(s, tools, {
+          turn: () => { if (due) { cancelAnimationFrame(due); paint() } text = ''; part = null; d.append(wait) },
+          text: t => { if (!part) { part = el('div'); d.insertBefore(part, wait) } text += t; due ||= requestAnimationFrame(paint) },
+          tool: (name, args) => { const l = el('p', 'chdo', doing(name, args)); d.insertBefore(l, wait) },
+        }, mine.signal)
+        if (due) { cancelAnimationFrame(due); paint() }
+        if (why === 'cut') line('The answer reached its length limit.')
+        else if (why === 'refused') line('The model declined to answer this.')
+        else if (why === 'steps') line('It has made many lookups without an answer yet.', 'Go on')
+        host.say('Answer ready.')
+      } catch (e) {
+        if (due) { cancelAnimationFrame(due); paint() }
+        if (mine.signal.aborted) line('Stopped.')
+        else { line(e instanceof ChatError ? e.message : 'Something went wrong here. Try again.', 'Try again'); d.lastElementChild!.classList.add('cherr'); host.say('The question was not answered.') }
+      } finally { wait.remove(); if (stop === mine) { stop = null; go.hidden = false; end.hidden = true } }
+    }
+    fresh(); root.replaceChildren(head, log, form, el('p', 'm chnote', 'Causes are the model’s own reasoning and can be wrong. Measure before you cut or solder.'))
+  }
+
+  function render(text: string, o: OpenBoard | null): Node[] {
+    const line = (s: string): Node[] => inline(s).map(x => {
+      if (x.k === 'ref' || x.k === 'link') {
+        const t = target(x.k === 'link' ? x.href : x.v, o)
+        if (t) return button(t.label || (x.k === 'link' ? x.v : ''), () => {
+          if (t.link.board !== host.open()?.meta.id) { location.hash = formatHash(t.link); return }
+          const missed = host.show(t.link); host.say(missed || `Showing ${t.label || x.v}.`)
+        }, 'chref')
+        return x.k === 'link' && !x.href.startsWith(SITE) ? out(x.v === x.href ? x.v : `${x.v} (${new URL(x.href).host})`, x.href) : el('span', '', x.v)   // not on this board: plain text, no button
+      }
+      return x.k === 'text' ? document.createTextNode(x.v) : el(x.k === 'b' ? 'b' : x.k === 'i' ? 'i' : 'code', '', x.v)
+    })
+    return blocks(text).map(b => {
+      if ('items' in b) { const l = el(b.k); if (b.k === 'ol') (l as HTMLOListElement).start = b.start; for (const i of b.items) { const li = el('li'); li.append(...line(i)); l.append(li) } return l }
+      if (b.k === 'pre') return el('pre', 'agc', b.text)
+      const p = el(b.k === 'h' ? 'h4' : 'p'); p.append(...line(b.text)); return p
+    })
+  }
+
+  // ---- start: back from a sign-in, a key that is still here, or the choice
+  if (returned) {
+    if (!returned.code) connect('The sign-in at OpenRouter was not finished.', PROVIDERS[0])
+    else {
+      root.replaceChildren(el('p', 'm', 'Finishing the sign-in…'))
+      exchange(returned.code, returned.pending.verifier).then(k => { keys.set('openrouter', k, returned.pending.remember); return open(PROVIDERS[0]) }).catch(e => connect(e instanceof TypeError ? 'Could not reach OpenRouter to finish the sign-in.' : (e as Error).message, PROVIDERS[0]))
+    }
+  } else {
+    const p = [provider(browser.getItem(LAST)), ...PROVIDERS].find(x => x && keys.get(x.id)); if (p) open(p); else connect()
+  }
+}

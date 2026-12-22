@@ -45,7 +45,7 @@ Each port type is one file in `pinouts/`, with every pin's signal and the source
 
 ## Licences
 
-- **Code** (everything in `tools/`, `web/` and `tests/`): GPL-3.0-or-later, see `LICENSE`.
+- **Code** (everything in `tools/`, `web/` and `tests/`): GPL-3.0-or-later, see `LICENSE`. The licences of the packages inside the chat are in `chat.LICENSES.txt` on the site.
 - **Board data** keeps the licence of the source it comes from, listed per board above and in each `board.yaml`. The site and the offline file combine boards side by side. No board's data is relicensed.
 - The site is free and non-commercial, as some of the sources require.
 
@@ -54,6 +54,8 @@ Thanks to Acill, scratje, SukkoPera, rhaamo, John Hertell, Róbert Tihanyi and a
 ## Ask your own agent
 
 `https://amigainfo.com/mcp` is an MCP server for Claude, ChatGPT, Codex, VS Code, Cursor and others: read-only, no account. Ask "no video on RGB, but composite works" and the agent traces both paths on your board and suggests what to check. The connections come from the board data; the causes are the agent's reasoning. **Connect your agent** on the site has the steps for each client.
+
+Or chat in the viewer itself: the Agent tab on amigainfo.com takes your own model, by signing in with OpenRouter or with your own API key for Claude, OpenAI or Gemini. What you write and your key go straight from your browser to that provider; this site gets neither. It can show you the part, signal or schematic sheet it means. What it says about causes is its own reasoning, so measure first.
 
 ## Use it offline
 

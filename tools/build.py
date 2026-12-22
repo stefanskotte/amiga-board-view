@@ -8,7 +8,7 @@ from make_offline import make_offline
 from manifest import load_sets
 from licences import licence_url
 from schematics import convert
-from mcp_data import write_mcp, VERCEL
+from mcp_data import write_mcp, vercel
 
 data = os.path.join(R, 'web', 'public', 'data')
 export(R, data)                                                               # one file per board, plus data/index.json
@@ -30,7 +30,10 @@ subprocess.run(['npm', '--prefix', os.path.join(R, 'web'), 'run', 'build'], chec
 dist = os.path.join(R, 'dist')
 off = make_offline(dist, data)                                                # dist/Amiga-Board-View.html
 mcp = write_mcp(dist)                                                         # dist/api/_data/, read by dist/api/mcp.mjs (the MCP server)
-with open(os.path.join(dist, 'vercel.json'), 'w') as f: f.write(json.dumps(VERCEL))
+with open(os.path.join(dist, 'vercel.json'), 'w') as f: f.write(json.dumps(vercel(open(os.path.join(dist, 'index.html'), encoding='utf8').read())))
+# The chat's packages keep their licences beside chat.js, which has them inside.
+with open(os.path.join(dist, 'chat.LICENSES.txt'), 'w', encoding='utf8') as f:
+    for p in ('@anthropic-ai/sdk', 'zod'): f.write(p + '\n\n' + open(os.path.join(R, 'web', 'node_modules', p, 'LICENSE'), encoding='utf8').read() + '\n\n')
 print('MCP server data', round(mcp / 1e6, 1), 'MB')
 print('previews', round(sum(sizes.values()) / 1000), 'kB, largest', max(sizes, key=sizes.get), round(max(sizes.values()) / 1000), 'kB')
 print('site', os.path.getsize(os.path.join(dist, 'index.html')) // 1000, 'kB; offline file', round(os.path.getsize(off) / 1e6, 1), 'MB')

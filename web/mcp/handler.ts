@@ -5,7 +5,8 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import type { Model } from '../src/model'
 import type { BoardMeta } from '../src/types'
 import { fromSlim } from './board'
-import { buildServer, type Source } from './server'
+import { buildServer } from './server'
+import type { Source } from './tools'
 
 /** Boards from a folder of slim files, each read once. Ids come from the index only, never from a question. */
 export function folder(dir: URL): Source {

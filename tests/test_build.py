@@ -41,6 +41,19 @@ def test_vercel_config_pins_frankfurt_and_serves_mcp():
     assert v['regions'] == ['fra1'] and v['rewrites'] == [{'source': '/mcp', 'destination': '/api/mcp'}]
     assert list(v['functions']) == ['api/mcp.mjs'] and os.path.isfile(os.path.join(D, 'api', 'mcp.mjs'))
 
+def test_the_page_may_run_only_its_own_scripts_and_reach_only_the_model_providers():
+    import base64, hashlib, re
+    v = json.load(open(os.path.join(D, 'vercel.json')))
+    assert [h['source'] for h in v['headers']] == ['/', '/index.html']
+    csp = dict(x.split(' ', 1) for x in v['headers'][0]['headers'][0]['value'].split('; '))
+    for c in re.findall(r'<script(?![^>]*src=)[^>]*>(.*?)</script>', read('index.html'), re.S):
+        assert 'sha256-' + base64.b64encode(hashlib.sha256(c.encode()).digest()).decode() in csp['script-src']
+    assert 'unsafe' not in csp['script-src'] and csp['connect-src'].split() == ["'self'", 'blob:', 'data:', 'https://openrouter.ai', 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com']
+
+def test_chat_is_a_file_of_its_own_and_not_in_the_offline_file():
+    assert 'compare_paths' in read('chat.js') and 'Apache License' in read('chat.LICENSES.txt')
+    assert 'compare_paths' not in read('index.html') and 'compare_paths' not in read('Amiga-Board-View.html')
+
 def test_mcp_boards_have_every_pin_and_no_geometry():
     api = os.path.join(D, 'api', '_data')
     assert sorted(os.listdir(api)) == sorted([i + '.json' for i in ids()] + ['index.json'])

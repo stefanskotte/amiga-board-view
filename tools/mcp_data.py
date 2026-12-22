@@ -1,6 +1,6 @@
 """The MCP server's boards (web/mcp/): each board's parts, pins, nets and names without its geometry, about 100 kB each, in
 dist/api/_data/ beside the function that reads them; and the Vercel config that serves the function at /mcp."""
-import json, os
+import base64, hashlib, json, os, re
 
 DRAWING = ('tracks', 'vias', 'polys', 'outline', 'silk', 'silkscreen', 'exposed', 'models')   # nothing the server answers from
 
@@ -30,6 +30,22 @@ def write_mcp(dist):
     for b in index:
         s = b.get('schematic'); size += put(b['id'] + '.json', slim(read(b['id'] + '.json'), b, read(f'sch/{s["set"]}.json') if s else None))
     return size + put('index.json', index)
+
+# The addresses the page may contact: this site, and the four model providers a visitor can bring a key for (web/src/chat/).
+# A key typed into the chat can then go nowhere else, even if something got into the page.
+PROVIDERS = ['https://openrouter.ai', 'https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com']
+
+def csp(html):
+    """The page's Content-Security-Policy: only its own inline scripts, by their hashes, and files from this site."""
+    code = [m[1] for m in re.finditer(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S)]
+    hashes = ' '.join("'sha256-" + base64.b64encode(hashlib.sha256(c.encode()).digest()).decode() + "'" for c in code)
+    return '; '.join(["default-src 'self'", f"script-src 'self' {hashes}", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data: blob:", "worker-src 'self' blob:",
+                      "connect-src 'self' blob: data: " + ' '.join(PROVIDERS), "object-src 'none'", "base-uri 'none'", "form-action 'none'"])
+
+def vercel(html):
+    """vercel.json for the built site. The offline file is a download and keeps its own rules."""
+    page = [{'key': 'Content-Security-Policy', 'value': csp(html)}, {'key': 'Referrer-Policy', 'value': 'strict-origin-when-cross-origin'}]
+    return VERCEL | {'headers': [{'source': s, 'headers': page} for s in ('/', '/index.html')]}
 
 VERCEL = {'regions': ['fra1'], 'functions': {'api/mcp.mjs': {'includeFiles': 'api/_data/**', 'maxDuration': 15}},
           'rewrites': [{'source': '/mcp', 'destination': '/api/mcp'}]}
