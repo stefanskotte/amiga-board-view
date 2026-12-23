@@ -283,7 +283,8 @@ def pcmcia(pads, outline, reach=9000):
 
 # --- electrolytic capacitors (23 December 2026) ---
 
-UF = re.compile(r'(\d+(?:\.\d+)?)\s*[u\u00b5]F?\b', re.I)
+# not the 5U of the dielectric Z5U; .22uF is 0.22
+UF = re.compile(r'(?<![A-Z\d.])(\d*\.?\d+)\s*[u\u00b5]F?\b', re.I)
 POS = re.compile(r'\+|(VCC|VDD)$|\d+V', re.I)
 NEG = re.compile(r'-(\d|A?V)', re.I)
 # an SMD can's case by the length over its two pads (mm): (up to, can diameter, base side, height). The lands of KiCad's
@@ -359,17 +360,85 @@ def _set_can(p, e):
         body = [round(v) for v in (mx - ux + uy, my - uy - ux, mx + ux + uy, my + uy - ux, mx + ux - uy, my + uy + ux)] + [round(h * 100)]
     p[5] = body[:7] + ['radial', kind] + ([[round(P[plus][1] - mx), round(P[plus][2] - my)]] if plus is not None else [])
 
-def refine(parts, nets, outline, slots=()):
+# --- chip resistors, ceramic capacitors and ferrite beads (23 December 2026) ---
+
+# the case by its two lands (mm): (middle to middle from, to, breadth from, to, case). The A4000's parts list prints the
+# case of its parts, and each has its own lands; the other boards use the same ones, KiCad's 0603 lands are 1.55 to 1.75
+CASES = ((1.4, 1.9, 0.7, 1.15, '0603'), (2.3, 2.7, 0.9, 1.6, '0805'), (3.1, 3.6, 0.9, 2.15, '1206'), (3.1, 3.6, 2.15, 2.6, '1210'),
+         (4.3, 4.7, 2.4, 3.4, '1812'), (6.0, 6.7, 2.4, 3.3, '2512'))
+SIZE = {'0603': (1.6, 0.8), '0805': (2.0, 1.25), '1206': (3.2, 1.6), '1210': (3.2, 2.5), '1812': (4.5, 3.2), '2512': (6.3, 3.2)}
+THICK = {'res': {'0603': 0.45, '0805': 0.5, '1206': 0.55, '1210': 0.55, '1812': 0.55, '2512': 0.6},
+         'ceramic': {'0603': 0.8, '0805': 0.9, '1206': 1.1, '1210': 1.5, '1812': 1.6, '2512': 1.8},
+         'bead': {'0603': 0.8, '0805': 0.9, '1206': 1.1, '1210': 1.3, '1812': 1.5, '2512': 1.6}}
+IS_CAP = re.compile(r'\d\s*[pnu\u00b5](F?\b|\d)|[pnu\u00b5]F|capacitor', re.I)
+IS_OHM = re.compile(r'resistor|ohm|[\u03a9\u2126]|^\s*\d+([.,]\d+)?\s*([kKmMR].*)?$', re.I)
+IS_BEAD = re.compile(r'ferrite|bead|^\s*FB', re.I)
+
+def chip(ref, value, pads):
+    """(kind, length, width, thickness) in mm of a two-pad surface mount chip, or None for any other part.
+    kind: 'res', 'ceramic' or 'bead'. A value that says what the part is goes first, then the reference; Commodore's E
+    parts come in pairs, E112R and E112C: the C is a capacitor on every board with values (758 of 758), the R a resistor or
+    a bead, so an E or ER without a value is a plain 'chip'. A tantalum (tantalum) is
+    not a chip: the owner, 23 December 2026: "There's only a few and tantalum's on cd32, no where else". The case comes from the lands (CASES)."""
+    pre = prefix(ref)
+    if pre not in ('R', 'RX', 'ER', 'E', 'EMI', 'C', 'EC', 'FB') or len(pads) != 2 or any(q[7] == 2 for q in pads): return None
+    v = (value or '').strip(); a, b = pads; gap = math.dist(a[1:3], b[1:3]) / 100
+    t = math.atan2(b[2] - a[2], b[1] - a[1]) - math.radians(a[5])
+    broad = (a[3] * abs(math.sin(t)) + a[4] * abs(math.cos(t))) / 100
+    case = next((c for g0, g1, w0, w1, c in CASES if g0 <= gap <= g1 and w0 <= broad <= w1), None)
+    if not case or re.search(r'\bTAN', v, re.I): return None
+    if pre == 'FB' or IS_BEAD.search(v): kind = 'bead'
+    elif IS_CAP.search(v): kind = 'ceramic'
+    elif IS_OHM.search(v) and not (BARE.fullmatch(v) and pre in ('C', 'EC')): kind = 'res'   # a bare number on a capacitor is not ohms
+    elif v and not BARE.fullmatch(v): return None              # a value that says something else
+    elif pre == 'E' and re.fullmatch(r'X?E\d+C', ref): kind = 'ceramic'
+    else: kind = {'R': 'res', 'RX': 'res', 'C': 'ceramic', 'EC': 'ceramic'}.get(pre, 'chip')
+    if kind == 'res' and case == '1210': case = '1206'          # the A4000 list has a 1206 resistor on the wide lands
+    return (kind, *SIZE[case], THICK.get(kind, THICK['bead'])[case])
+
+def set_chip(p):
+    """Give a part its chip's true size and kind where chip() tells; True when it did. p: a boards.json part."""
+    if len(p) < 6 or not p[5] or not p[5][6] > 0 or len(p[5]) > 8 and p[5][8] not in CHIP_KINDS: return False
+    e = chip(p[0], p[1], p[3])
+    if not e:
+        if len(p[5]) > 8 and p[5][8] != 'chip': p[5] = p[5][:8] + ['chip']   # an added value took back what the reference said
+        return False
+    kind, L, W, h = e; a, b = p[3][0][1:3], p[3][1][1:3]; g = math.dist(a, b); mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    ux, uy, vx, vy = (b[0] - a[0]) / g * L * 50, (b[1] - a[1]) / g * L * 50, -(b[1] - a[1]) / g * W * 50, (b[0] - a[0]) / g * W * 50
+    p[5] = [round(v) for v in (mx - ux - vx, my - uy - vy, mx + ux - vx, my + uy - vy, mx + ux + vx, my + uy + vy)] + [round(h * 100), 'chip', kind]
+    return True
+
+def tantalum(p, nets):
+    """Put a moulded tantalum capacitor's shape on a part's body, True when its pads can take one: two broad surface pads
+    5 to 7.2 mm apart. The C case, 6.0 x 3.2 mm: measured on a photo of a CD32 Rev 3 against the pads (2.5 mm high: usual). Plus, the end with the bar, comes from the nets, as a vector from
+    the middle to the plus pad; left out when they do not tell."""
+    if len(p) < 6 or not p[5] or len(p[3]) != 2 or any(q[7] == 2 for q in p[3]): return False
+    a, b = p[3][0][1:3], p[3][1][1:3]; g = math.dist(a, b)
+    if not 500 <= g <= 720: return False
+    mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2; cx, cy = (b[0] - a[0]) / g, (b[1] - a[1]) / g
+    ux, uy, vx, vy = cx * 300, cy * 300, -cy * 160, cx * 160
+    lv = [_level(nets[q[8]]) if q[8] is not None and q[8] >= 0 else None for q in p[3]]
+    plus = None if None in lv or lv[0] == lv[1] else p[3][int(lv[1] > lv[0])]
+    p[5] = [round(v) for v in (mx - ux - vx, my - uy - vy, mx + ux - vx, my + uy - vy, mx + ux + vx, my + uy + vy)] + [250, 'chip', 'tantalum'] \
+        + ([[round(plus[1] - mx), round(plus[2] - my)]] if plus else [])
+    return True
+
+CHIP_KINDS = ('chip', 'res', 'ceramic', 'bead')
+
+def refine(parts, nets, outline, slots=(), tantalums=()):
     """Kinds that need the part's value and nets or the board's edge, set on the parts' bodies: four-pad filter places
-    (four_pad), electrolytic capacitors (electrolytic: surface mount and standing cans), RCA jacks (rca: a connector reference, CN, J or P) and PCMCIA card slots (pcmcia: a part whose value says
+    (four_pad), chip resistors, ceramic capacitors and beads (chip), electrolytic capacitors (electrolytic: surface mount and standing cans), RCA jacks (rca: a connector reference, CN, J or P) and PCMCIA card slots (pcmcia: a part whose value says
     PCMCIA, or named in slots, the board's `card_slots:`; the 68-pin SCSI connector has the same pins, so the pads alone
     do not tell). Returns {reference: kind}; a name in slots that is not a card slot's pattern is an error."""
     bare = bare_ohms(parts); out = {}
     for p in parts:
         if len(p) < 6 or not p[5] or not p[5][6] > 0: continue
+        if p[0] in tantalums or prefix(p[0]) == 'C' and re.search(r'\bTAN', p[1] or '', re.I):   # board.yaml `tantalums:`, or its value says so
+            if tantalum(p, nets): out[p[0]] = 'tantalum'; continue
         known = len(p[5]) == 9 and p[5][8] == 'radial'
         if known or len(p[5]) == 8 or p[5][8] == 'chip':
             if e := electrolytic(p[0], p[1], p[3], p[4], nets, known): _set_can(p, e); out[p[0]] = e[0]; continue
+        if set_chip(p): out[p[0]] = p[5][8]; continue
         if len(p[5]) > 8: continue
         pre = prefix(p[0]); P = p[3]; k = None
         if pre in ('E', 'EMI', 'FB') and len(P) == 4:
@@ -381,6 +450,8 @@ def refine(parts, nets, outline, slots=()):
             # its 10th body element is the way to the board edge, where the card goes in
             k = 'pcmcia'; p[5][6] = 700; p[5][7] = 'conn'; p[5] = p[5][:8] + [k, v]; out[p[0]] = k; continue
         if k: p[5] = p[5][:8] + [k]; out[p[0]] = k
+    for r in tantalums:
+        if out.get(r) != 'tantalum': raise ValueError(f'tantalums: {r} is not a part with two surface pads 5 to 7.2 mm apart on this board')
     for r in slots:
         if out.get(r) != 'pcmcia': raise ValueError(f'card_slots: {r} is not a PCMCIA slot (68 pins in four lines of 17, near an edge) on this board')
     return out

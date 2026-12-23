@@ -2,6 +2,7 @@ import gzip, json, os, sys, pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from licences import licence_url
+from packages import CHIP_KINDS
 
 BJ = os.path.join(ROOT, 'build', 'boards.json')
 need_build = pytest.mark.skipif(not os.path.exists(BJ), reason='run tools/convert.py first')
@@ -41,8 +42,12 @@ def test_board_file_matches_boards_json(out):
         f.pop('power'); f.pop('pinouts', None); f.pop('models', None); f.pop('chips', None)
         for k in ('net_names', 'suggest', 'suggest_same_revision', 'part_names', 'packs'): f.pop(k, None)   # from boards/<id>/*.yaml, not boards.json
         added = {r for r, _, _ in f.pop('added_values', [])}   # values.yaml: the only change to the parts
+        was = {p[0]: p for p in b['parts']}
         for p in f['parts']:
-            if p[0] in added: p[1] = ''
+            if p[0] not in added: continue
+            p[1] = ''   # and the 3D shape of a chip whose added value says what it is (packages.set_chip)
+            if len(p) > 5 and p[5] and p[5] != was[p[0]][5]:
+                assert p[5][7] == 'chip' and p[5][8] in CHIP_KINDS, p; p[5] = was[p[0]][5]
         assert f == {k: v for k, v in b.items() if k not in ('id', 'name', 'kind', 'src', 'lic', 'silkscreen_from', 'exposed_from')}
         assert next(x for x in idx if x['id'] == b['id'])['bytes'] == os.path.getsize(d / (b['id'] + '.json'))
 

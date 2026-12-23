@@ -18,6 +18,12 @@ const EMI = 0xc29a5b                // the dipped body of a three-terminal EMI f
 const CAN = 0xb9bdc5                // an oscillator's metal can, a trimmer's rotor
 const ALU = 0xd3d6da                // an electrolytic's bare aluminium can
 const STRIPE = 0xc9d3e6             // the minus stripe on a sleeved can
+const ALUMINA = 0xe9e6dc            // a chip resistor's white ceramic
+const GLASS = 0x17181b              // and the black glass over its resistive film
+const CERAMIC = 0xb99468            // a multilayer ceramic capacitor
+const TANTALUM = 0xd9a441           // a moulded tantalum capacitor
+const BAR = 0x5b3a1a                // and the bar at its plus end
+const FERRITE = 0x3d4046            // a ferrite bead
 const TRIM = 0x3f7f5a               // a trimmer capacitor's plastic body
 
 /** A frame turned by `a` about (cx, cy): pads into it, primitives out of it. */
@@ -149,6 +155,30 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       if (b.out) f.put('slice', 'body', 0, 0, H, H + 3, d * 0.98, d, 0, DARK)
       return f.out
     }
+    case 'tantalum': {   // a moulded block with a lead folded under each end, and a bar on top at plus (b.out) where the nets tell
+      if (pads.length !== 2) return null
+      const f = new Frame(b.cx, b.cy, b.out ? Math.atan2(b.out[1], b.out[0]) : b.a), len = Math.max(b.w, b.l), wid = Math.min(b.w, b.l)
+      f.put('box', 'body', 0, 0, 15, H, len - 20, wid, 0, TANTALUM)
+      for (const s of [-1, 1]) f.put('box', 'metal', s * (len / 2 - 60), 0, 0, H * 0.5, 120, wid * 0.55)
+      if (b.out) f.put('box', 'body', len / 2 - 85, 0, H, H + 3, 80, wid - 20, 0, BAR)
+      return f.out
+    }
+    case 'res': case 'ceramic': case 'bead': {   // a chip of a known case (packages.py chip): the body is its true size, on its two pads
+      if (pads.length !== 2) return null
+      const f = new Frame(b.cx, b.cy, b.a), len = b.w, wid = b.l, cap = Math.min(len * 0.2, 60), mid = len - 2 * cap
+      if (kind === 'res') {   // white ceramic, black glass on top between the ends, which wrap round it only a little way
+        f.put('box', 'body', 0, 0, 2, H - 6, len - 4, wid - 2, 0, ALUMINA)
+        f.put('box', 'body', 0, 0, H - 6, H, mid, wid - 14, 0, GLASS)
+      } else f.put('box', 'body', 0, 0, 2, H - 3, len - 4, wid - 6, 0, kind === 'bead' ? FERRITE : CERAMIC)
+      for (const s of [-1, 1]) {
+        const end = s * (len / 2 - cap / 2)
+        if (kind === 'res') {   // plated over the top and the end face; from the side the ceramic shows
+          f.put('box', 'metal', end, 0, H - 6, H - 2, cap, wid)
+          f.put('box', 'metal', s * (len / 2 - 3), 0, 0, H - 4, 6, wid)
+        } else f.put('box', 'metal', end, 0, 0, H, cap, wid)
+      }
+      return f.out
+    }
     case 'axial': case 'chip': {
       // a filter place with a second pad 1 (packages.py four_pad): the two-lead part lies on the two pads furthest apart
       const four = kind === 'axial' && pads.length === 4
@@ -157,7 +187,8 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       const ang = Math.atan2(pads[1].y - pads[0].y, pads[1].x - pads[0].x), f = new Frame((pads[0].x + pads[1].x) / 2, (pads[0].y + pads[1].y) / 2, ang)
       const L = pads.map(p => f.loc(p)), dist = Math.abs(L[1].u - L[0].u)
       if (kind === 'chip') {
-        const len = dist + Math.min(L[0].su, 100) * 0.3, wid = Math.min(Math.min(L[0].sv, L[1].sv) * 0.9, len * 0.8), cap = Math.max(25, len * 0.18), top = Math.max(40, Math.min(H, 120))
+        const cased = Math.max(b.w, b.l) < dist - 10   // its case is known, what it is is not
+        const len = cased ? Math.max(b.w, b.l) : dist + Math.min(L[0].su, 100) * 0.3, wid = cased ? Math.min(b.w, b.l) : Math.min(Math.min(L[0].sv, L[1].sv) * 0.9, len * 0.8), cap = Math.max(25, len * 0.18), top = Math.max(40, Math.min(H, 120))
         f.put('box', 'body', 0, 0, 0, top, len - 2 * cap, wid)
         for (const s of [-1, 1]) f.put('box', 'metal', s * (len - cap) / 2, 0, 0, top + 2, cap, wid + 4)
         return f.out

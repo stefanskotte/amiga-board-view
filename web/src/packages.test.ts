@@ -119,6 +119,26 @@ describe('shapeOf', () => {
     const s = shapeOf('chip', [pad(1, 0, 0, 100, 125), pad(2, 190, 0, 100, 125)], box(95, 0, 290, 125, 60, 'chip'))!
     expect(metal(s).length).toBe(2); expect(bodies(s).length).toBe(1)
   })
+  it('draws a chip resistor at its true size: white ceramic, black glass on top, plated ends', () => {
+    const ps = [pad(1, 0, 0, 190, 130), pad(2, 340, 0, 190, 130)], s = shapeOf('res', ps, box(170, 0, 320, 160, 55, 'chip'))!
+    const [base, glass] = bodies(s)
+    expect(glass.c).not.toBe(base.c); expect(glass.z1).toBe(55); expect(glass.z0).toBe(base.z1); expect(glass.w).toBeLessThan(base.w)
+    const x = s.flatMap(p => [p.x - p.w / 2, p.x + p.w / 2]); expect(Math.min(...x)).toBeCloseTo(10); expect(Math.max(...x)).toBeCloseTo(330)
+    expect(metal(s).every(m => m.z1 < glass.z1)).toBe(true)
+  })
+  it('draws a tantalum with a bar at plus only where plus is known', () => {
+    const ps = [pad(1, 0, 0, 259, 292), pad(2, 676, 0, 259, 292)], b = box(338, 0, 730, 430, 280, 'chip')
+    const s = shapeOf('tantalum', ps, { ...b, out: [-338, 0] })!, bar = bodies(s)[1]
+    expect(bodies(s).length).toBe(2); expect(bar.x).toBeLessThan(338); expect(bar.z0).toBe(280)
+    expect(bodies(shapeOf('tantalum', ps, b)!).length).toBe(1)
+  })
+  it('draws a ceramic capacitor and a ferrite as a block between two metal ends, in their own colours', () => {
+    const ps = [pad(1, 0, 0, 190, 130), pad(2, 0, 340, 190, 130)], b = { ...box(0, 170, 320, 160, 110, 'chip'), a: Math.PI / 2 }
+    const c = shapeOf('ceramic', ps, b)!, f = shapeOf('bead', ps, b)!
+    for (const s of [c, f]) { expect(bodies(s).length).toBe(1); expect(metal(s).length).toBe(2); expect(Math.abs(metal(s)[0].y - metal(s)[1].y)).toBeGreaterThan(200) }
+    expect(bodies(c)[0].c).not.toBe(bodies(f)[0].c)
+    expect(shapeOf('res', ps.slice(0, 1), b)).toBeNull()
+  })
 })
 
 describe('sip', () => {

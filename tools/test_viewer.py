@@ -1090,7 +1090,7 @@ with sync_playwright() as p:
     # places the board does not show as fitted (an X before the reference) get no box
     kinds = "() => { const n = {}; for (const p of window.__abv.model().parts) { const b = p.body; if (b && b[6] > 0 && b[8]) n[b[8]] = (n[b[8]] || 0) + 1 } return n }"
     for bid, want, flat in (('a500-r8a', ('emi', 'axial', 'trimmer'), ('XU1', 'XC1', 'P1A', 'P1B', 'JP2')), ('a2386', ('emi', 'osc', 'sip', 'axial'), ('CN601', 'CN701')),
-                           ('a500p', ('emi', 'axial', 'rca', 'radial'), ()), ('a1200-r2b', ('rca', 'pcmcia', 'can', 'radial'), ())):   # filter places by value, RCA jacks by the edge
+                           ('a500p', ('emi', 'axial', 'rca', 'radial'), ()), ('a1200-r2b', ('rca', 'pcmcia', 'can', 'radial', 'res', 'ceramic', 'bead'), ())):   # filter places by value, RCA jacks by the edge
         g.select_option('#b', bid); g.wait_for_function(f"window.__abv.model() && window.__abv.model().data.id === '{bid}'"); s3 = d3_ready(g); kd = g.evaluate(kinds)
         check(f'3D: on the {bid} every part with a package kind is drawn as it ({s3["shaped"]})', s3['shaped'] == kd and all(kd.get(k, 0) > 0 for k in want))
         if flat: check(f'3D: on the {bid} {", ".join(flat)} get no box', not any(r in s3['asBox'] for r in flat))

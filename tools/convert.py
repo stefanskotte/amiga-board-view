@@ -217,7 +217,7 @@ if __name__=='__main__':
         try: flat=unfitted(d['parts'],m.get('fitted',[]))
         except ValueError as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
         if flat: print(d['id'],'alternative places not listed as fitted, drawn flat:',len(flat))
-        try: k=refine(d['parts'],d['nets'],d['outline'],m.get('card_slots',[]))   # 3D: filter places told by their value, RCA jacks and card slots by the board edge
+        try: k=refine(d['parts'],d['nets'],d['outline'],m.get('card_slots',[]),m.get('tantalums',[]))   # 3D: filter places told by their value, RCA jacks and card slots by the board edge
         except ValueError as e: sys.exit(f'boards/{m["id"]}/board.yaml: {e}')
         if k: print(d['id'],'3D shapes from value, nets or edge:',', '.join(f'{v} {sum(x==v for x in k.values())}' for v in sorted(set(k.values()))))
     over=[d['id'] for m,d in zip(M,B) if check(d)>m['known_track_mismatches']]

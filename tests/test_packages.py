@@ -346,3 +346,63 @@ def test_refine_puts_the_can_and_its_plus_on_the_body():
     assert refine([p], E_NETS, []) == {'C1': 'can'}
     b = p[5]; assert b[6:9] == [580, 'radial', 'can'] and b[9] == [275, 0]
     assert sorted({b[0], b[2], b[4]}) == [-55, 605] and sorted({b[1], b[3], b[5]}) == [-330, 330]
+
+# --- chip resistors, ceramic capacitors and ferrite beads (23 December 2026) ---
+
+def lands(gap, along, across, turned=False):
+    a = 90 if turned else 0
+    return [['1', 0, 0, along, across, a, 0, 0, 0], ['2', 0 if turned else gap, gap if turned else 0, along, across, a, 0, 0, 1]]
+
+def test_chip_takes_the_case_from_the_lands_and_the_kind_from_the_value():
+    from packages import chip
+    assert chip('R1', '1K', lands(340, 190, 130)) == ('res', 3.2, 1.6, 0.55)           # the A4000's 1206
+    assert chip('R1', '', lands(250, 150, 130)) == ('res', 2.0, 1.25, 0.5)             # its 0805
+    assert chip('R1', '', lands(170, 110, 100)) == ('res', 1.6, 0.8, 0.45)             # KiCad's 0603
+    assert chip('R1', '', lands(640, 240, 320))[:3] == ('res', 6.3, 3.2)               # 2512
+    assert chip('C1', 'Capacitor, SM, Ceramic, Z5U, .22uF (1210)', lands(340, 190, 230))[:3] == ('ceramic', 3.2, 2.5)
+    assert chip('FB1', '', lands(440, 190, 320))[:3] == ('bead', 4.5, 3.2)
+    assert chip('R1', '1K', lands(340, 190, 130, turned=True)) == chip('R1', '1K', lands(340, 190, 130))
+
+def test_chip_reads_what_an_e_reference_is_from_its_value_only():
+    from packages import chip
+    k = lambda ref, v: (chip(ref, v, lands(250, 150, 150)) or [None])[0]
+    assert [k('E1', v) for v in ('68Ohm', '100pF', '3n9', 'FB200', 'FB 1K', '47R_BIG', '68', '')] == \
+        ['res', 'ceramic', 'ceramic', 'bead', 'bead', 'res', 'res', 'chip']
+    assert k('E112C', '') == 'ceramic' and k('E112R', '') == 'chip'                     # E112R: a resistor or a bead
+    assert k('C1', '100') == 'ceramic'                                                 # a bare number on a capacitor is not ohms
+    assert k('R1', '22pF') == 'ceramic' and k('C1', '4.7KOhm') == 'res'                 # the value wins over the reference
+
+def test_microfarads_reads_a_leading_point_and_skips_the_dielectric():
+    from packages import microfarads
+    assert microfarads('Capacitor, SM, Ceramic, Z5U, .22uF (1210)') == 0.22 and microfarads('470uF 16V') == 470 and microfarads('4.7u') == 4.7
+
+def test_chip_leaves_what_it_cannot_tell():
+    from packages import chip
+    assert chip('C1', '10uF', lands(340, 230, 180))[0] == 'ceramic'                    # tantalums are only on the CD32 (owner)
+    assert chip('C1', '0.1uF TANTALUM', lands(340, 230, 180)) is None
+    assert chip('D1', '', lands(250, 150, 150)) is None and chip('L1', '', lands(340, 190, 230)) is None
+    assert chip('R1', '1K', lands(500, 190, 130)) is None                              # no case has these lands
+    assert chip('R1', '1K', [[*p[:7], 2, p[8]] for p in lands(340, 190, 130)]) is None  # through-hole
+
+def test_refine_puts_the_chips_true_size_on_the_body():
+    p = ['R1', '1K', 0, lands(340, 190, 130, turned=True), [], [0, 0, 0, 340, -60, 340, 60, 'chip']]
+    assert refine([p], ['A', 'B'], []) == {'R1': 'res'}
+    b = p[5]; assert b[6:] == [55, 'chip', 'res']
+    assert sorted({b[1], b[3], b[5]}) == [10, 330] and sorted({b[0], b[2], b[4]}) == [-80, 80]
+    flat = ['XR1', '1K', 0, lands(340, 190, 130), [], [0, 0, 340, 0, 340, 60, 0, 'flat']]
+    assert refine([flat], ['A', 'B'], []) == {} and flat[5][7] == 'flat'                # an empty place stays empty
+
+def test_a_tantalum_is_named_by_the_board_or_its_value_and_its_plus_by_the_nets():
+    import pytest
+    new = lambda v: ['C407', v, 0, lands(676, 259, 292), [], [0, 0, 676, 0, 676, 292, 200, 'chip']]
+    p = new(''); assert refine([p], ['+VID', 'GROUND'], [], tantalums=['C407']) == {'C407': 'tantalum'}
+    assert p[5][6:] == [250, 'chip', 'tantalum', [-338, 0]]
+    p = new('10uF TAN'); assert refine([p], ['A', 'B'], []) == {'C407': 'tantalum'} and len(p[5]) == 9   # no net tells plus: no bar
+    p = new(''); assert refine([p], ['+VID', 'GROUND'], []) == {}
+    with pytest.raises(ValueError): refine([['C1', '', 0, lands(340, 190, 130), [], [0, 0, 340, 0, 340, 60, 60, 'chip']]], ['A', 'B'], [], tantalums=['C1'])
+
+def test_an_added_value_corrects_what_the_reference_said():
+    from packages import set_chip
+    p = ['C1', '', 0, lands(340, 230, 180), [], [0, 0, 340, 0, 340, 60, 100, 'chip']]
+    assert set_chip(p) and p[5][8] == 'ceramic'
+    p[1] = '10uF TAN'; assert not set_chip(p) and p[5][8] == 'chip'

@@ -7,7 +7,7 @@ from licences import licence_url
 import chips
 import pinouts
 import models_place, yaml
-import net_names, packs, part_values
+import net_names, packages, packs, part_values
 
 # who made the 3D models, as the board's Source and licence says it
 CREDIT = {'kavanoz': {'by': 'kavanoz', 'licence': 'free to use, says their author'},
@@ -70,6 +70,8 @@ def export(root, out):
         if added:
             vals = {r: v for r, v, _, _ in added}
             b = {**b, 'parts': [[p[0], vals.get(p[0], p[1]), *p[2:]] for p in b['parts']]}
+            for p in b['parts']:   # the added value may tell a resistor from a capacitor or a bead (3D)
+                if p[0] in vals: packages.set_chip(p)
         # what the pins of its chips do (chips/*.yaml), for the chips this board's own supplies and pin order bear out
         on, refused = chips.roles(b, kinds, match, power, {r: n for r, (n, _) in friendly.items()})
         extra = {**({'packs': pk} if pk else {}),
