@@ -83,8 +83,8 @@ def prove(board, part, chip, gnd, power, caps):
             if is_gnd: return f'pin {n} ({name}) is on ground'
             if net not in power and net not in caps: return f'pin {n} ({name}) is on {nets[net]}, which is no supply'
             high.append(net)
-    for n, (name, d, _) in chip['pins'].items():   # an output tied to ground is not that chip's output
-        if d == 'out' and by[str(n)][8] == gnd: return f'pin {n} ({name or "output"}) is an output, but is on ground'
+    for n, (name, d, _) in chip['pins'].items():   # an output tied to ground is not that chip's output; a video DAC's unused sync current is, by its datasheet
+        if d == 'out' and by[str(n)][8] == gnd and name != 'ISYNC': return f'pin {n} ({name or "output"}) is an output, but is on ground'
     if low:   # an op amp turned round has its two supplies swapped: it must be plain from the names which is which
         neg = lambda x: x == gnd or bool(GROUND.match(nets[x]) or re.search(r'(^|/)-|-\d+V|-V|VEE', nets[x]))
         if not all(neg(x) for x in low) or any(neg(x) for x in high): return 'which of its supplies is the negative one cannot be told from the names'
@@ -123,6 +123,8 @@ def makes(chip):
         elif (m := re.fullmatch(r'[OQ](\d)', name)) and f'D{m[1]}' in at and 'CEP' not in at: out[n] = ([at['D' + m[1]]], [k for k in mates if not re.fullmatch(r'D\d', pins[k][0])])
         elif (m := re.fullmatch(r'Z([a-d])', name)): out[n] = ([at['I0' + m[1]], at['I1' + m[1]]], [at['S'], at.get('E') or at['OE']])
         elif (m := re.fullmatch(r'A([RGB])', name)) and f'{m[1]}3' in at: out[n] = ([at[f'{m[1]}{i}'] for i in (3, 2, 1, 0)], [])
+        elif (m := re.fullmatch(r'IO([RGB])', name)) and f'{m[1]}7' in at: out[n] = ([at[f'{m[1]}{i}'] for i in range(7, -1, -1)], [at['CLOCK'], at['_BLANK'], at['REF_WHITE']])
+        elif name == 'ISYNC': out[n] = ([at['_SYNC']], [at['CLOCK']])
         elif (m := re.fullmatch(r'OUT([A-D])', name)) and 'VCC' in at: out[n] = ([k for k, v in pins.items() if re.fullmatch(rf'IN{m[1]}\d?', v[0])], [k for k, v in pins.items() if v[0] == 'RC' + m[1]])
         elif (m := re.fullmatch(r'([RT]\d)OUT', name)): out[n] = ([at[m[1] + 'IN']], [])
         elif d == 'both' and not name and len(pins) == 14: out[n] = ([k for k, v in pins.items() if v[2] == gate and v[1] == 'both' and k != n], mates)   # an analogue switch
@@ -130,12 +132,13 @@ def makes(chip):
     return out
 
 def drivers(board, on, defs):
-    """{net: ['U1.3', ...]}: the pins that always drive it. More than one is a fault in a definition, or in a match."""
+    """{net: ['U1.3', ...]}: the pins that always drive it. More than one is a fault in a definition, or in a match.
+    A video DAC's ISYNC is a current that may be joined to IOG, so it does not count."""
     out = {}
     for p in board['parts']:
         c = defs[on[p[0]]]['pins'] if p[0] in on else {}
         for a in {a[0]: a for a in p[3]}.values():
-            if a[8] >= 0 and c.get(int(a[0]) if a[0].isdigit() else -1, ['', ''])[1] == 'out': out.setdefault(a[8], []).append(f'{p[0]}.{a[0]}')
+            if a[8] >= 0 and c.get(int(a[0]) if a[0].isdigit() else -1, ['', ''])[1] == 'out' and c[int(a[0])][0] != 'ISYNC': out.setdefault(a[8], []).append(f'{p[0]}.{a[0]}')
     return out
 
 def export(on, defs, src, refused=None):

@@ -1,0 +1,2 @@
+# Friendly names for chips and connectors (tools/net_names.py checks them; see HANDOFF.md, "Net names").
+U30: {name: Bt101 video DAC, src: 'schematic CD32 Rev 4, page 5'}

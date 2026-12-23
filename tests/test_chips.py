@@ -24,7 +24,7 @@ def test_family(value, key): assert chips.family(value) == key
 
 @pytest.mark.parametrize('key, out, frm, by', [('7400', 3, [1, 2], []), ('74244', 18, [2], [1]), ('74244', 9, [11], [19]), ('74245', 18, [2], [1, 19]), ('74245', 2, [18], [1, 19]), ('74157', 4, [2, 3], [1, 15]),
                                                ('74258', 9, [11, 10], [1, 15]), ('74373', 19, [18], [1, 11]), ('74174', 2, [3], [1, 9]), ('1489', 3, [1], [2]), ('1488', 11, [12, 13], []), ('vidiot', 7, [3, 4, 5, 6], []),
-                                               ('MAX232', 14, [11], []), ('LM358', 1, [2, 3], []), ('4066', 1, [2], [13])])
+                                               ('MAX232', 14, [11], []), ('LM358', 1, [2, 3], []), ('Bt101', 26, [8, 9, 10, 11, 35, 36, 37, 38], [7, 16, 30]), ('ADV7120', 39, [43, 44, 1, 2, 3, 4, 5, 6], [15, 26, 27]), ('4066', 1, [2], [13])])
 def test_makes(key, out, frm, by):
     f, b = chips.makes(DEFS[key])[out]; assert (sorted(f), sorted(b)) == (sorted(frm), sorted(by))
 
@@ -66,7 +66,23 @@ def test_locating_pegs_are_no_pins():
     small = [[str(i), 0, 0, 1, 1, 0, 1, 0, -1] for i in range(1, 17)]; assert [n for _, n in chips.pins_of(small)] == [16]
 
 @pytest.mark.parametrize('value', ['AA-GAYLE', 'f023a AA Gayle', 'f0022x AA Gayle'])
-def test_the_a1200s_gayle_is_not_the_a600s(value): assert chips.which(value, 84, DEFS, MATCH) is None   # other signals on some of its pins
+def test_the_a1200s_gayle_is_not_the_a600s(value): assert chips.which(value, 84, DEFS, MATCH) == 'aa-gayle'   # other signals on some of its pins
+
+@pytest.mark.parametrize('bid, ref, key', [('a4000', 'U460', 'ADV7120'), ('a4000t-r4', 'U460', 'Bt101'), ('a1200-r2b', 'U30', 'Bt101'), ('cd32-r3', 'U30', 'Bt101')])
+def test_the_board_tells_the_two_video_dacs_apart(bid, ref, key):
+    """The ADV7120 has another pin order than the Bt101 in the same package: named as the other one, it is refused."""
+    d = data(bid)
+    for k in ('Bt101', 'ADV7120'):
+        on, refused = chips.roles({**d, 'parts': [[p[0], k, *p[2:]] if p[0] == ref else p for p in d['parts']]}, DEFS, MATCH, d['power'])
+        assert (on.get(ref) == k) == (k == key) and (ref in refused) == (k != key)
+
+def test_buster_sits_on_the_a2000s_own_nets():
+    """Every pin's name is the net the board has it on, but for the supplies, the tests and the two through a resistor."""
+    d = data('a2000'); on, _ = chips.roles(d, DEFS, MATCH, d['power']); assert on['U800'] == '5721'
+    pads = {int(a[0]): d['nets'][a[8]] for p in d['parts'] if p[0] == 'U800' for a in p[3]}
+    same = {n for n, v in DEFS['5721']['pins'].items() if re.sub('^_?B(?=A[S12]|[LU]DS|RST)', lambda m: m[0][:-1], pads[n]) == v[0]}
+    assert set(range(1, 49)) - same == {22, 25, 43, 44, 47, 48}
+    assert DEFS['5721']['pins'][44][1] == 'unknown'
 
 def turned(p, how):
     n = len(p[3]); q = copy.deepcopy(p); f = {'turned': lambda i: (i + n // 2 - 1) % n + 1, 'mirrored': lambda i: n + 1 - i}[how]

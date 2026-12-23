@@ -8,3 +8,12 @@ a600-sheet: {cite: "Commodore A600 Rev 2 schematic (pin numbers and names)", url
 aga-sheets: {cite: "Commodore A1200 Rev 2, CD32 Rev 3 and A4000 Rev B schematics (pin numbers and names)", url: "https://www.amigawiki.org/doku.php?id=en:service:schematics"}
 alice-drawing: {cite: "Commodore 8374 Alice chip drawings, R1, 1990 to 1992 (pin directions)"}   # held by the owner, not published here
 gayle-spec: {cite: "Commodore Gayle gate array specification, 10 July 1991 (pin numbers, names and directions)"}   # held by the owner, not published here
+c-figures: {cite: "Pinout figures of the A1200's custom chips (Alice, AA Gayle, Lisa, Budgie), held by the owner (pin numbers and names)"}
+budgie-notes: {cite: "A1200 system notes on Budgie, held by the owner (what it takes and makes)"}
+gary-spec: {cite: "A500/A2000 Gary specification (directions of pins 2, 41, 42 and 43)"}
+adv101: {cite: "Analog Devices ADV101 datasheet, Rev. B"}
+vp101: {cite: "GEC Plessey VP101 datasheet, DS3002-2.0, February 1994"}
+adv7120: {cite: "Analog Devices ADV7120 datasheet, Rev. B"}
+lisa-spec: {cite: "Commodore 4203 Lisa specification, 25 June 1991 (pin directions)"}   # held by the owner, not published here
+denise-spec: {cite: "Commodore Denise specification, P/N 252126-01, 1988 (pin directions)"}   # held by the owner, not published here
+bluster: {cite: "Bluster, a replacement for the A2000's Buster, by Matthew Harlum: symbol and logic (pin numbers, names and directions)", url: "https://github.com/LIV2/Bluster"}

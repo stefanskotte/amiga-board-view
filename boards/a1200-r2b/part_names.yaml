@@ -1,0 +1,3 @@
+# Friendly names for chips and connectors (tools/net_names.py checks them; see HANDOFF.md, "Net names").
+U4: {name: 4203 Lisa, src: 'schematic A1200 Rev 2, page 5'}
+U30: {name: Bt101 video DAC, src: 'schematic A1200 Rev 2, page 5'}

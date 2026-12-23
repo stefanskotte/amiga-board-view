@@ -10,6 +10,9 @@
 - {chip: "8372", value: '^AGNUS8372$', pads: 84}
 - {chip: "8374", value: '\balice\b', pads: 84}
 - {chip: "4145", value: '^4145\b', pads: 84}   # not the AA Gayle: other signals on some pins
+- {chip: "aa-gayle", value: '\bAA.?gayle\b', pads: 84}
+- {chip: "4203", value: '\blisa\b', pads: 84}
+- {chip: "budgie", value: '\bbudgie\b', pads: 128}
 - {chip: "5719", value: 'gary.?5719', pads: 48}
 - {chip: "vidiot", value: 'vidiot|videohybrid', pads: 22}
 - {chip: "68000", value: '^(MC)?68000D?$', pads: 64}
@@ -23,3 +26,6 @@
 - {chip: "CXA1145", value: '\bCXA1145\b', pads: 24}
 - {chip: "27C256", value: '27c256', pads: 28}
 - {chip: "27C512", value: '27c512', pads: 28}
+- {chip: "Bt101", value: '\b(BT101|ADV101|VP101)', pads: 44}
+- {chip: "ADV7120", value: '\bADV7120', pads: 44}
+- {chip: "5721", value: 'buster.?5721', pads: 48}   # not the Fat Buster of the A3000 and A4000

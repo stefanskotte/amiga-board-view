@@ -46,6 +46,9 @@
  {"id":"a2000-left-audio","board":"a2000","path":["CN205","R243","C243","U204"],"turns":[
   {"say":"No sound from the left audio jack, the right one is fine.","must":["R243","C243","U204","U200"],"next":["U204","U200","C243","R243","CN205"]},
   {"say":"Audio is good on U204 pin 14, and there is none on U204 pin 1.","must":["U204","R241","R242"],"next":["U204","R241","R242","C241","C242","Q200"]}]},
+ {"id":"a2000-zorro-dma","board":"a2000","path":["CN603","U800"],"turns":[
+  {"say":"A DMA card in Zorro slot CN603 never gets the bus. The same card works in the other slots.",
+   "must":["CN603","U800","RP600"],"next":["CN603","U800","RP600"]}]},
  {"id":"a2000-joystick-up","board":"a2000","path":["CN200","EMI230","U202"],"turns":[
   {"say":"The joystick in game port 1 (CN200) does not go up. The other directions work.","must":["EMI230","RP200","U202"],"next":["CN200","EMI230","U202","RP200"]}]},
  {"id":"a4000-red-missing","board":"a4000","path":["CN450","ER460","U460"],"turns":[
