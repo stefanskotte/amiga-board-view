@@ -15,6 +15,9 @@
  {"id":"a600-floppy-read","board":"a600-r2a","path":["CN11","E582R","U3"],"turns":[
   {"say":"The internal floppy spins and steps but never reads a disk. The drive is good in another A600.","must":["E582R","R319","U3"],"next":["CN11","E582R","U3","R319"]},
   {"say":"There are data pulses on CN11 pin 30, but U3 pin 40 stays high all the time.","must":["E582R"],"next":["E582R","U3","R319"]}]},
+ {"id":"a600-floppy-motor","board":"a600-r2a","path":["CN11","E599R","U5","U8"],"turns":[
+  {"say":"The internal floppy never spins up. The drive is good in another A600, and its power is fine.","must":["E599R","U5","U8"],"next":["CN11","E599R","U5","U8"]},
+  {"say":"_MTR goes low at U8 pin 19 when the drive is accessed, and so does _SEL0, but _MTR0 never changes.","must":["U5"],"next":["U5","E599R","CN11"]}]},
  {"id":"a600-reset-low","board":"a600-r2a","path":["U1","U13"],"turns":[
   {"say":"It does not boot and _RST stays low. What is on that line that can hold it down?","must":["U13","U32","U5","U1","U7","U8"],"next":["U13","U32","U5","U1","U2","U3","U7","U8","R951B","_RST"]}]},
  {"id":"a600-disputed-pin","board":"a600-r2a","path":[],"turns":[

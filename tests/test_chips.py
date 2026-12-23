@@ -45,6 +45,29 @@ def test_plcc_pins_are_as_the_a600_sheet_prints_them(key, page, box):
     wrong = {n: (pins[n], read[n]) for n in pins if read[n] and pins[n] not in read[n]}
     assert not wrong; assert sum(bool(r) for r in read.values()) >= 0.9 * len(pins), {n for n in pins if not read[n]}
 
+def test_alice_is_as_the_a1200_sheet_prints_it():
+    """Beside a side pin its number stands on the name's line; under a bottom pin, in the name's column."""
+    pdf = os.path.join(ROOT, 'sources', 'schematics', 'A1200_R2.pdf')
+    if not os.path.exists(pdf): pytest.skip('the schematic is not fetched')
+    words = [w for w in pinouts.page_words(pdf, 3) if 730 <= w[0] <= 870 and 55 <= w[1] <= 450]; read = {}
+    for n in words:
+        if re.fullmatch(r'\d+', n[4]): read.update({int(n[4]): w[4].upper() for w in words if not w[4].isdigit() and w[4] not in ('U2', '8374', 'ALICE') and
+            (abs(w[1] - n[1] - 2) < 1.2 and -23 < w[0] - n[0] < 13 or abs(w[0] - n[0] - 2) < 1.2 and 0 < n[1] - w[1] < 25)})
+    pins = {n: p[0].upper() for n, p in DEFS['8374']['pins'].items() if p[1] != 'supply'}
+    assert {n: x for n, x in read.items() if pins.get(n) != x} == {}
+    assert set(pins) - set(read) == {24, 53, 55}   # not used on the A1200, so not on its sheet
+
+def test_locating_pegs_are_no_pins():
+    """Some data numbers a PLCC's pegs after its last pin. A numbered pad on a net is a pin, and then it is another chip."""
+    d = data('a600-r2a'); part = next(p for p in d['parts'] if p[0] == 'U5'); assert len(part[3]) == 87
+    assert [n for _, n in chips.pins_of(part[3])] == [87, 86, 85, 84]
+    wired = copy.deepcopy(part[3]); next(a for a in wired if a[0] == '86')[8] = 5
+    assert [n for _, n in chips.pins_of(wired)] == [87, 86]
+    small = [[str(i), 0, 0, 1, 1, 0, 1, 0, -1] for i in range(1, 17)]; assert [n for _, n in chips.pins_of(small)] == [16]
+
+@pytest.mark.parametrize('value', ['AA-GAYLE', 'f023a AA Gayle', 'f0022x AA Gayle'])
+def test_the_a1200s_gayle_is_not_the_a600s(value): assert chips.which(value, 84, DEFS, MATCH) is None   # other signals on some of its pins
+
 def turned(p, how):
     n = len(p[3]); q = copy.deepcopy(p); f = {'turned': lambda i: (i + n // 2 - 1) % n + 1, 'mirrored': lambda i: n + 1 - i}[how]
     for a in q[3]: a[0] = str(f(int(a[0])))

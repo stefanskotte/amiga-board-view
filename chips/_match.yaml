@@ -8,6 +8,8 @@
 - {chip: "8520", value: '8520', pads: 40}
 - {chip: "8520-44", value: '8520', pads: 44}
 - {chip: "8372", value: '^AGNUS8372$', pads: 84}
+- {chip: "8374", value: '\balice\b', pads: 84}
+- {chip: "4145", value: '^4145\b', pads: 84}   # not the AA Gayle: other signals on some pins
 - {chip: "5719", value: 'gary.?5719', pads: 48}
 - {chip: "vidiot", value: 'vidiot|videohybrid', pads: 22}
 - {chip: "68000", value: '^(MC)?68000D?$', pads: 64}

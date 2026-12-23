@@ -5,3 +5,6 @@ compared: {cite: "Raemixx500 KiCad symbols, compared pin by pin: a direction the
 hrm-j: {cite: "Amiga Hardware Reference Manual, 3rd edition, Appendix J (pin directions)", url: "https://archive.org/details/commodore-amiga-tech-ref-series-amiga-hardware-reference-manual-3rd-edition"}
 hrm-f: {cite: "Amiga Hardware Reference Manual, 3rd edition, Appendix F (8520)", url: "https://archive.org/details/commodore-amiga-tech-ref-series-amiga-hardware-reference-manual-3rd-edition"}
 a600-sheet: {cite: "Commodore A600 Rev 2 schematic (pin numbers and names)", url: "https://www.amigawiki.org/doku.php?id=en:service:schematics"}
+aga-sheets: {cite: "Commodore A1200 Rev 2, CD32 Rev 3 and A4000 Rev B schematics (pin numbers and names)", url: "https://www.amigawiki.org/doku.php?id=en:service:schematics"}
+alice-drawing: {cite: "Commodore 8374 Alice chip drawings, R1, 1990 to 1992 (pin directions)"}   # held by the owner, not published here
+gayle-spec: {cite: "Commodore Gayle gate array specification, 10 July 1991 (pin numbers, names and directions)"}   # held by the owner, not published here

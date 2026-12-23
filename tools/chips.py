@@ -31,6 +31,18 @@ def which(value, pads, defs, match):
     if k in defs and len(defs[k]['pins']) == pads: return k
     return next((r['chip'] for r in match if r['pads'] == pads and re.search(r['value'], value or '', re.I)), None)
 
+def pins_of(pads):
+    """The part's pins without its locating pegs: some data numbers the one to three pegs of a PLCC after the last pin. A
+    peg is on no net. [(pads, how many pins)], the whole part first; only for parts of 44 pins or more."""
+    by = {}
+    for a in pads: by.setdefault(a[0], []).append(a[8])
+    n = len(by); out = [(pads, n)]
+    if set(by) != {str(i) for i in range(1, n + 1)}: return out
+    for k in (1, 2, 3):
+        if n - k < 44 or any(x >= 0 for x in by[str(n - k + 1)]): break
+        out.append(([a for a in pads if int(a[0]) <= n - k], n - k))
+    return out
+
 def ground(board):
     """The board's ground: the net on the most pads. Its name, where it has one, is not always a ground's (the A1200 Rev 2B's is VIDEO)."""
     c = Counter(a[8] for p in board['parts'] for a in p[3] if a[8] >= 0)
@@ -91,8 +103,9 @@ def roles(board, defs, match, power=(), called=None):
     on, refused = {}, {}
     for p in board['parts']:
         if not re.match(r'(U|IC|XU|HY)\d', p[0]): continue
-        names = {a[0] for a in p[3]}; k = which(p[1] or (called or {}).get(p[0], ''), len(names), defs, match)
+        k, pads = next(((k, q) for q, n in pins_of(p[3]) if (k := which(p[1] or (called or {}).get(p[0], ''), n, defs, match))), (None, None))
         if not k: continue
+        p = [*p[:3], pads, *p[4:]]; names = {a[0] for a in pads}
         if names != {str(n) for n in defs[k]['pins']}: refused[p[0]] = f'{k}: its pads are not 1 to {len(names)}'; continue
         bad = next((f'pin {n} is disputed' for n in names if (p[0], n) in disputed and defs[k]['pins'][int(n)][1] == 'supply'), None) or prove(board, p, defs[k], gnd, power, caps)
         if bad: refused[p[0]] = f'{k}: {bad}'
