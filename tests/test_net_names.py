@@ -137,6 +137,29 @@ def test_import_names_from_issues(tmp_path):
     assert check(yaml.safe_load(t), NETS, 'x', nets_parts(PARTS))[2] == ('XCLK', 'issue #3 (schematic)')
     assert check_parts(yaml.safe_load((tmp_path / 'boards' / 'tb' / 'part_names.yaml').read_text()), {p[0] for p in PARTS}, 'x') == {'U1': ('Odd CIA', 'issue #4 (datasheet)')}
 
+def part_issue(n, ref, number, how='printed on the chip'):
+    return {'number': n, 'title': f'Part number: Test board {ref}', 'body': f'### Board\n\nTest board (tb)\n\n### Part (its reference)\n\n{ref}\n\n### Part number\n\n{number}\n\n### How do you know? (optional)\n\n{how}\n\n### Note (optional)\n\n_No response_\n'}
+
+@pytest.mark.parametrize('before', [None, "# kept\nsources:\n  sheet: {set: X, cite: Y}\nvalues:\n  U2: {value: 'A', from: sheet}\n"])
+def test_import_part_numbers(tmp_path, before):
+    (tmp_path / 'boards' / 'tb').mkdir(parents=True); f = tmp_path / 'boards' / 'tb' / 'values.yaml'
+    if before: f.write_text(before)
+    parts = [['U1', '', 0, [pad('1', 0)], []], ['U2', '', 0, [], []], ['U3', '74F00', 0, [], []], ['R1', '', 0, [], []]]
+    data = {'tb': {'id': 'tb', 'nets': ['A'], 'parts': parts}}
+    add, skip = import_names.plan([part_issue(1, 'U1', '6570'), part_issue(2, 'U1', '6571'), part_issue(3, 'U3', '74F02'), part_issue(4, 'R1', '10K'), part_issue(5, 'U9', 'X')],
+                                  str(tmp_path), [{'id': 'tb', 'name': 'Test board'}], data)
+    assert [(a[1], a[2], a[3]) for a in add] == [('values.yaml', 'U1', {'value': '6570', 'from': 'issues', 'issue': 1, 'how': 'printed on the chip'})]
+    why = dict(skip); assert 'already has a value' in why[2] and 'already has a value' in why[3] and 'only a chip' in why[4] and 'not a part' in why[5]
+    import_names.write(add, str(tmp_path)); y = yaml.safe_load(f.read_text())
+    assert y['values']['U1']['value'] == '6570' and y['sources']['issues'] == {'issues': True, 'cite': 'a part number suggested on GitHub'}
+    if before: assert f.read_text().startswith('# kept\n') and y['values']['U2'] == {'value': 'A', 'from': 'sheet'} and 'sheet' in y['sources']
+
+def test_the_forms_ask_what_the_importer_reads():
+    for f, want in (('name.yml', {'board', 'net', 'name', 'how', 'note'}), ('part.yml', {'board', 'net', 'number', 'how', 'note'})):
+        y = yaml.safe_load(open(os.path.join(ROOT, '.github', 'ISSUE_TEMPLATE', f), encoding='utf8'))
+        assert {import_names.FIELDS[b['attributes']['label']] for b in y['body'] if b['type'] != 'markdown'} == want, f
+        assert y['title'].startswith(import_names.TITLES)
+
 def test_parse_reads_the_form():
     a = import_names.parse('### Board\n\nA600 (a600-r2a)\n\n### Suggested name\n\n_ACK\n\n### How do you know? (optional)\n\n_No response_\n')
     assert a == {'board': 'A600 (a600-r2a)', 'name': '_ACK'}

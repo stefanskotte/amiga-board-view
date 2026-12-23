@@ -5,7 +5,7 @@ labels: [naming]
 body:
   - type: markdown
     attributes:
-      value: "Type the name and press Submit; the viewer has filled in the rest. A signal split by a series part is named per side, \"signal (from - to)\", e.g. \"_ACK (U7 - D572)\". Resistors, capacitors and other passives keep their references."
+      value: "Type the name and press Submit; the viewer has filled in the rest. A signal split by a series part is named per side, \"signal (from - to)\", e.g. \"_ACK (U7 - D572)\". Resistors, capacitors and other passives keep their references. A part number such as 74LS244 is not a friendly name: use \"Give a chip's part number\"."
   - type: input
     id: board
     attributes:

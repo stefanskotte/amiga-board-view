@@ -193,3 +193,40 @@ def test_every_added_value_passes_on_the_build(bid):
     except pv.SheetMissing as e: pytest.skip(str(e))
     assert out and all(v and s and e for _, v, s, e in out)
     assert all(B[bid]['parts'][i][1] == '' for i, p in enumerate(B[bid]['parts']) if p[0] in {o[0] for o in out})   # only where the data has none
+
+# ---- pins read by eye on the sheet, and part numbers suggested in an issue (24 December 2026)
+def logic(nets=None):
+    """A 74F00 (pin 7 ground, 14 supply) in two rows, numbered anticlockwise, with two resistors on its first gate; many pads on ground."""
+    n = {1: 2, 2: 3, 3: 4, 7: 0, 14: 1, **(nets or {})}
+    u = [pad(str(i), n.get(i, -1), x=127 * (i - 1) if i < 8 else 127 * (14 - i), y=0 if i < 8 else -600) for i in range(1, 15)]
+    return board([['U5', '', 0, u, []], ['R1', '', 0, [pad('1', 2), pad('2', 0)], []], ['R2', '', 0, [pad('1', 4), pad('2', 0)], []],
+                  ['C1', '', 0, [pad('1', 1), pad('2', 0)], []], ['C2', '', 0, [pad('1', 1), pad('2', 0)], []]], ['GND', 'VCC', 'Net-(R1-1)', 'CLK', 'Net-(R2-1)'], 'tl')
+LMAN = {'id': 'tl', 'schematic': {'set': 'X1', 'same_revision': True}, 'power_nets': ['VCC']}
+LWORDS = [{'words': [['U5', 100, 100, 120, 112], ['U6', 100, 130, 120, 142], ['74F00', 100, 122, 130, 128]]}]
+def eye(b=None, **e):
+    y = {'sources': {'sheet': {'set': 'X1', 'cite': 'Sheet'}}, 'values': {'U5': {'value': '74F00', 'from': 'sheet', 'label': [1, '74F00'], 'pages': [1], 'pins': {1: 'R1.1', 2: 'CLK', 3: 'R2.1', 7: 'GND'}, **e}}}
+    return pv.check(y, b or logic(), LMAN, {}, {}, LWORDS, 'v')
+def suggested(b=None, val='74F00', ref='U5', **e):
+    return pv.check({'sources': {'issues': pv.ISSUES}, 'values': {ref: {'value': val, 'from': 'issues', 'issue': 7, **e}}}, b or logic(), LMAN, {}, {}, [], 'v')
+
+def test_pins_read_by_eye_are_compared_with_the_board():
+    [(_, val, src, ev)] = eye()
+    assert val == '74F00' and '4 of 4 pins' in ev and '3 of them signals' in ev and 'read by eye' in ev and '14 pins fit that chip' in ev
+
+@pytest.mark.parametrize('pins, msg', [({1: 'R2.1', 2: 'CLK', 3: 'R2.1'}, 'pin 1: board Net-'), ({1: 'R1.1', 2: 'DATA'}, 'pin 2: board CLK, sheet DATA'),
+                                       ({1: 'R1.1', 2: 'CLK', 4: 'CLK'}, 'pin 4: board no known net'), ({7: 'GND', 14: 'VCC'}, 'too few pins')])
+def test_a_pin_read_that_differs_or_is_unknown_stops_the_build(pins, msg):
+    with pytest.raises(PartValuesError, match=msg): eye(pins=pins)
+
+def test_without_a_package_the_chip_must_fit_the_board():
+    with pytest.raises(PartValuesError, match='does not fit the connections here'): eye(logic({7: 1, 14: 0}), pins={1: 'R1.1', 2: 'CLK', 3: 'R2.1'})
+
+def test_a_suggested_part_number_says_whether_it_was_checked():
+    [(_, val, src, ev)] = suggested(how='printed on the chip')
+    assert val == '74F00' and 'issue #7 (printed on the chip)' in src and ev.startswith('It fits the connections here')
+    assert suggested(val='XYZ123')[0][3].startswith('Not checked against the connections')
+
+def test_a_suggested_part_number_that_cannot_be_is_refused():
+    with pytest.raises(PartValuesError, match='does not fit the connections here'): suggested(logic({7: 1, 14: 0}))
+    with pytest.raises(PartValuesError, match='number of the issue'): suggested(issue=None)
+    with pytest.raises(PartValuesError, match='only a chip or transistor'): suggested(ref='R1', val='10K')

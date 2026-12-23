@@ -111,8 +111,10 @@ const MAX_URL = 6000
 /** A link to the "Name" issue form (.github/ISSUE_TEMPLATE/name.yml) with board, current name and a note filled in,
  *  and the suggested name when there is one, so the person only types (or confirms) the name and presses Submit.
  *  Only the URL's query: no API, nothing is sent by the viewer. Kept under about 6 kB. */
-export function nameFormUrl(boardName: string, boardId: string, current: string, suggested: string, note: string): string {
-  const q = (n: string) => new URLSearchParams({ template: 'name.yml', title: `Name: ${boardName} ${current}`, board: `${boardName} (${boardId})`, net: current, name: suggested, note: n }).toString()
+export const nameFormUrl = (boardName: string, boardId: string, current: string, suggested: string, note: string) =>
+  formUrl({ template: 'name.yml', title: `Name: ${boardName} ${current}`, board: `${boardName} (${boardId})`, net: current, name: suggested }, note)
+function formUrl(fields: Record<string, string>, note: string): string {
+  const q = (n: string) => new URLSearchParams({ ...fields, note: n }).toString()
   let n = note, u = q(n)
   while (u.length > MAX_URL && n.length > 40) { n = n.slice(0, Math.floor(n.length * 0.8)) + ' …'; u = q(n) }
   return ISSUES + '?' + u
@@ -124,6 +126,9 @@ export function suggestUrl(d: BoardData, board: string, n: number, pins: string[
     (s ? `\nThe schematic suggests ${s.name} (page ${s.at[0] + 1}).` : '')
   return nameFormUrl(board, d.id, d.nets[n], s?.name ?? '', note)
 }
+/** "Suggest a part number" for a chip or transistor with no value: the part number form (part.yml), its pin count in the note. */
+export const partNumberUrl = (d: BoardData, board: string, ref: string, note: string) =>
+  formUrl({ template: 'part.yml', title: `Part number: ${board} ${ref}`, board: `${board} (${d.id})`, part: ref }, note)
 /** "Suggest a friendly name" for a chip or connector: its value in the note. */
 export const partUrl = (d: BoardData, board: string, ref: string, value: string) =>
   nameFormUrl(board, d.id, ref, '', value ? `Value: ${value}` : '')

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import shared from '../../tests/generated_names.json'
-import { displayName, joinsText, netLong, generated, netSearch, netText, partName, refBoth, refText, setFriendly, suggestion, suggestUrl, nameFormUrl, ISSUES } from './names'
+import { displayName, joinsText, netLong, generated, netSearch, netText, partName, refBoth, refText, setFriendly, suggestion, suggestUrl, nameFormUrl, partNumberUrl, ISSUES } from './names'
 import { buildModel } from './model'
 import { search } from './search'
 import type { BoardData } from './types'
@@ -73,6 +73,14 @@ describe('suggestions', () => {
     const u = suggestUrl(board(), 'B', 3, pins); expect(u.length).toBeLessThan(6200)
     expect(new URL(u).searchParams.get('note')).toContain('and 480 more')
     expect(nameFormUrl('B', 'b', 'X', '', 'x'.repeat(20000)).length).toBeLessThan(6200)
+  })
+})
+
+describe('part numbers', () => {
+  it('opens the part number form with the board, the part and its pins, the number left to type', () => {
+    const u = new URL(partNumberUrl(board(), 'A600 Rev 2A', 'U25', '24 pins')), q = u.searchParams
+    expect(u.href.startsWith(ISSUES + '?')).toBe(true)
+    expect([q.get('template'), q.get('title'), q.get('board'), q.get('part'), q.get('note'), q.get('number')]).toEqual(['part.yml', 'Part number: A600 Rev 2A U25', 'A600 Rev 2A (a600-r2a)', 'U25', '24 pins', null])
   })
 })
 

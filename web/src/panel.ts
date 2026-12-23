@@ -8,7 +8,7 @@ import type { BoardData, BoardMeta, Dispute, SheetSpot } from './types'
 import type { Status } from './notes'
 import { STATUS } from './status'
 import { VOLT_NOTE, voltShort, voltsOn, voltWhy } from './volts'
-import { displayName, generated, joinsText, kindOf, netLong, netNode, netText, partName, partUrl, refBoth, refText, suggestion, suggestUrl, friendlyOn } from './names'
+import { displayName, generated, joinsText, kindOf, netLong, netNode, netText, partName, partNumberUrl, partUrl, refBoth, refText, suggestion, suggestUrl, friendlyOn } from './names'
 export { generated, kindOf }
 
 export interface PanelActions {
@@ -303,10 +303,17 @@ export function renderPart(out: HTMLElement, m: Model, p: PartM, sel: Selected[]
   const same = sameNetPassive(p)
   if (same >= 0) out.append(el('p', 'm warn samenet', sameNetText(p.ref, val, netLong(m.data, same), m.pin)))
   if (extra.note) out.append(extra.note)
-  if (kindOf(p.ref) < 2 && !partName(m.data, p.ref)) {   // a chip or connector with no friendly name yet: anyone can suggest one
-    const a = link('Suggest a friendly name', partUrl(m.data, act.boardName?.() ?? m.data.id, p.ref, cleanValue(p.val))); a.className = 'sname'
-    a.title = 'Opens a short GitHub form with this part filled in: type the name and submit'; const q = el('p', 'm'); q.append(a); out.append(q)
+  const ask = el('p', 'm asks'), name = act.boardName?.() ?? m.data.id   // what is missing here, anyone can suggest
+  if (kindOf(p.ref) === 0 && !val) {
+    const a = link('Suggest a part number', partNumberUrl(m.data, name, p.ref, pinCount(m, p.pads.length))); a.className = 'sname'
+    a.title = 'What is printed on the chip, such as 74LS244. Opens a short GitHub form with this part filled in: type the number and submit'; ask.append(a)
   }
+  if (kindOf(p.ref) < 2 && !partName(m.data, p.ref)) {
+    const a = link('Suggest a friendly name', partUrl(m.data, name, p.ref, val)); a.className = 'sname'
+    a.title = 'What people call it, such as Odd CIA. Opens a short GitHub form with this part filled in: type the name and submit'
+    if (ask.childNodes.length) ask.append(' · '); ask.append(a)
+  }
+  if (ask.childNodes.length) out.append(ask)
   if (sel.length) out.append(pills(m, sel, act, null))
   if (star?.s.pair) { renderPair(out, m, star.s.pair, star, act); if (extra.sheet) out.append(extra.sheet); return }
   if (extra.port) out.append(extra.port)

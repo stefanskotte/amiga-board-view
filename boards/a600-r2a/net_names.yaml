@@ -19,3 +19,13 @@ Net-(C213-2): {name: B_IN (C213 - U12), src: 'schematic A600 Rev 2, page 5 (issu
 Net-(R231A-1): {name: R_OUT (U12 - R231A), src: 'schematic A600 Rev 2, page 5 (issue #72)'}
 Net-(R231B-1): {name: G_OUT (U12 - R231B), src: 'schematic A600 Rev 2, page 5 (issue #71)'}
 Net-(R231C-1): {name: B_OUT (U12 - R231C), src: 'schematic A600 Rev 2, page 5 (issue #70)'}
+Net-(R221-1): {name: CHROMA_OUT (U12 - R221), src: 'schematic A600 Rev 2, page 5 (issue #108)'}
+Net-(R222-1): {name: LUMA_OUT (U12 - R222), src: 'schematic A600 Rev 2, page 5 (issue #109)'}
+Net-(R224-2): {name: LUMA_IN, src: 'schematic A600 Rev 2, page 5 (issue #110)'}
+Net-(C222-2): {name: CHROMA_IN (C222 - U12), src: 'schematic A600 Rev 2, page 5 (issue #111)'}
+Net-(C236-1): {name: CV_OUT, src: 'schematic A600 Rev 2, page 5 (issue #112)'}
+Net-(C246-2): {name: XO_IN (C246 - U12), src: 'schematic A600 Rev 2, page 5 (issue #113)'}
+Net-(R202-2): {name: NTSC_PAL, src: 'schematic A600 Rev 2, page 5 (issue #114)'}
+Net-(C214-2): {name: AUDIO_IN (C214 - U12), src: 'schematic A600 Rev 2, page 5 (issue #115)'}
+Net-(R237-1): {name: AUDIO_OUT (U12 - R237), src: 'schematic A600 Rev 2, page 5 (issue #116)'}
+Net-(C460-1): {name: IREF, src: 'schematic A600 Rev 2, page 7 (issue #117)'}

@@ -1,0 +1,38 @@
+name: Give a chip's part number
+description: Suggest the part number (74LS244, CXA1145 ...) of a chip or transistor that has none in the viewer.
+title: "Part number: <board> <part>"
+labels: [naming]
+body:
+  - type: markdown
+    attributes:
+      value: "Type the part number and press Submit; the viewer has filled in the rest. It is checked before it is added, and shown as the part's value, like the value of a resistor. A name such as \"Odd CIA\" is a friendly name instead."
+  - type: input
+    id: board
+    attributes:
+      label: Board
+  - type: input
+    id: part
+    attributes:
+      label: Part (its reference)
+  - type: input
+    id: number
+    attributes:
+      label: Part number
+      description: As printed on the chip or in the schematic. Leave out date codes.
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How do you know? (optional)
+      options:
+        - printed on the chip
+        - schematic
+        - parts list
+        - just know it
+        - other
+  - type: textarea
+    id: note
+    attributes:
+      label: Note (optional)
+      description: The full marking, the sheet and page, whether the chip looks original, anything that helps.

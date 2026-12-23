@@ -1570,6 +1570,15 @@ with sync_playwright() as p:
     g = open_page(b, '#board=a600-r2a&signal=Net-(CN7-10)'); g.wait_for_timeout(400)
     check('a600-r2a: Net-(CN7-10) has no reading on the sheet: no suggestion, but "Suggest a name"', g.locator('#out p.suggest').count() == 0 and g.locator('#out a.sname', has_text='Suggest a name').count() == 1)
     g.screenshot(path=f'{R}/build/shots/netnames-a600.png')
+    # a chip with no value: its part number can be suggested, apart from its friendly name; one with a value has no such link
+    g.evaluate("location.hash = '#board=a600-r2a&part=U25'"); g.wait_for_timeout(300)
+    href = g.locator('#out a.sname', has_text='Suggest a part number').get_attribute('href') or ''; q = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)
+    check(f'a600-r2a U25: "Suggest a part number" opens its own form filled in ({q})', q.get('template') == ['part.yml'] and q.get('part') == ['U25'] and q.get('board') == ['A600 Rev 2A (a600-r2a)'] and '24' in q.get('note', [''])[0])
+    check('and the friendly name is asked for beside it', g.locator('#out p.asks a.sname').all_inner_texts() == ['Suggest a part number', 'Suggest a friendly name'])
+    g.screenshot(path=f'{R}/build/shots/partnumber-a600.png')
+    g.evaluate("location.hash = '#board=a600-r2a&part=U21'"); g.wait_for_timeout(300)
+    check('a600-r2a U21 shows 74LS245 from the sheet, how it was checked, and no part number link', g.inner_text('#out .pval') == '74LS245' and 'read by eye' in g.inner_text('#out .addedval') and g.locator('#out a.sname', has_text='part number').count() == 0)
+    g.evaluate("location.hash = '#board=a600-r2a&signal=Net-(CN7-10)'"); g.wait_for_timeout(300)
     # a display name, given only here in the page (test-only, never in the data): first, the original after it, both found by search
     n = g.evaluate("""() => { const d = window.__abv.model().data, i = d.nets.indexOf('Net-(CN7-10)'); d.net_names = [[i, '_ACK (D572 - CN7)', 'measured']]; window.__abv.rerender(); return i }""")
     g.wait_for_timeout(200)

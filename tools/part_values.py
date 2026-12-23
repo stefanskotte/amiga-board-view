@@ -1,6 +1,16 @@
 """Part values this project adds to boards whose source data gives none (Chris's boards), from boards/<id>/values.yaml,
 and resistor and capacitor values from boards/<id>/passives.yaml, which tools/sheet_passives.py makes.
 
+Two more kinds of entry (24 December 2026, for chips the reader cannot settle):
+
+      U21: {value: 74LS245, from: sheet, label: [3, 74LS245], pages: [3], pins: {11: D_15, 9: DRD_15, 19: U22.19}}
+      U99: {value: 74LS244, from: issues, issue: 118, how: printed on the chip}
+
+- `pins`: what a person read at the pins on those sheets, a signal name or another part's pin (R221.1), for sheets the
+  reader cannot follow (numbered bus lines, unnamed nets). The build compares each with the board, as strictly.
+- `issues` (`issues: {issues: true, cite: ...}`): a part number suggested in a "Part number:" issue (tools/import_names.py).
+  Where chips/ has that chip's pins, its supplies and pin order must fit the board; else the text says it is not checked.
+
 The file names its sources, then one entry per part:
 
     sources:
@@ -16,7 +26,8 @@ A value is added only where every check holds, else the build stops with the fil
   again from that page, or a `label` printed within 150 pt of the part's reference on its sheet; the value may only use
   words the cited row or label has), or another board's part of the same reference, whose value is taken unchanged;
 - the package agrees: the same number of leads, mount (surface or through-hole) and pitch as `package` (a part on
-  another board, "<board> <ref>"; for a board source the same part by default);
+  another board, "<board> <ref>"; for a board source the same part by default). Without a `package`, chips/ must have the
+  chip: as many pins, its supplies on supplies, its ground on ground, its numbers running round the part (chips.prove);
 - the connections agree: the part's pins are compared with the schematic's names on `pages` (PDF page numbers) or with
   the other board's part, pin by pin, by name, or where a tool named the net, by the other pins the net reaches. Any pin
   that differs stops it. Enough must agree: two signal pins (not power or ground), or every pin of the part, or for a
@@ -102,6 +113,18 @@ def compare_sheet(t, ref, sheet, pages, power, alias):
         else: bad.append([x[0], n, r[0]])
     return _result(agree, signal, bad)
 
+PIN = re.compile(r'^([A-Z]+\d+[A-Z]?)\.(\w+)$')
+def compare_read(t, ref, pins, power):
+    """The part's pins against what a person read on the sheet: {pin: signal name, or "REF.pin" it is drawn joined to}. Every
+    pin read must be on a known net here; one that is not, or is on another, is a conflict."""
+    mine = {x[0]: x[8] for x in next(p for p in t['parts'] if p[0] == ref)[3]}; M = _members(t)
+    pw = {key(n) for n in power}; agree = signal = 0; bad = []
+    for pin, said in pins.items():
+        pin, said = str(pin), str(said); n = mine.get(pin, -1); name = t['nets'][n] if n >= 0 else 'no known net'; m = PIN.match(said)
+        if n >= 0 and ((m[1], m[2]) in M[n] if m else key(name) == key(said)): agree += 1; signal += key(name) not in pw
+        else: bad.append([pin, name, said])
+    return _result(agree, signal, bad)
+
 def _lines(page, first):
     for w in page['words']:
         if w[0] != first: continue
@@ -114,24 +137,35 @@ def row_on_page(page, row):
     return any(line[:len(t)] == t for line in _lines(page, t[0]))
 
 REF = re.compile(r'^[A-Z]{1,3}\d+[A-Z]?$')
-def label_near(page, ref, text, dist=150):
+def label_near(page, ref, text, dist=150, nearest=True):
     """Is the word `text` printed within `dist` pt of the part's reference as its symbol shows it (8.5 pt or taller; the Key Components table prints 7.5),
-    with no other such reference nearer to it? A page of gates (four 74F32s and three 7407s) puts each label by its own."""
+    with no other such reference nearer to it (nearest=False: a person read which part it is by, only the distance counts)? A page of gates (four 74F32s and three 7407s) puts each label by its own."""
     c = lambda w: ((w[1] + w[3]) / 2, (w[2] + w[4]) / 2)
     refs = [w for w in page["words"] if REF.match(w[0]) and w[4] - w[2] >= 8.5]
     for w in page['words']:
         if w[0] != text or not refs: continue
-        near = min(refs, key=lambda r: math.dist(c(r), c(w)))
+        near = min((x for x in refs if nearest or x[0] == ref), key=lambda r: math.dist(c(r), c(w)), default=None)
+        if near is None: return False
         if near[0] == ref and math.dist(c(near), c(w)) <= dist: return True
     return False
 
 def _words(s): return {w.strip(',()').upper() for w in s.split()} - {''}
 
-FIELDS = {'value', 'from', 'row', 'label', 'pages', 'package', 'note'}
+FIELDS = {'value', 'from', 'row', 'label', 'pages', 'package', 'note', 'pins', 'issue', 'how'}
+ISSUES = {'issues': True, 'cite': 'a part number suggested on GitHub'}
 
 def _natural(r): return [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', r)]
 
 def _pkg(l): return f'{l[0]} pins, {l[1]}, {l[2]:g} mm'
+
+def fits(board, man, vals):
+    """(ref -> the chip of chips/ it is by the board's own connections, ref -> why it is not that chip), with the values given."""
+    import chips
+    defs, match, _ = chips.load(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    names = {r: str(e.get('value') or '') for r, e in vals.items() if isinstance(e, dict)}
+    b = {**board, 'parts': [[p[0], names.get(p[0]) or p[1], *p[2:]] for p in board['parts']]}
+    supply = {key(n) for n in man.get('power_nets') or []}
+    return chips.roles(b, defs, match, {i for i, n in enumerate(board['nets']) if key(n) in supply})
 
 def check(y, board, man, boards, sheet, words, rel, alias=None):
     """[(ref, value, src, evidence)] for a values.yaml, or PartValuesError naming the file and the reason."""
@@ -141,12 +175,13 @@ def check(y, board, man, boards, sheet, words, rel, alias=None):
     own = (man.get('schematic') or {}).get('set')
     for n, s in srcs.items():
         if not isinstance(s, dict) or not str(s.get('cite') or '').strip(): fail(f'source "{n}" has no cite')
+        if s.get('issues') is True and set(s) == {'issues', 'cite'}: continue
         if ('set' in s) == ('board' in s): fail(f'source "{n}" needs a schematic set or a board')
         if 'set' in s and s['set'] != own: fail(f"source \"{n}\": {s['set']} is not this board's schematic ({own})")
         if 'board' in s and s['board'] not in boards: fail(f"source \"{n}\": no board {s['board']}")
     parts = {p[0]: p for p in board['parts']}
     power = set(man.get('power_nets') or []) | {'GND', 'GROUND'}
-    out = []
+    out = []; fit = None
     for ref, e in vals.items():
         def bad(msg): fail(f'{ref}: {msg}')
         if ref not in parts: bad(f'{ref} is not a part of this board')
@@ -157,9 +192,22 @@ def check(y, board, man, boards, sheet, words, rel, alias=None):
         if not isinstance(val, str) or not val.strip(): bad('has no value')
         if e.get('from') not in srcs: bad(f'unknown source "{e.get("from")}"')
         s = srcs[e['from']]
+        if 'issues' in s:
+            if set(e) - {'value', 'from', 'issue', 'how', 'note'}: bad('a suggestion takes only issue, how and note')
+            if not isinstance(e.get('issue'), int) or e['issue'] < 1: bad('needs the number of the issue it was suggested in')
+            if not re.match(r'(U|IC|Q|XU)\d', ref, re.I): bad('only a chip or transistor takes a suggested part number')
+            fit = fit or fits(board, man, vals)
+            if ref in fit[1]: bad(f'does not fit the connections here as {fit[1][ref]}')
+            ev = ('It fits the connections here: its supplies, its ground and the order of its pins.' if ref in fit[0] else
+                  'Not checked against the connections: the pins of this chip are not in this project.') + (f" {e['note']}" if e.get('note') else '')
+            out.append((ref, val, f"{s['cite']}, issue #{e['issue']}" + (f" ({e['how']})" if e.get('how') else ''), ev)); continue
+        if {'issue', 'how'} & set(e): bad('issue and how belong to a suggestion')
         if 'set' in s:
             if not e.get('pages'): bad('needs pages: the sheets whose pin names it is compared with')
-            if not e.get('package'): bad('needs a package: a part on another board to compare the pads with, as "<board> <ref>"')
+            if not e.get('package'):
+                fit = fit or fits(board, man, vals)
+                if ref in fit[1]: bad(f'does not fit the connections here as {fit[1][ref]}')
+                if ref not in fit[0]: bad('needs a package: a part on another board to compare the pads with, as "<board> <ref>"')
             if not e.get('row') and not e.get('label'): bad('needs a row or a label to take the value from')
             cited, said = set(), []
             if e.get('row'):
@@ -168,28 +216,30 @@ def check(y, board, man, boards, sheet, words, rel, alias=None):
                 cited |= _words(text) - {ref.upper()}; said.append(f'{s["cite"]}, page {pg}: "{text}"')
             if e.get('label'):
                 pg, text = e['label']
-                if not label_near(words[pg - 1], ref, text): bad(f'label "{text}" not found near {ref} on page {pg}')
+                if not label_near(words[pg - 1], ref, text, nearest=not e.get('pins')): bad(f'label "{text}" not found near {ref} on page {pg}')
                 cited |= _words(text); said.append(f'{s["cite"]}, page {pg}: {ref} drawn as {text}')
             if not _words(val) <= cited: bad(f'value "{val}" is not in the words it cites')
             pages = [int(p) for p in e['pages']]
-            res, what, other = compare_sheet(board, ref, sheet, {p - 1 for p in pages}, power, alias or {}), \
-                f'the schematic, page{"s" if len(pages) > 1 else ""} {", ".join(map(str, pages))}', 'sheet'
-            pkg = e['package']
+            res = compare_read(board, ref, e['pins'], power) if e.get('pins') else compare_sheet(board, ref, sheet, {p - 1 for p in pages}, power, alias or {})
+            what, other = f'the schematic, page{"s" if len(pages) > 1 else ""} {", ".join(map(str, pages))}' + (', read by eye' if e.get('pins') else ''), 'sheet'
+            pkg = e.get('package')
         else:
-            if {'row', 'label', 'pages'} & set(e): bad('a board source takes no row, label or pages')
+            if {'row', 'label', 'pages', 'pins'} & set(e): bad('a board source takes no row, label, pages or pins')
             sb = boards[s['board']]; sp = {p[0]: p for p in sb['parts']}
             if ref not in sp: bad(f"{s['board']} has no {ref}")
             if sp[ref][1] != val: bad(f"{s['board']} {ref} is \"{sp[ref][1]}\", not \"{val}\"")
             said = [f"{s['cite']}: {s['board']} {ref}"]
             res, what, other = compare_board(board, ref, sb, ref, power), f"{s['board']} {ref}", s['board']
             pkg = e.get('package') or f"{s['board']} {ref}"
-        pb, _, pr = str(pkg).partition(' ')
-        q = next((p for p in boards.get(pb, {}).get('parts', []) if p[0] == pr), None)
-        if not q: bad(f'package: {pkg} is not a part on a board here')
-        if not q[1]: bad(f'package: {pkg} has no value, so it cannot show the part is of the same kind')
-        mine, theirs = leads(parts[ref]), leads(q)
-        slack = 1.0 if mine[0] <= 3 else 0.05   # two or three pads: footprints of one package differ in spacing (MELF 5.3 or 6.25 mm)
-        if mine[:2] != theirs[:2] or abs(mine[2] - theirs[2]) > slack: bad(f'package differs: this part has {_pkg(mine)}; {pkg} has {_pkg(theirs)}')
+        mine = leads(parts[ref])
+        if pkg:
+            pb, _, pr = str(pkg).partition(' ')
+            q = next((p for p in boards.get(pb, {}).get('parts', []) if p[0] == pr), None)
+            if not q: bad(f'package: {pkg} is not a part on a board here')
+            if not q[1]: bad(f'package: {pkg} has no value, so it cannot show the part is of the same kind')
+            theirs = leads(q)
+            slack = 1.0 if mine[0] <= 3 else 0.05   # two or three pads: footprints of one package differ in spacing (MELF 5.3 or 6.25 mm)
+            if mine[:2] != theirs[:2] or abs(mine[2] - theirs[2]) > slack: bad(f'package differs: this part has {_pkg(mine)}; {pkg} has {_pkg(theirs)}')
         if res['conflict']:
             bad(f"{len(res['conflict'])} pin(s) differ from {what}: " + '; '.join(f'pin {p}: board {a}, {other} {c}' for p, a, c in res['conflict']))
         n, a = mine[0], res['agree']
@@ -197,7 +247,7 @@ def check(y, board, man, boards, sheet, words, rel, alias=None):
             bad(f"too few pins to compare: {a} agree ({res['signal']} on signals) with {what}; it needs two signal pins, "
                 'every pin, or for a part of four pins or fewer at least two and all but one')
         ev = (f"Checked against {what}: {res['agree']} of {res['compared']} pins compared agree ({res['signal']} of them signals), none differ. "
-              f"Package as {pkg}: {_pkg(mine)}.")
+              + (f"Package as {pkg}: {_pkg(mine)}." if pkg else f"Its supplies, its ground and the order of its {mine[0]} pins fit that chip."))
         src = '; '.join(said) + (f". {e['note']}" if e.get('note') else '')
         out.append((ref, val, src, ev))
     return sorted(out, key=lambda o: _natural(o[0]))
