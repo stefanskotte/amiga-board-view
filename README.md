@@ -4,6 +4,8 @@ An open explorer for Amiga motherboards and expansion cards, for people who repa
 
 Opening a port (serial, parallel, video, floppy, game ports, keyboard, internal floppy, IDE, power) shows its pinout: a drawing of the connector with each pin's signal, and a switch between looking into the port and looking from behind at the solder side. The drawing always says which way it is seen. Next to each pin is the net the board has on it, and any difference from the pinout is marked and explained. Pins whose signal no source confirms say "not confirmed". Search finds ports by name.
 
+Hover a pin, or follow a signal, to see the voltage a working board should have there, with the reason: a supply, or what the resistors on the signal set (the A2000's audio reference is 2.5 V, by R209 and R210). "When nothing else drives it" is the resting level of a signal that chips or a connector can change, and those pins are named. They are worked out from the board's parts, not measured, and a signal the parts do not settle shows none.
+
 amigapcb.org, which many of us relied on for this, was retired in December 2026. Amiga Board View is built only from openly licensed board data, so anyone may use, copy, fix and host it. That now includes Chris's own boards from amigapcb.org, published under CC BY-SA 4.0 (see below).
 
 **It never guesses a connection.** People cut and bridge traces based on what it shows, so anything not known from the sources is shown as unknown.

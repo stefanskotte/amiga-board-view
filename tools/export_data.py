@@ -44,6 +44,9 @@ def export(root, out):
         missing = [n for n in m.get('power_nets', []) if n not in b['nets']]
         if missing: raise ValueError(f"{m['id']}: power_nets {', '.join(missing)} not on the board")
         power = [b['nets'].index(n) for n in m.get('power_nets', [])]   # named by hand in board.yaml; the star view leaves them out by default
+        missing = [n for n in m.get('no_volts', []) if n not in b['nets']]
+        if missing: raise ValueError(f"{m['id']}: no_volts {', '.join(missing)} not on the board")
+        quiet = [b['nets'].index(n) for n in m.get('no_volts', [])]   # signals the source data cannot be right about: no expected voltage
         if not power and b.get('copper_only'): power = b.get('plane_nets', [])   # unnamed: the nets filling an inner plane layer
         placed = []
         if m.get('models'):   # 3D models in place of some parts' boxes
@@ -74,7 +77,7 @@ def export(root, out):
                 if p[0] in vals: packages.set_chip(p)
         # what the pins of its chips do (chips/*.yaml), for the chips this board's own supplies and pin order bear out
         on, refused = chips.roles(b, kinds, match, power, {r: n for r, (n, _) in friendly.items()})
-        extra = {**({'packs': pk} if pk else {}),
+        extra = {**({'no_volts': quiet} if quiet else {}), **({'packs': pk} if pk else {}),
                  **({'chips': chips.export(on, kinds, chip_src, refused)} if on or refused else {}),
                  **({'added_values': [[r, s, e] for r, _, s, e in added]} if added else {}),
                  **({'net_names': [[i, n, s] for i, (n, s) in sorted(named.items())]} if named else {}),

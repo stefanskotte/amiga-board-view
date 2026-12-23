@@ -18,3 +18,6 @@ schematic: {set: A1200_R1, same_revision: false, note: 'This schematic is the A1
 models: a1200
 # the owner, 21 December 2026: "the CN15 on amiga 1200 and A600 are a pcmcia card adapter" (68 pins in four lines of 17)
 card_slots: [CN15]
+# the source's netlist and copper both put the audio outputs' resistors (R324, R325, R334, R335, E321R, E331R) on +12V and
+# -12V; on the Rev 2B they go to the audio outputs. Not settled, so no voltage is worked out through them.
+no_volts: ['AUDOUT', 'Net-(C334-2)', 'Net-(CN3-1)', 'Net-(CN3-2)']

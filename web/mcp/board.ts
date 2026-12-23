@@ -5,6 +5,7 @@ import { displayName, generated, joinsText, kindOf, partName, suggestion } from 
 import { natural, search } from '../src/search'
 import type { BoardData, BoardMeta, Pinouts } from '../src/types'
 import { seriesKind } from '../src/through'
+import { voltShort, voltsOn, voltWhy } from '../src/volts'
 import { formatHash, type LinkState } from '../src/url'
 
 export const SITE = 'https://amigainfo.com/'
@@ -54,11 +55,13 @@ export const isRail = (m: Model, n: number) => n >= 0 && (!!m.data.power?.includ
 
 export interface Signal { name: string; id: string; named: boolean; pins: number; supply: boolean; note?: string
   /** Pins the netlist puts on this signal where the copper disagrees: on no signal in the data. */
-  disputed_pins?: number }
+  disputed_pins?: number
+  /** DC against ground on a working board, as far as its own parts tell it (src/volts.ts), and why. */
+  expected_voltage?: string }
 export const disputedOn = (m: Model, n: number) => (m.data.disputed ?? []).filter(x => x[2] === m.data.nets[n]).map(x => `${x[0]}.${x[1]}`)
 export function signalOf(m: Model, n: number): Signal {
-  const id = m.data.nets[n], x = displayName(m.data, n), s = suggestion(m.data, n)
-  return { name: x ?? id, id, named: !!x || !generated(id), pins: m.nets[n].pins.length, supply: isRail(m, n), ...disputedOn(m, n).length ? { disputed_pins: disputedOn(m, n).length } : {}, ...s ? { note: s.text } : {} }
+  const id = m.data.nets[n], x = displayName(m.data, n), s = suggestion(m.data, n), v = voltsOn(m, n)
+  return { name: x ?? id, id, named: !!x || !generated(id), pins: m.nets[n].pins.length, supply: isRail(m, n), ...disputedOn(m, n).length ? { disputed_pins: disputedOn(m, n).length } : {}, ...s ? { note: s.text } : {}, ...v ? { expected_voltage: `${voltShort(v)} (${voltWhy(v)})` } : {} }
 }
 
 export interface PinInfo { part: string; pin: string; status: 'known' | 'unknown' | 'disputed'; signal: Signal | null; joins?: string; why?: string }

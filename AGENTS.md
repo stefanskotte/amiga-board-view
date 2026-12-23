@@ -65,10 +65,12 @@ The Agent tab and `https://amigainfo.com/mcp` answer from the board data, so the
 ```
 .venv/bin/python tools/build.py
 node web/eval/run.mjs --ready <id>
+node web/eval/run.mjs --volts <id>
 node web/eval/run.mjs --board <id> --record
 ```
 
 - `--ready` lists what the agent has to go on and what it lacks: chips without a name, connectors without pin functions, chips without pin roles, unnamed signals, disputed pins. Fill in what a source gives (`part_names.yaml`, `pinouts.yaml`, `net_names.yaml`, `values.yaml`; `passives.yaml` is made by `tools/sheet_passives.py` for a board without values whose schematic is a drawing with text: add the board to its `BOARDS` and run it) and leave the rest unknown. Put what stays missing in the pull request.
+- `--volts` lists the voltage expected on every signal that has one, and why (`web/src/volts.ts`). It needs nothing from you, but read it through: a voltage that cannot be right (12 V on an audio output) points at a wrong value or connection in the source. Settle that first. If you can't, name the signals in `board.yaml` as `no_volts:` with the reason, and they show none. A supply that gets none usually lacks a part value.
 - Pin roles (input, output, which input makes which output) come from `chips/*.yaml` by themselves for a part whose value names a chip there and whose supplies and pin order fit it. `chips_whose_pins_do_not_fit` says why one was refused: often a wrong value or a fault in the board data, so look at it, and never force a match. To add a chip, put its pins in `chips/custom.yaml` with the source of each direction, and its value in `chips/_match.yaml`; a direction no source gives is `unknown`. A programmed chip (PAL, GAL) is known by its place, not its value: compare its pins with the board's nets first, then add the place to `WANT` in `tools/fetch_pals.py`. `tests/test_chips.py` checks them on every board.
 - `--board` asks a real model repair questions about the board and marks the answers against its netlist. The questions are made from the netlist, so you need not write any. It uses Claude Code and its sign-in; `--via openrouter --model <model>` uses `OPENROUTER_API_KEY` from the environment instead. It costs tokens, so CI never runs it.
 - Read the answers it saves in `build/eval/`. When one is marked wrong, find out why: the board data, the lookups (`web/mcp/`), the instructions (`INSTRUCTIONS` in `web/mcp/tools.ts`) or the marking (`web/eval/grade.ts`). **Never loosen a check to make a wrong answer pass.**

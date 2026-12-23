@@ -40,7 +40,7 @@ def test_board_file_matches_boards_json(out):
         f = json.load(open(d / (b['id'] + '.json'), encoding='utf8'))
         assert f.pop('format') == 1 and f.pop('id') == b['id']
         f.pop('power'); f.pop('pinouts', None); f.pop('models', None); f.pop('chips', None)
-        for k in ('net_names', 'suggest', 'suggest_same_revision', 'part_names', 'packs'): f.pop(k, None)   # from boards/<id>/*.yaml, not boards.json
+        for k in ('net_names', 'suggest', 'suggest_same_revision', 'part_names', 'packs', 'no_volts'): f.pop(k, None)   # from boards/<id>/*.yaml, not boards.json
         added = {r for r, _, _ in f.pop('added_values', [])}   # values.yaml: the only change to the parts
         was = {p[0]: p for p in b['parts']}
         for p in f['parts']:
@@ -114,6 +114,16 @@ def test_unknown_power_net_fails(tmp_path, monkeypatch):
         bs = real(root); bs[0]['power_nets'] = ['GND', 'NO_SUCH_NET']; return bs
     monkeypatch.setattr(export_data, 'load_boards', fake)
     with pytest.raises(ValueError, match='a4000.*NO_SUCH_NET'):
+        export_data.export(ROOT, str(tmp_path))
+
+@need_build
+def test_unknown_no_volts_signal_fails(tmp_path, monkeypatch):
+    import export_data, manifest
+    real = manifest.load_boards
+    def fake(root):
+        bs = real(root); bs[0]['no_volts'] = ['NO_SUCH_NET']; return bs
+    monkeypatch.setattr(export_data, 'load_boards', fake)
+    with pytest.raises(ValueError, match='a4000.*no_volts NO_SUCH_NET'):
         export_data.export(ROOT, str(tmp_path))
 
 @need_build

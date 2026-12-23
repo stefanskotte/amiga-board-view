@@ -1992,6 +1992,13 @@ with sync_playwright() as p:
     g.click('#pask button:has-text("Keep")'); check('Keep keeps it', len(g.evaluate('window.__abv.projects()')) == n0)
     g.click('#pdel'); g.click('#pask button:has-text("Delete")'); g.wait_for_timeout(200)
     check('Delete removes the project and opens another of the same board', len(g.evaluate('window.__abv.projects()')) == n0 - 1 and g.evaluate('window.__abv.project().board') == 'a4000')
+    # expected voltages: the audio op amp's reference on the A2000, its own two resistors between Paula's supply and ground
+    v = open_page(b, '#board=a2000&signal=' + urllib.parse.quote('/paula/Vref')); v.wait_for_function("window.__abv.model() && document.querySelector('#out .volts')", timeout=30000)
+    vt = v.inner_text('#out .volts'); check(f'a signal says the voltage to expect and why ({vt})', vt.startswith('Expected: 2.5 V') and 'R209' in vt and 'R210' in vt)
+    pt = v.evaluate("(() => { const a = window.__abv, d = a.model().parts.find(p => p.ref === 'U204').pads.find(q => q.n === '10'), c = document.getElementById('c').getBoundingClientRect(), s = a.toScreen(d.x, d.y); return [s[0] + c.x, s[1] + c.y] })()")
+    v.mouse.move(*pt); v.wait_for_timeout(300); check('hovering a pin says it too', 'Expected: 2.5 V' in v.inner_text('#tip'))
+    v.close(); v = open_page(b, '#board=a1200-r1d1&signal=AUDOUT'); v.wait_for_function("window.__abv.model() && document.querySelector('#out .sigh')", timeout=30000)
+    check('a signal whose source is in doubt says none', v.query_selector('#out .volts') is None); v.close()
     g.select_option('#b', 'a2000'); g.wait_for_timeout(500)
     check('another board opens in its own default project', g.evaluate('window.__abv.project()')['board'] == 'a2000' and g.evaluate('window.__abv.project()')['scope'] == '')
     g.click('#projb'); g.select_option('#proj', pj2['id']); g.wait_for_function("window.__abv.model() && window.__abv.model().data.id === 'a4000' && window.__abv.project().id === '" + pj2['id'] + "'", timeout=30000)

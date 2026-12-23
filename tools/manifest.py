@@ -7,7 +7,7 @@ class ManifestError(Exception):
 
 REQUIRED = {'id': str, 'order': int, 'name': str, 'kind': str, 'credit': str, 'licence': str,
             'visibility': str, 'layout': dict, 'sources': list, 'known_track_mismatches': int}
-OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict, 'models': str, 'silk': dict, 'mask': dict, 'fitted': list, 'card_slots': list, 'tantalums': list}
+OPTIONAL = {'fixes': dict, 'schematic_url': str, 'note': str, 'power_nets': list, 'schematic': dict, 'models': str, 'silk': dict, 'mask': dict, 'fitted': list, 'card_slots': list, 'tantalums': list, 'no_volts': list}
 SOURCE = ('name', 'url', 'licence')   # plus exactly one pin: a git 'commit', or the 'sha256' of a zip at the url
 LAYOUT = ('source', 'path', 'reader')
 READERS = ('kicad', 'sprint', 'amigapcb', 'easyeda')
@@ -23,7 +23,7 @@ def _check(rel, folder, b):
         if k not in b: fail(f'missing field "{k}"')
         if not isinstance(b[k], t) or (t is int and isinstance(b[k], bool)): fail(f'field "{k}" must be {t.__name__}')
     for k, t in OPTIONAL.items():
-        if k in b and not isinstance(b[k], t): fail(f'field "{k}" must be ' + ('a list of text' if k == 'power_nets' else t.__name__))
+        if k in b and not isinstance(b[k], t): fail(f'field "{k}" must be ' + ('a list of text' if k in ('power_nets', 'no_volts') else t.__name__))
     unknown = set(b) - set(REQUIRED) - set(OPTIONAL)
     if unknown: fail(f'unknown field(s) {", ".join(sorted(unknown))}')
     if b['id'] != folder: fail(f'field "id" is "{b["id"]}" but the folder is "{folder}"')

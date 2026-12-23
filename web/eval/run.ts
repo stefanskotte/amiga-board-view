@@ -1,5 +1,6 @@
 /** Asks a real model the questions in cases.json, with the chat's own instructions and lookups, and marks the answers.
  *  Started by run.mjs. Nothing here is part of the site. */
+import { voltages } from '../src/volts'
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -28,6 +29,12 @@ export async function everything(): Promise<Case[]> { return [...written(), ...(
 export async function report(ids: string[]) {
   const index = await src.index(), odd = ids.filter(i => !index.some(b => b.id === i)); if (odd.length) throw new Error(`No board ${odd.join(', ')} in dist/: run tools/build.py`)
   return Promise.all(index.filter(b => !ids.length || ids.includes(b.id)).map(async b => ({ id: b.id, ...readiness(await src.board(b.id), !!b.schematic) })))
+}
+/** The voltage expected on every signal that has one, board by board, as data (tests/test_volts.py) and to read through. */
+export async function volts(ids: string[]) {
+  return Object.fromEntries(await Promise.all((await src.index()).filter(b => !ids.length || ids.includes(b.id)).map(async b => {
+    const m = await src.board(b.id); return [b.id, [...voltages(m)].map(([n, v]) => ({ net: m.data.nets[n], ...v, v: +v.v.toFixed(3) }))]
+  })))
 }
 /** Which boards a real model has been tried on, and how that went: tests/test_agent.py wants every board in here. */
 const TRIED = new URL('web/eval/tried.json', root)

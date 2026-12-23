@@ -23,6 +23,8 @@ export interface BoardData {
   chips?: Chips
   /** Power and ground nets, named by hand in board.yaml. Missing in older files. */
   power?: number[]
+  /** Signals this board's data cannot be right about, named by hand in board.yaml with the reason: they get no expected voltage. */
+  no_volts?: number[]
   outline: number[][]
   /** Silkscreen no part claims, as printed (board markings, pin-1 marks): [side, x, y, x, y, ...]. Chris's boards. */
   silk?: number[][]

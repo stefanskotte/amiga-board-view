@@ -1,3 +1,4 @@
+import { voltShort, voltsOn } from './volts'
 import './app.css'
 import { renderPort, type PortView } from './ports'
 import { STALE, latestOnly, loadBoard, loadIndex, loadPreview } from './data'
@@ -839,14 +840,15 @@ function hideTip() { tip.style.display = 'none'; tip.classList.remove('card', 'n
 function showTip(p: [number, number], h: PadM | null, net: number, card: boolean) {
   if (!model) return
   const name = net < 0 ? (h && disputeText(model.data, h.part.ref, h.n)) || 'no known connection' : netLong(model.data, net, h ? { ref: h.part.ref, pin: h.n } : undefined)   // no net in the data is unknown, not proof of none
+  const v = net < 0 ? undefined : voltsOn(model, net), ev = v ? [el('div', 'm volts', 'Expected: ' + voltShort(v))] : []
   if (h) {
-    tip.replaceChildren(el('b', '', refText(model.data, h.part.ref) + ' ' + model!.pin + ' ' + h.n), el('div', '', name))
+    tip.replaceChildren(el('b', '', refText(model.data, h.part.ref) + ' ' + model!.pin + ' ' + h.n), el('div', '', name), ...ev)
     const st_ = net >= 0 && sheetText(model.data, h.part.ref, h.n); if (st_) tip.append(el('div', 'm', st_))
     if (h.part.val) tip.append(el('div', 'm', h.part.val + ', ' + sideOf(h)))
     const nt = nui.on({ kind: 'pin', part: h.part.ref, pin: h.n }); if (nt) tip.append(el('div', 'ntext', '⚑ ' + nt[0].text.slice(0, 200)))
     if (!card) tip.append(el('div', 'm', nt ? 'N: add to the note' : 'N: add a note'))
   }
-  else tip.replaceChildren(el('b', '', name))
+  else tip.replaceChildren(el('b', '', name), ...ev)
   if (card && net >= 0) {
     const on = st.sel.some(s => s.n === net), b = el('button', 'btn btn-sm', on ? 'Remove signal' : 'Follow signal')
     b.onclick = () => {

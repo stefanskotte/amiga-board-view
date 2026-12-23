@@ -7,6 +7,7 @@ import { isBead, shared } from './through'
 import type { BoardData, BoardMeta, Dispute, SheetSpot } from './types'
 import type { Status } from './notes'
 import { STATUS } from './status'
+import { VOLT_NOTE, voltShort, voltsOn, voltWhy } from './volts'
 import { displayName, generated, joinsText, kindOf, netLong, netNode, netText, partName, partUrl, refBoth, refText, suggestion, suggestUrl, friendlyOn } from './names'
 export { generated, kindOf }
 
@@ -119,6 +120,8 @@ export function renderList(out: HTMLElement, m: Model, query: string, sel: Selec
   const lab = el('span'); lab.append(netNode(m.data, s.n, el), ' (' + pinCount(m, n.pins.length) + ')')
   h.append(swatch(s.c), lab); out.append(h)
   nameHelp(out, m, s.n, act)
+  const ev = voltsOn(m, s.n)
+  if (ev) { const q = el('p', 'm volts'); q.title = VOLT_NOTE; q.append(el('b', '', 'Expected: ' + voltShort(ev)), el('span', 'sd', ' · ' + voltWhy(ev))); out.append(q) }
   const sh = act.sheets?.(s.n); if (sh) out.append(sh)
   if (thru && act.through) renderThrough(out, m, s, thru, act)
   for (const d of [...n.pins].sort((a, b) => natural(a.part.ref, b.part.ref) || natural(a.n, b.n)).slice(0, 400))
