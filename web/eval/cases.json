@@ -57,6 +57,8 @@
   {"say":"The signal FLTRIGHT is silent, FLTLEFT has sound. What is on the way?","must":["R433","C433","U403","U402"],"next":["U403","U402","C433","R433","R434","FB411"]}]},
  {"id":"a4000-rom-select","board":"a4000","path":["U150","U175"],"turns":[
   {"say":"Black screen. _ROMEN at the Kickstart ROMs stays high all the time after power-up. What makes that signal, and what do I check next?","must":["U150","U175","U176"],"next":["U150","U175","U176","U152","U178","R175","R120","U141","CN651"]}]},
+ {"id":"a4000-ide-select","board":"a4000","path":["CN900","U901","U150"],"turns":[
+  {"say":"The A4000 never sees the IDE drive. CN900 pin 37 stays high all the time, also while it looks for the drive. What makes that signal, and what does that chip need to do it?","must":["U901","U150"],"next":["U901","U150","CN900","U902","U700","U152"]}]},
  {"id":"a4000-ide-interrupt","board":"a4000","path":["CN900","R902","Q901","U902"],"turns":[
   {"say":"The IDE drive is seen but every transfer hangs. I suspect the interrupt from CN900 pin 31. Where does it go?","must":["R902","R903","Q901","R904","U902"],"next":["CN900","R902","R903","Q901","R904","U902","U141"]},
   {"say":"CN900 pin 31 pulses high, but _IDE_INT never goes low.","must":["Q901","R902"],"next":["Q901","R902","R903","R904"]}]},

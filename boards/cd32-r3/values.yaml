@@ -8,6 +8,7 @@ values:
   U3: {value: 8364 Paula, from: sheet, row: [2, U3 8364 Paula], pages: [6], package: recd32 U3}
   U4: {value: 4203 Lisa, from: sheet, row: [2, U4 4203 Lisa], pages: [5], package: recd32 U4}
   U5: {value: 391563 AKIKO, from: sheet, row: [2, U5 391563 AKIKO], pages: [3, 4, 7], package: recd32 U5}
+  U6B: {value: '62408', from: sheet, label: [4, '62408'], pages: [4], package: a500p U6}
   U25: {value: 74F00, from: sheet, label: [5, 74F00], pages: [5], package: recd32 U25}
   U31: {value: LC78835 16-bit Audio DAC, from: sheet, row: [2, U31 LC78835 16-bit Audio DAC], pages: [8], package: recd32 U31}
   U34: {value: 74LS166, from: sheet, label: [6, 74LS166], pages: [6], package: a1200-clone U34}

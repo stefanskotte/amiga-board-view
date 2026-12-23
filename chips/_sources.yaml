@@ -25,3 +25,27 @@ bridgette-spec: {cite: "Commodore Bridgette specification, 391380 (pin direction
 agnus-spec: {cite: "Commodore 8375 Fat Agnus specification, 390544, 1991 (pin numbers per version, names and directions)"}
 aa-gayle-drawing: {cite: "Commodore Gayle gate array drawing, 4145-023, rev 5, 31 July 1992 (pin directions)"}
 a4000t-sheet: {cite: "Commodore A4000T Rev 4 schematic, pages 6 and 13 (pin numbers and names)", url: "https://www.amigawiki.org/doku.php?id=en:service:schematics"}
+# Datasheets of parts anyone could buy (numbers, names and directions):
+m68020: {cite: "Motorola MC68020/MC68EC020 User's Manual, 1992, sections 3 and 11.2"}
+m68030: {cite: "Motorola MC68030 User's Manual, 3rd edition, sections 5 and 14.3"}
+m27c400: {cite: "STMicroelectronics M27C400 datasheet"}
+m27c800: {cite: "STMicroelectronics M27C800 datasheet"}
+msm6242: {cite: "OKI MSM6242B datasheet"}
+rp5c01: {cite: "Ricoh RP/RF5C01A datasheet"}
+mt4c4256: {cite: "Micron MT4C4256 datasheet"}
+km416c256: {cite: "Samsung KM416C256D datasheet"}
+hyb514800: {cite: "Siemens HYB 514800BJ datasheet"}
+ti-74f521: {cite: "Texas Instruments SN74F521 datasheet, SDFS091"}
+ti-74als841: {cite: "Texas Instruments SN74ALS841 datasheet"}
+ti-74fct543: {cite: "Texas Instruments CY74FCT543T datasheet, SCCS030A"}
+ti-74fct646: {cite: "Texas Instruments CY74FCT646T datasheet, SCCS031A"}
+ti-74abt16543: {cite: "Texas Instruments SN74ABT16543 datasheet"}
+ti-74abt16245: {cite: "Texas Instruments SN74ABT16245A datasheet"}
+ncr53c710: {cite: "NCR 53C710 data manual, figure 1-2 and table 3-1"}
+wd33c93: {cite: "Western Digital WD33C93B datasheet, 1991 (the 33C93A has the same pins)"}
+ds2107a: {cite: "Dallas Semiconductor DS2107A datasheet"}
+ds21s07a: {cite: "Dallas Semiconductor DS21S07A datasheet"}
+ad724: {cite: "Analog Devices AD724 datasheet"}
+lc78835: {cite: "Sanyo LC78835K/KM datasheet, no. 4624"}
+resdmac: {cite: "ReSDMAC, a replacement for the A3000's Super DMAC, by Matt Taylor: SDMAC.md (CC BY-SA 4.0)", url: "https://github.com/mbtaylor1982/ReSDMAC"}
+amiga-gals: {cite: "Amiga-GALs, logic equations of Commodore's programmed chips read from the parts (pin numbers, names, directions and what makes what)", url: "https://github.com/reinauer/Amiga-GALs"}

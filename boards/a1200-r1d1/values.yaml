@@ -11,5 +11,6 @@ values:
   U13: {value: 68HC05 Keyboard MPU, from: sheet, row: [2, U13 68HC05 amiga Keyboard MPU], pages: [10], package: a1200-clone U13}
   U19: {value: DRAM 256Kx16 Optional, from: sheet, row: [2, U18-19 Asst DRAM 256Kx16 Optional], pages: [4], package: a1200-clone U19}
   U20: {value: Budgie, from: sheet, row: [2, 'U20 391??? Budgie (ASIC)'], label: [4, BUDGIE], pages: [3, 4, 12], package: a1200-clone U20}
+  U32: {value: 74HCT244, from: sheet, label: [5, 74HCT244], pages: [5], package: rea1200-r14 U32}
   U34: {value: 74LS166, from: sheet, label: [6, 74LS166], pages: [6], package: a1200-clone U34}
   U43: {value: 74LS245, from: sheet, label: [12, 74LS245], pages: [12], package: a1200-clone U43}

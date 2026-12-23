@@ -11,4 +11,7 @@ values:
   U141: {value: '7407', from: sheet, label: [2, '7407'], pages: [2, 12], package: a4000 U141}
   U156: {value: 74F00, from: sheet, label: [3, 74F00], pages: [3], package: recd32 U25}
   U158: {value: 74F08, from: sheet, label: [3, 74F08], pages: [3], package: a4000 U130}
+  U180: {value: RP5C01, from: sheet, label: [4, RP5C01], pages: [4], package: a500p U9}
   U459: {value: 74F74, from: sheet, label: [8, 74F74], pages: [8], package: a4000 U106}
+  U550: {value: CSG8520A, from: sheet, label: [10, CSG8520A], pages: [10], package: rea1200-r14 U8}
+  U560: {value: CSG8520A, from: sheet, label: [10, CSG8520A], pages: [10], package: rea1200-r14 U8}

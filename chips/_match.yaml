@@ -34,3 +34,24 @@
 - {chip: "fat-buster", value: '\bbuster\b', pads: 84}
 - {chip: "bridgette", value: '\bbridgette\b', pads: 100}
 - {chip: "8375", value: '8375', pads: 84}
+- {chip: "68000-68", value: '\b68000\b', pads: 68}
+- {chip: "68EC020", value: '68EC020', pads: 100}
+- {chip: "68030", value: '^68030$', pads: 132}
+- {chip: "27C400", value: '27C400|^62402$|kickstart rom', pads: 40}
+- {chip: "27C800", value: '27C400|27C800|^62408$|^ROM\b', pads: 42}
+- {chip: "MSM6242", value: 'MSM6242', pads: 18}
+- {chip: "RP5C01", value: 'RP5C01', pads: 18}
+- {chip: "256Kx4", value: '^XX4256|^256Kx4$', pads: 20}
+- {chip: "256Kx16", value: '416C256|256Kx16', pads: 40}
+- {chip: "512Kx8", value: '514800|512Kx8', pads: 28}
+- {chip: "7416245", value: '74ABT16245', pads: 48}
+- {chip: "7416543", value: '74ABT16543', pads: 56}
+- {chip: "53C710", value: '53C710', pads: 160}
+- {chip: "WD33C93", value: 'WD33C93', pads: 40}
+- {chip: "super-dmac", value: '^DMAC$|390537', pads: 84}
+- {chip: "DS2107A", value: 'DS2107', pads: 16}
+- {chip: "DS21S07A", value: 'DS21S07', pads: 20}
+- {chip: "AD724", value: '\bAD[VD]?724', pads: 16}
+- {chip: "LC78835", value: 'LC78835', pads: 24}
+- {chip: "W25X40", value: 'W25X40', pads: 8}
+- {chip: "24C08", value: '24L?C08', pads: 8}

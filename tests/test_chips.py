@@ -24,7 +24,10 @@ def test_family(value, key): assert chips.family(value) == key
 
 @pytest.mark.parametrize('key, out, frm, by', [('7400', 3, [1, 2], []), ('74244', 18, [2], [1]), ('74244', 9, [11], [19]), ('74245', 18, [2], [1, 19]), ('74245', 2, [18], [1, 19]), ('74157', 4, [2, 3], [1, 15]),
                                                ('74258', 9, [11, 10], [1, 15]), ('74373', 19, [18], [1, 11]), ('74174', 2, [3], [1, 9]), ('1489', 3, [1], [2]), ('1488', 11, [12, 13], []), ('vidiot', 7, [3, 4, 5, 6], []),
-                                               ('MAX232', 14, [11], []), ('LM358', 1, [2, 3], []), ('Bt101', 26, [8, 9, 10, 11, 35, 36, 37, 38], [7, 16, 30]), ('ADV7120', 39, [43, 44, 1, 2, 3, 4, 5, 6], [15, 26, 27]), ('4066', 1, [2], [13])])
+                                               ('MAX232', 14, [11], []), ('LM358', 1, [2, 3], []), ('Bt101', 26, [8, 9, 10, 11, 35, 36, 37, 38], [7, 16, 30]), ('ADV7120', 39, [43, 44, 1, 2, 3, 4, 5, 6], [15, 26, 27]), ('4066', 1, [2], [13]),
+                                               ('74521', 19, [2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18], [1]), ('74841', 23, [2], [1, 13]), ('74543', 22, [3], [11, 13, 14]), ('74543', 3, [22], [1, 2, 23]),
+                                               ('74646', 20, [4], [1, 2, 3, 21]), ('7416543', 52, [5], [1, 2, 3]), ('7416245', 47, [2], [1, 48]), ('pal-a4000d-u901', 14, [1, 3, 4, 5, 6], [3, 4, 5, 6, 15]),
+                                               ('pal-a4000d-u902', 17, [5, 6, 13, 14, 15, 16, 18], [1, 11]), ('pal-a4000d-u212', 19, [3, 10, 11, 16, 2, 9], [13])])
 def test_makes(key, out, frm, by):
     f, b = chips.makes(DEFS[key])[out]; assert (sorted(f), sorted(b)) == (sorted(frm), sorted(by))
 
@@ -110,12 +113,55 @@ def test_the_8375_is_not_wired_like_the_8372():
         d = data(bid); on, _ = chips.roles(d, DEFS, MATCH, d['power']); assert on['U2'] == '8375'
     assert chips.which('AGNUS8372', 84, DEFS, MATCH) == '8372'
 
-@pytest.mark.parametrize('ref, value', [('U110', 'fat-gary'), ('U700', 'fat-buster'), ('U890', 'ramsey')])
+@pytest.mark.parametrize('ref, value', [('U110', 'fat-gary'), ('U700', 'fat-buster'), ('U890', 'ramsey'), ('U802', 'super-dmac')])
 def test_pads_in_file_order_get_no_pin_roles(ref, value):
     d = data('rea3000'); on, refused = chips.roles(d, DEFS, MATCH, d['power']); assert ref not in on and refused[ref].startswith(value)
 
 @pytest.mark.parametrize('value, pads, key', [('IC, LSI, FAT BUSTER, F0131', 84, 'fat-buster'), ('BUSTER5721', 48, '5721'), ('IC, LSI, FAT GARY, FOO8B', 84, 'fat-gary'), ('IC, FAT RAMSEY, F012G', 84, 'ramsey')])
 def test_the_same_name_in_another_package_is_another_chip(value, pads, key): assert chips.which(value, pads, DEFS, MATCH) == key
+
+def pads_of(d, ref): return {int(a[0]): d['nets'][a[8]] for p in d['parts'] if p[0] == ref for a in p[3] if a[8] >= 0}
+
+@pytest.mark.parametrize('key', [k for k, c in DEFS.items() if 'places' in c])
+def test_a_programmed_chip_fits_every_place_it_is_given(key):
+    """Its place is all that says which PAL it is, so each must be there and bear it out; where the board names its nets, they are the chip's own names (ED_8 on EAD24_ED8)."""
+    plain = lambda s: re.sub(r'^(PLD|Z)_|[_/]', '', s.rsplit('/', 1)[-1])
+    for bid, ref in DEFS[key]['places'].items():
+        d = data(bid); on, refused = chips.roles(d, DEFS, MATCH, d['power']); assert on.get(ref) == key, (bid, refused.get(ref))
+        nets = pads_of(d, ref); named = {n: v[0] for n, v in DEFS[key]['pins'].items() if v[0] and v[1] != 'supply' and n in nets and not re.match(r'(.*/)?(N\$|Net-|FB\d)', nets[n])}
+        if len(named) >= 8: assert sum(plain(nets[n]) in plain(v) for n, v in named.items()) >= len(named) / 2, (bid, ref)
+
+@pytest.mark.parametrize('bid, ref, key, pins', [
+    ('a4000', 'U212', 'pal-a4000d-u212', {3: '_CCCAS', 7: '_UUDS', 9: 'C3', 11: '_CDAC', 27: '_CCRAS'}), ('a4000', 'U902', 'pal-a4000d-u902', {17: '_IOR', 18: '_IOW', 9: '_IDE_INT'}),
+    ('a4000t-r4', 'P652', 'pal-a4000t-p652', {3: '_ACCESS'}), ('a1200-r2b', 'XU1', 'pal-a1200-xu1', {3: '_ROMEN', 15: 'XRDY', 19: '_ROMOE'}), ('rea4091-r4', 'U300', '53C710', {})])
+def test_named_pins_sit_on_their_nets(bid, ref, key, pins):
+    d = data(bid); on, _ = chips.roles(d, DEFS, MATCH, d['power']); assert on[ref] == key; nets = pads_of(d, ref)
+    for n, name in pins.items(): assert DEFS[key]['pins'][n][0] == name == nets[n]
+
+def test_a_pal_is_known_by_its_place_only():
+    assert chips.which('16L8', 20, DEFS, MATCH) is None and chips.which('16L8', 20, DEFS, MATCH, ('a500p', 'U901')) is None
+    assert chips.which('', 20, DEFS, MATCH, ('a4000', 'U901')) == 'pal-a4000d-u901' and chips.which('', 24, DEFS, MATCH, ('a4000', 'U901')) is None
+
+@pytest.mark.parametrize('bid, ref, key, agnd', [('rea1200-r14', 'U50', 'AD724', 2), ('cd32-r3', 'U31', 'LC78835', 22)])
+def test_a_chip_on_its_own_analogue_ground(bid, ref, key, agnd):
+    """Its supply is known by the capacitor to that ground; without the capacitors nothing says so, and the chip is refused."""
+    d = data(bid); on, _ = chips.roles(d, DEFS, MATCH, d['power']); assert on[ref] == key
+    bare = {**d, 'parts': [p for p in d['parts'] if not re.match(r'X?C\d', p[0])]}
+    assert ref in chips.roles(bare, DEFS, MATCH, d['power'])[1]
+
+# XU1 is an option Commodore added beside U37 on the A1200 Rev 2B: either one makes _CB_ENA (its sheet 11, and the PAL's own equations).
+EITHER = {('a1200-r2b', '_CB_ENA'): ['U37.8', 'XU1.13']}
+
+# Their supply pins lie the same turned round, so the supplies cannot tell. A turned 16543 is the same chip again; in a turned
+# 16245 only the direction and enable pins change places, so where a board has one, its signals are looked at here.
+ROUND = {'7416543', '7416245'}
+
+def test_a_16_bit_chip_turned_round_has_the_same_ways():
+    for k, half in (('7416543', 28), ('7416245', 24)):
+        t = lambda n: (n + half - 1) % (2 * half) + 1; m = chips.makes(DEFS[k])
+        assert {t(o): (sorted(map(t, a)), sorted(map(t, b))) for o, (a, b) in m.items()} == {o: (sorted(a), sorted(b)) for o, (a, b) in m.items()}
+    have = {(b, r) for b in BOARDS for r, k in (data(b).get('chips') or {'on': {}})['on'].items() if k == '7416245'}; assert have == {('a4092', 'U6')}
+    nets = pads_of(data('a4092'), 'U6'); assert (nets[1], nets[24], nets[25], nets[48]) == ('BMASTER', 'BMASTER', 'ABOEL', 'ABOEL')   # which way; address bus output enable
 
 def turned(p, how):
     n = len(p[3]); q = copy.deepcopy(p); f = {'turned': lambda i: (i + n // 2 - 1) % n + 1, 'mirrored': lambda i: n + 1 - i}[how]
@@ -126,10 +172,10 @@ def turned(p, how):
 def test_board(bid):
     d = data(bid); called = {r: n for r, n, _ in d.get('part_names', [])}; on, _ = chips.roles(d, DEFS, MATCH, d['power'], called); got = d.get('chips') or {'on': {}}
     assert got['on'] == dict(sorted(on.items()))
-    two = {d['nets'][n]: v for n, v in chips.drivers(d, on, DEFS).items() if len(v) > 1}
+    two = {d['nets'][n]: v for n, v in chips.drivers(d, on, DEFS).items() if len(v) > 1 and EITHER.get((bid, d['nets'][n])) != sorted(v)}
     assert not two, 'two chips that always drive one signal: a definition or a value is wrong'
     for how in ('turned', 'mirrored'):   # the same chips numbered wrongly are refused
-        logic = [r for r, k in on.items() if re.match(r'74', k)]
+        logic = [r for r, k in on.items() if re.match(r'74', k) and not (how == 'turned' and k in ROUND)]
         if not logic: continue
         bad = {**d, 'parts': [turned(p, how) if p[0] in logic else p for p in d['parts']]}
         assert not set(chips.roles(bad, DEFS, MATCH, d['power'], called)[0]) & set(logic)

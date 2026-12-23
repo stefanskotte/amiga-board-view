@@ -1,6 +1,7 @@
 """What a chip's pins do: input, output, supply, and which inputs make which output. From chips/*.yaml, and only where the
 board itself bears it out. A part gets pin roles when all of this holds:
-  - its value names a chip we have (chips/_match.yaml, or the number of a standard logic family), with that many pins;
+  - its value names a chip we have (chips/_match.yaml, or the number of a standard logic family), with that many pins, or it
+    is a programmed chip at a place chips/pals.yaml was compared with;
   - every ground pin of the chip is on the board's ground, every supply pin is on another supply, and none is disputed;
   - the numbers run once round the chip, anticlockwise from above, as pin numbers do.
 Turned round, a chip fails the second; mirrored, or numbered in another order, the third. Where the pins stand in rows of
@@ -16,7 +17,7 @@ OUT = ('out', 'tri', 'oc', 'both')
 
 def load(root):
     d = lambda f: yaml.safe_load(open(os.path.join(root, 'chips', f), encoding='utf8'))
-    defs = {k: {**c, 'src': ['kicad']} for k, c in d('logic.yaml').items()} | d('custom.yaml')
+    defs = {k: {**c, 'src': ['kicad']} for k, c in d('logic.yaml').items()} | d('custom.yaml') | d('pals.yaml')
     return defs, d('_match.yaml'), d('_sources.yaml')
 
 def family(value):
@@ -24,7 +25,10 @@ def family(value):
     m = FAMILY.search(value or '')
     return None if not m else m[3] or '74' + (m[1] or m[2])
 
-def which(value, pads, defs, match):
+def which(value, pads, defs, match, at=None):
+    """at: (board, part): a programmed chip is known by its place, as its value names only the empty chip."""
+    placed = next((k for k, c in defs.items() if at and c.get('places', {}).get(at[0]) == at[1]), None)
+    if placed: return placed if len(defs[placed]['pins']) == pads else None
     k = family(value)
     if k == '744066': k = '4066'   # the 74HC4066 has the 4066's pins
     if re.search(r'74HC4066|\bHC4066', value or '', re.I): k = '4066'
@@ -33,13 +37,13 @@ def which(value, pads, defs, match):
 
 def pins_of(pads):
     """The part's pins without its locating pegs: some data numbers the one to three pegs of a PLCC after the last pin. A
-    peg is on no net. [(pads, how many pins)], the whole part first; only for parts of 44 pins or more."""
+    peg is on no net. [(pads, how many pins)], the whole part first; only for parts of 28 pins or more."""
     by = {}
     for a in pads: by.setdefault(a[0], []).append(a[8])
     n = len(by); out = [(pads, n)]
     if set(by) != {str(i) for i in range(1, n + 1)}: return out
     for k in (1, 2, 3):
-        if n - k < 44 or any(x >= 0 for x in by[str(n - k + 1)]): break
+        if n - k < 28 or any(x >= 0 for x in by[str(n - k + 1)]): break
         out.append(([a for a in pads if int(a[0]) <= n - k], n - k))
     return out
 
@@ -70,18 +74,19 @@ def prove(board, part, chip, gnd, power, caps):
         if by.setdefault(a[0], a)[8] != a[8]: return f'pin {a[0]} is on two nets'
     if not goes_round([by[str(n)] for n in sorted(chip['pins'])], part[2]) and named(board['nets'], by, chip) < 8: return 'its pads do not run round as pin numbers do'
     nets = board['nets']; low, high = [], []
+    own = {by[str(n)][8] for n, p in chip['pins'].items() if p[1] == 'supply' and p[0] in ('A_Gnd', 'AGND')} - {-1}   # an analogue ground is a net of its own on many boards
+    own = {x for x in own if not re.search(r'\+|VCC|VDD', nets[x])}
     for n, (name, d, _) in chip['pins'].items():
         if d != 'supply': continue
         net = by[str(n)][8]
         if net < 0: return f'pin {n} ({name}) has no known net'
-        is_gnd = net == gnd or bool(GROUND.match(nets[net]))
-        if re.match(r'_?A?_?(GND|Gnd|VSS|V_\{SS)', name): 
-            if name == 'A_Gnd' and not re.search(r'\+|VCC|VDD', nets[net]): continue   # Paula's analogue ground is a net of its own on most boards
+        is_gnd = net == gnd or net in own or bool(GROUND.match(nets[net]))
+        if re.match(r'_?[AD]?_?(GND|Gnd|VSS|V_\{SS)|HS-GND', name):
             if not is_gnd: return f'pin {n} ({name}) is on {nets[net]}, not on ground'
         elif name in ('V-', 'VEE', 'VS-'): low.append(net)
         else:
             if is_gnd: return f'pin {n} ({name}) is on ground'
-            if net not in power and net not in caps: return f'pin {n} ({name}) is on {nets[net]}, which is no supply'
+            if net not in power and not any((net, g) in caps for g in own | {gnd}): return f'pin {n} ({name}) is on {nets[net]}, which is no supply'
             high.append(net)
     for n, (name, d, _) in chip['pins'].items():   # an output tied to ground is not that chip's output; a video DAC's unused sync current is, by its datasheet
         if d == 'out' and by[str(n)][8] == gnd and name != 'ISYNC': return f'pin {n} ({name or "output"}) is an output, but is on ground'
@@ -94,26 +99,27 @@ def roles(board, defs, match, power=(), called=None):
     """({ref: chip}, {ref: why not}) for a board as build/boards.json has it. power: its supply nets, by number.
     called: {ref: name} from part_names.yaml, for a part the data gives no value."""
     gnd = ground(board); disputed = {(d[0], d[1]) for d in board.get('disputed') or []}
-    power = set(power) | {i for i, n in enumerate(board['nets']) if re.match(r'^(?:.*/)?(?:[+-]\d|\+A?V|VCC|VDD|VD$)', n, re.I)}
-    caps = set()   # nets with a capacitor to ground and at least three pads: what a chip's supply behind a bead looks like
+    power = set(power) | {i for i, n in enumerate(board['nets']) if re.match(r'^(?:.*/)?(?:[+-]\d|\+[A-Z]|VCC|VDD|VD$|(?:\w+_)?TERMPWR$)', n, re.I)}
+    caps = set()   # (net, ground): nets with a capacitor to that ground and at least three pads: what a chip's supply behind a bead looks like
     size = Counter(a[8] for p in board['parts'] for a in p[3])
     for p in board['parts']:
         ns = {a[8] for a in p[3]}
-        if re.match(r'X?C\d', p[0]) and len(ns) == 2 and gnd in ns: caps |= {n for n in ns if n >= 0 and n != gnd and size[n] >= 3}
+        if re.match(r'X?C\d', p[0]) and len(ns) == 2 and -1 not in ns: caps |= {(n, g) for n in ns for g in ns if n != g and size[n] >= 3}
     on, refused = {}, {}
     for p in board['parts']:
-        if not re.match(r'(U|IC|XU|HY)\d', p[0]): continue
-        k, pads = next(((k, q) for q, n in pins_of(p[3]) if (k := which(p[1] or (called or {}).get(p[0], ''), n, defs, match))), (None, None))
+        if not re.match(r'(U|IC|XU|HY|P)\d', p[0]): continue
+        k, pads = next(((k, q) for q, n in pins_of(p[3]) if (k := which(p[1] or (called or {}).get(p[0], ''), n, defs, match, (board.get('id'), p[0])))), (None, None))
         if not k: continue
         p = [*p[:3], pads, *p[4:]]; names = {a[0] for a in pads}
         if names != {str(n) for n in defs[k]['pins']}: refused[p[0]] = f'{k}: its pads are not 1 to {len(names)}'; continue
-        bad = next((f'pin {n} is disputed' for n in names if (p[0], n) in disputed and defs[k]['pins'][int(n)][1] == 'supply'), None) or prove(board, p, defs[k], gnd, power, caps)
+        bad = next((f'pin {n} is disputed' for n in sorted(names, key=int) if (p[0], n) in disputed and defs[k]['pins'][int(n)][1] == 'supply'), None) or prove(board, p, defs[k], gnd, power, caps)
         if bad: refused[p[0]] = f'{k}: {bad}'
         else: on[p[0]] = k
     return on, refused
 
 def makes(chip):
     """{output pin: ([the pins its signal comes from], [the pins that switch it])}, where the chip's kind says it."""
+    if 'makes' in chip: return {n: tuple(v) for n, v in chip['makes'].items()}
     pins = chip['pins']; at = {v[0]: n for n, v in pins.items()}; out = {}
     for n, (name, d, gate) in pins.items():
         if d not in OUT: continue
