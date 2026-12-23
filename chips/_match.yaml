@@ -29,3 +29,8 @@
 - {chip: "Bt101", value: '\b(BT101|ADV101|VP101)', pads: 44}
 - {chip: "ADV7120", value: '\bADV7120', pads: 44}
 - {chip: "5721", value: 'buster.?5721', pads: 48}   # not the Fat Buster of the A3000 and A4000
+- {chip: "fat-gary", value: '\bgary\b', pads: 84}
+- {chip: "ramsey", value: '\bramsey\b', pads: 84}
+- {chip: "fat-buster", value: '\bbuster\b', pads: 84}
+- {chip: "bridgette", value: '\bbridgette\b', pads: 100}
+- {chip: "8375", value: '8375', pads: 84}

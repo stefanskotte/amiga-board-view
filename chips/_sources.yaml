@@ -17,3 +17,11 @@ adv7120: {cite: "Analog Devices ADV7120 datasheet, Rev. B"}
 lisa-spec: {cite: "Commodore 4203 Lisa specification, 25 June 1991 (pin directions)"}   # held by the owner, not published here
 denise-spec: {cite: "Commodore Denise specification, P/N 252126-01, 1988 (pin directions)"}   # held by the owner, not published here
 bluster: {cite: "Bluster, a replacement for the A2000's Buster, by Matthew Harlum: symbol and logic (pin numbers, names and directions)", url: "https://github.com/LIV2/Bluster"}
+# Held by the owner, not published here:
+fat-gary-spec: {cite: "Commodore Fat Gary chip specification, 390540-02 (pin numbers, names and directions)"}
+ramsey-spec: {cite: "Commodore Ramsey chip specification, 390541 (pin numbers, names and directions)"}
+fat-buster-spec: {cite: "Commodore Fat Buster II specification, CSG 4145-013, 1991 (pin numbers, names and directions)"}
+bridgette-spec: {cite: "Commodore Bridgette specification, 391380 (pin directions)"}
+agnus-spec: {cite: "Commodore 8375 Fat Agnus specification, 390544, 1991 (pin numbers per version, names and directions)"}
+aa-gayle-drawing: {cite: "Commodore Gayle gate array drawing, 4145-023, rev 5, 31 July 1992 (pin directions)"}
+a4000t-sheet: {cite: "Commodore A4000T Rev 4 schematic, pages 6 and 13 (pin numbers and names)", url: "https://www.amigawiki.org/doku.php?id=en:service:schematics"}

@@ -2,3 +2,7 @@
 U200: {name: 8374 Alice, src: 'schematic A4000T Rev 4, page 5'}
 U450: {name: 4203 Lisa, src: 'schematic A4000T Rev 4, page 8'}
 U460: {name: Bt101 video DAC, src: 'schematic A4000T Rev 4, page 8'}
+U150: {name: Fat Gary, src: 'schematic A4000T Rev 4, page 3'}
+U250: {name: Bridgette, src: 'schematic A4000T Rev 4, page 6'}
+U300: {name: Ramsey, src: 'schematic A4000T Rev 4, page 7'}
+U700: {name: Fat Buster, src: 'schematic A4000T Rev 4, page 13'}

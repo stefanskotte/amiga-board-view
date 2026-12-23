@@ -84,6 +84,39 @@ def test_buster_sits_on_the_a2000s_own_nets():
     assert set(range(1, 49)) - same == {22, 25, 43, 44, 47, 48}
     assert DEFS['5721']['pins'][44][1] == 'unknown'
 
+@pytest.mark.parametrize('bid, ref, key, other', [
+    ('a4000', 'U150', 'fat-gary', {8: '_INTENA', 36: '_KBRST', 43: 'CPUCLKB', 45: '_SCSI', 49: '_RAMSLOT', 50: '_RTCW', 52: '_RTCR', 53: '_ROMEN', 56: '_FAIL', 60: '_BLIT', 61: '_BLISS', 69: '+5V', 70: 'CLK90B'}),
+    ('a4000', 'U890', 'ramsey', {7: '_WAIT', 8: 'SIZ0', 9: 'SIZ1', 10: 'CPUCLKA', 15: '_FAIL', 63: 'CLK90A'}),
+    ('a4000', 'U700', 'fat-buster', {11: '_CCS', 29: '_IORST', 30: 'CPUCLKB', 31: 'E7M', 32: 'ECDAC', 41: 'EA_1', 47: '_CACHE', 58: 'CLK90B'})])
+def test_the_big_chips_sit_on_the_a4000s_own_nets(bid, ref, key, other):
+    """Every pin's name is the net the board has it on, but for the supplies, nets without a name and the ones listed, which the board calls something else."""
+    d = data(bid); on, _ = chips.roles(d, DEFS, MATCH, d['power']); assert on[ref] == key
+    pads = {int(a[0]): d['nets'][a[8]] for p in d['parts'] if p[0] == ref for a in p[3] if a[8] >= 0}; plain = lambda s: re.sub('[_/]', '', s)
+    assert {n: pads[n] for n, v in DEFS[key]['pins'].items() if v[1] != 'supply' and n in pads and not re.match(r'N\$|Net-', pads[n]) and plain(pads[n]) != plain(v[0])} == other
+
+def test_bridgette_moves_the_data_and_is_only_told_how():
+    """Three data buses, each bit on its own net of the A4000; everything else is an input."""
+    d = data('a4000'); pads = {int(a[0]): d['nets'][a[8]] for p in d['parts'] if p[0] == 'U250' for a in p[3] if a[8] >= 0}
+    c = DEFS['bridgette']['pins']; bus = {'CD': 'DRD_', 'PD': 'D_'}
+    assert sorted(v[0] for v in c.values() if v[1] == 'both') == sorted([f'{b}{i}' for b in ('CD', 'PD') for i in range(32)] + [f'XD{i}' for i in range(16)])
+    for n, (name, way, _) in c.items():
+        if way == 'both' and name[:2] in bus: assert pads[n] == bus[name[:2]] + name[2:]
+        elif way not in ('both', 'supply'): assert way == 'in', name
+
+def test_the_8375_is_not_wired_like_the_8372():
+    """Commodore bonded the 8375 out in several ways: the A500+'s has its clocks and DRAM address a pin lower than the A2000's Agnus."""
+    a, b = DEFS['8375']['pins'], DEFS['8372']['pins']; assert (a[42][0], b[43][0], a[35][0], b[35][0]) == ('MA0', 'DRA0', 'A20', 'XCLK')
+    for bid in ('a500p', 'a600-r2a'):
+        d = data(bid); on, _ = chips.roles(d, DEFS, MATCH, d['power']); assert on['U2'] == '8375'
+    assert chips.which('AGNUS8372', 84, DEFS, MATCH) == '8372'
+
+@pytest.mark.parametrize('ref, value', [('U110', 'fat-gary'), ('U700', 'fat-buster'), ('U890', 'ramsey')])
+def test_pads_in_file_order_get_no_pin_roles(ref, value):
+    d = data('rea3000'); on, refused = chips.roles(d, DEFS, MATCH, d['power']); assert ref not in on and refused[ref].startswith(value)
+
+@pytest.mark.parametrize('value, pads, key', [('IC, LSI, FAT BUSTER, F0131', 84, 'fat-buster'), ('BUSTER5721', 48, '5721'), ('IC, LSI, FAT GARY, FOO8B', 84, 'fat-gary'), ('IC, FAT RAMSEY, F012G', 84, 'ramsey')])
+def test_the_same_name_in_another_package_is_another_chip(value, pads, key): assert chips.which(value, pads, DEFS, MATCH) == key
+
 def turned(p, how):
     n = len(p[3]); q = copy.deepcopy(p); f = {'turned': lambda i: (i + n // 2 - 1) % n + 1, 'mirrored': lambda i: n + 1 - i}[how]
     for a in q[3]: a[0] = str(f(int(a[0])))
