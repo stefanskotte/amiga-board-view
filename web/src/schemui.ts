@@ -1,5 +1,6 @@
 import { el, link, revisionNote } from './panel'
-import { pal } from './theme'
+import { seen } from './pcb'
+import { base as pal, pal as board } from './theme'
 import { bestHit, findText, netNearPart, indexSet, type Hit, type SchIndex, type SchMeta, type SchSet, type Word } from './schem'
 import { WheelZoom } from './view'
 import { SCH_DARK, schDark, setSchDark } from './schdark'
@@ -341,7 +342,7 @@ export class SchUI {
       }
     }
     if (ix) {
-      for (const s of this.nets) mark(ix.nets.get(s.n), s.c)
+      for (const s of this.nets) mark(ix.nets.get(s.n), board === pal ? s.c : seen(s.c, [this.dark ? '#1a1a1a' : '#ffffff'], 3))   // a colour chosen to show on the board has to show on the sheet too
       if (this.part) mark(ix.parts.get(this.part), pal.hot)
     }
     c.setLineDash([])

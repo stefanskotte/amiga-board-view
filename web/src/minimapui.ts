@@ -73,7 +73,7 @@ export class Minimap {
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.fillStyle = pal.bg; x.fillRect(0, 0, W, H)
     x.setTransform(dpr * f.s * f.sx, 0, 0, dpr * f.s, dpr * (f.x0 - f.sx * f.bx * f.s), dpr * (f.y0 - f.by * f.s))
     x.lineCap = x.lineJoin = 'round'
-    x.fillStyle = pal.mask; x.globalAlpha = 0.35; x.fill(P.edge, 'evenodd'); x.globalAlpha = 1
+    x.fillStyle = pal.mask; x.globalAlpha = pal.board ? 1 : 0.35; x.fill(P.face, 'evenodd'); x.globalAlpha = 1
     x.strokeStyle = pal.edge; x.lineWidth = px; x.stroke(P.edge)
     x.fillStyle = pal.copper[near]; x.globalAlpha = 0.25; x.fill(P.pour[near])
     x.strokeStyle = pal.copper[near]; x.globalAlpha = 0.8

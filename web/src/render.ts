@@ -9,6 +9,8 @@ import { drawBuild, type BuildDraw } from './buildview'
 import type { LayerCache } from './layercache'
 import { GND_COLOUR, NC_COLOUR, pinMarks } from './pinmarks'
 import { FULL, type Opacity } from './opacity'
+import { boardRings } from './board3d'
+import { onSheet, SHEET } from './pcb'
 import { layerOn, padOn, throughOn, type Copper } from './copper'
 
 /** Highlight colours, in the order new signals take them (the theme's own; these are the dark theme's). */
@@ -53,7 +55,7 @@ function drawStar(cx: CanvasRenderingContext2D, d: StarDraw, v: Viewport, dpr: n
 type ByWidth = Record<string, Path2D>
 interface NetPaths { t: ByWidth[]; poly: [number, Path2D][] }
 interface Screen { pol: number; w: number; p: Path2D }
-interface Paths { bySize: PartM[]; tracks: ByWidth[]; pour: Path2D[]; via: Path2D; pads: Path2D[]; silk: Path2D[]; screen: Screen[][]; exposed: Screen[][]; edge: Path2D; pad: Map<PadM, Path2D>; net: NetPaths[] }
+interface Paths { bySize: PartM[]; tracks: ByWidth[]; pour: Path2D[]; via: Path2D; pads: Path2D[]; silk: Path2D[]; screen: Screen[][]; exposed: Screen[][]; edge: Path2D; face: Path2D; pad: Map<PadM, Path2D>; net: NetPaths[] }
 
 const cache = new WeakMap<Model, Paths>()
 
@@ -104,7 +106,7 @@ export function paths(m: Model): Paths {
   const P: Paths = {
     bySize: [...m.parts].sort((a, b) => area(b) - area(a)),
     tracks: [{}, {}, {}, {}], pour: [0, 1, 2, 3].map(() => new Path2D()), via: new Path2D(),
-    pads: [new Path2D(), new Path2D(), new Path2D()], silk: [new Path2D(), new Path2D()], screen: [[], []], exposed: [[], []], edge: new Path2D(),
+    pads: [new Path2D(), new Path2D(), new Path2D()], silk: [new Path2D(), new Path2D()], screen: [[], []], exposed: [[], []], edge: new Path2D(), face: new Path2D(),
     pad: new Map(), net: d.nets.map(() => ({ t: [{}, {}, {}, {}], poly: [] })),
   }
   for (const t of d.tracks) for (let L = 0; L < 4; L++) {
@@ -126,6 +128,7 @@ export function paths(m: Model): Paths {
   }
   for (const s of d.silk ?? []) ring(P.silk[s[0] ? 1 : 0], s.slice(1))
   for (const a of d.outline) ring(P.edge, a)
+  for (const a of boardRings(d.outline, m.box)) { ring(P.face, a); P.face.closePath() }
   const runs = (its: number[][]) => silkRuns(its).map(r => { const p = new Path2D(); for (const a of r.items) ring(p, a); if (!r.w) p.closePath(); return { pol: r.pol, w: r.w, p } })
   ;(d.silkscreen ?? []).forEach((its, side) => { P.screen[side] = runs(its) })
   ;(d.exposed ?? []).forEach((its, side) => { P.exposed[side] = runs(its) })
@@ -142,6 +145,7 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   const px = 1 / k, near = side, far = 1 - side, dim = s.sel.length ? 0.38 : 1
   const { tracks: oT, parts: oP, pins: oN } = Ly.op ?? FULL   // the Layers sliders; highlights stay as they are
   const cu = Ly.copper, on = (L: number) => layerOn(cu, L), thru = throughOn(cu)   // the copper layer switches; all on draws as before
+  if (pal.board) { cx.fillStyle = pal.board; cx.fill(P.face, 'evenodd') }
   cx.strokeStyle = pal.edge; cx.lineWidth = 1.5 * px; cx.stroke(P.edge)
   const tr = (o: ByWidth, c: string, al: number, mn = 0) => { cx.strokeStyle = c; cx.globalAlpha = al; for (const w in o) { cx.lineWidth = Math.max(+w, mn * px); cx.stroke(o[w]) } cx.globalAlpha = 1 }
   const pour = (L: number, al: number) => { cx.fillStyle = pal.copper[L]; cx.globalAlpha = al * dim; cx.fill(P.pour[L]); cx.globalAlpha = 1 }
@@ -173,11 +177,11 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   }
   if (s.thru) drawThrough(cx, m, P, s.thru, k, side, cu)
   if (s.shared?.length) drawShared(cx, s.shared, v, dpr)
-  if (s.hover) { cx.strokeStyle = pal.text; cx.lineWidth = 2 * px; cx.stroke(P.pad.get(s.hover)!) }
+  if (s.hover) { cx.strokeStyle = pal.mark; cx.lineWidth = 2 * px; cx.stroke(P.pad.get(s.hover)!) }
   let again = false
   if (s.flash) {
     const q = s.flash.q, e = 6 * px, age = performance.now() - s.flash.t
-    cx.strokeStyle = pal.text; cx.lineWidth = 3 * px; cx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.cos(age / 220))
+    cx.strokeStyle = pal.mark; cx.lineWidth = 3 * px; cx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.cos(age / 220))
     cx.strokeRect(q[0] - e, q[1] - e, q[2] - q[0] + 2 * e, q[3] - q[1] + 2 * e); cx.globalAlpha = 1
     if (age < 3500) again = true; else s.flash = null
   }
@@ -251,23 +255,24 @@ export function paintLayer(cx: CanvasRenderingContext2D, m: Model, v: Viewport, 
   const P = paths(m), { W, H, k } = v
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H)
   cx.setTransform(k * v.sx, 0, 0, k, v.ox, v.oy); cx.lineCap = cx.lineJoin = 'round'
-  cx.fillStyle = pal.mask; cx.globalAlpha = 0.35; cx.fill(P.edge); cx.globalAlpha = 1; cx.strokeStyle = pal.edge; cx.lineWidth = 2 / k; cx.stroke(P.edge)
+  cx.fillStyle = pal.mask; cx.globalAlpha = pal.board ? SHEET : 0.35; if (pal.board) cx.fill(P.face, 'evenodd'); else cx.fill(P.edge); cx.globalAlpha = 1; cx.strokeStyle = pal.edge; cx.lineWidth = 2 / k; cx.stroke(P.edge)
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.font = `600 ${Math.round(W / 40)}px system-ui`; cx.textBaseline = 'top'; cx.lineWidth = W / 300; cx.strokeStyle = pal.halo
   cx.fillStyle = has ? pal.text : pal.noteOther; cx.strokeText(label, W / 60, W / 60); cx.fillText(label, W / 60, W / 60)
   if (!has) return   // nothing about this layer is in the data: its outline and its name only
   cx.setTransform(k * v.sx, 0, 0, k, v.ox, v.oy)
   const dim = sel.length ? 0.45 : 1
-  cx.fillStyle = pal.copper[L]; cx.globalAlpha = 0.3 * dim; cx.fill(P.pour[L])
-  cx.strokeStyle = pal.copper[L]; cx.globalAlpha = 0.95 * dim
+  const cu = onSheet(pal.copper[L], pal, 2); cx.fillStyle = cu; cx.globalAlpha = 0.3 * dim; cx.fill(P.pour[L])
+  cx.strokeStyle = cu; cx.globalAlpha = 0.95 * dim
   for (const w in P.tracks[L]) { cx.lineWidth = Math.max(+w, 0.6 / k); cx.stroke(P.tracks[L][w]) }
   cx.fillStyle = pal.padTh; cx.fill(P.pads[2]); cx.fill(P.via)
   if (L < 2) { cx.fillStyle = L ? pal.padBot : pal.padTop; cx.fill(P.pads[L]) }
   cx.globalAlpha = 1
   for (const s of sel) {
+    const c = onSheet(s.c, pal)
     const np = P.net[s.n]
-    for (const [l, p] of np.poly) if (l === L) { cx.fillStyle = s.c; cx.globalAlpha = 0.3; cx.fill(p); cx.globalAlpha = 1 }
-    cx.strokeStyle = s.c; for (const w in np.t[L]) { cx.lineWidth = Math.max(+w, 2 / k); cx.stroke(np.t[L][w]) }
-    cx.fillStyle = s.c
+    for (const [l, p] of np.poly) if (l === L) { cx.fillStyle = c; cx.globalAlpha = 0.3; cx.fill(p); cx.globalAlpha = 1 }
+    cx.strokeStyle = c; for (const w in np.t[L]) { cx.lineWidth = Math.max(+w, 2 / k); cx.stroke(np.t[L][w]) }
+    cx.fillStyle = c
     for (const d of m.nets[s.n].pins) if (d.L === 2 || d.L === L) cx.fill(P.pad.get(d)!)
     for (const q of m.nets[s.n].vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 / k), 0, 7); cx.fill() }
   }

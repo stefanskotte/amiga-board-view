@@ -201,6 +201,34 @@ with sync_playwright() as p:
     g.evaluate("localStorage.removeItem('abv-theme')")
     g.close()
 
+    # board colours: a ready-made board, one colour changed, kept with the project and in its .abv file, and in 3D
+    HAS = """([id, h]) => { const c = document.getElementById(id), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const x = o.getContext('2d'); window.__abv.redraw(); x.drawImage(c, 0, 0)
+      const p = x.getImageData(0, 0, o.width, o.height).data, w = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); let n = 0; for (let i = 0; i < p.length; i += 4) if (p[i] === w[0] && p[i + 1] === w[1] && p[i + 2] === w[2]) n++; return n }"""
+    SETC = "([k, v]) => { const i = document.querySelector(`#pcbc input[data-k=${k}]`); i.value = v; i.dispatchEvent(new Event('change')) }"
+    PCB = "() => { const p = window.__abv.projects().find(x => x.id === window.__abv.project().id); return p.pcb ?? null }"
+    g = open_page(b, '#board=a1200-r1d1'); g.wait_for_function('window.__abv.model()'); g.wait_for_timeout(300)
+    check('the board colours start as the theme\'s', g.input_value('#pcb') == '' and g.evaluate(PCB) is None and g.evaluate(HAS, ['c', '#12305f']) == 0)
+    g.click('#mbtn'); g.select_option('#pcb', 'blue'); g.wait_for_timeout(300)
+    check('a ready-made board fills the board with its colour', g.evaluate(HAS, ['c', '#12305f']) > 500 and g.evaluate(PCB)['board'] == '#12305f')
+    g.evaluate(SETC, ['board', '#203040']); g.wait_for_timeout(300)
+    check('changing one colour makes it My colours and keeps the others', g.input_value('#pcb') == 'own' and g.evaluate(PCB)['board'] == '#203040' and g.evaluate(PCB)['top'] == '#6fa3e8' and g.evaluate(HAS, ['c', '#203040']) > 500)
+    g.reload(); g.wait_for_function('window.__abv && window.__abv.ready && window.__abv.model()'); g.wait_for_timeout(300)
+    check('the board colours are kept with the project', g.input_value('#pcb') == 'own' and g.evaluate(HAS, ['c', '#203040']) > 500)
+    g.evaluate("id => window.__abv.load(id)", 'a600-r2a'); g.wait_for_timeout(300)
+    check('another board keeps the theme\'s colours', g.input_value('#pcb') == '' and g.evaluate(HAS, ['c', '#203040']) == 0)
+    g.evaluate("id => window.__abv.load(id)", 'a1200-r1d1'); g.wait_for_timeout(300); g.click('#projb')
+    with g.expect_download(timeout=5000) as dl: g.click('#psave')
+    pf = R + '/build/shots/colours.abv'; dl.value.save_as(pf); saved = json.load(open(pf))
+    n0 = g.evaluate('window.__abv.projects().length'); g.click('#mbtn'); g.select_option('#pcb', ''); g.wait_for_timeout(200)
+    check('back to the theme\'s colours', g.evaluate(PCB) is None and g.evaluate(HAS, ['c', '#203040']) == 0)
+    g.set_input_files('#pfile', pf); g.wait_for_function('n => window.__abv.projects().length === n + 1', arg=n0, timeout=30000); g.wait_for_timeout(300)
+    check('the .abv file carries the board colours', saved['pcb']['board'] == '#203040' and g.input_value('#pcb') == 'own' and g.evaluate(HAS, ['c', '#203040']) > 500)
+    g.keyboard.press('Escape'); g.click('#v3d'); g.wait_for_function('(() => { const s = window.__abv.d3(); return s && s.open && s.painted })()', timeout=30000); g.wait_for_timeout(500)
+    c0 = g.evaluate('window.__abv.d3colours()'); g.click('#mbtn'); g.select_option('#pcb', 'red'); g.wait_for_timeout(600); c1 = g.evaluate('window.__abv.d3colours()')
+    g.select_option('#pcb', ''); g.select_option('#theme', 'contrast'); g.wait_for_timeout(600); c2 = g.evaluate('window.__abv.d3colours()')
+    check(f'3D takes the board colours, and the theme\'s ({c0}, {c1}, {c2})', c0['slab'] == '#203040' and c0['face'] == '#203040' and c1['slab'] == c1['face'] == '#6b1318' and c1['bg'] != '#000000' and c2['bg'] == '#000000')
+    g.evaluate("localStorage.clear()"); g.close()
+
     # ---- the printed silkscreen: on where the board has one, with its footprint outlines off; switched off, it goes
     g = open_page(b, '#board=rea4091-r4'); g.wait_for_function("window.__abv.model() && window.__abv.model().data.id === 'rea4091-r4'"); g.wait_for_timeout(300)
     on = g.evaluate("() => [document.getElementById('scr').checked, document.getElementById('scr').disabled, document.getElementById('sil').checked, document.getElementById('c').toDataURL().length]")

@@ -4,7 +4,7 @@
 import { el, link } from './panel'
 import { splitName } from './home'
 import { caption, counts, drawBoard, drawTrace, labelFor, type Preview } from './preview'
-import { pal } from './theme'
+import { base as pal } from './theme'
 import type { BoardMeta } from './types'
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')

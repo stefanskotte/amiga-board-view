@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { pal } from './theme'
+import { pal, setPalette, type Palette } from './theme'
+import { onSheet } from './pcb'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { arcControl, arcEnd, area, boxOf, copperLayers, faceUV, loops, meshArrays, modelPose, stackZ } from './board3d'
+import { arcControl, arcEnd, boardRings, boxOf, closes, copperLayers, faceUV, meshArrays, modelPose, stackZ } from './board3d'
 import { edgeFingers, shapeOf, type Prim } from './packages'
 import { unit } from './pieces'
 import { crash, modelBlock, park, step, type Block, type Ship } from './flight'
@@ -14,6 +15,8 @@ import { Viewport, WheelSort, homeward } from './view'
 
 /** What the 3D view needs from the app. It shares the 2D view's state: the same signals, open part and star. */
 export interface Host3D {
+  /** The colours in use (theme.ts): this script has its own copy of that module. */
+  palette(): Palette
   state(): DrawState
   part(): PartM | null
   /** A click or tap on a pad, with the screen point for a card. */
@@ -127,8 +130,8 @@ export class View3D {
 
   /** Build the board: the outline as a 1.6 mm slab, a copper picture on each face, a box per part. */
   useBoard(m: Model) {
-    this.r.setClearColor(pal.bg)   // the theme's background (a theme change calls useBoard again)
     if (!this.ok || m === this.model) return
+    setPalette(this.h.palette())
     this.model = m; this.painted = ''
     for (const o of [...this.bg.children]) if (o !== this.arcs && o !== this.posts) { this.bg.remove(o); dispose(o) }
     for (const t of this.tex) t.t.dispose()
@@ -138,10 +141,8 @@ export class View3D {
     this.size = Math.max(q[2] - q[0], q[3] - q[1]) / MM
     this.bg.position.set(-mx / MM, 0, -my / MM)
     // the outline: the largest closed ring, with the rings inside it as holes; the bounding box when nothing closes
-    const rs = loops(m.data.outline); this.ring = rs.length > 0 && area(rs[0]) > 0.5 * (q[2] - q[0]) * (q[3] - q[1])
-    const outer = this.ring ? rs[0] : [q[0], q[1], q[2], q[1], q[2], q[3], q[0], q[3], q[0], q[1]]
-    const shape = new THREE.Shape(pts(outer))
-    if (this.ring) for (const h of rs.slice(1)) if (inside(h, outer)) shape.holes.push(new THREE.Path(pts(h)))
+    const [outer, ...holes] = boardRings(m.data.outline, q); this.ring = closes(m.data.outline, q)
+    const shape = new THREE.Shape(pts(outer)); for (const h of holes) shape.holes.push(new THREE.Path(pts(h)))
     const T = this.T
     const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: 1 }),
       [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshLambertMaterial({ color: pal.mask })])
@@ -223,10 +224,16 @@ export class View3D {
   /** The highlights changed: repaint the faces (only when what they show changed), recolour parts, redraw the star. */
   update() { this.dirty = true; this.draw() }
   private dirty = false
+  private coloured: Palette | null = null
   /** Boxes drawn in the build highlight colour, for the tests. */
   private built = 0
   private refresh() {
     if (!this.ok || !this.model || !this.open) return
+    setPalette(this.h.palette())
+    if (pal !== this.coloured) {   // another theme or other board colours: the background, the board's edge and every picture
+      this.coloured = pal; this.painted = this.sheetsPainted = ''; this.r.setClearColor(pal.bg)
+      ;((this.slab!.material as THREE.Material[])[1] as THREE.MeshLambertMaterial).color.set(pal.mask)
+    }
     const s = this.h.state(), key = JSON.stringify([s.sel, s.thru?.nets, s.thru?.via.map(x => x.part.ref), s.shared?.map(o => o.ref), s.layers.pour, s.layers.silk, s.layers.screen, s.layers.exposed, s.layers.marks, s.layers.op, s.layers.copper])
     if (key !== this.painted) {
       this.painted = key
@@ -300,8 +307,16 @@ export class View3D {
       for (const d of m.nets[sel.n].pins) if (d.L === 2) add(d.x, d.y)
       if (!pts.length) continue
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
-      this.posts.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: sel.c })))
+      this.posts.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: onSheet(sel.c, pal) })))
     }
+  }
+  /** For the browser tests: the background, the board's edge, and the commonest colour on the top face's picture. */
+  colours() {
+    if (!this.slab || !this.tex.length) return null
+    const c = this.tex[0].c, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, n = new Map<number, number>()
+    for (let i = 0; i < d.length; i += 64) { const k = d[i] << 16 | d[i + 1] << 8 | d[i + 2]; n.set(k, (n.get(k) ?? 0) + 1) }
+    const top = [...n].filter(([k]) => '#' + k.toString(16).padStart(6, '0') !== pal.bg.toLowerCase()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0
+    return { bg: '#' + this.r.getClearColor(new THREE.Color()).getHexString(), slab: '#' + ((this.slab.material as THREE.Material[])[1] as THREE.MeshLambertMaterial).color.getHexString(), face: '#' + top.toString(16).padStart(6, '0') }
   }
   private dropSheets() {
     for (const x of this.sheets ?? []) { this.bg.remove(x.m); x.t.dispose(); (x.m.material as THREE.Material).dispose() }   // the geometry is the top face's
@@ -682,10 +697,6 @@ export class View3D {
 }
 
 const pts = (r: number[]) => { const a: THREE.Vector2[] = []; for (let i = 0; i < r.length - 2; i += 2) a.push(new THREE.Vector2(r[i], r[i + 1])); return a }
-function inside(h: number[], o: number[]) {
-  const bb = (r: number[]) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); b = Math.min(b, r[i + 1]); c = Math.max(c, r[i]); d = Math.max(d, r[i + 1]) } return [a, b, c, d] }
-  const x = bb(h), y = bb(o); return x[0] > y[0] && x[1] > y[1] && x[2] < y[2] && x[3] < y[3]
-}
 function dispose(o: THREE.Object3D) {
   o.traverse(x => {
     const m = x as THREE.Mesh

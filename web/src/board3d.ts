@@ -24,6 +24,19 @@ export function loops(outline: number[][], tol = 5): number[][] {
 function reverse(a: number[]) { const r: number[] = []; for (let i = a.length - 2; i >= 0; i -= 2) r.push(a[i], a[i + 1]); return r }
 export function area(r: number[]) { let s = 0; for (let i = 0; i < r.length - 2; i += 2) s += r[i] * r[i + 3] - r[i + 2] * r[i + 1]; return Math.abs(s / 2) }
 
+function inside(h: number[], o: number[]) {
+  const bb = (r: number[]) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); b = Math.min(b, r[i + 1]); c = Math.max(c, r[i]); d = Math.max(d, r[i + 1]) } return [a, b, c, d] }
+  const x = bb(h), y = bb(o); return x[0] > y[0] && x[1] > y[1] && x[2] < y[2] && x[3] < y[3]
+}
+/** Whether the edge drawing closes round the board: its largest ring takes most of the bounding box. */
+export function closes(outline: number[][], q: readonly number[]) { const r = loops(outline)[0]; return !!r && area(r) > 0.5 * (q[2] - q[0]) * (q[3] - q[1]) }
+/** The board's shape: its outer ring, then the holes in it; the bounding box q when the edge does not close. */
+export function boardRings(outline: number[][], q: readonly number[]): number[][] {
+  if (!closes(outline, q)) return [[q[0], q[1], q[2], q[1], q[2], q[3], q[0], q[3], q[0], q[1]]]
+  const [outer, ...rest] = loops(outline)
+  return [outer, ...rest.filter(h => inside(h, outer))]
+}
+
 /** kind: the package when it is certain (packages.py), for a shape instead of a box. */
 export interface Box3 { cx: number; cy: number; w: number; l: number; a: number; h: number; cls: string; kind?: string; out?: [number, number] }
 /** A part's box: centre, width along c0→c1, length along c1→c2, angle of c0→c1 (radians, board coordinates), height. */

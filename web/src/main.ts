@@ -18,7 +18,8 @@ import { loadOpacity, saveOpacity } from './opacity'
 import { browserEnv, copyPicture, pictureName, pngOf } from './picture'
 import { BuildUI, partAt } from './buildui'
 import { buildBar, buildArrows, minBox } from './buildview'
-import { applyTheme, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
+import { fromTheme, PCB_PARTS, PCBS, pcbId, type PcbColours } from './pcb'
+import { applyPcb, applyTheme, base, chosen, pal, recolour, THEMES, watchSystem, type ThemeId, type Palette } from './theme'
 import type { BoardData, BoardMeta } from './types'
 import { formatHash, parseHash, type LinkState } from './url'
 import { Viewport, WheelZoom, WheelSort } from './view'
@@ -178,7 +179,7 @@ addEventListener('pointerdown', e => { held = e.shiftKey || e.metaKey }, true)
 const paired = (o: PartM) => held && !!part && o !== part
 function make3d(L: typeof import('./three3d')) {
   return new L.View3D({
-    state: () => st, part: () => part, say,
+    palette: () => pal, state: () => st, part: () => part, say,
     fly: t => { const f = $('fly'); f.hidden = t == null; f.textContent = t ?? ''; document.body.classList.toggle('flying', t != null) },
     lost: () => { toast('The 3D view ran out of graphics memory and was closed. The 2D view works as before.'); want3d = false; set3d(false, true) },
     pad: (h, p, touch) => { if (mode === 'build') return build3d(h.part); if (paired(h.part)) return setMate(h.part); if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
@@ -582,7 +583,7 @@ function useProject(p: ProjectMeta) {
   proj = p; projects.setCurrent(p.id)
   nui.open(p.board, p.scope); if (model) build.open(p.board, model, p.scope)
   thruPref = p.followed?.through ?? throughPref(store())
-  renderProjects()
+  applyPcb(p.pcb, recolourSignals); renderProjects()   // whoever calls draws next
 }
 /** What a project puts back when it is chosen: its followed signals, side, 2D or 3D and mode (the zoom is set after). */
 function linkOf(p: ProjectMeta): LinkState {
@@ -602,9 +603,18 @@ function remember(now = false) {
   proj = { ...proj, followed, view: v }; projects.update(proj.id, { followed, view: v })
 }
 addEventListener('pagehide', () => remember(true))
-addEventListener('storage', e => { if (e.key === 'abv-projects') renderProjects() })   // another tab made, renamed or deleted one
+addEventListener('storage', e => { if (e.key === 'abv-projects') { renderProjects(); applyPcb(proj?.pcb, onTheme) } })   // another tab made, renamed or deleted one
 /** Does a board's default project hold anything? Only then is it listed (every board opened has one). */
-const holds = (p: ProjectMeta) => { try { const kv = store(); return !!kv?.getItem(notesKey(p.board, p.scope)) || !!kv?.getItem(buildKey(p.board, p.scope)) } catch { return false } }
+const holds = (p: ProjectMeta) => { if (p.pcb) return true; try { const kv = store(); return !!kv?.getItem(notesKey(p.board, p.scope)) || !!kv?.getItem(buildKey(p.board, p.scope)) } catch { return false } }
+/** The board colour controls (More menu): what the open project has, or the theme's. Off without an open board. */
+const pcbSel = $<HTMLSelectElement>('pcb')
+pcbSel.add(new Option('From the theme', '')); for (const [id, name] of PCBS) pcbSel.add(new Option(name, id)); pcbSel.add(new Option('My colours', 'own'))
+function renderPcb(on = !pcbSel.disabled) {
+  const id = pcbId(proj?.pcb), c = proj?.pcb ?? fromTheme(base)
+  pcbSel.options[pcbSel.length - 1].hidden = pcbSel.options[pcbSel.length - 1].disabled = id !== 'own'
+  pcbSel.value = id; pcbSel.disabled = !on
+  for (const i of $('pcbc').querySelectorAll('input')) { i.disabled = !on; const v = c[i.dataset.k as keyof PcbColours]; if (i.value !== v) i.value = v }
+}
 /** The project picker: every project, grouped by board, and the actions. Names are set as text, never as HTML. */
 function renderProjects() {
   const all = projects.list(), cur = proj && all.find(p => p.id === proj!.id)
@@ -622,6 +632,7 @@ function renderProjects() {
   $('projb').title = proj ? `Project: ${proj.name} (${findBoard(proj.board)?.name ?? proj.board}). Its own notes, build ticks and view.` : 'Projects: one physical board each, with its own notes, build ticks and view'
   const on = !!proj && !!meta && proj.board === meta.id && !atHome()
   for (const i of ['pnew', 'pren', 'pdel', 'psave']) $<HTMLButtonElement>(i).disabled = !on
+  renderPcb(on)
 }
 /** Open a project from the picker: its board, where it was left. At the start page this is a step Back undoes. */
 function openProject(id: string) {
@@ -1172,14 +1183,28 @@ for (const id of ['nadd', 'clr', 'about', 'copyimg']) $(id).addEventListener('cl
 const themeSel = $<HTMLSelectElement>('theme')
 for (const [id, name] of THEMES) themeSel.add(new Option(name, id))
 themeSel.value = chosen()
+function recolourSignals(old: Palette, now: Palette) { for (const x of st.sel) x.c = recolour(x.c, old, now) }
 function onTheme(old: Palette, now: Palette) {
-  for (const x of st.sel) x.c = recolour(x.c, old, now)
-  if (d3 && model) d3.useBoard(model)   // 3D repaints its board faces in the new colours
+  recolourSignals(old, now); renderPcb()
   render(); draw(); hp.redraw()
+}
+/* Board colours (pcb.ts): the theme's, a ready-made board, or your own; kept with the project and in its .abv file. */
+function pickPcb(c: PcbColours | undefined, keep = true) {
+  if (!proj) return
+  proj = { ...proj, pcb: c }; if (keep) projects.setPcb(proj.id, c)
+  applyPcb(c, onTheme); renderPcb()
 }
 // Friendly names (More menu): chips and connectors by name where the data gives one. Off by default, kept in localStorage, never in links.
 const friendlyBox = $<HTMLInputElement>('friendly'); friendlyBox.checked = friendlyOn()
 friendlyBox.onchange = () => { setFriendly(friendlyBox.checked); if (model) { render(); draw() } say(`Friendly names ${friendlyBox.checked ? 'on' : 'off'}.`) }
+pcbSel.onchange = () => { pickPcb(PCBS.find(([id]) => id === pcbSel.value)?.[2]); renderProjects(); say(`Board colours: ${pcbSel.selectedOptions[0].text}.`) }
+for (const [k, name] of PCB_PARTS) {
+  const i = el('input'), l = el('label', '', name); i.type = 'color'; i.dataset.k = k; l.prepend(i); $('pcbc').append(l)
+  let raf1 = 0
+  const set = (keep: boolean) => { cancelAnimationFrame(raf1); raf1 = 0; pickPcb({ ...proj?.pcb ?? fromTheme(base), [k]: i.value.toLowerCase() }, keep) }
+  i.oninput = () => { if (!in3d && !raf1) raf1 = requestAnimationFrame(() => set(false)) }   // 3D repaints large pictures: only once the colour is chosen
+  i.onchange = () => { set(true); renderProjects(); say(`${name} colour changed.`) }
+}
 themeSel.onchange = () => { applyTheme(themeSel.value as ThemeId, onTheme); say(`Theme: ${themeSel.selectedOptions[0].text}.`) }
 applyTheme(chosen(), onTheme, false); watchSystem(onTheme)
 $('copy').onclick = async () => {
@@ -1322,7 +1347,7 @@ const hook = {
   noteCard: () => ({ open: nui.card.open, writing: nui.card.writing, id: nui.cur?.id ?? null, at: nui.cur?.at ?? null, drag: nui.drag && { id: nui.drag.id, to: nui.drag.to } }),
   anchorAt,
   build: () => ({ mode, group: build.group?.key ?? null, chosen: build.chosen, placed: build.placedCount, total: build.total, arrows: buildArrows, bar: buildBar, groups: build.groups.map(g => ({ key: g.key, label: g.label, stage: g.stage, refs: g.refs })) }),
-  sch: () => sch.state(), d3: () => d3?.state() ?? null, use3d,
+  sch: () => sch.state(), d3: () => d3?.state() ?? null, d3colours: () => d3?.colours() ?? null, use3d,
   d3peek: (x: number, y: number, d: number) => d3?.peek(x, y, d),
   d3park: () => d3?.parkShip(), d3pictures: () => d3?.pictures() ?? null,
   d3at: (x: number, y: number, side: 0 | 1) => d3 ? d3.project(x, y, (side ? 1 : -1) * 82) : null,
