@@ -15,7 +15,11 @@ export interface Session {
   /** One reply. Nothing is added to the history unless it arrived whole. */
   turn(onText: (t: string) => void, signal: AbortSignal): Promise<{ calls: Call[]; stop: Stop }>
   results(rs: Result[]): void
+  /** The history as it stands, to keep over a refresh, and putting it back unchanged in a new session of the same model. */
+  history(): Kept
+  restore(k: Kept): void
 }
+export interface Kept { asked: number; items: unknown[] }
 export interface ModelInfo { id: string; name: string; group: string }
 export interface Provider { id: ProviderId; name: string; keys: string; hint: string; prefer: string[]; models(key: string): Promise<ModelInfo[]>; session(key: string, model: string, system: string, tools: ToolSpec[]): Session }
 
@@ -74,6 +78,8 @@ function chatSession(who: string, base: string, more: Json) {
     return {
       user: t => { asked = messages.length; messages.push({ role: 'user', content: t }) },
       results: rs => { for (const r of rs) messages.push({ role: 'tool', tool_call_id: r.id, name: r.name, content: r.text }) },
+      history: () => ({ asked: asked - 1, items: messages.slice(1) }),
+      restore: k => { messages.splice(1, Infinity, ...k.items as Json[]); asked = k.asked + 1 },
       async turn(onText, signal) {
         const r = await http(who, base + '/chat/completions', key, { model, messages, tools: T, stream: true, ...more }, signal), m = new ChatReply()
         for await (const d of sse(r.body!)) {
@@ -100,6 +106,8 @@ const openaiSession = (key: string, model: string, system: string, tools: ToolSp
   return {
     user: t => { asked = input.length; input.push({ role: 'user', content: t }) },
     results: rs => { for (const r of rs) input.push({ type: 'function_call_output', call_id: r.id, output: r.text }) },
+    history: () => ({ asked, items: input }),
+    restore: k => { input.splice(0, Infinity, ...k.items as Json[]); asked = k.asked },
     async turn(onText, signal) {
       const r = await http('OpenAI', 'https://api.openai.com/v1/responses', key, { model, instructions: system, input, tools: T, stream: true, store: false, max_output_tokens: MAX }, signal)
       const items: Json[] = []; let end: Json | null = null, refused = false
@@ -144,6 +152,8 @@ const claudeSession = (key: string, model: string, system: string, tools: ToolSp
   return {
     user: t => { asked = messages.length; messages.push({ role: 'user', content: t }) },
     results: rs => { messages.push({ role: 'user', content: rs.map(r => ({ type: 'tool_result' as const, tool_use_id: r.id, content: r.text, is_error: r.error })) }) },
+    history: () => ({ asked, items: messages }),
+    restore: k => { messages.splice(0, Infinity, ...k.items as Anthropic.Beta.BetaMessageParam[]); asked = k.asked },
     async turn(onText, signal) {
       try {
         const s = c.beta.messages.stream({ model, max_tokens: MAX, system, messages, tools: T, cache_control: { type: 'ephemeral' }, ...THINKS.test(model) ? { thinking: { type: 'adaptive' as const }, output_config: { effort: 'medium' as const } } : {}, ...FALLBACK.test(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {} }, { signal })

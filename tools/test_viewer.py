@@ -1386,7 +1386,7 @@ with sync_playwright() as p:
         g.keyboard.press('Escape'); a = open_page(b, '#board=a600-r2a'); a.wait_for_timeout(300); a.click('#agentb'); a.wait_for_timeout(150)
         r = a.evaluate("() => { const c = document.getElementById('v').getBoundingClientRect(), p = document.getElementById('agent').getBoundingClientRect(); return [c.right, p.left, document.querySelectorAll('dialog[open]').length] }")
         check(f'on a board it is a tab of the side panel, beside the board and not over it ({r})', a.is_visible('#agent') and r[0] <= r[1] and r[2] == 0 and a.get_attribute('#agentb', 'aria-pressed') == 'true')
-        a.click('#agmore summary'); a.click('#agent button[data-id=codex]'); a.reload(); a.wait_for_function('window.__abv && window.__abv.ready', timeout=30000); a.wait_for_timeout(300); a.click('#agentb'); a.wait_for_timeout(150)
+        a.click('#agmore summary'); a.click('#agent button[data-id=codex]'); a.reload(); a.wait_for_function('window.__abv && window.__abv.ready', timeout=30000); a.wait_for_timeout(300)   # the tab is open again by itself
         a.click('#agmore summary'); check('on a board the prompt names it, and the client last picked is kept', 'A600 Rev 2A (board id a600-r2a)' in a.inner_text('#agent') and a.get_attribute('#agent button[data-id=codex]', 'aria-pressed') == 'true')
         a.click('#px'); a.click('#pbtn'); check('opened again with Details, the tab and its button agree', a.is_visible('#agent') and a.get_attribute('#agentb', 'aria-pressed') == 'true')
         wide = []
@@ -1649,7 +1649,7 @@ with sync_playwright() as p:
     check('minimap: its × hides it and turns the switch under More off', not g.is_visible('#mm') and not g.evaluate("document.getElementById('minion').checked"))
     g.reload(); g.wait_for_function('window.__abv && window.__abv.ready'); g.wait_for_timeout(300)
     check('minimap: the choice is kept after a reload', not g.evaluate("document.getElementById('minion').checked"))
-    g.click('#mbtn'); g.check('#minion'); g.click('#mbtn'); g.click('#pbtn'); g.evaluate(ZOOM, 5); g.wait_for_timeout(300)
+    g.click('#mbtn'); g.check('#minion'); g.click('#mbtn'); g.evaluate(ZOOM, 5)   # the panel is still open; g.wait_for_timeout(300)
     check('minimap: More turns it on again', g.is_visible('#mm'))
     g.set_viewport_size({'width': 900, 'height': 800}); g.wait_for_timeout(300)
     (mx, my), _, tol = g.evaluate(MID); vx, vy = g.evaluate("(() => { const v = window.__abv.view(), w = document.getElementById('pane').offsetWidth; return v.toBoard((v.W - w) / 2, v.H / 2) })()")

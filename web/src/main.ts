@@ -40,6 +40,7 @@ import { statusOfKey } from './status'
 import type { Status } from './notes'
 import { boxOf, copperLayers } from './board3d'
 import { buildKey } from './progress'
+import * as resume from './resume'
 declare global { var ABV3D: typeof import('./three3d') | undefined; var ABVChat: typeof import('./chat/ui') | undefined }
 
 const $ = <T extends HTMLElement = HTMLElement>(i: string) => document.getElementById(i) as T
@@ -191,7 +192,7 @@ function make3d(L: typeof import('./three3d')) {
       if (nui.hot || press) return   // a flag under the pointer has the tooltip
       if (!h) { if (!tip.classList.contains('card')) hideTip(); return }
       if (tip.classList.contains('card')) return   // an open card stays until closed
-      if ('pads' in h) { tip.classList.remove('card', 'note'); tip.replaceChildren(el('b', '', h.ref), ` ${valueText(h.val)} · ${pinCount(model!, h.pads.length)} · ${h.th ? 'through-hole' : h.side ? 'bottom' : 'top'}${h.body ? ` · about ${(h.body[6] / 100).toFixed(1)} mm tall (estimated)` : ''}`); placeTip(p) }
+      if ('pads' in h) partTip(h, p)
       else showTip(p, h, h.net, false)
     },
   }, c3)
@@ -602,7 +603,56 @@ function remember(now = false) {
   if (!Number.isFinite(v.k) || !Number.isFinite(x) || !Number.isFinite(y)) return
   proj = { ...proj, followed, view: v }; projects.update(proj.id, { followed, view: v })
 }
-addEventListener('pagehide', () => remember(true))
+addEventListener('pagehide', () => { nui.commit(); remember(true); keepPlace() })   // a note being written is saved, as on a board switch
+document.addEventListener('visibilitychange', () => { if (document.hidden) { remember(true); keepPlace() } })   // a phone may drop a hidden tab with no pagehide
+// ---- what a refresh brings back (resume.ts)
+const tabStore = () => { try { return sessionStorage } catch { return null } }
+const SWITCHES = ['oth', 'inn', 'pou', 'exp', 'scr', 'sil', 'lab', 'mrk', 'not', 't3parts'], LISTS = ['out', 'build', 'notes', 'agent', 'home']
+const copperBoxes = () => [...$('cul').querySelectorAll('input')].map(i => i.id)
+let placeKept = false   // not before the last visit's place is back: a second refresh while it loads must not lose it
+function keepPlace() {
+  if (!placeKept || (loading && !atHome())) return   // loading is on until the first board is open
+  const scroll = Object.fromEntries(LISTS.map(i => [i, $(i).scrollTop]).filter(([, y]) => y)) as Record<string, number>
+  if (atHome()) return resume.save(tabStore(), { hash: location.hash, scroll, preview: hp.meta?.id })
+  const [x, y] = view.toBoard(view.W / 2, view.H / 2), n = model && openN != null ? model.data.nets[openN] : undefined
+  resume.save(tabStore(), {
+    hash: location.hash, project: proj?.id, view: solo ? undefined : { k: view.k, x, y }, cam: in3d ? d3?.camera() : undefined,
+    on: Object.fromEntries([...SWITCHES, ...copperBoxes()].map(i => [i, checked(i)])), at: { t3apart: $<HTMLInputElement>('t3apart').value },
+    pane: paneOpen(), tab: tabNow(), info: info.open, signal: n, star: starOn, starPower: withPower, allRows, portBack: portView === 'back',
+    trail: trail.map(t => ({ part: t.part.ref, pin: t.pin?.n, k: t.k, ox: t.ox, oy: t.oy, side: t.side })),
+    search: search.value, sheet: sch.open ? sch.where() : undefined, scroll,
+  })
+}
+/** Put back what was on screen before a refresh, on top of what the address has already opened. */
+async function backToPlace(r: resume.Resume) {
+  const scrolls = () => requestAnimationFrame(() => { for (const [i, y] of Object.entries(r.scroll ?? {})) if (LISTS.includes(i)) $(i).scrollTop = y })
+  if (atHome()) { const b = r.preview && findBoard(r.preview); if (b) hp.show(b); scrolls(); return }
+  const flip = (i: string, v: string | boolean, ev: string) => {
+    const e = document.getElementById(i) as HTMLInputElement | null; if (!e || (typeof v === 'boolean' ? e.checked === v : e.value === v)) return
+    if (typeof v === 'boolean') e.checked = v; else e.value = v
+    e.dispatchEvent(new Event(ev))
+  }
+  if (!solo) {
+    if (in3d || want3d) await use3d(true, true)
+    for (const i of [...SWITCHES, ...copperBoxes()]) if (i in (r.on ?? {})) flip(i, r.on![i], 'change')
+    if (r.at?.t3apart) flip('t3apart', r.at.t3apart, 'input')
+  }
+  if (r.pane) showPane(r.tab); else if (r.pane === false) hidePane()
+  info.open = !!r.info; size()
+  if (model && !solo) {
+    const m = model, at = (ref: string) => m.parts.find(o => o.ref === ref)
+    starOn = r.star !== false; withPower = !!r.starPower; allRows = !!r.allRows; portView = r.portBack ? 'back' : 'face'   // from behind stays from behind: the pins are mirrored
+    const n = r.signal == null ? -1 : m.data.nets.indexOf(r.signal); if (st.sel.some(s => s.n === n)) openN = n
+    trail = (r.trail ?? []).flatMap(t => { const p = at(t.part); return p ? [{ part: p, pin: p.pads.find(d => d.n === t.pin) ?? null, k: t.k, ox: t.ox, oy: t.oy, side: t.side }] : [] })
+    if (r.search && !part) search.value = r.search
+    render()
+    if (r.view) { wz.clear(); view.k = r.view.k; view.ox = view.W / 2 - r.view.x * view.k * view.sx; view.oy = view.H / 2 - r.view.y * view.k }
+    if (in3d && r.cam) d3!.setCamera(r.cam)
+    draw()
+  }
+  scrolls()
+  if (r.sheet) { await sheetsIn; sch.goBack(r.sheet) }
+}
 addEventListener('storage', e => { if (e.key === 'abv-projects') { renderProjects(); applyPcb(proj?.pcb, onTheme) } })   // another tab made, renamed or deleted one
 /** Does a board's default project hold anything? Only then is it listed (every board opened has one). */
 const holds = (p: ProjectMeta) => { if (p.pcb) return true; try { const kv = store(); return !!kv?.getItem(notesKey(p.board, p.scope)) || !!kv?.getItem(buildKey(p.board, p.scope)) } catch { return false } }
@@ -723,6 +773,7 @@ async function openSolo(id: string, l: LinkState) {
   if (!l.sheet) sch.fit()
   render(); say(`${sch.meta?.title ?? id} schematic loaded.`)
 }
+let sheetsIn: Promise<unknown> = Promise.resolve()   // the open board's sheets are loaded
 /** pid: open the board in this project and put it back where it was left; otherwise in the board's last-used project. */
 async function open(id: string, l: LinkState = {}, keep = false, pid?: string) {
   if (l.schematic || id.startsWith('sch:')) return openSolo(l.schematic ?? id.slice(4), l)
@@ -767,7 +818,7 @@ async function open(id: string, l: LinkState = {}, keep = false, pid?: string) {
   useProject(pj)
   const forBoard = m.id
   const netParts = model.nets.map(x => [...new Set(x.pins.map(d => d.part.ref))])
-  sch.useBoard(m.schematic ?? null, data.nets, model.parts.map(p => p.ref), netParts).then(linked => {
+  sheetsIn = sch.useBoard(m.schematic ?? null, data.nets, model.parts.map(p => p.ref), netParts).then(linked => {
     if (meta?.id !== forBoard || loading) return
     if (sch.open && part && !linked) sch.reveal(part.ref)
     render()
@@ -813,6 +864,12 @@ function showTip(p: [number, number], h: PadM | null, net: number, card: boolean
   tip.style.top = Math.max(6, Math.min(p[1] + 14, view.H - tip.offsetHeight - 6)) + 'px'
 }
 
+/** What a part is, in one line, while the mouse is over its body in 2D or 3D: a passive's value without opening it. */
+function partTip(o: PartM, p: [number, number]) {
+  tip.classList.remove('card', 'note')
+  tip.replaceChildren(el('b', '', refText(model!.data, o.ref)), ` ${valueText(o.val)} · ${pinCount(model!, o.pads.length)} · ${o.th ? 'through-hole' : o.side ? 'bottom' : 'top'}${o.body ? ` · about ${(o.body[6] / 100).toFixed(1)} mm tall (estimated)` : ''}`)
+  placeTip(p)
+}
 /** The card for a star line: which part it goes to and the signals they share. */
 function showLineTip(p: [number, number], d: StarDest, card: boolean) {
   if (!model || !part) return
@@ -1029,10 +1086,10 @@ cv.onpointermove = e => {
   if (!o) {
     if (tip.classList.contains('card')) return
     if (mode === 'build') { hideTip(); cv.style.cursor = buildHit(p) || inBar(p) ? 'pointer' : nui.placing ? 'copy' : ''; return }
-    const { h, l } = under(p, false)
+    const { h, l, o: body } = under(p, false)
     if (h !== st.hover) { st.hover = h; draw() }
     actions.hot(l?.part ?? null)
-    h ? showTip(p, h, h.net, false) : l ? showLineTip(p, l, false) : hideTip()
+    h ? showTip(p, h, h.net, false) : l ? showLineTip(p, l, false) : body ? partTip(body, p) : hideTip()
     cv.style.cursor = nui.placing ? 'copy' : l ? 'pointer' : ''
     return
   }
@@ -1347,6 +1404,7 @@ const hook = {
   noteCard: () => ({ open: nui.card.open, writing: nui.card.writing, id: nui.cur?.id ?? null, at: nui.cur?.at ?? null, drag: nui.drag && { id: nui.drag.id, to: nui.drag.to } }),
   anchorAt,
   build: () => ({ mode, group: build.group?.key ?? null, chosen: build.chosen, placed: build.placedCount, total: build.total, arrows: buildArrows, bar: buildBar, groups: build.groups.map(g => ({ key: g.key, label: g.label, stage: g.stage, refs: g.refs })) }),
+  schWhere: () => sch.where(), d3cam: () => d3?.camera(),
   sch: () => sch.state(), d3: () => d3?.state() ?? null, d3colours: () => d3?.colours() ?? null, use3d,
   d3peek: (x: number, y: number, d: number) => d3?.peek(x, y, d),
   d3park: () => d3?.parkShip(), d3pictures: () => d3?.pictures() ?? null,
@@ -1379,11 +1437,13 @@ loadIndex().then(async list => {
   }
   renderAbout($('abb'), boards)
   projects.migrate(boards); renderProjects()
-  const l = parseHash(location.hash)
-  if (!l.schematic && !l.board) { const ask = location.hash === '#connect'; showHome(); if (ask) showAgents(); return }   // #connect: where /mcp sends a browser
+  const l = parseHash(location.hash), was = resume.load(tabStore(), location.hash)
+  if (!l.schematic && !l.board) { const ask = location.hash === '#connect'; showHome(); if (was) await backToPlace(was); if (ask) showAgents(); return }   // #connect: where /mcp sends a browser
+  const pj = was?.project && projects.get(was.project); if (pj && findBoard(l.board ?? '')?.id === pj.board) projects.setCurrent(pj.id)   // another tab may have used another one since
   await open(l.schematic ? 'sch:' + l.schematic : l.board ?? boards[0].id, l)
+  if (was && (model || solo)) await backToPlace(was)
   if (signedIn) showPane('a')
 }).catch(e => {
   const hint = location.protocol === 'file:' ? ' This page needs a web server. To use the viewer from disk, open Amiga-Board-View.html instead.' : ' Check your connection and reload the page.'
   out.replaceChildren(el('p', 'm notice', `Could not load the board list (${(e as Error).message}).${hint}`))
-}).finally(() => { hook.ready = true })
+}).finally(() => { placeKept = true; hook.ready = true })

@@ -142,6 +142,12 @@ describe('providers', () => {
     const s = start('gemini'), a = await go(s); expect(a.calls.map(c => c.args)).toEqual([{ part: 'U1' }, { part: 'U2' }]); expect(a.stop).toBe('tools')
     s.results([...result, { ...result[0], id: 'c2' }]); await go(s); expect(sent[1].body.messages[2].tool_calls[0]).toMatchObject(sig); expect(sent[1].body.messages[2].tool_calls[1].extra_content).toBeUndefined()
   })
+  it.each(['openrouter', 'gemini', 'openai', 'anthropic'] as ProviderId[])('%s: a history kept over a refresh goes back exactly as it was', async id => {
+    const no = () => new Response('{}', { status: 400 }), sent = play(no(), no())   // first: Anthropic's SDK takes fetch when it is made
+    const s = start(id); s.results(result); const kept = JSON.parse(JSON.stringify(s.history()))
+    const n = provider(id)!.session('KEY', 'm', 'SYS', tool); n.restore(kept); expect(JSON.parse(JSON.stringify(n.history()))).toEqual(kept)
+    await go(s).catch(() => {}); await go(n).catch(() => {}); expect(sent).toHaveLength(2); expect(sent[1].body).toEqual(sent[0].body)
+  })
   it('OpenAI: uses Responses, stores nothing there, and returns the finished items', async () => {
     const reason = { type: 'reasoning', id: 'r', summary: [], encrypted_content: 'E' }, fc = { type: 'function_call', id: 'f', call_id: 'c1', name: 'get_part', arguments: '{"part":"U1"}', status: 'completed' }
     const sent = play(ev({ type: 'response.output_item.added', item: { ...fc, arguments: '' } }, { type: 'response.output_item.done', item: reason }, { type: 'response.output_item.done', item: fc }, { type: 'response.completed', response: { status: 'completed' } }),
@@ -192,7 +198,7 @@ describe('providers', () => {
 
 describe('the loop', () => {
   const on = { text: () => {}, turn: () => {}, tool: () => {} }, tools = chatTools(host(), pageSource(host(), async () => null))
-  const fake = (turns: Awaited<ReturnType<Session['turn']>>[]) => { const got: any[] = []; return { got, s: { user() {}, results: r => { got.push(r) }, turn: async () => turns.shift()! } as Session } }
+  const fake = (turns: Awaited<ReturnType<Session['turn']>>[]) => { const got: any[] = []; return { got, s: { user() {}, results: r => { got.push(r) }, turn: async () => turns.shift()!, history: () => ({ asked: 0, items: [] }), restore() {} } as Session } }
   it('answers lookups from the board, and wrong ones with what was wrong', async () => {
     const { got, s } = fake([{ stop: 'tools', calls: [{ id: 'a', name: 'get_part', args: { board: 'fx', part: 'U1' } }, { id: 'b', name: 'get_part', args: 'not JSON: {' }, { id: 'c', name: 'rm', args: {} }] }, { stop: 'end', calls: [] }])
     expect(await answer(s, tools, on, new AbortController().signal)).toBe('end')

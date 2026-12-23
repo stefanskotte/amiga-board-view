@@ -413,6 +413,13 @@ export class View3D {
   /** The starting view: the board a little tilted, top up, nothing turned. */
   /** The distance that shows the whole board. */
   private home() { return this.size * 1.75 * Math.max(1, (this.H || 1) / (this.W || 1)) }
+  /** Where the camera is, and putting it back at once (after a refresh). */
+  camera() { return this.ok ? { eye: this.cam.position.toArray(), at: this.ctl.target.toArray(), turn: this.turn, turnTo: this.turnTo } : undefined }
+  setCamera(c: { eye: number[]; at: number[]; turn: number; turnTo: number }) {
+    if (!this.ok) return
+    this.turn = c.turn; this.turnTo = c.turnTo; this.anim('turn', 0, c.turnTo, v => { this.gTurn.rotation.y = v }, true)
+    this.moveCam(new THREE.Vector3().fromArray(c.eye), new THREE.Vector3().fromArray(c.at), true)
+  }
   reset(now = false) {
     this.turn = 0; this.turnTo = Math.round(this.turnTo / (2 * Math.PI)) * 2 * Math.PI   // the nearest whole turn, so it never spins round
     this.anim('turn', this.gTurn.rotation.y, this.turnTo, v => { this.gTurn.rotation.y = v }, now)

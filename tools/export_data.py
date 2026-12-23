@@ -85,7 +85,7 @@ def export(root, out):
                           licence_url=licence_url(m['licence']), source_url=src['url'],
                           schematic_url=m.get('schematic_url'), note=m.get('note'), silkscreen=b.get('silkscreen_from'), exposed=b.get('exposed_from'), bytes=os.path.getsize(f),
                           schematic=m.get('schematic'), ports=bool(ports),
-                          **({'values': {'count': len(added), 'from': [s['cite'] for s in part_values.load(root, m['id'])['sources'].values()]}} if added else {}),
+                          **({'values': {'count': len(added), 'from': part_values.cited(root, m)}} if added else {}),
                           **({'models': credits(placed, authors)} if placed else {})))
     with open(os.path.join(out, 'models.json'), 'w', encoding='utf8') as h:   # the meshes the boards use, loaded with the 3D view
         json.dump({k: meshes[k] for k in sorted(used)}, h, separators=(',', ':'))

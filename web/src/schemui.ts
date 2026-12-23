@@ -186,6 +186,15 @@ export class SchUI {
     if (changed) this.renderLow(); else this.schedule()
     this.draw(); this.h.onSheet()
   }
+  /** The sheet's zoom, the spot in the middle and the text looked for; and putting them back (after a refresh). */
+  where() { return this.set && this.k ? { k: this.k, x: (this.W / 2 - this.ox) / this.k, y: (this.H / 2 - this.oy) / this.k, find: (document.getElementById('sfind') as HTMLInputElement).value } : undefined }
+  goBack(v: { k: number; x: number; y: number; find: string }) {
+    if (!this.set || !this.open) return
+    this.size()
+    const page = this.page; if (v.find) { (document.getElementById('sfind') as HTMLInputElement).value = v.find; this.find(v.find, 0); this.show(page) }
+    this.wz.clear(); this.refit = false; this.k = v.k; this.ox = this.W / 2 - v.x * v.k; this.oy = this.H / 2 - v.y * v.k
+    this.schedule(); this.draw()
+  }
   private fitK() { const p = this.set!.pages[this.page]; return Math.min(this.W / p.w, this.H / p.h) * 0.96 }
   fit() {
     if (!this.set || !this.W) return

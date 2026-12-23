@@ -1,4 +1,5 @@
-"""Part values this project adds to boards whose source data gives none (Chris's boards), from boards/<id>/values.yaml.
+"""Part values this project adds to boards whose source data gives none (Chris's boards), from boards/<id>/values.yaml,
+and resistor and capacitor values from boards/<id>/passives.yaml, which tools/sheet_passives.py makes.
 
 The file names its sources, then one entry per part:
 
@@ -220,9 +221,51 @@ def sheet_words(root, sid, pdf):
         os.replace(c + '.part', c)
     return json.load(open(c, encoding='utf8'))
 
+def amount(text):
+    """A value in ohms or farads from how a sheet or a parts list writes it (4.7K, 47Ohm, .22uF, 330n, 1000u), or None."""
+    t = text.replace('µ', 'u').replace('Ω', 'Ohm')
+    m = re.fullmatch(r'(\d+)([KMR])(\d+)', t.strip(), re.I)
+    if m: t = f'{m[1]}.{m[3]}{m[2]}'   # 4K7
+    m = re.search(r'(?<![\w.])(\d*\.?\d+) ?([unp])F?(?![A-Za-z])', t, re.I)
+    if m: return float(m[1]) * {'u': 1e-6, 'n': 1e-9, 'p': 1e-12}[m[2].lower()]
+    m = re.search(r'(?<![\w.])(\d*\.?\d+) ?([KM]?) ?Ohm', t, re.I) or re.fullmatch(r'(\d*\.?\d+)([KMR]?)', t.strip(), re.I)
+    return float(m[1]) * {'K': 1e3, 'M': 1e6}.get(m[2].upper(), 1) if m else None
+
+def same(a, b):
+    a, b = amount(a), amount(b)
+    return a is not None and b is not None and abs(a - b) <= 0.01 * max(a, b)
+
+def load_passives(root, bid):
+    """{ref: [value, page or board id, a second board with the same value]} from the board's passives.yaml (made by tools/sheet_passives.py), {} without one."""
+    p = os.path.join(root, 'boards', bid, 'passives.yaml')
+    if not os.path.exists(p): return {}
+    with open(p, encoding='utf8') as f: return yaml.safe_load(f) or {}
+
+def passives(y, board, man, boards, words, cites):
+    """[(ref, value, src, evidence)] for a passives.yaml: each part must be on the board with no value of its own, and both
+    its reference and its value printed on the page named (or be that part's value on the board named)."""
+    parts = {p[0]: p for p in board['parts']}; out = []
+    for ref, (val, at, *also) in y.items():
+        def bad(msg): raise PartValuesError(f"boards/{man['id']}/passives.yaml: {ref}: {msg}")
+        if ref not in parts: bad('is not a part of this board')
+        if parts[ref][1]: bad(f'already has a value in the source data ("{parts[ref][1]}")')
+        if isinstance(at, int):
+            on = {w[0] for w in words[at - 1]['words']} if 0 < at <= len(words) else set()
+            if ref not in on or val.removesuffix(' ohm') not in on: bad(f'{ref} and {val} are not both on page {at}')
+            src = f"{cites['sheet']}, page {at}: {ref} drawn as {val}"
+            ev = 'Checked against the schematic: both ends of the part drawn there connect as on this board.'
+            for o in also:   # the sheets are of another revision: a second source has the same value
+                if not same(val, next((p[1] for p in boards.get(o, {}).get('parts', []) if p[0] == ref), '')): bad(f'{o} has another value')
+                ev += f' {cites[o]} has the same value.'
+        else:
+            if val != next((p[1] for p in boards.get(at, {}).get('parts', []) if p[0] == ref), None): bad(f'{at} has another value')
+            src, ev = f'{cites[at]}: {at} {ref}', f'Checked against {at} {ref}: both pins connect to the same.'
+        out.append((ref, val, src, ev))
+    return out
+
 def for_board(root, man, boards):
-    """[(ref, value, src, evidence)] for a board, checked; [] without a values.yaml. SheetMissing when a schematic it
-    cites is not downloaded (tools/fetch_schematics.py)."""
+    """[(ref, value, src, evidence)] for a board, checked: values.yaml and passives.yaml; [] with neither. SheetMissing when
+    a schematic they cite is not downloaded (tools/fetch_schematics.py)."""
     bid = man['id']; y = load(root, bid)
     if y is None: return []
     sheet, words, alias = {}, [], {}
@@ -232,4 +275,32 @@ def for_board(root, man, boards):
         import schread, pinouts
         sheet, words = schread.read_pdf(pdf, sid, os.path.join(root, 'build', 'sch')), sheet_words(root, sid, pdf)
         alias = {k: v['is'] for k, v in ((pinouts.load_board(root, bid) or {}).get('aliases') or {}).items()}
-    return check(y, boards[bid], man, boards, sheet, words, f'boards/{bid}/values.yaml', alias)
+    got = check(y, boards[bid], man, boards, sheet, words, f'boards/{bid}/values.yaml', alias)
+    more = load_passives(root, bid); twice = {g[0] for g in got} & set(more)
+    if twice: raise PartValuesError(f"boards/{bid}: {', '.join(sorted(twice))} in both values.yaml and passives.yaml")
+    if more and not words:
+        pdf = os.path.join(root, 'sources', 'schematics', man['schematic']['set'] + '.pdf')
+        if not os.path.exists(pdf): raise SheetMissing(f"{man['schematic']['set']}.pdf is not here: run tools/fetch_schematics.py")
+        words = sheet_words(root, man['schematic']['set'], pdf)
+    cites = passive_cites(root, man, y) if more else {}
+    return sorted(got + passives(more, boards[bid], man, boards, words, cites), key=lambda o: _natural(o[0]))
+
+def passive_cites(root, man, y):
+    """How the sources of a passives.yaml are named: 'sheet' for the schematic, else a board's id. As in values.yaml where it
+    names them."""
+    s = (y or {}).get('sources') or {}; own = man['schematic']['set']
+    import manifest
+    out = {v['board']: v['cite'] for v in s.values() if 'board' in v}
+    out['sheet'] = next((v['cite'] for v in s.values() if v.get('set') == own),
+                        next((f"Commodore schematic {x['title']} (AmigaWiki)" for x in manifest.load_sets(root, include_private=True) if x['id'] == own), own))
+    return out
+
+def cited(root, man):
+    """The sources the added values of a board come from, for the board list."""
+    y = load(root, man['id']) or {}; more = load_passives(root, man['id'])
+    out = [s['cite'] for s in (y.get('sources') or {}).values()]
+    if more:
+        c = passive_cites(root, man, y)
+        for k in dict.fromkeys('sheet' if isinstance(at, int) else at for v in more.values() for at in v[1:]):
+            if c[k] not in out: out.append(c[k])
+    return out

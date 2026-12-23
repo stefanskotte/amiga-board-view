@@ -4,13 +4,19 @@ import { el } from '../panel'
 import { formatHash } from '../url'
 import { SITE } from '../../mcp/board'
 import type { Tool } from '../../mcp/tools'
-import { answer, chatTools, pageSource, specs, SYSTEM, target, viewerNote, type Host, type Known, type OpenBoard } from './agent'
+import { answer, chatTools, pageSource, specs, SYSTEM, target, viewerNote, type Host, type Known } from './agent'
 import { Keys, exchange, signInUrl, type Box, type Pending } from './keys'
-import { ChatError, PROVIDERS, provider, type ModelInfo, type Provider, type Session } from './providers'
+import { ChatError, PROVIDERS, provider, type Kept, type ModelInfo, type Provider, type Session } from './providers'
 import { notesFor, notesText } from './notes'
 import { blocks, inline } from './text'
 
 const LAST = 'abv-chat-provider', NOTES = 'abv-chat-notes', MODEL = (p: string) => 'abv-chat-model-' + p
+const TALK = 'abv-chat-talk', DRAFT = 'abv-chat-draft'
+/** One line of the chat as shown: a question, an answer, what was looked up, or a remark. b: the board an answer is about. */
+type Said = { k: 'q' | 'a' | 'do' | 'm'; t: string; b?: string }
+/** The chat, kept in this tab so that a refresh loses nothing. rules: what the model was told and may use; a chat begun
+ *  under others cannot go on. open: the last question, asked over board, has no whole answer yet. boards: those looked at. */
+interface Talk { provider: string; model: string; rules: string; told: string; open: boolean; board?: string; boards: string[]; history: Kept; said: Said[] }
 const NO_BOX: Box = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
 const box = (f: () => Storage): Box => { try { const s = f(); s.getItem('x'); return s } catch { const m = new Map<string, string>(); return { ...NO_BOX, getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: k => void m.delete(k) } } }
 const button = (text: string, f: () => void, c = 'btn btn-sm') => { const b = el('button', c, text) as HTMLButtonElement; b.type = 'button'; b.onclick = f; return b }
@@ -21,6 +27,8 @@ const DOING: Record<string, (a: Record<string, unknown>) => string> = {
   trace_signal: a => `Traced ${a.from}`, compare_paths: a => `Compared ${[a.dead].flat().join(', ')} with ${[a.working].flat().join(', ')}`,
   show_on_board: a => `Showed ${[a.part && a.pin ? `${a.part}.${a.pin}` : a.part, ...[a.signals ?? []].flat(), a.sheet && `sheet ${a.sheet}`].filter(Boolean).join(', ')} on the board`,
 }
+/** A short mark of a text, to see whether it changed. */
+const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36) }
 const doing = (name: string, args: unknown) => (DOING[name]?.((args && typeof args === 'object' ? args : {}) as Record<string, unknown>) ?? 'Looked something up').slice(0, 140)
 
 export function mountChat(root: HTMLElement, host: Host, returned: { code: string | null; pending: Pending } | null) {
@@ -28,7 +36,7 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
   const source = pageSource(host, async p => { const r = await fetch(p); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
   const tools: Tool[] = chatTools(host, source)
   const known = (id: string): Known | null => { const meta = host.boards().find(b => b.id === id), model = source.loaded(id); return meta && model ? { meta, model } : null }
-  const toolSpecs = specs(tools)
+  const toolSpecs = specs(tools), rules = hash(SYSTEM + JSON.stringify(toolSpecs))
   let now: Provider | undefined, session: Session | null = null, stop: AbortController | null = null, told = '', undo = () => {}, refresh = () => {}   // told: the notes as this talk last had them
   /** The projects whose notes may go along, in this browser only: never in a project's file, so an opened one starts off. */
   const sharing = (): string[] => { try { const v = JSON.parse(browser.getItem(NOTES) ?? '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : [] } catch { return [] } }
@@ -78,9 +86,35 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
     for (const g of new Set(ms.map(m => m.group))) { const o = document.createElement('optgroup'); o.label = g; for (const m of ms.filter(x => x.group === g)) o.append(new Option(m.name, m.id)); sel.append(o) }
     const has = (id: string | null) => !!id && ms.some(m => m.id === id), saved = browser.getItem(MODEL(p.id))
     sel.value = has(saved) ? saved! : p.prefer.find(has) ?? ms[0].id
-    const fresh = () => { stop?.abort(); told = ''; session = p.session(key, sel.value, SYSTEM, toolSpecs); log.replaceChildren(hello()) }
+    const start = () => { session = p.session(key, sel.value, SYSTEM, toolSpecs) }
+    const fresh = () => { stop?.abort(); told = ''; said = []; tab.removeItem(TALK); start(); log.replaceChildren(hello()) }
+    let said: Said[] = []
+    /** Keep the chat as it stands: only called when the history holds whole replies. Too long for the browser: not kept. */
+    const keep = (open: boolean, board?: string) => {
+      const t: Talk = { provider: p.id, model: sel.value, rules, told, open, board, boards: host.boards().filter(b => source.loaded(b.id)).map(b => b.id), history: session!.history(), said }
+      try { tab.setItem(TALK, JSON.stringify(t)) } catch { tab.removeItem(TALK) }
+    }
+    /** After a refresh: the chat as it was. It never asks the model by itself. */
+    const back = (): boolean => {
+      let t: Talk; try { t = JSON.parse(tab.getItem(TALK) ?? 'null') } catch { return false }
+      if (!t || t.provider !== p.id || !has(t.model) || !Array.isArray(t.said) || !Array.isArray(t.history?.items)) return false
+      sel.value = t.model; start(); log.replaceChildren(); let d: HTMLElement | null = null; const later: [HTMLElement, Said][] = []
+      for (const s of t.said) {
+        if (s.k === 'q') { log.append(el('p', 'chme', s.t)); d = null; continue }
+        if (!d) { d = el('div', 'chans'); log.append(d) }
+        if (s.k === 'a') { const a = el('div'); a.append(...render(s.t, null)); later.push([a, s]); d.append(a) } else d.append(el('p', s.k === 'do' ? 'chdo' : 'm', s.t))
+      }
+      said = t.said
+      // plain text until the board each answer is about is here: a reference means another part on another board
+      const ids = new Set([...t.boards ?? [], ...later.map(x => x[1].b)].filter(b => host.boards().some(x => x.id === b))) as Set<string>
+      Promise.allSettled([...ids].map(source.board)).then(() => { for (const [a, s] of later) a.replaceChildren(...render(s.t, s.b ? known(s.b) : null)) })
+      if (t.rules !== rules) { log.append(el('p', 'm', 'This site was updated since. You can read this chat, but the next question starts a new one.')); return true }
+      told = t.told; session!.restore(t.history)
+      if (t.open) { const l = el('p', 'm', 'The last question has no finished answer yet. '); l.append(button('Go on', () => { l.remove(); if (!stop) run(t.board ? known(t.board) : null) })); log.append(l) }
+      return true
+    }
     sel.onchange = () => { browser.setItem(MODEL(p.id), sel.value); fresh(); host.say('New chat with the chosen model.') }
-    const head = el('div', 'chhead'); head.append(sel, button('New chat', () => { fresh(); ta.focus() }), button('Disconnect', () => { keys.forget(p.id); connect(p.id === 'openrouter' ? 'Disconnected. You can also delete the key in your OpenRouter settings.' : `Disconnected; the ${p.name} key is forgotten here.`, p) }))
+    const head = el('div', 'chhead'); head.append(sel, button('New chat', () => { fresh(); ta.focus() }), button('Disconnect', () => { keys.forget(p.id); tab.removeItem(TALK); connect(p.id === 'openrouter' ? 'Disconnected. You can also delete the key in your OpenRouter settings.' : `Disconnected; the ${p.name} key is forgotten here.`, p) }))
     function hello() {
       const d = el('div'); d.append(el('p', 'm', 'Say what does not work and what still does. Tell it what you measure and it narrows the path down; ask for one step at a time if you want to be guided. Changing the model starts a new chat.'))
       for (const q of ['No video on RGB, but composite works. What should I check?', 'It does not boot: a black screen. Where do I start?']) d.append(button(q, () => { ta.value = q; ta.focus() }, 'lnk chq'))
@@ -101,29 +135,31 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
     form.append(ta, go, end)
     form.onsubmit = e => {
       e.preventDefault(); const q = ta.value.trim(); if (!q || stop) return
-      const o = host.open(); ta.value = ''
+      const o = host.open(); ta.value = ''; tab.removeItem(DRAFT)
       if (!log.querySelector('.chme')) log.replaceChildren()
       const n = host.notes(), mine = o && n && tick.checked && !share.hidden && sharing().includes(n.project) ? notesText(n.list, n.mine, o.meta.id, o.model) : null, had = told, add = notesFor(mine?.text ?? null, told)
       if (add) told = add
-      log.append(el('p', 'chme', q)); if (add && mine) log.append(el('p', 'chdo', `Sent ${mine.sent} of your notes`))
+      log.append(el('p', 'chme', q)); said.push({ k: 'q', t: q }); if (add && mine) { const t = `Sent ${mine.sent} of your notes`; log.append(el('p', 'chdo', t)); said.push({ k: 'do', t }) }
       session!.user(`${viewerNote(o)}\n${add ? add + '\n' : ''}${q}`); undo = () => { told = had }; run(o)
     }
     /** Ask for (the rest of) an answer to what the history ends with. */
-    async function run(o: OpenBoard | null) {
+    async function run(o: Known | null) {
       const mine = stop = new AbortController(), s = session!, d = el('div', 'chans'); log.append(d); go.hidden = true; end.hidden = false
       const wait = el('p', 'm chwait', 'Thinking…'); d.append(wait)
-      let text = '', part: HTMLElement | null = null, due = 0
+      let text = '', part: HTMLElement | null = null, due = 0, open = false
+      const tell = () => { if (text) said.push({ k: 'a', t: text, b: o?.meta.id }); text = '' }   // a whole piece of the answer
       const near = () => root.parentElement!.scrollHeight - root.parentElement!.scrollTop - root.parentElement!.clientHeight < 160
       const paint = () => { due = 0; if (!part) return; const n = near(); part.replaceChildren(...render(text, o)); if (n) form.scrollIntoView({ block: 'end' }) }
-      const line = (t: string, again?: string) => { const l = el('p', 'm', t + ' '); if (again) l.append(button(again, () => { l.remove(); if (!stop) run(o) })); d.append(l) }
+      const line = (t: string, again?: string) => { const l = el('p', 'm', t + ' '); if (again) { l.append(button(again, () => { l.remove(); if (!stop) run(o) })); open = true } else said.push({ k: 'm', t }); d.append(l) }
       form.scrollIntoView({ block: 'end' })
       try {
         const why = await answer(s, tools, {
-          turn: () => { if (due) { cancelAnimationFrame(due); paint() } text = ''; part = null; d.append(wait) },
+          turn: () => { if (due) { cancelAnimationFrame(due); paint() } tell(); part = null; d.append(wait); keep(true, o?.meta.id) },
           text: t => { if (!part) { part = el('div'); d.insertBefore(part, wait) } text += t; due ||= requestAnimationFrame(paint) },
-          tool: (name, args) => { const l = el('p', 'chdo', doing(name, args)); d.insertBefore(l, wait) },
+          tool: (name, args) => { const l = el('p', 'chdo', doing(name, args)); d.insertBefore(l, wait); tell(); said.push({ k: 'do', t: doing(name, args) }) },
         }, mine.signal)
         if (due) { cancelAnimationFrame(due); paint() }
+        tell()
         if (why === 'cut') line('The answer reached its length limit.')
         else if (why === 'refused') { undo(); line('The model declined to answer this. The question is left out from here on, so you can go on with another.') }
         else if (why === 'steps') line('It has made many lookups without an answer yet.', 'Go on')
@@ -132,12 +168,14 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
         if (due) { cancelAnimationFrame(due); paint() }
         if (mine.signal.aborted) line('Stopped.')
         else { line(e instanceof ChatError ? e.message : 'Something went wrong here. Try again.', 'Try again'); d.lastElementChild!.classList.add('cherr'); host.say('The question was not answered.') }
-      } finally { wait.remove(); if (stop === mine) { stop = null; go.hidden = false; end.hidden = true } }
+      } finally { wait.remove(); if (session === s) keep(open, o?.meta.id); if (stop === mine) { stop = null; go.hidden = false; end.hidden = true } }
     }
-    fresh(); refresh(); root.replaceChildren(head, log, share, form, el('p', 'm chnote', 'Causes are the model’s own reasoning and can be wrong. Measure before you cut or solder.'))
+    if (!back()) fresh()
+    ta.value = tab.getItem(DRAFT) ?? ''; ta.oninput = () => ta.value ? tab.setItem(DRAFT, ta.value) : tab.removeItem(DRAFT)
+    refresh(); root.replaceChildren(head, log, share, form, el('p', 'm chnote', 'Causes are the model’s own reasoning and can be wrong. Measure before you cut or solder.'))
   }
 
-  function render(text: string, o: OpenBoard | null): Node[] {
+  function render(text: string, o: Known | null): Node[] {
     const line = (s: string): Node[] => inline(s).map(x => {
       if (x.k === 'ref' || x.k === 'link') {
         const here = o && { meta: o.meta, model: source.loaded(o.meta.id) ?? o.model }, t = target(x.k === 'link' ? x.href : x.v, here, known)

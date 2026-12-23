@@ -49,6 +49,8 @@ jobs:
         run: |
           python tools/test_viewer.py
           python tools/test_viewer.py --serve
+          python tools/test_refresh.py
+          python tools/test_refresh.py --serve
       - name: The chat, with a stand-in for the model providers, under the site's own rules
         run: python tools/test_chat.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4

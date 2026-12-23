@@ -102,8 +102,28 @@ with sync_playwright() as pw:
     check('the talk goes on over another board, which the model is told of', '(id a4000)' in sent[-1]['body']['messages'][-1]['content'] and p.locator('.chme').count() == 3)
     script += [(500, 'late')]; ctx.route('https://openrouter.ai/api/v1/chat/**', lambda r: None); p.fill('.chask textarea', 'Slow'); p.press('.chask textarea', 'Enter'); p.click('.chask >> text=Stop'); p.wait_for_selector('text=Stopped.')
     check('Stop stops, and the box can be used again', p.is_visible('.chask .btn-primary')); script.clear()
-    p.reload(); until(p, 'window.__abv && window.__abv.ready', timeout=30000); p.click('#agentb'); p.wait_for_selector('.chask'); check('a reload keeps the key', True)
-    p.click('text=Disconnect'); check('Disconnect forgets it', p.evaluate("sessionStorage.getItem('abv-key-openrouter')") is None and p.is_visible('text=Sign in with OpenRouter')); p.close()
+    # ---- a refresh: the whole chat, the draft and the tab come back, nothing is asked by itself, and it goes on
+    ctx.unroute('https://openrouter.ai/api/v1/chat/**'); chats = lambda: [s for s in sent if s['url'].endswith('/chat/completions')]
+    go = lambda i: (p.evaluate(f"location.hash = '#board={i}'"), until(p, f"window.__abv.model() && window.__abv.model().data.id === '{i}'"), p.wait_for_timeout(300), p.click('#taba') if not p.is_visible('.chask') else None)
+    go('a600-r2a'); script += [ev(d({'content': ANSWER}), d({}, 'stop'))]; p.fill('.chask textarea', 'On the A600'); p.press('.chask textarea', 'Enter'); p.wait_for_selector('.chref >> text=CN9'); p.wait_for_selector('.chask .btn-primary:visible'); go('a4000')
+    p.fill('.chask textarea', 'Slow again'); ctx.route('https://openrouter.ai/api/v1/chat/**', lambda r: None); p.press('.chask textarea', 'Enter'); p.click('.chask >> text=Stop'); p.wait_for_timeout(200); ctx.unroute('https://openrouter.ai/api/v1/chat/**')
+    p.fill('.chask textarea', 'half a quest'); n = len(chats()); before = p.locator('.chme').all_inner_texts(); answers = lambda: [t.strip() for t in p.locator('.chans').all_inner_texts() if t.strip()]; reply = answers(); kept = chats()[-1]['body']['messages']
+    p.reload(); until(p, 'window.__abv && window.__abv.ready', timeout=30000); p.wait_for_selector('.chask'); p.wait_for_selector('.chref', timeout=20000); p.wait_for_timeout(300)
+    check('after a refresh the Agent tab is open with the key, the questions and the answers', p.locator('.chme').all_inner_texts() == before and answers() == reply)
+    check('with another board open, an old answer still points at its own board', 'a4000' in p.url and p.locator('.chref').all_inner_texts() == ['U12', 'U12.23', 'Sheet 5', 'CN9'])
+    check('the draft is still there, and nothing was asked by itself', p.input_value('.chask textarea') == 'half a quest' and len(chats()) == n)
+    check('the key is not in what is kept of the chat', 'stand-in-key' not in p.evaluate("sessionStorage.getItem('abv-chat-talk')"))
+    check('an answer the visitor stopped stays stopped', 'Stopped.' in p.locator('.chans').last.inner_text() and p.locator('.chlog >> text=Go on').count() == 0)
+    check('the next question follows on, with the talk before it unchanged', ask('And then?').endswith('And then?') and chats()[-1]['body']['messages'][:len(kept)] == kept)
+    # refreshed in the middle of an answer: what was whole is kept, the rest can be asked for again
+    ctx.route('https://openrouter.ai/api/v1/chat/**', lambda r: None); p.fill('.chask textarea', 'Cut off'); p.press('.chask textarea', 'Enter'); p.wait_for_timeout(200)
+    p.reload(); until(p, 'window.__abv && window.__abv.ready', timeout=30000); p.wait_for_selector('.chask'); p.wait_for_selector('.chlog >> text=Go on')
+    check('a refresh in the middle of an answer keeps the question', p.locator('.chme').last.inner_text() == 'Cut off'); ctx.unroute('https://openrouter.ai/api/v1/chat/**')
+    p.click('.chref >> text=U12.23'); until(p, "window.__abv.model().data.id === 'a600-r2a'"); check('its button opens that board, at the pin', 'part=U12' in p.url and 'pin=23' in p.url); go('a4000')
+    script += [ev(d({'content': 'Whole now.'}), d({}, 'stop'))]; p.click('.chlog >> text=Go on'); until(p, "document.querySelector('.chans:last-child').textContent.includes('Whole now.')")
+    check('and it is asked once', [x['content'].split('\n')[-1] for x in chats()[-1]['body']['messages'] if x['role'] == 'user'].count('Cut off') == 1)
+    check('a reload keeps the key', True)
+    p.click('text=Disconnect'); check('Disconnect forgets it, and the chat', p.evaluate("sessionStorage.getItem('abv-key-openrouter') ?? sessionStorage.getItem('abv-chat-talk')") is None and p.is_visible('text=Sign in with OpenRouter')); p.close()
 
     # ---- a pasted key, wrong then right, remembered; then the page's own rules, and a phone
     p = page(ctx); p.click('#agentb'); p.wait_for_selector('#chat .agt'); p.click('#chat .agt >> text=OpenAI'); p.fill('.chkey input', 'wrong'); p.click('.chkey button'); p.wait_for_selector('.cherr:visible')
@@ -112,7 +132,7 @@ with sync_playwright() as pw:
     check('the site’s address is all a provider sees of the page', all(s['referer'] == '' for s in sent)); clean = list(err)
     check('the page may contact nobody else', p.evaluate("fetch('https://example.com/').then(() => 'sent', () => 'blocked')") == 'blocked'); err[:] = clean
     # a provider that cannot be reached must not leave its saved key behind unseen
-    ctx.route('https://api.openai.com/**', lambda r: r.fulfill(status=503, headers=CORS, json={'error': {'message': 'busy'}})); p.reload(); until(p, 'window.__abv && window.__abv.ready', 30000); p.click('#agentb'); p.wait_for_selector('.chsaved')
+    ctx.route('https://api.openai.com/**', lambda r: r.fulfill(status=503, headers=CORS, json={'error': {'message': 'busy'}})); p.reload(); until(p, 'window.__abv && window.__abv.ready', 30000); p.wait_for_selector('.chsaved')
     check('a saved key that cannot be used now can still be forgotten', 'has a problem' in p.inner_text('.cherr')); p.click('.chsaved >> text=Forget it'); check('and then it is gone', p.evaluate("localStorage.getItem('abv-key-openai')") is None)
     p.set_viewport_size({'width': 390, 'height': 800}); p.wait_for_timeout(200); w = p.evaluate("(() => { const a = document.getElementById('agent'); return [a.scrollWidth, a.clientWidth] })()"); check(f'it fits a phone {w}', w[0] <= w[1]); p.screenshot(path=R + '/build/shots/chat-phone.png')
     p.keyboard.press('Escape'); ctx.close()
