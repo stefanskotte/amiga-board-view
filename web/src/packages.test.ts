@@ -228,3 +228,31 @@ describe('a PCMCIA card slot (21 December 2026)', () => {
     expect(shapeOf('pcmcia', ps, { ...b, out: undefined })).toBeNull()                                         // no edge: no way to draw it
   })
 })
+
+describe('electrolytic capacitors (23 December 2026)', () => {
+  const land = (n: number, x: number) => pad(n, x, 0, 370, 130), b = { ...box(275, 0, 660, 660, 580, 'radial'), out: [-275, 0] as [number, number] }
+  it('stands a surface mount can on a square base, inside its own height, with leads over the pads', () => {
+    const s = shapeOf('can', [land(1, 0), land(2, 550)], b)!, can = s.filter(p => p.s === 'cyl')
+    expect(Math.max(...can.map(p => p.z1))).toBe(580); expect(can.every(p => p.w <= 630)).toBe(true)
+    expect(s.filter(p => p.s === 'base').length).toBe(1); expect(metal(s).length).toBe(2)
+    const [l, r] = metal(s).sort((x, y) => x.x - y.x); expect((l.x + r.x) / 2).toBeCloseTo(275); expect(l.x - l.w / 2).toBeLessThan(0); expect(r.x + r.w / 2).toBeGreaterThan(550)
+  })
+  it('turns the cut corners to the plus pad and the black mark away from it', () => {
+    for (const [out, a] of [[[-275, 0], Math.PI], [[275, 0], 0]] as [[number, number], number][]) {
+      const s = shapeOf('can', [land(1, 0), land(2, 550)], { ...b, out })!
+      for (const k of ['base', 'slice']) expect(Math.cos(s.find(p => p.s === k)!.a - a)).toBeCloseTo(1)
+    }
+    const f = (k: Prim['s']) => { const g = unit(k); g.computeBoundingBox(); return { bb: g.boundingBox!, p: g.getAttribute('position') } }
+    const sl = f('slice').bb; expect(sl.min.x).toBeCloseTo(-0.5); expect(sl.max.x).toBeCloseTo(-0.25)          // away from the angle
+    const ba = f('base'); expect(ba.bb.max.x).toBeCloseTo(0.5)
+    for (let i = 0; i < ba.p.count; i++) if (ba.p.getX(i) > 0.49) expect(Math.abs(ba.p.getY(i))).toBeLessThan(0.21)   // cut towards it
+    for (const k of ['base', 'slice'] as const) { const z = f(k).bb; expect(z.min.z).toBeCloseTo(-0.5); expect(z.max.z).toBeCloseTo(0.5) }
+  })
+  it('shows no polarity where the board does not say', () => {
+    const s = shapeOf('can', [land(1, 0), land(2, 550)], { ...b, out: undefined })!
+    expect(s.some(p => p.s === 'base' || p.s === 'slice')).toBe(false)
+    const r = [pad(1, 0, 0), pad(2, 500, 0)], rb = box(250, 0, 1000, 1000, 1250, 'radial')
+    expect(shapeOf('radial', r, rb)!.some(p => p.s === 'slice')).toBe(false)
+    expect(Math.cos(shapeOf('radial', r, { ...rb, out: [-250, 0] })!.find(p => p.s === 'slice')!.a)).toBeCloseTo(-1)
+  })
+})

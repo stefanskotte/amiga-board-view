@@ -3,9 +3,11 @@ import type { Box3 } from './board3d'
 /** A piece of a part in 3D, in board units (0.01 mm), heights measured up from the board surface.
  *  box: w along angle a, l across it. cyl: standing cylinder of diameter w. rod: lying cylinder along a, length w,
  *  diameter l. half: standing half-cylinder of diameter w, round side towards a + 90 degrees, flat on its centre line.
+ *  base: a square of side w with its two corners towards a cut off. slice: the part of a standing cylinder of diameter w
+ *  that lies more than a quarter of w from the middle, on the side away from a.
  *  role: body (the part's own colour), metal (leads, pins, shells), mark (the pin 1 dot). c: a body colour of its own.
  *  pick: a metal piece big enough to click for its part (a D-sub's face); other metal lets a click through to the pad. */
-export interface Prim { s: 'box' | 'cyl' | 'rod' | 'half'; role: 'body' | 'metal' | 'mark'; x: number; y: number; z0: number; z1: number; w: number; l: number; a: number; c?: number; pick?: boolean }
+export interface Prim { s: 'box' | 'cyl' | 'rod' | 'half' | 'base' | 'slice'; role: 'body' | 'metal' | 'mark'; x: number; y: number; z0: number; z1: number; w: number; l: number; a: number; c?: number; pick?: boolean }
 interface PadIn { n: string; x: number; y: number; w: number; h: number; a: number; L?: number; round?: boolean; net?: number }
 /** A pad in the part's own frame: u along the frame, v across it; su and sv its size along u and v. */
 interface Loc { n: string; u: number; v: number; su: number; sv: number }
@@ -14,11 +16,13 @@ const E = 8                         // board units a pad may sit off a line
 const DARK = 0x1e2024               // black plastic: headers, connector housings
 const EMI = 0xc29a5b                // the dipped body of a three-terminal EMI filter
 const CAN = 0xb9bdc5                // an oscillator's metal can, a trimmer's rotor
+const ALU = 0xd3d6da                // an electrolytic's bare aluminium can
+const STRIPE = 0xc9d3e6             // the minus stripe on a sleeved can
 const TRIM = 0x3f7f5a               // a trimmer capacitor's plastic body
 
 /** A frame turned by `a` about (cx, cy): pads into it, primitives out of it. */
 class Frame {
-  constructor(readonly cx: number, readonly cy: number, readonly a: number) {}
+  constructor(readonly cx: number, readonly cy: number, readonly a: number, readonly out: Prim[] = []) {}
   loc(p: PadIn): Loc {
     const c = Math.cos(this.a), s = Math.sin(this.a), dx = p.x - this.cx, dy = p.y - this.cy, d = p.a - this.a
     const cd = Math.abs(Math.cos(d)), sd = Math.abs(Math.sin(d))
@@ -26,7 +30,6 @@ class Frame {
   }
   /** The same frame turned a quarter: u becomes v, v becomes -u. */
   quarter(L: Loc[]): [Frame, Loc[]] { return [new Frame(this.cx, this.cy, this.a + Math.PI / 2), L.map(p => ({ n: p.n, u: p.v, v: -p.u, su: p.sv, sv: p.su }))] }
-  out: Prim[] = []
   put(s: Prim['s'], role: Prim['role'], u: number, v: number, z0: number, z1: number, w: number, l: number, turn = 0, c?: number, pick = false) {
     const k = Math.cos(this.a), n = Math.sin(this.a)
     this.out.push({ s, role, x: this.cx + u * k - v * n, y: this.cy + u * n + v * k, z0, z1, w, l, a: this.a + turn, ...(c != null ? { c } : {}), ...(pick ? { pick } : {}) })
@@ -129,7 +132,22 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       const d = Math.min(b.w, b.l); if (!(d > 100)) return null
       f0.put('cyl', 'body', 0, 0, 0, H, d, d)
       f0.put('cyl', 'metal', 0, 0, H, H + 4, d * 0.82, d * 0.82)   // the aluminium top
+      if (b.out) new Frame(b.cx, b.cy, Math.atan2(b.out[1], b.out[0]), f0.out).put('slice', 'body', 0, 0, H * 0.04, H * 0.98, d * 1.03, d, 0, STRIPE)   // the stripe down the minus side
       return f0.out
+    }
+    case 'can': {   // a surface mount electrolytic: a black square base, the bare can on it, and black on top at the minus end
+      if (pads.length !== 2) return null
+      const [p, q] = pads, side = Math.min(b.w, b.l), d = side - 30, f = new Frame(b.cx, b.cy, b.out ? Math.atan2(b.out[1], b.out[0]) : Math.atan2(q.y - p.y, q.x - p.x))
+      if (!(d > 200)) return null
+      for (const l of pads.map(x => f.loc(x))) {   // the leads run out from under the base over the pads
+        const e = Math.min(Math.abs(l.u) + l.su / 2 - 15, side / 2 + 70), i = side * 0.2, g = Math.sign(l.u)
+        f.put('box', 'metal', g * (i + e) / 2, 0, 0, 22, e - i, Math.min(l.sv * 0.8, side * 0.2))
+      }
+      f.put(b.out ? 'base' : 'box', 'body', 0, 0, 12, 100, side, side, 0, DARK)
+      f.put('cyl', 'body', 0, 0, 100, 135, d * 0.93, d, 0, ALU)   // the rolled groove above the base
+      f.put('cyl', 'body', 0, 0, 135, H, d, d, 0, ALU)
+      if (b.out) f.put('slice', 'body', 0, 0, H, H + 3, d * 0.98, d, 0, DARK)
+      return f.out
     }
     case 'axial': case 'chip': {
       // a filter place with a second pad 1 (packages.py four_pad): the two-lead part lies on the two pads furthest apart

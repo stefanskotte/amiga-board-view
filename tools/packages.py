@@ -281,14 +281,96 @@ def pcmcia(pads, outline, reach=9000):
         return [round(sgn * d[0] * t), round(sgn * d[1] * t)]
     return None
 
+# --- electrolytic capacitors (23 December 2026) ---
+
+UF = re.compile(r'(\d+(?:\.\d+)?)\s*[u\u00b5]F?\b', re.I)
+POS = re.compile(r'\+|(VCC|VDD)$|\d+V', re.I)
+NEG = re.compile(r'-(\d|A?V)', re.I)
+# an SMD can's case by the length over its two pads (mm): (up to, can diameter, base side, height). The lands of KiCad's
+# CP_Elec footprints: 6.2 over the pads for a 4 mm can, 7.4 for 5, 8.9 for 6.3, 10 to 11.4 for 8, 12 for 10
+CANS = ((6.8, 4, 4.3, 5.8), (8, 5, 5.3, 5.8), (10, 6.3, 6.6, 5.8), (11.8, 8, 8.3, 10.2), (99, 10, 10.3, 10.2))
+
+def microfarads(value):
+    """A capacitor's value in microfarads when it is written in them ('470uF 16V'), else None."""
+    m = UF.search(value or ''); return float(m.group(1)) if m else None
+
+def can_diameter(uf):
+    """The usual diameter (mm) of a radial electrolytic of this many microfarads at 10 to 50 V, where the board prints none."""
+    return 5 if uf <= 22 else 6.3 if uf <= 47 else 8 if uf <= 100 else 10
+
+def _level(net):
+    n = _net_name(net); return 0 if NEG.match(n) else 1 if re.fullmatch(r'(A|D)?(GND|GROUND)A?|GND_\w+|VSS|0V', n, re.I) else 2 if POS.match(n) else None
+
+def printed_plus(lines, a, b):
+    """Which of an SMD electrolytic's two pads (0 or 1) its printed outline marks as plus: the outline is the can's square
+    base, and the base has its two corners cut off at the plus end. None when no outline shows it. a, b: the pads' middles
+    (0.01 mm), lines: the part's silkscreen polylines."""
+    L = math.dist(a, b); ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L; mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2; best = (0, 0)
+    for l in lines:
+        pts = [((x - mx) * ux + (y - my) * uy, (y - my) * ux - (x - mx) * uy) for x, y in zip(l[0::2], l[1::2])]; n = [0, 0]
+        for p, q in zip(pts, pts[1:]):
+            du, dv = abs(p[0] - q[0]), abs(p[1] - q[1])
+            if 60 <= du <= 300 and 60 <= dv <= 300 and 0.7 < du / dv < 1.4: n[p[0] + q[0] > 0] += 1
+        if sum(n) > sum(best): best = tuple(n)
+    return None if best[0] == best[1] else int(best[1] > best[0])
+
+def printed_circle(lines, c):
+    """The diameter (0.01 mm) of a circle printed round the point c, or None."""
+    for l in lines:
+        r = [math.dist(p, c) for p in zip(l[0::2], l[1::2])]
+        if len(r) >= 12 and max(r) >= 200 and max(r) - min(r) <= 0.04 * max(r) + 8: return 2 * max(r)
+    return None
+
+def electrolytic(ref, value, pads, lines, nets, known=False):
+    """(kind, diameter, base side, height, plus) of an aluminium electrolytic, mm, or None for any other part.
+    'can': the surface mount can. Its two pads lie end to end, long and narrow, 4 mm or more apart; tantalums and trimmers
+    have broad pads. 'radial': the standing can on two leads, told by a circle printed round it or a value of 4.7 uF or
+    more (or CE, the A4000T's reference for electrolytics); a trimmer or a small value in a circle is not one.
+    plus: the index of the plus pad, from the printed outline and the nets; None when neither tells or they disagree.
+    known: the footprint's name already says it is a polarised radial can, whose pin 1 is plus (KiCad's CP_Radial)."""
+    pre = prefix(ref)
+    if pre not in ('C', 'CE', 'EC') or len(pads) != 2 or re.search(r'\bTAN', value or '', re.I): return None
+    a, b = pads; A, B = a[1:3], b[1:3]; gap = math.dist(A, B); uf = microfarads(value)
+    if gap <= 0 or (a[7] == 2) != (b[7] == 2): return None
+    lv = [_level(nets[p[8]]) if p[8] is not None and p[8] >= 0 else None for p in pads]
+    wired = None if None in lv or lv[0] == lv[1] else int(lv[1] > lv[0])
+    if a[7] != 2:
+        t = math.atan2(B[1] - A[1], B[0] - A[0]) - math.radians(a[5]); c, s = abs(math.cos(t)), abs(math.sin(t))
+        along, across = a[3] * c + a[4] * s, a[3] * s + a[4] * c
+        if gap < 390 or along < 1.6 * across and pre != 'CE' or uf is not None and uf < 1: return None
+        _, d, side, h = next(k for k in CANS if (gap + along) / 100 <= k[0])
+        plus = printed_plus(lines, A, B)
+        return ('can', d, side, h, plus if wired is None else wired if plus in (None, wired) else None)
+    if not 190 <= gap <= 770: return None
+    ring = printed_circle(lines, ((A[0] + B[0]) / 2, (A[1] + B[1]) / 2))
+    small = bool((value or '').strip()) and CAP.match(value.strip()) and (uf is None or uf < 1)
+    if not known and (small or not (ring and ring >= max(480, gap + 200) or uf is not None and uf >= 4.7 or pre == 'CE')): return None
+    d = round(ring / 100, 2) if ring else can_diameter(uf) if uf else 10
+    if wired is None and known: wired = next((i for i, p in enumerate(pads) if str(p[0]) == '1'), None)
+    return ('radial', d, d, 16.0 if uf and uf >= 1000 and d >= 8 else 11.0 if d < 7 else 11.5 if d < 9 else 12.5 if d <= 11 else 20.0, wired)
+
+def _set_can(p, e):
+    """Put an electrolytic's shape on its part's body: a square over the can (kept when the footprint already drew one),
+    the height, the kind, and where the plus lead is, as a vector from the can's middle to the plus pad."""
+    kind, d, side, h, plus = e; P, body = p[3], p[5]
+    a, b = P[0][1:3], P[1][1:3]; mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    if kind == 'can' or body[7] != 'radial':
+        g = math.dist(a, b); ux, uy = (b[0] - a[0]) / g * side * 50, (b[1] - a[1]) / g * side * 50
+        body = [round(v) for v in (mx - ux + uy, my - uy - ux, mx + ux + uy, my + uy - ux, mx + ux - uy, my + uy + ux)] + [round(h * 100)]
+    p[5] = body[:7] + ['radial', kind] + ([[round(P[plus][1] - mx), round(P[plus][2] - my)]] if plus is not None else [])
+
 def refine(parts, nets, outline, slots=()):
     """Kinds that need the part's value and nets or the board's edge, set on the parts' bodies: four-pad filter places
-    (four_pad), RCA jacks (rca: a connector reference, CN, J or P) and PCMCIA card slots (pcmcia: a part whose value says
+    (four_pad), electrolytic capacitors (electrolytic: surface mount and standing cans), RCA jacks (rca: a connector reference, CN, J or P) and PCMCIA card slots (pcmcia: a part whose value says
     PCMCIA, or named in slots, the board's `card_slots:`; the 68-pin SCSI connector has the same pins, so the pads alone
     do not tell). Returns {reference: kind}; a name in slots that is not a card slot's pattern is an error."""
     bare = bare_ohms(parts); out = {}
     for p in parts:
-        if len(p) < 6 or not p[5] or not p[5][6] > 0 or len(p[5]) > 8: continue
+        if len(p) < 6 or not p[5] or not p[5][6] > 0: continue
+        known = len(p[5]) == 9 and p[5][8] == 'radial'
+        if known or len(p[5]) == 8 or p[5][8] == 'chip':
+            if e := electrolytic(p[0], p[1], p[3], p[4], nets, known): _set_can(p, e); out[p[0]] = e[0]; continue
+        if len(p[5]) > 8: continue
         pre = prefix(p[0]); P = p[3]; k = None
         if pre in ('E', 'EMI', 'FB') and len(P) == 4:
             k = four_pad(p[0], p[1], [(q[0], q[1] / 100, q[2] / 100, q[7] == 2, nets[q[8]] if q[8] >= 0 else '') for q in P], bare)

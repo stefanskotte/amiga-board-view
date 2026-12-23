@@ -295,3 +295,54 @@ def test_refine_draws_cn15_as_a_card_slot_with_the_way_to_the_edge():
     assert refine(parts, [], rect) == {'CN15': 'pcmcia'}          # or its value says so
     import pytest
     with pytest.raises(ValueError): refine([['CN14', '', 0, pads[:40], [], body8()]], [], rect, ['CN14'])
+
+# --- electrolytic capacitors (23 December 2026) ---
+from packages import electrolytic, printed_plus
+
+E_NETS = ['GND', '+5V', '-12V', 'AUDIN', 'AUDOUT']
+def two_lands(gap, w, h, n1=3, n2=4): return [['1', 0, 0, w, h, 0, 0, 0, n1], ['2', gap, 0, w, h, 0, 0, 0, n2]]
+def two_leads(gap, n1=3, n2=4): return [['1', 0, 0, 160, 160, 0, 1, 2, n1], ['2', gap, 0, 160, 160, 0, 1, 2, n2]]
+def can_base(cx, s, end):   # the printed square of a can, its corners cut at the end given (+1 or -1 along x)
+    c = lambda x, y: [cx + end * x, y]
+    return [sum((c(*p) for p in ((-s, -s), (s - 180, -s), (s, -s + 180), (s, s - 180), (s - 180, s), (-s, s), (-s, -s))), [])]
+def circle_at(cx, r):
+    import math
+    return [[v for k in range(25) for v in (round(cx + r * math.cos(k * math.pi / 12)), round(r * math.sin(k * math.pi / 12)))]]
+
+def test_long_narrow_pads_are_a_surface_mount_can_sized_by_its_lands():
+    assert electrolytic('C235', '', two_lands(550, 370, 130), [], E_NETS)[:4] == ('can', 6.3, 6.6, 5.8)
+    assert electrolytic('C214', '', two_lands(420, 290, 130), [], E_NETS)[:4] == ('can', 5, 5.3, 5.8)
+    assert electrolytic('C51', '220uF', two_lands(710, 430, 180), [], E_NETS)[1] == 8
+    assert electrolytic('C408', '', two_lands(820, 380, 130), [], E_NETS)[1] == 10
+
+def test_other_capacitors_are_not_cans():
+    assert electrolytic('C407', '10uF TAN', two_lands(580, 350, 130), [], E_NETS) is None
+    assert electrolytic('C913', '', two_lands(680, 260, 290), [], E_NETS) is None       # a tantalum's broad pads
+    assert electrolytic('C102', '', two_lands(340, 190, 130), [], E_NETS) is None       # a 1206
+    assert electrolytic('C58', '3-10pF', two_lands(460, 220, 160), [], E_NETS) is None  # a trimmer
+    assert electrolytic('R1', '', two_lands(550, 370, 130), [], E_NETS) is None
+
+def test_the_cut_corners_and_the_nets_tell_the_plus_end():
+    p = two_lands(550, 370, 130)
+    assert printed_plus(can_base(275, 330, -1), (0, 0), (550, 0)) == 0 and printed_plus(can_base(275, 330, 1), (0, 0), (550, 0)) == 1
+    assert electrolytic('C1', '', p, can_base(275, 330, 1), E_NETS)[4] == 1
+    assert electrolytic('C1', '', p, [], E_NETS)[4] is None                       # nothing says: no plus shown
+    assert electrolytic('C1', '', two_lands(550, 370, 130, 0, 1), [], E_NETS)[4] == 1
+    assert electrolytic('C1', '', two_lands(550, 370, 130, 0, 2), [], E_NETS)[4] == 0   # ground is plus of a negative supply
+    assert electrolytic('C1', '', two_lands(550, 370, 130, 1, 0), can_base(275, 330, 1), E_NETS)[4] is None   # they disagree
+
+def test_a_printed_circle_or_a_big_value_is_a_standing_can():
+    assert electrolytic('C307', '', two_leads(500), circle_at(250, 440), E_NETS)[:2] == ('radial', 8.8)
+    assert electrolytic('C307', '470uF', two_leads(508), [], E_NETS)[:2] == ('radial', 10)
+    assert electrolytic('C113', '22uF', two_leads(508), [], E_NETS)[1] == 5
+    assert electrolytic('CE160A', '', two_leads(498), [], E_NETS)[0] == 'radial'
+    assert electrolytic('C201', '', two_leads(508), [], E_NETS) is None                # neither: unknown
+    assert electrolytic('C403', '47p', two_leads(500), circle_at(250, 305), E_NETS) is None # a small value in a circle
+    assert electrolytic('TC9', '', two_leads(500), circle_at(250, 305), E_NETS) is None
+    assert electrolytic('C310', '1000pF', two_leads(500), circle_at(250, 305), E_NETS) is None
+
+def test_refine_puts_the_can_and_its_plus_on_the_body():
+    p = ['C1', '', 0, two_lands(550, 370, 130, 0, 1), [], [0, -60, 550, -60, 550, 60, 200, 'chip']]
+    assert refine([p], E_NETS, []) == {'C1': 'can'}
+    b = p[5]; assert b[6:9] == [580, 'radial', 'can'] and b[9] == [275, 0]
+    assert sorted({b[0], b[2], b[4]}) == [-55, 605] and sorted({b[1], b[3], b[5]}) == [-330, 330]

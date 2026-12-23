@@ -1090,7 +1090,7 @@ with sync_playwright() as p:
     # places the board does not show as fitted (an X before the reference) get no box
     kinds = "() => { const n = {}; for (const p of window.__abv.model().parts) { const b = p.body; if (b && b[6] > 0 && b[8]) n[b[8]] = (n[b[8]] || 0) + 1 } return n }"
     for bid, want, flat in (('a500-r8a', ('emi', 'axial', 'trimmer'), ('XU1', 'XC1', 'P1A', 'P1B', 'JP2')), ('a2386', ('emi', 'osc', 'sip', 'axial'), ('CN601', 'CN701')),
-                           ('a500p', ('emi', 'axial', 'rca'), ()), ('a1200-r2b', ('rca', 'pcmcia'), ())):   # filter places by value, RCA jacks by the edge
+                           ('a500p', ('emi', 'axial', 'rca', 'radial'), ()), ('a1200-r2b', ('rca', 'pcmcia', 'can', 'radial'), ())):   # filter places by value, RCA jacks by the edge
         g.select_option('#b', bid); g.wait_for_function(f"window.__abv.model() && window.__abv.model().data.id === '{bid}'"); s3 = d3_ready(g); kd = g.evaluate(kinds)
         check(f'3D: on the {bid} every part with a package kind is drawn as it ({s3["shaped"]})', s3['shaped'] == kd and all(kd.get(k, 0) > 0 for k in want))
         if flat: check(f'3D: on the {bid} {", ".join(flat)} get no box', not any(r in s3['asBox'] for r in flat))
@@ -1746,11 +1746,17 @@ with sync_playwright() as p:
     g.evaluate("id => window.__abv.load(id)", 'rea3000'); same_as_fresh('on another board')
     g.click('#mbtn'); g.select_option('#theme', 'dark'); g.click('#mbtn'); g.evaluate("id => window.__abv.load(id)", 'a4000'); g.wait_for_timeout(300)
     # the easing is checked on the lighter board: a frame over 200 ms ends it in one, and CI draws its canvas without a GPU
-    g.evaluate('window.__abv.fit()'); g.wait_for_timeout(300)
-    g.mouse.move(500, 400); k0 = g.evaluate('window.__abv.view().k'); g.mouse.wheel(0, 100)
-    ks = g.evaluate("""() => new Promise(r => { const k = [], f = () => { k.push(window.__abv.view().k); k.length < 40 ? requestAnimationFrame(f) : r(k) }; requestAnimationFrame(f) })""")
-    steps = len({round(k, 9) for k in ks})
-    check(f'one wheel notch zooms in steps ({steps} frames, timed) to the full step', steps >= 2 and abs(ks[-1] / k0 - 2.718281828 ** -0.16) < 1e-6)
+    # recorded from before the notch: started after it, a slow machine had finished the zoom before the first frame was noted.
+    # Up to three notches, as one frame over 200 ms is enough to end one at once; every one must reach the full step
+    REC = "() => { const k = window.__ks = [], f = () => { k.push(window.__abv.view().k); k.length < 60 && requestAnimationFrame(f) }; f() }"
+    steps, full = 0, True
+    for _ in range(3):
+        g.evaluate('window.__abv.fit()'); g.wait_for_timeout(300)
+        g.mouse.move(500, 400); k0 = g.evaluate('window.__abv.view().k'); g.evaluate(REC); g.mouse.wheel(0, 100)
+        g.wait_for_function('window.__ks.length >= 60', timeout=30000); ks = g.evaluate('window.__ks')
+        steps = len({round(k, 9) for k in ks} - {round(k0, 9)}); full = full and abs(ks[-1] / k0 - 2.718281828 ** -0.16) < 1e-6
+        if steps >= 2: break
+    check(f'one wheel notch zooms in steps ({steps} frames, timed) to the full step', steps >= 2 and full)
     v0 = g.evaluate('(({k, ox, oy}) => ({k, ox, oy}))(window.__abv.view())')
     for _ in range(5): g.mouse.wheel(10, 6)
     g.wait_for_timeout(300); v1 = g.evaluate('(({k, ox, oy}) => ({k, ox, oy}))(window.__abv.view())')
