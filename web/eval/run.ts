@@ -10,6 +10,7 @@ import { folder } from '../mcp/handler'
 import { buildServer } from '../mcp/server'
 import type { Tool } from '../mcp/tools'
 import { answer, chatTools, specs, SYSTEM, viewerNote, type Host } from '../src/chat/agent'
+import { notesFor, notesText } from '../src/chat/notes'
 import { provider } from '../src/chat/providers'
 import type { Model } from '../src/model'
 import type { BoardMeta } from '../src/types'
@@ -34,7 +35,7 @@ const TRIED = new URL('web/eval/tried.json', root)
 /** The chat's tools on one open board, with a record of what they returned. */
 function bench(boards: BoardMeta[], meta: BoardMeta, model: Model) {
   const log: string[] = [], calls: string[] = []
-  const host: Host = { boards: () => boards, open: () => ({ meta, model, part: null, pin: null, signals: [] }), show: () => '', say: () => {} }
+  const host: Host = { boards: () => boards, open: () => ({ meta, model, part: null, pin: null, signals: [] }), notes: () => null, show: () => '', say: () => {} }
   const tools: Tool[] = chatTools(host, src).map(t => ({ ...t, run: async a => { calls.push(t.name); try { const r = await t.run(a); log.push(JSON.stringify(r)); return r } catch (e) { log.push((e as Error).message); throw e } } }))
   return { host, tools, log, calls }
 }
@@ -87,8 +88,11 @@ export async function main(o: Options): Promise<number> {
       let talk: Talk | undefined
       try {
         talk = (o.via === 'claude' ? claude : openrouter)(o.model, b.tools)
+        const set = { id: 'mine', title: 'My notes', created: 0, notes: [], deleted: {}, extra: [] }
+        const notes = c.notes ? notesText(c.notes.map((n, i) => [{ ...n, id: String(i), t: Date.now() - i * 6e4 }, set]), 'mine', c.board, model).text : null; let told = ''; if (notes) b.log.push(notes)
         for (const t of c.turns) {
-          const from = b.calls.length, t0 = Date.now(), text = await talk.ask(`${viewerNote(b.host.open())}\n${t.say}`)
+          const add = notesFor(notes, told); if (add) told = add
+          const from = b.calls.length, t0 = Date.now(), text = await talk.ask(`${viewerNote(b.host.open())}\n${add ? add + '\n' : ''}${t.say}`)
           b.log.push(t.say)
           r.turns.push({ say: t.say, text, marks: grade(text, t, model, b.log.join('\n')), calls: b.calls.slice(from), seconds: Math.round((Date.now() - t0) / 1000) })
         }

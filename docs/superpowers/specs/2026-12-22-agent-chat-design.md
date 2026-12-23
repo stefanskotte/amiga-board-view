@@ -11,6 +11,7 @@ A chat in the side panel's Agent tab, on the site only. The visitor brings the m
 - **OpenRouter's sign-in** is OAuth with PKCE; it suggests a $5 limit and an end date.
 - **Each provider in its own form**: Claude through Anthropic's SDK, OpenAI through Responses (its newer models call tools only there, `store: false`), OpenRouter and Gemini through Chat Completions. Reasoning, signatures and calls go back exactly as they came. Changing the model starts a new chat.
 - **What the model writes is text.** No markup, images or automatic links. `[[U12]]` becomes a button only if the board has it; otherwise it stays plain. It means the board the question was asked on; another board's id goes in front (`[[a500p:U12]]`) and shows on the button. A button is always labelled by what it opens, and `show_on_board` refuses when another board is open by then.
+- **The visitor's notes go along only when asked** (added 23 December 2026): a tick box, off by default, per project. They are sent as what the person says, never as board data.
 - **The model can only look and point.** Nothing it does changes notes, projects or files.
 - `chat.js` is fetched when the tab is first opened. The offline file has no chat.
 

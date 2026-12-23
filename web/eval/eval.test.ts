@@ -23,6 +23,9 @@ describe('marking', () => {
     expect(bad('[[E1]], [[R1]]', 'E1')).toEqual(['names parts it never looked up: R1'])
     expect(invented('[[U1.9]] [[NOPE]] [[sheet 3]] [[U1.1]] `R9`', m)).toEqual(['U1.9', 'NOPE'])
   })
+  it('asking for a measurement the notes have already is a fault', () => {
+    expect(bad('[[E1]] [[R1]]\n\nMeasure [[U1.1]] next.', undefined, { next: undefined, not_next: ['U1'] })).toEqual(['asks again for what is known: U1']); expect(bad('[[E1]] [[R1]]\n\nMeasure [[R1.2]]. If it is dead, U1 is not to blame.', undefined, { not_next: ['U1'] })).toEqual([])
+  })
   it('E1 is not found in E10, nor R1 in R12', () => expect(bad('E10 R12', 'E10 R12')).toContain('does not name E1, R1'))
   it('one step names the few parts it is about', () => { expect(bad('Measure [[R1.2]] to [[E1.1]].', 'E1 R1', { must: [], one_step: true })).toEqual([]); expect(bad('Hello.', '', { must: [], one_step: true })).toEqual([expect.stringContaining('one step')]) })
   it('nor is a signal whose given name is R0', () => { const b = { format: 1, id: 's', nets: ['Net-(U1-1)'], power: [], parts: [['U1', '', 0, [['1', 0, 0]]]], net_names: [[0, 'R0 (U1 - U1)', 'sheet']] }

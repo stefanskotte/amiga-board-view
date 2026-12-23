@@ -56,7 +56,7 @@ Thanks to Acill, scratje, SukkoPera, rhaamo, John Hertell, Róbert Tihanyi and a
 
 `https://amigainfo.com/mcp` is an MCP server for Claude, ChatGPT, Codex, VS Code, Cursor and others: read-only, no account. Ask "no video on RGB, but composite works" and the agent traces both paths on your board and suggests what to check. The connections come from the board data; the causes are the agent's reasoning. **Connect your agent** on the site has the steps for each client.
 
-Or chat in the viewer itself: the Agent tab on amigainfo.com takes your own model, by signing in with OpenRouter or with your own API key for Claude, OpenAI or Gemini. What you write and your key go straight from your browser to that provider; this site gets neither. It can show you the part, signal or schematic sheet it means. What it says about causes is its own reasoning, so measure first.
+Or chat in the viewer itself: the Agent tab on amigainfo.com takes your own model, by signing in with OpenRouter or with your own API key for Claude, OpenAI or Gemini. What you write and your key go straight from your browser to that provider; this site gets neither. It can show you the part, signal or schematic sheet it means. Tick **Send my notes on this board too** and it starts from what you have already measured; that is off until you tick it. What it says about causes is its own reasoning, so measure first.
 
 ## Use it offline
 

@@ -44,7 +44,7 @@ it('a browser is sent to the page that explains it', async () => {
 })
 it('the chat’s own tool answers over MCP too, as web/eval asks it', async () => {
   const src = { index: async () => [meta], board: async () => buildModel(fixture) }, model = buildModel(fixture)
-  const tools = chatTools({ boards: () => [meta], open: () => ({ meta, model, part: null, pin: null, signals: [] }), show: () => '', say: () => {} }, src), x = createMcpHandler(() => buildServer(src, tools))
+  const tools = chatTools({ boards: () => [meta], open: () => ({ meta, model, part: null, pin: null, signals: [] }), notes: () => null, show: () => '', say: () => {} }, src), x = createMcpHandler(() => buildServer(src, tools))
   const c = new Client({ name: 't', version: '1' }); await c.connect(new StreamableHTTPClientTransport(new URL('http://test.local/mcp'), { fetch: (u, i) => x.fetch(new Request(u, i)) })); await c.listTools()
   expect((await c.callTool({ name: 'show_on_board', arguments: { board: 'fx', part: 'U1' } })).structuredContent).toEqual({ shown: true, board: 'fx' })
 })

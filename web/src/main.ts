@@ -6,6 +6,7 @@ import { buildModel, COPPER_ONLY, COPPER_SHORT, pinCount, pinLabel, pinsTitle, t
 import { renderAgents } from './agents'
 import type { Host as ChatHost } from './chat/agent'
 import { takeReturn } from './chat/keys'
+import { shareable } from './chat/notes'
 import { cleanValue, disputeText, el, openSignal, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, pair, pairStar, star, type StarDest } from './star'
 import { COLOURS, paint, type DrawState } from './render'
@@ -296,7 +297,7 @@ function render() {
 }
 /** The Notes tab and the count on the Notes button. */
 function renderNotes() {
-  agentTab()
+  agentTab(); chatUi?.refresh()
   if (!nui.notes) { $('ncount').textContent = '0'; return }
   const n = nui.count(); $('ncount').textContent = String(n); $('nbtn').title = `Your ${n} note${n === 1 ? '' : 's'} on this board`
   nui.renderTab($('notes')); nui.renderLayers($('nsrcs'))
@@ -332,7 +333,7 @@ function agentTab() {
   box.dataset.board = k; renderAgents($('agown'), solo || !meta ? null : { id: meta.id, name: meta.name }, say); openChat()
 }
 /** The chat (chat/ui.ts) comes in chat.js the first time the tab is opened. It stays as it is when another board is opened. */
-let chat: Promise<void> | null = null
+let chat: Promise<void> | null = null, chatUi: { refresh(): void } | null = null
 const signedIn = offline ? null : (() => { try { return takeReturn(new URL(location.href), sessionStorage) } catch { return null } })()   // back from OpenRouter: before anything reads the address
 if (signedIn) history.replaceState(null, '', location.pathname + signedIn.hash)
 function openChat() {
@@ -341,12 +342,13 @@ function openChat() {
   chat = new Promise<void>((ok, no) => {
     const sc = document.createElement('script'); sc.src = new URL('chat.js', document.baseURI).href
     sc.onload = () => globalThis.ABVChat ? ok() : no(); sc.onerror = () => no(); document.head.append(sc)
-  }).then(() => globalThis.ABVChat!.mountChat(box, chatHost, signedIn))
+  }).then(() => { chatUi = globalThis.ABVChat!.mountChat(box, chatHost, signedIn) })
   chat.catch(() => { chat = null; const b = el('button', 'btn btn-sm', 'Try again'); b.onclick = openChat; box.replaceChildren(el('p', 'm', 'Could not load the chat. Check your connection.'), b) })
 }
 const chatHost: ChatHost = {
   boards: () => boards, say: (t, seen) => seen ? toast(t) : say(t),
   open: () => meta && model && !solo && !loading ? { meta, model, part: part?.ref ?? null, pin: pinSel?.n ?? null, signals: st.sel.map(s => netLong(model!.data, s.n)) } : null,
+  notes: () => nui.notes && proj && proj.board === meta?.id && !solo && !loading ? { project: proj.id, mine: nui.notes.active.id, list: shareable(nui.notes.everything(), nui.notes.active.id) } : null,
   show(l) {
     if (!meta || !model || solo || loading) return 'No board is open in the viewer.'
     if (l.sheet && sch.set && l.sheet > sch.set.pages.length) return `The schematic has ${sch.set.pages.length} sheets.`

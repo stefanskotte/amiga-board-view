@@ -7,9 +7,10 @@ import type { Tool } from '../../mcp/tools'
 import { answer, chatTools, pageSource, specs, SYSTEM, target, viewerNote, type Host, type Known, type OpenBoard } from './agent'
 import { Keys, exchange, signInUrl, type Box, type Pending } from './keys'
 import { ChatError, PROVIDERS, provider, type ModelInfo, type Provider, type Session } from './providers'
+import { notesFor, notesText } from './notes'
 import { blocks, inline } from './text'
 
-const LAST = 'abv-chat-provider', MODEL = (p: string) => 'abv-chat-model-' + p
+const LAST = 'abv-chat-provider', NOTES = 'abv-chat-notes', MODEL = (p: string) => 'abv-chat-model-' + p
 const NO_BOX: Box = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
 const box = (f: () => Storage): Box => { try { const s = f(); s.getItem('x'); return s } catch { const m = new Map<string, string>(); return { ...NO_BOX, getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: k => void m.delete(k) } } }
 const button = (text: string, f: () => void, c = 'btn btn-sm') => { const b = el('button', c, text) as HTMLButtonElement; b.type = 'button'; b.onclick = f; return b }
@@ -28,11 +29,13 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
   const tools: Tool[] = chatTools(host, source)
   const known = (id: string): Known | null => { const meta = host.boards().find(b => b.id === id), model = source.loaded(id); return meta && model ? { meta, model } : null }
   const toolSpecs = specs(tools)
-  let now: Provider | undefined, session: Session | null = null, stop: AbortController | null = null
+  let now: Provider | undefined, session: Session | null = null, stop: AbortController | null = null, told = '', undo = () => {}, refresh = () => {}   // told: the notes as this talk last had them
+  /** The projects whose notes may go along, in this browser only: never in a project's file, so an opened one starts off. */
+  const sharing = (): string[] => { try { const v = JSON.parse(browser.getItem(NOTES) ?? '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : [] } catch { return [] } }
 
   // ---- not connected: whose model?
   function connect(note = '', pick = provider(browser.getItem(LAST)) ?? PROVIDERS[0]) {
-    stop?.abort(); session = null; now = undefined
+    stop?.abort(); session = null; now = undefined; refresh = () => {}
     const names = el('div', 'agt'), body = el('div'), msg = el('p', 'cherr', note); names.setAttribute('role', 'group'); names.setAttribute('aria-label', 'Whose model'); msg.setAttribute('role', 'alert'); msg.hidden = !note
     /** A key that is still kept here, for example when the provider could not be reached. */
     const saved = (p: Provider): Node[] => {
@@ -75,7 +78,7 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
     for (const g of new Set(ms.map(m => m.group))) { const o = document.createElement('optgroup'); o.label = g; for (const m of ms.filter(x => x.group === g)) o.append(new Option(m.name, m.id)); sel.append(o) }
     const has = (id: string | null) => !!id && ms.some(m => m.id === id), saved = browser.getItem(MODEL(p.id))
     sel.value = has(saved) ? saved! : p.prefer.find(has) ?? ms[0].id
-    const fresh = () => { stop?.abort(); session = p.session(key, sel.value, SYSTEM, toolSpecs); log.replaceChildren(hello()) }
+    const fresh = () => { stop?.abort(); told = ''; session = p.session(key, sel.value, SYSTEM, toolSpecs); log.replaceChildren(hello()) }
     sel.onchange = () => { browser.setItem(MODEL(p.id), sel.value); fresh(); host.say('New chat with the chosen model.') }
     const head = el('div', 'chhead'); head.append(sel, button('New chat', () => { fresh(); ta.focus() }), button('Disconnect', () => { keys.forget(p.id); connect(p.id === 'openrouter' ? 'Disconnected. You can also delete the key in your OpenRouter settings.' : `Disconnected; the ${p.name} key is forgotten here.`, p) }))
     function hello() {
@@ -83,6 +86,16 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
       for (const q of ['No video on RGB, but composite works. What should I check?', 'It does not boot: a black screen. Where do I start?']) d.append(button(q, () => { ta.value = q; ta.focus() }, 'lnk chq'))
       return d
     }
+    // the visitor's notes: off until ticked, for each project apart
+    const share = el('label', 'chk chnotes'), tick = el('input') as HTMLInputElement, words = el('span'); tick.type = 'checkbox'; tick.className = 'checkbox checkbox-xs'; share.append(tick, words)
+    share.title = `Off unless you tick it, for each project. The notes then go with your questions from this page to ${p.name}${p.id === 'openrouter' ? ' and the model you chose' : ''}, not to this site.`
+    refresh = () => {
+      const n = host.notes(), o = host.open(); share.hidden = !n || !o || !n.list.length && !sharing().includes(n.project); if (share.hidden) return
+      tick.checked = sharing().includes(n!.project)
+      const k = n!.list.length, sent = notesText(n!.list, n!.mine, o!.meta.id, o!.model).sent
+      words.textContent = `Send my notes on this board too (${sent < k ? `the newest ${sent} of ${k}` : k})`
+    }
+    tick.onchange = () => { const n = host.notes(); if (!n) return; browser.setItem(NOTES, JSON.stringify([...sharing().filter(x => x !== n.project), ...tick.checked ? [n.project] : []].slice(-200))); refresh() }
     ta.rows = 2; ta.placeholder = 'Ask about this board…'; ta.setAttribute('aria-label', 'Ask about this board')
     ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit() } }
     form.append(ta, go, end)
@@ -90,7 +103,10 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
       e.preventDefault(); const q = ta.value.trim(); if (!q || stop) return
       const o = host.open(); ta.value = ''
       if (!log.querySelector('.chme')) log.replaceChildren()
-      log.append(el('p', 'chme', q)); session!.user(`${viewerNote(o)}\n${q}`); run(o)
+      const n = host.notes(), mine = o && n && tick.checked && !share.hidden && sharing().includes(n.project) ? notesText(n.list, n.mine, o.meta.id, o.model) : null, had = told, add = notesFor(mine?.text ?? null, told)
+      if (add) told = add
+      log.append(el('p', 'chme', q)); if (add && mine) log.append(el('p', 'chdo', `Sent ${mine.sent} of your notes`))
+      session!.user(`${viewerNote(o)}\n${add ? add + '\n' : ''}${q}`); undo = () => { told = had }; run(o)
     }
     /** Ask for (the rest of) an answer to what the history ends with. */
     async function run(o: OpenBoard | null) {
@@ -109,7 +125,7 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
         }, mine.signal)
         if (due) { cancelAnimationFrame(due); paint() }
         if (why === 'cut') line('The answer reached its length limit.')
-        else if (why === 'refused') line('The model declined to answer this. The question is left out from here on, so you can go on with another.')
+        else if (why === 'refused') { undo(); line('The model declined to answer this. The question is left out from here on, so you can go on with another.') }
         else if (why === 'steps') line('It has made many lookups without an answer yet.', 'Go on')
         host.say('Answer ready.')
       } catch (e) {
@@ -118,7 +134,7 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
         else { line(e instanceof ChatError ? e.message : 'Something went wrong here. Try again.', 'Try again'); d.lastElementChild!.classList.add('cherr'); host.say('The question was not answered.') }
       } finally { wait.remove(); if (stop === mine) { stop = null; go.hidden = false; end.hidden = true } }
     }
-    fresh(); root.replaceChildren(head, log, form, el('p', 'm chnote', 'Causes are the model’s own reasoning and can be wrong. Measure before you cut or solder.'))
+    fresh(); refresh(); root.replaceChildren(head, log, share, form, el('p', 'm chnote', 'Causes are the model’s own reasoning and can be wrong. Measure before you cut or solder.'))
   }
 
   function render(text: string, o: OpenBoard | null): Node[] {
@@ -150,4 +166,5 @@ export function mountChat(root: HTMLElement, host: Host, returned: { code: strin
   } else {
     const p = [provider(browser.getItem(LAST)), ...PROVIDERS].find(x => x && keys.get(x.id)); if (p) open(p); else connect()
   }
+  return { /** The open board, project or its notes changed. */ refresh: () => refresh() }
 }

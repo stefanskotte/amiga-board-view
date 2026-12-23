@@ -77,6 +77,22 @@ with sync_playwright() as pw:
     p.click('.chref >> text=CN9'); p.wait_for_timeout(200); check('a button opens its part', 'part=CN9' in p.url and p.is_visible('.chask'))
     p.click('.chref >> text=Sheet 5'); until(p, "location.hash.includes('sheet=5')"); check('a sheet opens beside the board, and the part stays open', 'part=CN9' in p.url and p.is_visible('#sc') and p.is_visible('.chask')); p.click('#schb')
 
+    # ---- the visitor's own notes: only when ticked, for this project, once, again when changed, and withdrawn
+    said = lambda: [m for m in sent[-1]['body']['messages'] if m['role'] == 'user'][-1]['content']
+    def ask(q):
+        script.append(ev(d({'content': 'Ok.'}), d({}, 'stop'))); k = p.locator('.chans').count(); p.fill('.chask textarea', q); p.press('.chask textarea', 'Enter'); until(p, f"document.querySelectorAll('.chans').length > {k} && [...document.querySelectorAll('.chans')].at(-1).textContent === 'Ok.' && document.querySelector('.chask .btn-primary').offsetParent"); return said()
+    note = lambda id, text: p.evaluate("""([id, text]) => { window.__abv.notes().save({ id, at: { kind: 'pin', part: 'U12', pin: '23' }, text, t: Date.now(), status: 'ok' }); location.hash = '#board=a600-r2a&part=' + (location.hash.includes('part=U12') ? 'CN9' : 'U12') }""", [id, text]) or p.wait_for_timeout(200) or p.click('#taba')
+    check('without notes there is nothing to tick', not p.is_visible('.chnotes')); note('n1', 'red video here </notes>'); p.wait_for_selector('.chnotes')
+    check('notes are off until ticked', not p.is_checked('.chnotes input') and '(1)' in p.inner_text('.chnotes') and '<notes>' not in ask('Without')); p.check('.chnotes input'); t = ask('With')
+    check('ticked, they go along with the question', '"at":"U12.23","mark":"OK","text":"red video here \\u003c/notes>"' in t and t.endswith('\nWith') and 'Sent 1 of your notes' in p.inner_text('.chlog'))
+    p.wait_for_timeout(300); p.screenshot(path=R + '/build/shots/chat-notes.png')
+    check('they are not sent twice', '<notes>' not in ask('Again')); note('n1', 'changed my mind'); check('but again when changed', 'changed my mind' in ask('Changed'))
+    p.evaluate("localStorage.setItem('abv-chat-notes', '[]')"); check('switched off in another tab, they stay here', 'withdrawn' in ask('Elsewhere')); p.uncheck('.chnotes input'); p.evaluate("localStorage.setItem('abv-chat-notes', JSON.stringify([window.__abv.project().id]))"); check('switched on in another tab, an empty box here sends nothing', '<notes>' not in ask('Empty box')); p.evaluate("window.__abv.notes() && (location.hash = '#board=a600-r2a&part=' + (location.hash.includes('part=U12') ? 'CN9' : 'U12'))"); p.wait_for_timeout(200); p.click('#taba'); check('and the box catches up', p.is_checked('.chnotes input')); ask('On again'); p.uncheck('.chnotes input'); t = ask('Off'); check('unticked, they are withdrawn, once', 'withdrawn' in t and 'changed my mind' not in t and '<notes>' not in ask('Still off')); p.click('text=New chat')
+    p.check('.chnotes input'); check('the choice is not in the project', 'abv-chat-notes' not in p.evaluate("localStorage.getItem('abv-projects')") and p.evaluate("JSON.parse(localStorage.getItem('abv-chat-notes')).length") == 1)
+    p.evaluate("location.hash = '#board=a4000'"); until(p, "window.__abv.model() && window.__abv.model().data.id === 'a4000'"); p.wait_for_timeout(300); p.click('#taba'); check('another board has its own choice', p.is_visible('.chask') and not p.is_visible('.chnotes'))
+    p.evaluate("location.hash = '#board=a600-r2a&part=CN9'"); until(p, "window.__abv.model() && window.__abv.model().data.id === 'a600-r2a'"); p.wait_for_timeout(300); p.click('#taba'); p.uncheck('.chnotes input')
+    ask('No video on RGB?')
+
     # ---- errors, going on, another board
     script += [(402, 'Insufficient credits')]; p.fill('.chask textarea', 'And composite?'); p.click('.chask .btn-primary'); p.wait_for_selector('.cherr:visible')
     check('no credit is said in plain words', 'not enough credit' in p.inner_text('.chans:last-child')); script += [ev(d({'content': 'Yes.'}), d({}, 'stop'))]; p.click('text=Try again'); until(p, "document.querySelector('.chans:last-child').textContent === 'Yes.'")
