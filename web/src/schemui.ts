@@ -195,6 +195,11 @@ export class SchUI {
     this.wz.clear(); this.refit = false; this.k = v.k; this.ox = this.W / 2 - v.x * v.k; this.oy = this.H / 2 - v.y * v.k
     this.schedule(); this.draw()
   }
+  /** The whole sheet is on screen as Fit shows it. */
+  private fitted() {
+    const pg = this.set?.pages[this.page]
+    return !!pg && this.W > 0 && Math.abs(this.k - this.fitK()) < 1e-6 && Math.abs(this.ox - (this.W - pg.w * this.k) / 2) < 1 && Math.abs(this.oy - (this.H - pg.h * this.k) / 2) < 1
+  }
   private fitK() { const p = this.set!.pages[this.page]; return Math.min(this.W / p.w, this.H / p.h) * 0.96 }
   fit() {
     if (!this.set || !this.W) return
@@ -255,12 +260,15 @@ export class SchUI {
   }
 
   // ---- drawing: a whole-page picture for moving around, and a sharp one of what is on screen once the view settles
-  private size() {
+  /** Reads the pane's size. A resize keeps the spot in the middle and the zoom; `fitTo` (the divider dragged) fits the sheet to the new width instead. */
+  size(fitTo = false) {
     const r = document.getElementById('spv')!.getBoundingClientRect(), d = devicePixelRatio || 1
     if (!r.width) return
-    const first = !this.W, wider = !first && Math.abs(r.width - this.W) >= 1   // the column was resized: fit the sheet to it again
+    const oW = this.W, oH = this.H, first = !oW, resized = !first && (Math.abs(r.width - oW) >= 1 || Math.abs(r.height - oH) >= 1)
+    const whole = resized && this.fitted()   // the whole sheet was on screen: it stays the whole sheet
     this.W = r.width; this.H = r.height; this.cv.width = r.width * d; this.cv.height = r.height * d
-    if ((first || this.refit || wider) && this.set) { this.refit = false; this.fit() }
+    if ((first || this.refit || whole || fitTo && resized) && this.set) { this.refit = false; this.fit() }
+    else if (resized && this.set) { this.ox += (this.W - oW) / 2; this.oy += (this.H - oH) / 2 }   // the pane got narrower or wider (the side panel opened, say): the same spot stays in the middle at the same zoom, so what a click just showed is not lost
     this.schedule(); this.draw()
   }
   private async getPage(): Promise<PdfPage | null> {
@@ -483,8 +491,7 @@ export class SchUI {
     const marks: { text: string; exact: boolean; box: number[]; kind: string }[] = []
     const add = (hs: Hit[] | undefined, kind: string) => { for (const h of hs ?? []) if (h.page === this.page) marks.push({ text: words[h.i][0], exact: h.exact, box: this.box(words[h.i]), kind }) }
     if (this.ix) { if (this.part) add(this.ix.parts.get(this.part), 'part'); for (const s of this.nets) add(this.ix.nets.get(s.n), 'net:' + s.n) }
-    const pg = this.set?.pages[this.page], fitted = !!pg && this.W > 0 && Math.abs(this.k - this.fitK()) < 1e-6 && Math.abs(this.ox - (this.W - pg.w * this.k) / 2) < 1 && Math.abs(this.oy - (this.H - pg.h * this.k) / 2) < 1
-    return { dark: this.dark, at: [this.k, this.ox, this.oy], find: { n: this.finds.length, i: this.fi, here: this.finds.filter(([p]) => p === this.page).length }, open: this.open, fitted, set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error,
+    return { dark: this.dark, at: [this.k, this.ox, this.oy], find: { n: this.finds.length, i: this.fi, here: this.finds.filter(([p]) => p === this.page).length }, open: this.open, fitted: this.fitted(), set: this.meta?.id ?? null, page: this.page, drawn: !!this.low && this.low.page === this.page, drawnSet: this.low?.set ?? null, sharp: !!this.hi, marks, error: this.error,
       spot: this.spot ? { page: this.spot.page, x: this.spot.x, y: this.spot.y, dx: this.spot.x * this.k + this.ox - this.W / 2, dy: this.spot.y * this.k + this.oy - this.H / 2 } : null }
   }
 }

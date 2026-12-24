@@ -1385,7 +1385,7 @@ $('habout').onclick = () => $<HTMLDialogElement>('aboutd').showModal()
   d.onkeydown = e => { if (e.key === 'ArrowLeft') set(pane.offsetWidth + 40); else if (e.key === 'ArrowRight') set(pane.offsetWidth - 40) }
 }
 { // the divider between board and schematic: drag, or arrow keys
-  const d = $('spd'), set = (f: number) => { f = Math.max(0.25, Math.min(4, f)); document.body.style.setProperty('--spw', f + 'fr'); try { localStorage.setItem('abv-spw', String(f)) } catch { /* not kept */ } size() }
+  const d = $('spd'), set = (f: number) => { f = Math.max(0.25, Math.min(4, f)); document.body.style.setProperty('--spw', f + 'fr'); try { localStorage.setItem('abv-spw', String(f)) } catch { /* not kept */ } size(); sch.size(true) }   // dragging the divider fits the sheet to its new width; other resizes keep the view
   try { const f = +(localStorage.getItem('abv-spw') ?? ''); if (f) document.body.style.setProperty('--spw', f + 'fr') } catch { /* defaults */ }
   d.onpointerdown = e => {
     d.setPointerCapture(e.pointerId)

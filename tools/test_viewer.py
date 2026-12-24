@@ -884,18 +884,27 @@ with sync_playwright() as p:
           for (const d of o.pads) { if (d.net < 0 || pw.has(d.net) || /^N[$]/.test(m.data.nets[d.net]) || d.L !== 2 && d.L !== v.side) continue   // a named signal, with labels on the sheets
             v.k = .6; v.ox = v.W / 2 - d.x * v.k * v.sx; v.oy = v.H / 2 - d.y * v.k; a.redraw()   // the pin in the middle of the board, near enough to click
             if (a.hitPad(v.W / 2, v.H / 2, 0) === d) return [d.n, v.W / 2, v.H / 2, m.data.nets[d.net]] } return null }"""
-        def sch_after_pin(first):
+        def sch_after_pin(first, panel=True, shot=None):
             pg = open_page(b, '#board=a4000'); pg.wait_for_timeout(300)
-            pg.click('#pbtn'); pg.wait_for_timeout(200)   # the panel open from the start, so that it does not resize the sheet when the signal is followed
+            if panel: pg.click('#pbtn'); pg.wait_for_timeout(200)   # the panel open from the start, so that it does not resize the sheet when the signal is followed
             if first: pg.click('#schb'); wait_drawn(pg); pg.wait_for_timeout(300)
+            closed = not pg.is_visible('#pane')
             hit = pg.evaluate(PIN, 'U152'); bx = pg.query_selector('#c').bounding_box()
-            pg.mouse.click(bx['x'] + hit[1], bx['y'] + hit[2]); pg.wait_for_timeout(300)
+            pg.mouse.click(bx['x'] + hit[1], bx['y'] + hit[2]); pg.wait_for_timeout(500)
             if not first: pg.click('#schb'); wait_drawn(pg); pg.wait_for_timeout(300)
-            s_ = pg.evaluate(SCH); h_ = pg.evaluate('location.hash'); pg.close(); return hit, s_, h_
+            if shot: pg.screenshot(path=shot)
+            s_ = pg.evaluate(SCH); s_['where'] = pg.evaluate("() => window.__abv.schWhere()"); s_['closed'] = closed and pg.is_visible('#pane')
+            h_ = pg.evaluate('location.hash'); pg.close(); return hit, s_, h_
         hit, want, _ = sch_after_pin(True)
         hit2, got, h2 = sch_after_pin(False)
         check(f'a pin of U152 clicked ({hit[3]}), then Schematic: the sheet by U152 at that signal, as when it was open first (sheet {got["page"] + 1}, want {want["page"] + 1})',
               hit[0] == hit2[0] and got["page"] == want['page'] and want['page'] != 0 and [round(x) for x in got['at']] == [round(x) for x in want['at']] and 'part=' not in h2 and f'sheet={want["page"] + 1}' in h2)
+        # the same with the panel closed: the click opens it, and that narrower sheet keeps the spot it just showed in the middle
+        # at its zoom (it had fitted the whole sheet again)
+        hit3, got3, _ = sch_after_pin(True, panel=False, shot=f'{R}/build/shots/sch-pin-panel-closed.png')
+        w, w3 = want['where'], got3['where']
+        check(f'with the panel closed, a pin of U152 clicked opens the panel and the schematic stays on that signal by U152 (centre {w3 and [round(w3["x"]), round(w3["y"])]}, want {[round(w["x"]), round(w["y"])]})',
+              got3['closed'] and hit3[0] == hit[0] and got3['page'] == want['page'] and not got3['fitted'] and w3 and abs(w3['x'] - w['x']) < 1 and abs(w3['y'] - w['y']) < 1 and w3['k'] >= w['k'] - 1e-6)
         g2 = open_page(b, '#board=a4000&sheet=5'); st2 = wait_drawn(g2)
         check('a link with a sheet opens that sheet', st2['page'] == 4 and st2['open'] and 'sheet=5' in g2.evaluate('location.hash'))
         g2.close()
