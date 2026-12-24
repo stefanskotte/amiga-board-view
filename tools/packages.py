@@ -425,13 +425,39 @@ def tantalum(p, nets):
 
 CHIP_KINDS = ('chip', 'res', 'ceramic', 'bead')
 
+# an axial multilayer ceramic capacitor: the small dipped bead lying between two leads that Commodore used for decoupling
+# (24 December 2026, a tester: "they look like big square chunky things; some of them should probably be about the same
+# as the resistor next to them"). Seen on photos of an A500 Rev 8A, an A2000 Rev 6 and an A3000T: tan to yellow beads
+# about 4 mm long, lying between holes 7.5 to 10.2 mm apart, beside every chip. Size: Kemet's C410 to C430 axial MLCC,
+# 3.8 to 4.3 mm long and 2.3 to 2.5 mm across.
+AXCAP = (4.0, 2.4, 2.6)                    # mm: body length, diameter, height over the board (the bead sits on its leads)
+
+def axial_ceramic(ref, value, pads, short):
+    """True when a capacitor place takes an axial ceramic: two through-hole pads 7.5 to 10.3 mm apart, no printed outline
+    wider than 3 mm round them (`short`, the body box's short side in mm; a box film capacitor at these pitches is 4 mm or
+    more wide), and no value, or a value under 1 uF (electrolytics are told first, by electrolytic())."""
+    if prefix(ref) != 'C' or len(pads) != 2 or not all(q[7] == 2 for q in pads) or short > 3.0: return False
+    if not 750 <= math.dist(pads[0][1:3], pads[1][1:3]) <= 1030: return False
+    v = (value or '').strip(); uf = microfarads(v)
+    if not v: return True
+    return bool(CAP.match(v)) and (uf is None or uf < 1) and not re.search(r'\bTAN|elec', v, re.I)
+
+def set_axial_ceramic(p):
+    """The body of an axial ceramic at its true size, between its two pads."""
+    L, D, h = AXCAP; a, b = p[3][0][1:3], p[3][1][1:3]; g = math.dist(a, b); mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    ux, uy, vx, vy = (b[0] - a[0]) / g * L * 50, (b[1] - a[1]) / g * L * 50, -(b[1] - a[1]) / g * D * 50, (b[0] - a[0]) / g * D * 50
+    p[5] = [round(v) for v in (mx - ux - vx, my - uy - vy, mx + ux - vx, my + uy - vy, mx + ux + vx, my + uy + vy)] + [round(h * 100), 'axial', 'axcap']
+
 # a DIP's body: about 3.3 mm of moulding on a 0.5 mm standoff (JEDEC MS-001 and MS-011: A2 3.3 nominal, A1 0.38 or
 # more), so 3.8 mm over the board. In a socket (about 3 mm) the chip sits on the socket: 6.8 mm in all.
 DIP_TOP, DIP_IN_SOCKET = 3.8, 6.8
 
+def _short(b):
+    return min(math.dist(b[0:2], b[2:4]), math.dist(b[2:4], b[4:6])) / 100
+
 def refine(parts, nets, outline, slots=(), tantalums=()):
     """Kinds that need the part's value and nets or the board's edge, set on the parts' bodies: four-pad filter places
-    (four_pad), chip resistors, ceramic capacitors and beads (chip), DIPs' heights, electrolytic capacitors (electrolytic: surface mount and standing cans), RCA jacks (rca: a connector reference, CN, J or P) and PCMCIA card slots (pcmcia: a part whose value says
+    (four_pad), chip resistors, ceramic capacitors and beads (chip), axial ceramic capacitors (axial_ceramic), DIPs' heights, electrolytic capacitors (electrolytic: surface mount and standing cans), RCA jacks (rca: a connector reference, CN, J or P) and PCMCIA card slots (pcmcia: a part whose value says
     PCMCIA, or named in slots, the board's `card_slots:`; the 68-pin SCSI connector has the same pins, so the pads alone
     do not tell). Returns {reference: kind}; a name in slots that is not a card slot's pattern is an error."""
     bare = bare_ohms(parts); out = {}
@@ -446,6 +472,7 @@ def refine(parts, nets, outline, slots=(), tantalums=()):
         if len(p[5]) > 8:
             if p[5][8] == 'dip': p[5][6] = round((DIP_IN_SOCKET if p[5][7] == 'socket' else DIP_TOP) * 100)
             continue
+        if axial_ceramic(p[0], p[1], p[3], _short(p[5])): set_axial_ceramic(p); out[p[0]] = 'axcap'; continue
         pre = prefix(p[0]); P = p[3]; k = None
         if pre in ('E', 'EMI', 'FB') and len(P) == 4:
             k = four_pad(p[0], p[1], [(q[0], q[1] / 100, q[2] / 100, q[7] == 2, nets[q[8]] if q[8] >= 0 else '') for q in P], bare)

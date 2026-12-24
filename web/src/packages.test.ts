@@ -327,3 +327,17 @@ describe('DIP bodies at their JEDEC size', () => {
     expect(Math.min(b.w, b.l)).toBe(1372); expect(Math.max(b.w, b.l)).toBe(5230); expect(b.y).toBeCloseTo(762)
   })
 })
+
+describe('axial ceramic capacitors', () => {
+  it('lays a small tan bead of its true size between its two leads, the leads bent down into the holes', () => {
+    const s = shapeOf('axcap', [pad(1, 0, 0), pad(2, 1016, 0)], box(508, 0, 400, 240, 260, 'axial'))!
+    const [b] = bodies(s)
+    expect(b.s).toBe('rod'); expect(b.w).toBe(400); expect(b.l).toBe(240); expect(b.c).toBe(0xd9a64e)
+    expect(b.x).toBeCloseTo(508); expect(b.z1).toBeCloseTo(260)
+    const m = metal(s); expect(m.filter(l => l.z0 === 0).length).toBe(2)
+    for (const x of [0, 1016]) expect(m.some(l => l.z0 === 0 && Math.abs(l.x - x) < 1)).toBe(true)
+  })
+  it('says nothing when its body would not fit between the holes', () => {
+    expect(shapeOf('axcap', [pad(1, 0, 0), pad(2, 400, 0)], box(200, 0, 400, 240, 260, 'axial'))).toBeNull()
+  })
+})

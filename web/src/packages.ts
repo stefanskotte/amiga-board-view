@@ -28,6 +28,7 @@ const TRIM = 0x3f7f5a               // a trimmer capacitor's plastic body
 const EPOXY = 0x17181b              // a DIP's black moulding
 const NOTCH = 0x0a0a0b              // and the pin 1 notch in its end
 const SOCKET = 0x2e2a27             // a DIP socket's frame
+const AXCER = 0xd9a64e              // an axial ceramic capacitor's dipped bead (tan to yellow on the boards' photos)
 const SOCKET_H = 300                // a DIP socket's frame, 3 mm high
 
 /** A frame turned by `a` about (cx, cy): pads into it, primitives out of it. */
@@ -188,7 +189,7 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       }
       return f.out
     }
-    case 'axial': case 'chip': {
+    case 'axial': case 'axcap': case 'chip': {
       // a filter place with a second pad 1 (packages.py four_pad): the two-lead part lies on the two pads furthest apart
       const four = kind === 'axial' && pads.length === 4
       if (four) pads = farthest(pads)
@@ -200,6 +201,17 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
         const len = cased ? Math.max(b.w, b.l) : dist + Math.min(L[0].su, 100) * 0.3, wid = cased ? Math.min(b.w, b.l) : Math.min(Math.min(L[0].sv, L[1].sv) * 0.9, len * 0.8), cap = Math.max(25, len * 0.18), top = Math.max(40, Math.min(H, 120))
         f.put('box', 'body', 0, 0, 0, top, len - 2 * cap, wid)
         for (const s of [-1, 1]) f.put('box', 'metal', s * (len - cap) / 2, 0, 0, top + 2, cap, wid + 4)
+        return f.out
+      }
+      if (kind === 'axcap') {   // an axial ceramic capacitor (packages.py axial_ceramic): its body box is its true size
+        const len = Math.max(b.w, b.l), dia = Math.min(b.w, b.l), zc = Math.max(20, H - dia) + dia / 2
+        if (!(len > 100 && len < dist - 100)) return null
+        f.put('rod', 'body', 0, 0, zc - dia / 2, zc + dia / 2, len, dia, 0, AXCER)
+        for (const p of L) {
+          const s = Math.sign(p.u)
+          f.put('box', 'metal', p.u, 0, 0, zc + 20, 45, 45)
+          f.put('box', 'metal', (p.u + s * len / 2) / 2, 0, zc - 22, zc + 22, Math.abs(p.u) - len / 2, 45)
+        }
         return f.out
       }
       // a box no wider than the pads is the pads' own extent (no silkscreen outline): the usual size then, not the pads'

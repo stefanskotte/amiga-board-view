@@ -1,5 +1,5 @@
 """tools/packages.py: a part's package, only when its name or its pads leave no doubt."""
-import sys, os
+import sys, os, math
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools'))
 from packages import package
 
@@ -407,10 +407,30 @@ def test_an_added_value_corrects_what_the_reference_said():
     assert set_chip(p) and p[5][8] == 'ceramic'
     p[1] = '10uF TAN'; assert not set_chip(p) and p[5][8] == 'chip'
 
-from packages import DIP_TOP, DIP_IN_SOCKET
+from packages import axial_ceramic, AXCAP, DIP_TOP, DIP_IN_SOCKET
 
-def test_refine_gives_dips_their_height():
+def th2(d, layer=2): return [['1', 0, 0, 140, 140, 0, 0, layer, 0], ['2', d, 0, 140, 140, 0, 0, layer, 1]]
+
+def test_a_thin_capacitor_place_on_seven_and_a_half_to_ten_mm_leads_is_an_axial_ceramic():
+    # A500 Rev 8A, A2000, A3000: the decoupling capacitors are small axial ceramics lying beside the chips (photos)
+    for d in (762, 1000, 1016): assert axial_ceramic('C1', '', th2(d), 1.4), d
+    for v in ('0.1uF', '100nF', '270pF', '1000p', '0.33u'): assert axial_ceramic('C100', v, th2(1000), 2.8), v
+    assert not axial_ceramic('C1', '', th2(500), 1.4)            # 5 mm: may be a disc or a box standing up
+    assert not axial_ceramic('C1', '', th2(1270), 1.4)           # 12.7 mm: an axial part of another size (package())
+    assert not axial_ceramic('C501', '0.33uF', th2(1000), 4.2)   # a printed outline 4 mm wide: a box film capacitor
+    assert not axial_ceramic('C1', '10uF', th2(1000), 2.0)       # an electrolytic
+    assert not axial_ceramic('C1', '1uF TAN', th2(1000), 2.0)
+    assert not axial_ceramic('R1', '', th2(1000), 1.4)
+    assert not axial_ceramic('C1', '', th2(1000, layer=0), 1.4)  # surface pads
+
+def test_refine_gives_axial_ceramics_their_true_size_and_dips_their_height():
+    nets = ['GND', 'VCC']
+    c = ['C1', '', 0, th2(1016), [], [0, -70, 1016, -70, 1016, 70, 500, 'film']]
     u = ['U1', '74LS245', 0, [], [], [0, 0, 100, 0, 100, 50, 450, 'ic', 'dip']]
     s = ['U2', '74LS245', 0, [], [], [0, 0, 100, 0, 100, 50, 600, 'socket', 'dip']]
-    refine([u, s], ['GND'], RECT)
+    k = refine([c, u, s], nets, RECT)
+    assert k['C1'] == 'axcap'
+    b = c[5]; L = math.dist(b[0:2], b[2:4]) / 100; D = math.dist(b[2:4], b[4:6]) / 100
+    assert (round(L, 2), round(D, 2), b[6], b[7], b[8]) == (AXCAP[0], AXCAP[1], round(AXCAP[2] * 100), 'axial', 'axcap')
+    assert abs((b[0] + b[4]) / 2 - 508) < 1 and abs((b[1] + b[5]) / 2) < 1   # between the pads
     assert u[5][6] == round(DIP_TOP * 100) and s[5][6] == round(DIP_IN_SOCKET * 100)
