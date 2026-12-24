@@ -112,7 +112,7 @@ def load_suggested(root, bid, nets):
 
 # ---- friendly part names: boards/<id>/part_names.yaml, ref: {name, src}. Only chips and connectors take one; the
 # passives keep their plain references. The viewer shows them only with "Friendly names" on, the reference beside them.
-CHIP = re.compile(r'^(U|IC|Q|XU)\d', re.I); CONN = re.compile(r'^(CN|J|P|JP|XCN)\d', re.I)
+CHIP = re.compile(r'^(U|IC|Q|XU)\d', re.I); CONN = re.compile(r'^(CN|J|P|JP|XCN|EDGE)\d', re.I)
 def kind(ref):
     """0 chip, 1 connector, 2 the rest: the same rule as kindOf() in web/src/panel.ts."""
     return 0 if CHIP.match(ref) else 1 if CONN.match(ref) else 2

@@ -31,6 +31,7 @@ Working: the site (`dist/index.html`, which loads `dist/data/<id>.json` per boar
 | rea4091-r4, -r3, -mini | ReA4091 Rev 4, Rev 3, Mini (reproduction of the Commodore A4091 Zorro III SCSI-2 card, blessed by its designer Dave Haynie) | a4091_hardware (EasyEDA Standard JSON) | CC BY-SA 4.0 |
 | a4092 | A4092 Rev C (modern re-implementation of the A4091) | a4091_a4092 (KiCad) | CC BY-SA 4.0 |
 | a4770 | A4770 Cheetah prototype (work in progress, "do not build") | a4091_cheetah (KiCad) | none stated; shown at its author's request (17 December 2026) |
+| a3000-daughterboard | A3000 daughterboard Rev 9, remake (the slot board of the A3000, not a motherboard) | iansbremner_a3000db (KiCad 5) | GPL-3.0 |
 
 Licences differ per board. The site and the offline file are aggregates: each board keeps its own licence and notice, and no board's data is relicensed. The code is GPL-3.0-or-later.
 
@@ -158,6 +159,13 @@ Net names and friendly part names (18 December 2026, from a community member who
 - Windows up to 820 px tall get tighter spacing. A UX agent reviewed the first build; its fixes are in. One suggestion was left for its own change: stronger grey text in the contrast theme, which touches every page.
 
 ## Known issues
+- A3000 daughterboard Rev 9 (added 24 December 2026, `boards/a3000-daughterboard`): github.com/iansbremner/Amiga-3000-Daughterboard at commit 44da921, GPL-3.0 (its LICENSE file; the board files carry no other terms). 90 parts, 295 nets, 1,150 pins, every pin on a net, 10 pins alone on theirs. Track ends against nets: 1,596 match, 0 mismatch. A second check drew all copper at 0.04 mm per pixel: no two nets touch, and every net is one piece.
+  - Origin: the repository does not say how the layout was made. Its silkscreen repeats Commodore's name and 1989 copyright line, as the original's would; nothing in it points at another project's files.
+  - Compared by eye and by row position with sheets 17 and 18 of the AmigaWiki A3000 set (Commodore 313251 Rev D; the reader cannot follow these pages): EDGE1, EDGE2, CN451 and CN452 carry the same signals. EC3 and VC3 are `_EC3` and `_VC3` there. C458 (_C4 to ground) is 0.22uF in the layout and its parts list, 47pF on the sheet: shown in the board's note, not settled. The slots' other pins and the resistor packs were only sampled.
+  - The repository's Gerbers (22 January 2022) are older than the KiCad file (6 February 2022, "Amended Layout to resolve potential short and move upper notch": _XCLKEN by the edge fingers, +12V by the notch), so no `silk:` or `mask:` is taken from them.
+  - No build report found (24 December 2026). oldcrap.org (6 March 2022) describes a working A3000 daughtercard remake from a thread on a1k.org (67997, not readable without an account); whether it is this design is not known.
+  - Ground is named `Earth` in this layout: `groundName` (`pinmarks.ts`), `volts.ts` and `_level` (`packages.py`) take EARTH for ground. `EDGE<n>` counts as a connector (`kindOf`, `net_names.py`) and as card edge fingers. KiCad's `CP_Axial` footprints are axial electrolytics: body `axial` with a plus vector, so Recap lists them.
+  - The repair agent has not been tried on it with a real model yet: `node web/eval/run.mjs --board a3000-daughterboard --record`. `tests/test_agent.py` fails until then.
 - A4000 CN300 pin 26 (resolved 16 December 2026): the `N$652` track ends 3.19 mm from the centre of this 2.54 mm-radius round pad, in the corner of its square but not on it. `convert.check()` treated every pad as a square; it now tests round pads as circles, and the A4000 has no mismatches.
 - A1200 Rev 1D.1 audio outputs (found 23 December 2026 by the expected voltages): the source's netlist and copper put R324, R325 and E321R on +12V, and R334, R335, E331R and P1 pins 147 and 148 on -12V. On the Rev 2B the same parts are on the audio outputs (LEFT, RIGHT), and 12 V on an audio jack cannot be right. The connections are left as the source has them; `no_volts` in its `board.yaml` keeps voltages off the signals beyond. A meter between CN3 pin 1 and +12V on a real Rev 1D.1 would settle it.
 - A500+ P1 pin 87 has no net, and tracks A13 to A16 end in it. Not investigated.
@@ -289,7 +297,7 @@ In the Repair panel's start state, under the guide, "Common jobs" with a Beta pi
 | a600-r2a, cd32-r3, cd32-r41 | yes | no RAM named | yes | yes | no battery |
 | a1200-clone, rea1200-* (7), recd32 | no reset names (copper only) | no RAM named | yes | yes | no battery |
 | a2386 | not an Amiga main board | — | — | no electrolytics marked | yes |
-| a4092, a4770, rea4091-r4, -r3, -mini | not an Amiga main board | — | — | yes | no battery |
+| a4092, a4770, rea4091-r4, -r3, -mini, a3000-daughterboard | not an Amiga main board | — | — | yes | no battery |
 
 ## What a refresh brings back (23 December 2026, owner: "if you accidentially refresh the browser, the state is kept for everything"; `web/src/resume.ts`)
 The address holds the board, part, signals, side, sheet and mode; the project its notes and ticks. The rest of what is on screen (zoom and place, the 3D camera, Layers apart, every Layers switch, the panel and its tab, scroll, search, the open signal, the way back, the sheet's zoom and the text looked for, the start page's place) goes to sessionStorage as `abv-resume` when the page is left, in that tab only, and is used only under the same address, so a link always shows what the link says. A note being written is saved, as on a board switch. The chat (`abv-chat-talk`, `abv-chat-draft`, also this tab only) comes back with its questions, answers and the provider's own history; it never asks the model by itself: an answer cut off by the refresh offers "Go on". Each answer remembers its board, and its buttons come only when that board's data is loaded, as the same reference is another part elsewhere. If the instructions or tools changed since (`rules`), the old chat can be read and the next question starts a new one. Keys are never in either.

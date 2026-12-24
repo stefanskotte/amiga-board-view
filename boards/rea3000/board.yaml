@@ -26,7 +26,7 @@ sources:
   url: https://www.reamiga.info/webfiles/R3000/A3000Rev94.zip
   sha256: fab0e97955d01012fb75ea294b3c1fa07532c3af5ed50926bf6a9bc1789fb149
   licence: ReAmiga terms
-note: 'Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. The archive also holds an
+note: 'If yours is a Commodore A3000 Rev 9.3: the author describes this Rev 9.4 as in essence a one-to-one copy of it, with the INT2 line connected and two LEDs added (reamiga.info). We have not compared the two. Connections come from the copper in the board''s Gerbers; nets have generated names. The layout file has no pin numbers, so pads are numbered in file order, not by pin. The archive also holds an
   LED board, not shown here. The author''s terms: "Feel free to use it. BUT if you change it let it be open. It is ok to sell it at a hobby-basis." Companies are asked to contact the authors first. No warranty.'
 known_track_mismatches: 0
 schematic:

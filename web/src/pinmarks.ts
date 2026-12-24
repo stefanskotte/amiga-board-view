@@ -6,8 +6,8 @@ import type { Model, PadM } from './model'
 /** The marks' colours: ground pins filled, unconnected pins ringed and crossed (a shape no signal highlight uses). */
 export const GND_COLOUR = '#22a35a', NC_COLOUR = '#ff4040'
 
-const GROUND = new Set(['GND', 'GROUND', 'GNDA', 'GNDD', 'AGND', 'DGND', 'VSS'])
-/** A net name that says ground: GND or GROUND as a word of it (GND_AUDIO, T_GND, GNDA), or VSS. */
+const GROUND = new Set(['GND', 'GROUND', 'GNDA', 'GNDD', 'AGND', 'DGND', 'VSS', 'EARTH'])
+/** A net name that says ground: GND or GROUND as a word of it (GND_AUDIO, T_GND, GNDA), VSS, or EARTH (the A3000 daughterboard's layout). */
 export const groundName = (name: string) => name.toUpperCase().split(/[^A-Z0-9]+/).some(w => GROUND.has(w))
 
 export interface PinMarks {

@@ -78,7 +78,7 @@ def _family(f):
     if re.match(r'(l|t)?qfp', f): return 'qfp'
     if re.match(r'sot[-_]?23(?![-_]?[56])', f): return 'sot23'
     if re.match(r'c[p]?_radial', f): return None if 'tantal' in f else 'radial'
-    if re.match(r'(r_axial|c_axial|l_axial|ferrite_axial|d_do-)', f): return None if 'vertical' in f else 'axial'
+    if re.match(r'(r_axial|cp?_axial|l_axial|ferrite_axial|d_do-)', f): return None if 'vertical' in f else 'axial'
     if re.fullmatch(r'([rcl]_)?(0402|0603|0805|1206|1210|1812|2010|2512)(_\d+metric)?', f): return 'chip'
     if re.match(r'(dsub|d-sub|db_?\d)', f): return None if 'vertical' in f else 'dsub'
     if 'horizontal' in f and f.startswith(('pinheader', 'pin_header', 'pinsocket', 'pin_socket', 'idc-header', 'to-92')): return None   # lying down
@@ -124,7 +124,7 @@ def fingers(parts):
     out = []
     for p in parts:
         pre = re.match(r'[A-Za-z]*', p[0]).group(0).upper()
-        if pre not in ('P', 'CN', 'J', 'CON') or not p[3] or any(q[7] == 2 for q in p[3]): continue
+        if pre not in ('P', 'CN', 'J', 'CON', 'EDGE') or not p[3] or any(q[7] == 2 for q in p[3]): continue
         at = {(q[1], q[2]) for q in p[3]}
         if len(at) < 10 or any(len(spot[s]) < 2 for s in at): continue
         if any(len(_groups([c[k] / 100 for c in at])) == 1 for k in (0, 1)): out.append(p[0])   # one straight row (a key may break the pitch)
@@ -300,7 +300,7 @@ def can_diameter(uf):
     return 5 if uf <= 22 else 6.3 if uf <= 47 else 8 if uf <= 100 else 10
 
 def _level(net):
-    n = _net_name(net); return 0 if NEG.match(n) else 1 if re.fullmatch(r'(A|D)?(GND|GROUND)A?|GND_\w+|VSS|0V', n, re.I) else 2 if POS.match(n) else None
+    n = _net_name(net); return 0 if NEG.match(n) else 1 if re.fullmatch(r'(A|D)?(GND|GROUND)A?|GND_\w+|VSS|0V|EARTH', n, re.I) else 2 if POS.match(n) else None
 
 def printed_plus(lines, a, b):
     """Which of an SMD electrolytic's two pads (0 or 1) its printed outline marks as plus: the outline is the can's square
@@ -469,6 +469,11 @@ def refine(parts, nets, outline, slots=(), tantalums=()):
         if known or len(p[5]) == 8 or p[5][8] == 'chip':
             if e := electrolytic(p[0], p[1], p[3], p[4], nets, known): _set_can(p, e); out[p[0]] = e[0]; continue
         if set_chip(p): out[p[0]] = p[5][8]; continue
+        if p[5][7:] == ['radial', 'axial'] and len(p[3]) == 2:   # an axial electrolytic (KiCad's CP_Axial): marked as one by its plus vector
+            a, b = p[3]; lv = [_level(nets[q[8]]) if q[8] is not None and q[8] >= 0 else None for q in p[3]]
+            wired = None if None in lv or lv[0] == lv[1] else int(lv[1] > lv[0]); at = wired if wired is not None else next((i for i, q in enumerate(p[3]) if str(q[0]) == '1'), None)
+            if at is not None: plus = p[3][at]; p[5].append([round(plus[1] - (a[1] + b[1]) / 2), round(plus[2] - (a[2] + b[2]) / 2)])
+            continue
         if len(p[5]) > 8:
             if p[5][8] == 'dip': p[5][6] = round((DIP_IN_SOCKET if p[5][7] == 'socket' else DIP_TOP) * 100)
             continue

@@ -8,10 +8,10 @@ const pins = (xs: { part: { ref: string }; n: string }[]) => xs.map(d => d.part.
 
 describe('ground names', () => {
   it('knows GND and GROUND and their variants', () => {
-    for (const n of ['GND', 'GROUND', 'GNDA', 'GND_AUDIO', 'T_GND', 'AGND', 'DGND', 'VSS']) expect(groundName(n)).toBe(true)
+    for (const n of ['GND', 'GROUND', 'GNDA', 'GND_AUDIO', 'T_GND', 'AGND', 'DGND', 'VSS', 'Earth']) expect(groundName(n)).toBe(true)
   })
   it('does not take signals that only contain the letters', () => {
-    for (const n of ['A1', '+5V', 'VCC', '_GNDSENSE_X1', 'BACKGROUND', 'Net-(U8-Pad5)', 'unconnected-(J1-Pad19)']) expect(groundName(n)).toBe(false)
+    for (const n of ['A1', '+5V', 'UNEARTHED', 'VCC', '_GNDSENSE_X1', 'BACKGROUND', 'Net-(U8-Pad5)', 'unconnected-(J1-Pad19)']) expect(groundName(n)).toBe(false)
   })
 })
 

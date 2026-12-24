@@ -74,6 +74,7 @@ def _by_names(pins):
         m = re.fullmatch(r'R(\d+)\.([12])', name)
         if not m: return None
         g.setdefault(m.group(1), []).append(num)
+    if len(pins) > 3 and [n for _, n in pins if n.endswith('.1')] == ['R1.1'] and len(g) == len(pins) - 1: return 'bussed'   # KiCad's _Split: one shared pin, then R1.2, R2.2 ...
     if any(len(v) != 2 for v in g.values()): return None
     return {frozenset(v) for v in g.values()}
 
@@ -102,7 +103,9 @@ def _kicad5(folder):
     for f in glob.glob(os.path.join(folder, '*.sch')):
         for lib, ref in re.findall(r'^L (\S+) (\S+)$', open(f, encoding='utf8', errors='replace').read(), re.M):
             pins = libs.get(lib.replace(':', '_')) or libs.get(lib.split(':')[-1])
-            if pins is not None: out[ref] = (lib, _by_names([(num, name) for name, num in pins]))
+            w = _by_names([(num, name) for name, num in pins]) if pins is not None else None
+            if w == 'bussed' and 'terminated' in lib.lower(): w = 'terminator'   # two supplies: its common pin and its last
+            if pins is not None: out[ref] = (lib, w)
     return out
 
 def _kicad6(folder):
@@ -123,11 +126,12 @@ def _kicad6(folder):
 SOURCES = {   # board: how to read its packs' wiring from its source
     'a2000': lambda root: _kicad_xml(os.path.join(root, 'sources', 'rhaamo_a2000', 'amiga2000.xml')),
     'a500p': lambda root: _kicad5(os.path.join(root, 'sources', 'SukkoPera_Raemixx500')),
+    'a3000-daughterboard': lambda root: _kicad5(os.path.join(root, 'sources', 'iansbremner_a3000db')),
     'a4092': lambda root: _kicad6(os.path.join(root, 'sources', 'a4091_a4092', 'Kicad', 'A4092')),
 }
 
 def source_wiring(root, bid):
-    """{ref: (symbol, wiring)} read from the board's source, wiring a set of pin pairs, 'bussed', 'unfitted' or None (not
+    """{ref: (symbol, wiring)} read from the board's source, wiring a set of pin pairs, 'bussed', 'terminator', 'unfitted' or None (not
     told by the source); None when this board's source cannot be read here (or is not fetched)."""
     f = SOURCES.get(bid)
     try: return f(root) if f else None

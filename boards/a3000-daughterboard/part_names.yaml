@@ -1,0 +1,14 @@
+# Friendly names for connectors (tools/net_names.py checks them; see HANDOFF.md, "Net names").
+# The Zorro slots are numbered as the signals they get: _SLAVE0 to _SLAVE3 on pin 9, _EBR on pin 60, _EBG on pin 64.
+EDGE1: {name: Edge to motherboard CN600, src: 'schematic A3000, pages 12 and 17: the same 100 signals on the same pins'}
+EDGE2: {name: Edge to motherboard CN451, src: 'schematic A3000, pages 10 and 18: the same 86 signals on the same pins'}
+CN600: {name: Zorro III slot 0, src: 'schematic A3000, pages 12 and 17'}
+CN601: {name: Zorro III slot 1, src: 'schematic A3000, pages 17 and 18'}
+CN602: {name: Zorro III slot 2, src: 'schematic A3000, pages 17 and 18'}
+CN603: {name: Zorro III slot 3, src: 'schematic A3000, pages 17 and 18'}
+CN451: {name: 'Video slot, first connector', src: 'schematic A3000, page 18'}
+CN452: {name: 'Video slot, second connector', src: 'schematic A3000, page 18'}
+CN751: {name: 'ISA slot in line with CN602, 8-bit part', src: 'schematic A3000, page 18; its place from the layout'}
+CN754: {name: 'ISA slot in line with CN602, 16-bit part', src: 'schematic A3000, page 18; its place from the layout'}
+CN752: {name: 'ISA slot in line with CN601, 8-bit part', src: 'schematic A3000, page 18; its place from the layout'}
+CN755: {name: 'ISA slot in line with CN601, 16-bit part', src: 'schematic A3000, page 18; its place from the layout'}

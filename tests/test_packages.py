@@ -180,6 +180,19 @@ def test_contacts_on_both_faces_in_one_row_are_card_edge_fingers():
     assert fingers(parts) == ['P1', 'P1A', 'P1B']
     keyed = [pad9(i, 1000 + (i // 2) * 254 + (300 if i >= 20 else 0), 500, 0) for i in range(40)]   # a key in the row
     assert fingers([['P1', '', 0, keyed, []]]) == ['P1']
+    assert fingers([['EDGE1', '', 0, two, []]]) == ['EDGE1']   # the A3000 daughterboard's name for its edges
+
+def test_an_axial_electrolytic_is_marked_by_its_plus_end():
+    from packages import refine
+    from heights import estimate
+    fp = 'CP_Axial_L21.0mm_D8.0mm_P28.00mm_Horizontal'; two = [(0, 0, True), (28, 0, True)]
+    assert package('C600', fp, two) == 'axial' and estimate('C600', fp, two, 8, 21) == ('radial', 8.0)
+    pads = lambda n1, n2: [['1', 0, 0, 160, 160, 0, 0, 2, n1], ['2', 2800, 0, 160, 160, 0, 0, 2, n2]]
+    part = lambda *n: ['C600', '220uF 16V', 0, pads(*n), [], [0, 0, 2800, 0, 2800, 800, 800, 'radial', 'axial']]
+    nets, box = ['+5V', 'Earth', 'N1'], [[0, 0, 9000, 0, 9000, 9000, 0, 9000, 0, 0]]
+    for n, plus in (((0, 1), -1400), ((1, 0), 1400), ((2, 2), -1400)):   # by the supplies; else pin 1, plus in KiCad's CP footprints
+        p = part(*n); refine([p], nets, box); assert p[5][9] == [plus, 0]
+    r = ['R1', '1K', 0, pads(0, 1), [], [0, 0, 2800, 0, 2800, 250, 250, 'axial', 'axial']]; refine([r], nets, box); assert len(r[5]) == 9
 
 def test_a_bead_a_diode_or_an_emi_part_on_two_leads_far_apart_lies_between_them():
     far = [(0, 0, True), (10.16, 0, True)]

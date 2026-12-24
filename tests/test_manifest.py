@@ -18,7 +18,7 @@ def write(root, folder, data):
     (d / 'board.yaml').write_text(yaml.safe_dump(data))
 
 def test_loads_the_boards_in_order():
-    assert [b['id'] for b in load_boards(ROOT)] == ['a4000', 'a500p', 'a2000', 'rea1200-r10', 'rea1200-r11', 'rea1200-r12', 'rea1200-r14', 'rea1200-r141', 'rea1200-r15', 'rea1200-r17', 'a1200-clone', 'rea3000', 'rea4000cr', 'recd32', 'a500-r8a', 'a600-r2a', 'a1200-r1d1', 'a1200-r2b', 'a4000-r2', 'a4000-rb-chris', 'a4000t-r4', 'cd32-r3', 'cd32-r41', 'a2386', 'a4092', 'rea4091-r4', 'rea4091-r3', 'rea4091-mini', 'a4770']
+    assert [b['id'] for b in load_boards(ROOT)] == ['a4000', 'a500p', 'a2000', 'rea1200-r10', 'rea1200-r11', 'rea1200-r12', 'rea1200-r14', 'rea1200-r141', 'rea1200-r15', 'rea1200-r17', 'a1200-clone', 'rea3000', 'rea4000cr', 'recd32', 'a500-r8a', 'a600-r2a', 'a1200-r1d1', 'a1200-r2b', 'a4000-r2', 'a4000-rb-chris', 'a4000t-r4', 'cd32-r3', 'cd32-r41', 'a2386', 'a4092', 'rea4091-r4', 'rea4091-r3', 'rea4091-mini', 'a4770', 'a3000-daughterboard']
 
 def test_boards_sorted_by_order(tmp_path):
     write(tmp_path, 'a', board(id='a', order=2))

@@ -1,0 +1,19 @@
+id: a3000-daughterboard
+order: 36
+name: A3000 daughterboard Rev 9
+kind: 'Open remake of the Commodore A3000 daughterboard, the slot board that stands in the A3000: not a motherboard'
+credit: iansbremner (github.com/iansbremner)
+licence: GPL-3.0
+visibility: public
+layout: {source: iansbremner_a3000db, path: Daughterboard.kicad_pcb, reader: kicad}
+# No silk: or mask: here. The Gerbers in the repository are of 22 January 2022, before the layout change of 6 February 2022
+# that the KiCad file has, so they are not this board.
+sources:
+  - name: iansbremner_a3000db
+    url: https://github.com/iansbremner/Amiga-3000-Daughterboard
+    commit: 44da9213162d0179fc2b3e9c07421851323cd382
+    licence: GPL-3.0
+power_nets: ['+5V', 'Earth', '+12V', '-5V', '-12V', 'AUDIO']   # left out of the star view by default; named by hand. Earth is this layout's name for ground, AUDIO the audio ground
+note: 'This is only the board with the Zorro III, ISA and video slots. The A3000 motherboard is a board of its own in this list. The author calls it "a recreation of the Rev 9 Daughterboard for the Amiga 3000". Read from the KiCad layout; ground is named Earth there. We found no report that anyone has built this design, and the pictures in its repository are computer drawings, not photos. Compared with Commodore''s schematic of the daughterboard (drawing 313251 Rev D): the signals on both edge connectors and both video connectors are the same. The one difference we saw is C458, from _C4 to ground: 0.22uF here, 47pF on the schematic. Most of the other slot pins were only sampled. We do not know which value an original Rev 9 board has. The Gerber files in the repository are older than this layout: they lack its last change, made "to resolve potential short and move upper notch". The ISA connectors are numbered 1, 2, 3 and so on: 1 is B1 (D1 on the 16-bit part), 2 is A1 (C1), 3 is B2.'
+known_track_mismatches: 0
+schematic: {set: A3000, same_revision: false, note: "The daughterboard is on sheets 17 and 18 of this set, Commodore drawing 313251 Rev D. This layout says Rev 9, so parts and connections may differ. The other sheets are the motherboard: CN600, CN451 and R600 there are other parts with the same reference."}

@@ -51,6 +51,7 @@ def estimate(ref, fp, pads, w, l):
     if 'cp_radial' in f or 'c_radial' in f: return ('radial', _radial(_num(fp, '_D')))
     if 'c_disc' in f: return ('film', 5.0)
     if 'c_rect' in f: return ('film', 6.5 if (_num(fp, '_L') or 0) >= 10 else 6.0)
+    if 'cp_axial' in f: return ('radial', _num(fp, '_D') or 8.0)   # an electrolytic lying down
     if any(k in f for k in ('r_axial', 'c_axial', 'l_axial', 'd_do-', 'd_a-405')): return ('axial', _num(fp, '_D') or 2.5)
     if 'sip' in f: return ('sip', 5.0)
     if 'to-92' in f: return ('to92', 4.8)

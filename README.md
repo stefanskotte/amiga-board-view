@@ -20,6 +20,7 @@ amigapcb.org, which many of us relied on for this, was retired in December 2026.
 | ReAmiga 1200 Rev 1.0, 1.1, 1.2, 1.4, 1.4.1, 1.5 and 1.7 | Open remakes of the A1200 Rev 1D.4 with fixes and additions, each revision on its own | John Hertell, [reamiga.info](https://www.reamiga.info/) | The author's terms, per revision (below) |
 | A1200 Rev 1D.4 clone | Clone of the Commodore board; the author says it is untested | John Hertell, reamiga.info | The author's terms |
 | A3000 Rev 9.4 (ReAmiga) | Open remake of the A3000 | John Hertell, reamiga.info | The author's terms |
+| A3000 daughterboard Rev 9 | Open remake of the A3000's slot board (not a motherboard); no build report found | [iansbremner/Amiga-3000-Daughterboard](https://github.com/iansbremner/Amiga-3000-Daughterboard) | GPL-3.0 |
 | ReAmiga 4000CR | Open remake of the A4000 CR Rev D | John Hertell and Róbert Tihanyi, reamiga.info | The author's terms |
 | ReCD32 | Open remake of the CD32 | John Hertell and Róbert Tihanyi, reamiga.info | The author's terms |
 | A500 Rev 8A | Original Commodore board | Chris (Scrat), Amiga PCB Explorer, [amigapcb-data](https://github.com/stefanskotte/amigapcb-data) | CC BY-SA 4.0 |

@@ -26,7 +26,7 @@ export function ohms(val: string): number | null {
   m = /^\s*(\d+(?:\.\d+)?)\s*(?=$|\(|1\/\d+W|0?\.\d+W)/.exec(v); return m ? +m[1] : null
 }
 
-const GROUND = /^(.*\/)?_?([ADST]_?)?(GND|GROUND|VSS)([ _].*)?$/i
+const GROUND = /^(.*\/)?_?([ADST]_?)?(GND|GROUND|VSS|EARTH)([ _].*)?$/i
 /** The voltage a supply's own name gives: +5V_USER, -12V, V3_3, +5V (U1 - U2). Not one that only looks like it (VREF, +AV). */
 export function railName(name: string): number | null {
   if (GROUND.test(name)) return 0

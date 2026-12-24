@@ -9,7 +9,8 @@ from playwright.sync_api import sync_playwright
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.makedirs(R + '/build/shots', exist_ok=True)
 EXPECT = {'a4000': 5458, 'a500p': 4268, 'a2000': 7674,   # pads checked per board; must not change
           'rea1200-r10': 3573, 'rea1200-r11': 3567, 'rea1200-r12': 3568, 'rea1200-r14': 3536, 'rea1200-r141': 3536, 'rea1200-r15': 3632,
-          'rea1200-r17': 3526, 'a1200-clone': 3248, 'rea3000': 10072, 'rea4000cr': 5620, 'recd32': 2357}
+          'rea1200-r17': 3526, 'a1200-clone': 3248, 'rea3000': 10072, 'rea4000cr': 5620, 'recd32': 2357,
+          'a3000-daughterboard': 2114}
 GPL = 'https://www.gnu.org/licenses/gpl-3.0.html'
 SLIDE = "([i, v]) => { const r = document.getElementById(i); r.value = String(v); r.dispatchEvent(new Event('input')) }"
 
@@ -251,6 +252,17 @@ with sync_playwright() as p:
 
     # ---- exposed metal: the A4770's bare strip along its left edge (x 51.1 to 55.9 mm, y 114.3 to 140.7 mm, beside U7,
     # C70 and C3) is drawn in the theme's tin colour; switched off, none of that colour is left there
+    # the A3000's slot board: named and listed as what it is, its axial electrolytics in Recap, its ground (Earth) known, its edges flat in 3D
+    g = open_page(b, '#board=a3000-daughterboard'); g.wait_for_function("window.__abv.model() && window.__abv.model().data.id === 'a3000-daughterboard'"); g.wait_for_timeout(300)
+    info = g.text_content('#info')
+    check('the A3000 daughterboard says it is not a motherboard, that no build report was found, its source and its licence',
+          all(x in info for x in ('not a motherboard', 'no report that anyone has built', 'iansbremner', 'GPL-3.0')))
+    db = g.evaluate('''() => { const m = window.__abv.model(), q = r => m.parts.find(p => p.ref === r)
+      return { can: ['C600','C601','C602','C603'].map(r => (q(r).body || []).slice(7)), edge: ['EDGE1','EDGE2'].map(r => (q(r).body || [])[6] || 0) } }''')
+    check(f'its four axial electrolytics lie down with a plus end, and its edge fingers have no height {db}',
+          all(c[1] == 'axial' and len(c[2]) == 2 for c in db['can']) and db['edge'] == [0, 0])
+    g.close()
+
     g = open_page(b, '#board=a4770'); g.wait_for_function("window.__abv.model() && window.__abv.model().data.id === 'a4770'"); g.wait_for_timeout(300)
     TIN = """() => { const a = window.__abv, v = a.view(); v.k = 8; v.ox = v.W / 2 - 5350 * v.k * v.sx; v.oy = v.H / 2 - 12750 * v.k; a.redraw();
       return new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => {

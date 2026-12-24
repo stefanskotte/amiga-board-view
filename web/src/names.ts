@@ -6,7 +6,7 @@ import type { BoardData, SheetSpot } from './types'
 /** Names a tool made up (N$123, Net-(U8-Pad1)) rather than a signal name from the design. tools/net_names.py has the same rule. */
 export const generated = (name: string) => /^(N\$|Net-\(|unconnected-)/.test(name)
 /** What kind of part a reference names, for grouping: chips, connectors, the rest. tools/net_names.py kind() has the same rule. */
-export const kindOf = (ref: string): 0 | 1 | 2 => /^(U|IC|Q|XU)\d/i.test(ref) ? 0 : /^(CN|J|P|JP|XCN)\d/i.test(ref) ? 1 : 2
+export const kindOf = (ref: string): 0 | 1 | 2 => /^(U|IC|Q|XU)\d/i.test(ref) ? 0 : /^(CN|J|P|JP|XCN|EDGE)\d/i.test(ref) ? 1 : 2
 
 // ---- Friendly names: off by default, remembered in localStorage (never in links)
 const KEY = 'abv-friendly'

@@ -74,6 +74,12 @@ describe('each job on a small board', () => {
     const r = jobOn(m, job('recap')); expect(r.ok).toBe(true); if (!r.ok) return
     expect(r.view.parts.map(x => [x.part.ref, x.note])).toEqual([['C1', '470uF 16V, plus: pin 1'], ['C2', '22uF, plus end not known']])
   })
+  it('recap: a capacitor lying on two leads counts only when the data marks its plus end', () => {
+    for (const [out, want] of [[[-1400, 0], true], [undefined, false]] as const) {
+      const d = board(), c = d.parts.find(p => p[0] === 'C1')!; c[5] = [0, 0, 2800, 0, 2800, 800, 800, 'radial', 'axial', ...(out ? [out] : [])] as never
+      const r = jobOn(buildModel(d), job('recap')); expect(r.ok && r.view.parts.some(x => x.part.ref === 'C1')).toBe(want)
+    }
+  })
   it('battery: the battery first, then the parts within 20 mm, closest first', () => {
     const r = jobOn(m, job('battery')); expect(r.ok).toBe(true); if (!r.ok) return
     expect(r.view.parts.map(x => x.part.ref)).toEqual(['BT1', 'R1'])
@@ -108,7 +114,7 @@ const SHOWN: Record<string, JobId[]> = {
   'a500-r8a': ['black', 'green', 'recap', 'battery'], 'a1200-r1d1': ['black', 'green', 'recap', 'battery'], 'a1200-r2b': ['black', 'green', 'recap', 'battery'],
   a4000: ['black', 'red', 'recap', 'battery'], 'a4000-r2': ['black', 'red', 'recap', 'battery'], 'a4000-rb-chris': ['black', 'red', 'recap', 'battery'], rea4000cr: ['black', 'red', 'recap', 'battery'],
   'a4000t-r4': ['black', 'recap', 'battery'], 'a600-r2a': ['black', 'red', 'recap'], 'cd32-r3': ['black', 'red', 'recap'], 'cd32-r41': ['black', 'red', 'recap'],
-  'a1200-clone': ['red', 'recap'], recd32: ['red', 'recap'], a2386: ['battery'], a4092: ['recap'], a4770: ['recap'],
+  'a1200-clone': ['red', 'recap'], recd32: ['red', 'recap'], a2386: ['battery'], a4092: ['recap'], a4770: ['recap'], 'a3000-daughterboard': ['recap'],
   'rea1200-r10': ['red', 'recap'], 'rea1200-r11': ['red', 'recap'], 'rea1200-r12': ['red', 'recap'], 'rea1200-r14': ['red', 'recap'], 'rea1200-r141': ['red', 'recap'],
   'rea1200-r15': ['red', 'recap'], 'rea1200-r17': ['red', 'recap'], 'rea4091-r4': ['recap'], 'rea4091-r3': ['recap'], 'rea4091-mini': ['recap'],
 }

@@ -4,12 +4,12 @@ import type { BoardMeta } from './types'
 
 const ORDER = ['A500', 'A600', 'A1200', 'A2000', 'A3000', 'A4000', 'A4000T', 'CD32', 'Expansions']
 
-/** The machine a board is for, from its name. Anything else (Zorro cards, the A2386 bridgeboard) is an expansion. */
+/** The machine a board is for, from its name. Anything else (Zorro cards, the A2386 bridgeboard, a daughterboard) is an expansion. */
 export function machineOf(name: string): string {
   const n = name.toUpperCase()
   if (n.includes('CD32')) return 'CD32'
   if (/4000T/.test(n)) return 'A4000T'
-  if (/2386/.test(n)) return 'Expansions'
+  if (/2386|DAUGHTER/.test(n)) return 'Expansions'   // the A3000's slot board is not an A3000 main board
   for (const m of ['500', '600', '1200', '2000', '3000', '4000']) if (new RegExp(`(^|[^0-9])A?${m}(?![0-9])`).test(n)) return 'A' + m
   return 'Expansions'
 }

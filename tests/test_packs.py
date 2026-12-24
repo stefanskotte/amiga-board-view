@@ -39,6 +39,8 @@ def test_odd_pin_names_cannot_pair():
 def test_names_and_places():
     assert packs._by_names([('1', 'common'), ('2', 'R1')]) == 'bussed'
     assert packs._by_names([('1', 'R1.1'), ('2', 'R1.2'), ('3', 'R2.1'), ('4', 'R2.2')]) == {frozenset({'1', '2'}), frozenset({'3', '4'})}
+    split = [('1', 'R1.1')] + [(str(i + 1), f'R{i}.2') for i in range(1, 10)]
+    assert packs._by_names(split) == 'bussed' and packs._by_names(split[:-1] + [('10', 'R9.1')]) is None
     assert packs._by_names([('1', 'R1.1'), ('2', 'X')]) is None and packs._by_names([('1', 'R1.1')]) is None
     assert packs._by_place([('1', -1, 5), ('8', 1, 5), ('2', -1, 2), ('7', 1, 2)]) == {frozenset({'1', '8'}), frozenset({'2', '7'})}
     assert packs._by_place([('1', -1, 5), ('8', 1, 4)]) is None

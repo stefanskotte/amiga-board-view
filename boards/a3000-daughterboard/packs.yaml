@@ -1,0 +1,11 @@
+# How the resistor packs are wired inside, from the board's own KiCad 5 schematic. Nothing passes through any of them.
+# tests/test_packs.py reads them again from the source.
+- refs: [RP611, RP752, RP753, RP754, RP755, RP756]
+  wiring: bussed
+  src: 'KiCad symbols R_Network05_US and R_Network09_US: pin 1 is named common'
+- refs: [RP751]
+  wiring: bussed
+  src: 'KiCad symbol R_Network09_Split: nine resistors that share pin 1'
+- refs: [RP602, RP603, RP604, RP605, RP606, RP607, RP608]
+  wiring: terminator
+  src: 'KiCad symbols Terminated_resistor_pack_9 and _7, value 220/330: pin 1 is on ground and the last pin on +5V, each other pin goes to both; Commodore schematic A3000, page 17, draws them the same'

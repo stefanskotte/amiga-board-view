@@ -70,8 +70,9 @@ export function bitsText(b: number[]): string {
   for (let i = 0; i < s.length; i++) { let j = i; while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++; out.push(j > i ? `D${s[i]}-D${s[j]}` : `D${s[i]}`); i = j }
   return out.join(', ')
 }
-/** An electrolytic, as tools/packages.py marks it: its body is a surface mount can or a standing radial can. */
-export const isElectrolytic = (o: PartM) => o.body?.[8] === 'can' || o.body?.[8] === 'radial'
+/** An electrolytic, as tools/packages.py marks it: its body is a surface mount can, a standing radial can, or one lying
+ *  down on its two leads (axial, with a plus end; other axial parts have none). */
+export const isElectrolytic = (o: PartM) => o.body?.[8] === 'can' || o.body?.[8] === 'radial' || (o.body?.[8] === 'axial' && !!o.body[9])
 /** The plus pad of an electrolytic: the body's plus vector (from the middle of its two pads) points at it. Null: not known. */
 export function plusPad(o: PartM): PadM | null {
   const v = o.body?.[9]; if (!isElectrolytic(o) || !v || o.pads.length !== 2) return null
