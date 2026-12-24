@@ -40,7 +40,20 @@ export class BuildUI {
   /** The last group tick, untick or reset, so it can be undone: the parts and whether each was placed before. */
   private undo: { said: string; was: [string, boolean][] } | null = null
   private warned = false
+  /** A common job's own tick list (Recap, jobs.ts): one group shown first, with a note per part, until it is closed. */
+  private job: { title: string; g: Group; notes: Map<string, string>; closed: () => void } | null = null
   constructor(private h: BuildHost) {}
+
+  /** Open a job's tick list: these parts as one group, open, the board fitted to them. closed: called when it closes. */
+  focus(title: string, label: string, refs: string[], notes: Map<string, string>, closed: () => void) {
+    this.job = { title, g: { key: 'job', label, stage: 7, refs, noValue: false, values: [] }, notes, closed }
+    this.group = this.job.g; this.chosen = null; this.pulse = null; this.resetArmed = false
+    this.h.show(refs.map(r => this.part(r)!).filter(o => o && (o.th || o.side === this.h.side())))
+    this.h.changed(); this.h.draw()
+  }
+  /** The job's tick list, while it is open. */
+  get jobGroup() { return this.job?.g ?? null }
+  private endJob() { const j = this.job; if (!j) return; this.job = null; j.closed() }
 
   /** scope: the project whose ticks these are ('' the board's default project). */
   open(board: string, m: Model, scope = '') {
@@ -48,7 +61,7 @@ export class BuildUI {
     const g = groupParts(m.parts.map(o => ({ ref: o.ref, val: o.val })))
     this.groups = g.groups; this.skipped = g.skipped; this.byRef.clear()
     for (const x of this.groups) for (const r of x.refs) this.byRef.set(r, x)
-    this.group = null; this.chosen = null; this.pulse = null; this.resetArmed = false
+    this.group = null; this.chosen = null; this.pulse = null; this.resetArmed = false; this.job = null
   }
   part(ref: string) { return this.model?.parts.find(o => o.ref === ref) ?? null }
   groupOf(ref: string) { return this.byRef.get(ref) ?? null }
@@ -56,7 +69,8 @@ export class BuildUI {
   get placedCount() { return this.groups.reduce((n, g) => n + this.progress!.count(g.refs), 0) }
 
   openGroup(key: string | null) {
-    this.group = key == null ? null : this.groups.find(g => g.key === key) ?? null
+    if (this.job && key !== 'job') { this.group = null; return this.endJob() }   // leaving the job's list leaves the job
+    this.group = key == null ? null : key === 'job' ? this.job!.g : this.groups.find(g => g.key === key) ?? null
     this.chosen = null; this.pulse = null; this.resetArmed = false
     if (this.group) this.h.show(this.group.refs.map(r => this.part(r)!).filter(o => o && (o.th || o.side === this.h.side())))
     this.h.changed(); this.h.draw()
@@ -64,7 +78,8 @@ export class BuildUI {
   /** Make a part the chosen one: its group opens, the board can centre on it, and it pulses. */
   choose(ref: string | null, centre: boolean) {
     if (ref == null) { this.chosen = null; this.h.changed(); this.h.draw(); return }
-    const g = this.groupOf(ref); if (!g) { this.h.say(`${ref} is not a part to place.`); return }
+    const g = this.group?.refs.includes(ref) ? this.group : this.groupOf(ref); if (!g) { this.h.say(`${ref} is not a part to place.`); return }
+    if (this.job && g !== this.job.g) { this.group = null; return this.endJob() }   // a part outside the job's list leaves the job
     if (g !== this.group) this.group = g
     this.chosen = ref; this.pulse = performance.now()
     const o = this.part(ref); if (o && centre) this.h.centre(o)
@@ -117,6 +132,7 @@ export class BuildUI {
 
   /** The checklist. q: the search box's text, which narrows the groups to those whose value or a part matches. */
   render(box: HTMLElement, q = '', notice = '') {
+    if (this.job && this.group !== this.job.g) this.job = null   // Build left another way (the mode switch): the job is over
     const P = this.progress!, total = this.total, done = this.placedCount
     const fa = document.activeElement as HTMLElement | null, focus = box.contains(fa) ? (fa!.closest('[data-ref]') as HTMLElement | null)?.dataset.ref ?? (fa!.closest('[data-key]') as HTMLElement | null)?.dataset.key ?? null : null
     const focusBox = !!fa && fa.tagName === 'INPUT'
@@ -151,14 +167,8 @@ export class BuildUI {
     const side = this.model ? (r: string) => { const o = this.part(r)!; return o.th ? 2 : o.side } : () => 0
     const ql = q.trim().toLowerCase()
     let stage = 0
-    for (const g of this.groups) {
-      const n = P.count(g.refs), all = n === g.refs.length
-      if (g !== this.group) {
-        if (this.hidePlaced && all) continue
-        if (this.sideOnly && !g.refs.some(r => { const s = side(r); return s === 2 || s === (this.viewSide ?? 0) })) continue
-        if (ql && !g.label.toLowerCase().includes(ql) && !g.refs.some(r => r.toLowerCase() === ql || r.toLowerCase().startsWith(ql))) continue
-      }
-      if (g.stage !== stage) { stage = g.stage; kids.push(el('h3', 'bst', `${g.stage}. ${STAGES[g.stage]}`)) }
+    const show = (g: Group) => {
+      const n = P.count(g.refs), all = n === g.refs.length, notes = g === this.job?.g ? this.job.notes : null
       const open = g === this.group, row = el('div', 'bgrp' + (open ? ' open' : '') + (all ? ' done' : '')); row.dataset.key = g.key
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'checkbox checkbox-sm checkbox-primary'
       cb.checked = all; cb.indeterminate = n > 0 && !all; cb.setAttribute('aria-label', `All ${g.refs.length} of ${g.label} placed`)
@@ -170,21 +180,38 @@ export class BuildUI {
       b.onclick = () => this.openGroup(open ? null : g.key)
       row.append(b, cb); kids.push(row)
       if (open) {
-        const ul = el('ul', 'bparts')
+        const ul = el('ul', 'bparts' + (notes ? ' bjobl' : ''))
         for (const r of g.refs) {
           const on = P.has(r), li = el('li', (on ? 'done' : '') + (r === this.chosen ? ' chosen' : '')); li.dataset.ref = r
-          const c = document.createElement('input'); c.type = 'checkbox'; c.className = 'checkbox checkbox-xs checkbox-primary'; c.checked = on; c.setAttribute('aria-label', `${r} placed`)
+          const c = document.createElement('input'); c.type = 'checkbox'; c.className = 'checkbox checkbox-xs checkbox-primary'; c.checked = on; c.setAttribute('aria-label', `${r} ${notes ? 'replaced' : 'placed'}`)
           c.onchange = () => this.tick(r, c.checked)
           const s = side(r), rb = el('button', 'bref', r); rb.title = `Show ${r} on the board`
           rb.onclick = () => this.choose(r, true)
           rb.onpointermove = e => { if (e.pointerType === 'mouse' && this.hover !== r) { this.hover = r; this.h.draw() } }   // moves only: a list redrawn under a resting mouse is not a hover
           rb.onmouseleave = () => { if (this.hover === r) { this.hover = null; this.h.draw() } }
           li.append(c, rb, el('span', 'bside', s === 2 ? 'through-hole' : s ? 'bottom' : 'top'))
+          if (notes?.has(r)) li.append(el('span', 'bjob', notes.get(r)!))
           if (this.h.noted(r)) li.append(el('span', 'bnote', '⚑'))
           ul.append(li)
         }
         kids.push(ul)
       }
+    }
+    if (this.job) {
+      const g = this.job.g, x = el('button', 'btn btn-xs btn-ghost', 'Close'); x.onclick = () => this.openGroup(null)
+      const h = el('h3', 'bst bjobh'); h.append(this.job.title + ' ', x); kids.push(h)
+      kids.push(el('p', 'm', 'Tick each one as you replace it; the ticks are kept with this board\'s build progress. Close goes back to Repair.'))
+      show(g)
+    }
+    for (const g of this.groups) {
+      const n = P.count(g.refs), all = n === g.refs.length
+      if (g !== this.group) {
+        if (this.hidePlaced && all) continue
+        if (this.sideOnly && !g.refs.some(r => { const s = side(r); return s === 2 || s === (this.viewSide ?? 0) })) continue
+        if (ql && !g.label.toLowerCase().includes(ql) && !g.refs.some(r => r.toLowerCase() === ql || r.toLowerCase().startsWith(ql))) continue
+      }
+      if (g.stage !== stage) { stage = g.stage; kids.push(el('h3', 'bst', `${g.stage}. ${STAGES[g.stage]}`)) }
+      show(g)
     }
     if (this.skipped.length) kids.push(el('p', 'm', `Not placed, and not counted: ${this.skipped.length} mounting hole${this.skipped.length === 1 ? '' : 's'}, test point${this.skipped.length === 1 ? '' : 's'} and fiducials (${this.skipped.slice(0, 12).join(', ')}${this.skipped.length > 12 ? '…' : ''}).`))
     this.hover = null   // the rows are new; a stale hover would keep its crosshairs

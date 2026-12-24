@@ -36,6 +36,8 @@ import { packWiring, setThroughPref, shared, through, throughPref, type Through 
 import { MAX_PROJECT_FILE, Projects, fileName, readProject, writeProject, type ProjectMeta } from './project'
 import { notesKey, where, type Anchor } from './notes'
 import { STEM_2D, STEM_3D, type Flag } from './flags'
+import { jobsFor, NEAR, type JobId, type JobView } from './jobs'
+import { renderJob, renderJobList, type JobActions } from './jobsui'
 import { LONG_PRESS_MS, anchorOf, typesText, wasTap, type Under } from './quick'
 import { statusOfKey } from './status'
 import type { Status } from './notes'
@@ -70,6 +72,9 @@ let lastPad: { ref: string; n: number } | null = null
 let keptRepair: { part: PartM | null; mate: PartM | null; pinSel: PadM | null; pairView: PairView; trail: typeof trail; sel: DrawState['sel']; openN: number | null
   withPower: boolean; allRows: boolean; lastPad: { ref: string; n: number } | null; pane: boolean; tab: Tab; scroll: number } | null = null
 let openN: number | null = null   // the chosen signal whose pins the list shows
+/** The open common job (jobs.ts); any click on the board, Escape, or opening a part or signal ends it. jobsHidden: the
+ *  list stays out of the way after a click on the board, until the start state is left and reached again. Never kept. */
+let job: JobView | null = null, jobsHidden = false, wasStart = false
 /** Following the chosen signals through series parts: each one's result, drawn dashed in its colour; the panel shows the open one's. */
 function updateThrough(): Map<number, Through> {
   const all = new Map<number, Through>(); st.thru = null
@@ -279,6 +284,7 @@ function markLegend() {
 // ---- panel: the part view when a part is open, else search results or the chosen signals
 function render() {
   st.pair = null   // set again below while two parts are paired
+  if (mode === 'build' || part) job = null   // a common job is Repair's start state
   if (!part || !mate) pairView = 0
   if (solo) { sch.renderSearch(out, search.value); syncHash(); return '' }
   if (!model || loading) return ''
@@ -297,11 +303,14 @@ function render() {
       { note: nui.partSection(part, null), port: portSection(part), sheet: schPart(part), portPins: port ? new Set(port.pins.map(q => q[0])) : undefined })
   } else {
     st.star = null
+    if (job && (search.value.trim() || st.sel.length)) job = null
+    if (job) { showJob(job); clr.disabled = !st.sel.length; renderNotes(); syncHash(); return '' }
     const on = openSignal(st.sel, openN)
     found = renderList(out, model, search.value, st.sel, actions, notice, openN,
       on == null ? null : { on: thruPref.on, depth: thruPref.depth, t: thr.get(on) ?? null, power: power.has(on) })
     if (!search.value.trim() && st.sel.length > 1) st.shared = shared(model, st.sel.map(s => s.n)).map(x => x.part)
     if (search.value.trim()) { const n = nui.searchSection(search.value); if (n) out.append(n) }
+    startJobs(!search.value.trim() && !st.sel.length)   // under the guide
     if (!search.value.trim() && !st.sel.length) { const pl = portList(model); if (pl) out.append(pl) }
   }
   clr.disabled = !st.sel.length
@@ -838,6 +847,7 @@ async function open(id: string, l: LinkState = {}, keep = false, pid?: string) {
     readLayers()
   }
   st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = mate = null; loading = false; keptRepair = null; lastPad = null
+  job = null; jobsHidden = false
   power = new Set(data.power ?? [])
   const pj = (pid ? projects.get(pid) : undefined) ?? projects.forBoard(m.id, m.name)
   useProject(pj)
@@ -1140,6 +1150,7 @@ cv.onpointerup = e => {
       pd = 0; return
     }
     const { h, n, l, o } = under(p, touch)
+    if (jobClick(!!(h || n >= 0 || l || o))) { pd = 0; return }
     if (touch) {
       if (l) { actions.hot(l.part); showLineTip(p, l, true) }
       else if (h || n >= 0) { st.hover = h; showTip(p, h, n, true); draw() } else if (o) { hideTip(); openPart(o) } else { hideTip(); actions.hot(null); if (st.hover) { st.hover = null; draw() } }
@@ -1161,6 +1172,46 @@ cv.addEventListener('wheel', e => {
   if ('pan' in g) { wz.clear(); view.ox -= g.pan[0]; view.oy -= g.pan[1]; hideTip(); draw(); return }
   const f = wz.add(...pos(e), e.deltaY, e.deltaMode, e.ctrlKey, view.H); f ? zoom(...pos(e), f) : draw()
 }, { passive: false })
+
+// ---- common jobs (jobs.ts, jobsui.ts): one-click starting points in the start state, drawn like a pair's view
+const jobActs: JobActions = { open: id => openJob(id), close: () => closeJob(), openPart: o => { job = null; openPart(o) } }
+const jobColours = (v: JobView) => new Map(v.nets.map((n, i) => [n, v.def.id === 'black' ? pal.sel[i % pal.sel.length] : pal.sel[0]]))
+function startJobs(start: boolean) {
+  if (start && !wasStart) jobsHidden = false
+  wasStart = start
+  if (start && !jobsHidden && model && mode === 'repair') renderJobList(out, jobsFor(model), jobActs)
+}
+function showJob(v: JobView) {
+  const c = jobColours(v)
+  st.pair = { nets: v.nets.map(n => ({ n, c: c.get(n)! })), parts: v.parts.map(x => x.part), view: 1, area: v.area, round: v.area ? NEAR : undefined }
+  st.shared = v.parts.map(x => x.part)
+  renderJob(out, model!, v, c, jobActs)
+}
+function openJob(id: JobId) {
+  if (!model) return
+  const r = jobsFor(model).find(x => x.ok && x.view.def.id === id); if (!r?.ok) return
+  const v = r.view
+  if (id === 'recap') {   // a tick list in Build mode; closing it goes back to Repair
+    setMode('build')
+    build.focus('Recap', 'Electrolytic capacitors', v.parts.map(x => x.part.ref), new Map(v.parts.map(x => [x.part.ref, x.note])), () => { if (mode === 'build') setMode('repair') })
+    say(`Recap: ${v.parts.length} electrolytic capacitors to tick off as you replace them.`); return
+  }
+  job = v; hideTip(); showPane('d'); render()
+  const b: Box = v.area ? [...v.area] : [Infinity, Infinity, -Infinity, -Infinity]
+  for (const { part: o } of v.parts) { b[0] = Math.min(b[0], o.bb[0]); b[1] = Math.min(b[1], o.bb[1]); b[2] = Math.max(b[2], o.bb[2]); b[3] = Math.max(b[3], o.bb[3]) }
+  if (!in3d) { wz.clear(); view.fit([b[0] - 300, b[1] - 300, b[2] + 300, b[3] + 300], 0.94, 1e9, covered()) }
+  draw(); out.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+  say(`${v.def.title}: ${v.parts.length} parts marked, the others hidden.`)
+}
+function closeJob() { if (!job) return; job = null; render(); draw(); out.querySelector<HTMLElement>(`.jobr`)?.focus({ preventScroll: true }); say('Back to the whole board.') }
+/** A click on the board: the start list goes, and an open job ends. True when the click was on nothing, so it did only that. */
+function jobClick(hit: boolean): boolean {
+  if (mode !== 'repair') return false
+  jobsHidden = true
+  if (!job) { if (!part && !st.sel.length && !search.value.trim()) render(); return false }
+  job = null; render(); draw(); if (hit) return false   // a tap on touch only shows a card: the panel must not keep the job
+  say('Back to the whole board.'); return true
+}
 
 // ---- keys
 const PAN = 80
@@ -1195,7 +1246,7 @@ addEventListener('keydown', e => {
   else if (e.key === '-' || e.key === '_') zoom(view.W / 2, view.H / 2, 1 / 1.4)
   else if (e.key === '/') { e.preventDefault(); search.focus() }
   else if (e.key === '[' || e.key === ']') nui.step(e.key === ']' ? 1 : -1)
-  else if (e.key === 'Escape') { if (nui.placing) nui.togglePlace(false); else if (nui.card.open) nui.closeCard(true); else if (tip.classList.contains('card')) { hideTip(); actions.hot(null) } else if (part) backPart(); else if (paneOpen()) hidePane() }
+  else if (e.key === 'Escape') { if (nui.placing) nui.togglePlace(false); else if (nui.card.open) nui.closeCard(true); else if (tip.classList.contains('card')) { hideTip(); actions.hot(null) } else if (part) backPart(); else if (job) closeJob(); else if (paneOpen()) hidePane() }
 })
 search.addEventListener('keydown', e => {
   const first = (mode === 'build' ? $('build') : out).querySelector<HTMLButtonElement>('.r')
@@ -1480,6 +1531,9 @@ const hook = {
   /** Following through series parts: the nets drawn dashed (by name) and the parts passed; the parts every signal shares. */
   thru: () => st.thru && { nets: st.thru.nets.map(x => model!.data.nets[x.n]), via: st.thru.via.map(x => x.part.ref) },
   shared: () => st.shared?.map(o => o.ref) ?? null,
+  /** The open common job: its id, the signals drawn (by name) and the parts marked; the jobs this board lists. */
+  job: () => job && { id: job.def.id, nets: job.nets.map(n => model!.data.nets[n]), parts: job.parts.map(x => x.part.ref), view: st.pair?.view ?? 0, area: !!st.pair?.area },
+  jobs: () => model ? jobsFor(model).map(r => r.ok ? [r.view.def.id, true] : [r.def.id, false]) : [],
   /** Following one net (by index) through series parts, as [part, pin in, pin out, net reached, depth]; and the stops. */
   throughOf: (n: number, depth = 1) => { if (!model) return null; const t = through(model, n, { power, packs: packWiring(model.data), depth }); return { hops: t.hops.map(h => [h.via.ref, h.from.n, h.to.n, h.net, h.depth]), stops: t.stops.map(x => [x.part.ref, x.why]) } },
   /** What Repair shows (and what it keeps while Build is on): part, pin, pair, pair view, Back's trail, the followed signals with their colours. */

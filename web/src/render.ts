@@ -29,7 +29,9 @@ export interface ThroughDraw { nets: Selected[]; via: { part: PartM; c: string }
  *  signals so the traces between the two stand out; fainter while a signal is followed, so that one stands out in turn.
  *  view: 0 the whole board; 1 the other parts hidden (their outlines, labels and the printed silkscreen), the copper kept;
  *  2 only the two parts and the copper of the signals between them (and of any followed signal). */
-export interface PairDraw { nets: Selected[]; parts: PartM[]; view?: PairView }
+export interface PairDraw { nets: Selected[]; parts: PartM[]; view?: PairView
+  /** A common job's area round its parts (jobs.ts: the battery's surroundings), drawn dashed. */
+  area?: Box; round?: number }
 export type PairView = 0 | 1 | 2
 export interface DrawState { pair?: PairDraw | null; thru?: ThroughDraw | null; shared?: PartM[] | null; layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; build?: BuildDraw | null
   /** The note flags, drawn last in screen pixels (notesui.ts). */
@@ -194,6 +196,7 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   for (const x of hl) signal(x, s.sel.length ? 0.3 : 1)
   for (const x of s.sel) signal(x, 1)
   if (s.thru) drawThrough(cx, m, P, s.thru, k, side, cu)
+  if (s.pair?.area) { const q = s.pair.area; cx.setLineDash([8 * px, 6 * px]); cx.strokeStyle = pal.hot; cx.lineWidth = 2 * px; cx.globalAlpha = 0.8; cx.beginPath(); cx.roundRect(q[0], q[1], q[2] - q[0], q[3] - q[1], s.pair.round ?? 0); cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1 }
   if (s.shared?.length) drawShared(cx, s.shared, v, dpr)
   if (s.hover) { cx.strokeStyle = pal.mark; cx.lineWidth = 2 * px; cx.stroke(P.pad.get(s.hover)!) }
   let again = false
