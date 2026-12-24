@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixture } from './fixture'
 import { buildModel } from './model'
-import { centre, hitLine, pair, pairStar, segments, star, weight } from './star'
+import { centre, hitLine, pair, pairNets, pairStar, segments, star, weight } from './star'
 import type { BoardData, Pad } from './types'
 import { Viewport } from './view'
 
@@ -102,5 +102,12 @@ describe('connections between two parts', () => {
     const p = pair(m, P('U1'), P('R5'), power)
     expect(segments(pairStar(p, false), P('U1'))).toEqual([])
     expect(segments(pairStar(p, true), P('U1')).map(g => g.slice(0, 4))).toEqual([[1400, 1000, 4000, 3000]])
+  })
+  it('colours each shared signal in turn, power and ground left out', () => {
+    expect(pairNets(pair(m, P('U1'), P('U2'), power), ['r', 'g'])).toEqual([{ n: 1, c: 'r' }, { n: 2, c: 'g' }])
+    expect(pairNets(pair(m, P('U1'), P('R5'), power), ['r', 'g'])).toEqual([])
+    const three = buildModel({ ...board, nets: [...board.nets, 'D4'], parts: [['X1', '', 0, [pad('1', 0, 0, 1), pad('2', 0, 200, 2), pad('3', 0, 400, 4)], []], ['X2', '', 0, [pad('1', 900, 0, 4), pad('2', 900, 200, 2), pad('3', 900, 400, 1)], []]] })
+    const X = (r: string) => three.parts.find(p => p.ref === r)!
+    expect(pairNets(pair(three, X('X1'), X('X2'), power), ['r', 'g'])).toEqual([{ n: 1, c: 'r' }, { n: 2, c: 'g' }, { n: 4, c: 'r' }])
   })
 })

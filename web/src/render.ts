@@ -25,7 +25,10 @@ export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
 /** Nets reached through series parts from a followed signal, in its colour, drawn dashed and see-through (through.ts);
  *  via: the parts passed through, ringed. */
 export interface ThroughDraw { nets: Selected[]; via: { part: PartM; c: string }[] }
-export interface DrawState { thru?: ThroughDraw | null; shared?: PartM[] | null; layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; build?: BuildDraw | null
+/** Two parts paired (setMate): the signals they share, each in a colour of its own (star.ts pairNets), drawn like followed
+ *  signals so the traces between the two stand out; fainter while a signal is followed, so that one stands out in turn. */
+export interface PairDraw { nets: Selected[]; parts: PartM[] }
+export interface DrawState { pair?: PairDraw | null; thru?: ThroughDraw | null; shared?: PartM[] | null; layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; build?: BuildDraw | null
   /** The note flags, drawn last in screen pixels (notesui.ts). */
   flags?: ((cx: CanvasRenderingContext2D) => void) | null }
 
@@ -142,7 +145,8 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = pal.bg; cx.fillRect(0, 0, W, H)
   cx.setTransform(dpr * k * v.sx, 0, 0, dpr * k, dpr * v.ox, dpr * v.oy); cx.lineCap = cx.lineJoin = 'round'
   lc?.begin([dpr * k * v.sx, dpr * k, dpr * v.ox, dpr * v.oy])
-  const px = 1 / k, near = side, far = 1 - side, dim = s.sel.length ? 0.38 : 1
+  const px = 1 / k, near = side, far = 1 - side
+  const hl = s.pair ? s.pair.nets.filter(x => !s.sel.some(y => y.n === x.n)) : [], dim = s.sel.length || hl.length ? 0.38 : 1   // the pair's signals not followed
   const { tracks: oT, parts: oP, pins: oN } = Ly.op ?? FULL   // the Layers sliders; highlights stay as they are
   const cu = Ly.copper, on = (L: number) => layerOn(cu, L), thru = throughOn(cu)   // the copper layer switches; all on draws as before
   if (pal.board) { cx.fillStyle = pal.board; cx.fill(P.face, 'evenodd') }
@@ -161,20 +165,23 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
     screen(cx, P.screen[near], 0.9 * oP, pal.silk, lc, 'near')
   }
   if (Ly.silk) { cx.strokeStyle = pal.silk; cx.lineWidth = px; if (Ly.other) { cx.globalAlpha = 0.15 * oP; cx.stroke(P.silk[far]) } cx.globalAlpha = 0.6 * oP; cx.stroke(P.silk[near]); cx.globalAlpha = 1 }
-  for (const sel of s.sel) {
+  const signal = (sel: Selected, al: number) => {   // a followed signal (al 1) or a pair's (fainter while one is followed)
     const np = P.net[sel.n], n = m.nets[sel.n]
     for (const L of [far, 2, 3, near]) {
       if (!on(L)) continue   // a layer switched off hides the signal's copper there too, as its sheet does in 3D
-      for (const [l, p] of np.poly) if (l === L) { cx.fillStyle = sel.c; cx.globalAlpha = 0.22; cx.fill(p); cx.globalAlpha = 1 }
-      if (L === near) { cx.setLineDash([]); tr(np.t[L], sel.c, 1, 2); continue }
-      cx.strokeStyle = sel.c; cx.globalAlpha = 0.75   // dashed: a dash pattern for each width, so wide tracks keep their gaps
+      for (const [l, p] of np.poly) if (l === L) { cx.fillStyle = sel.c; cx.globalAlpha = 0.22 * al; cx.fill(p); cx.globalAlpha = 1 }
+      if (L === near) { cx.setLineDash([]); tr(np.t[L], sel.c, al, 2); continue }
+      cx.strokeStyle = sel.c; cx.globalAlpha = 0.75 * al   // dashed: a dash pattern for each width, so wide tracks keep their gaps
       for (const w in np.t[L]) { const lw = Math.max(+w, 2 * px); cx.lineWidth = lw; cx.setLineDash(farDash(lw, px)); cx.stroke(np.t[L][w]) }
       cx.globalAlpha = 1
     }
-    cx.setLineDash([]); cx.fillStyle = sel.c
+    cx.setLineDash([]); cx.fillStyle = sel.c; cx.globalAlpha = al
     if (thru) for (const q of n.vias) { cx.beginPath(); cx.arc(q[0], q[1], Math.max(q[2] / 2, 2 * px), 0, 7); cx.fill() }
     for (const d of n.pins) { if (!padOn(cu, d.L)) continue; cx.fill(P.pad.get(d)!); if (k * Math.min(d.w, d.h) < 5) { cx.beginPath(); cx.arc(d.x, d.y, 3 * px, 0, 7); cx.fill() } }
+    cx.globalAlpha = 1
   }
+  for (const x of hl) signal(x, s.sel.length ? 0.3 : 1)
+  for (const x of s.sel) signal(x, 1)
   if (s.thru) drawThrough(cx, m, P, s.thru, k, side, cu)
   if (s.shared?.length) drawShared(cx, s.shared, v, dpr)
   if (s.hover) { cx.strokeStyle = pal.mark; cx.lineWidth = 2 * px; cx.stroke(P.pad.get(s.hover)!) }

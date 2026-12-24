@@ -49,6 +49,12 @@ export function pairStar(p: Pair, withPower: boolean): Star {
   return { dests: dest, left: withPower ? [] : rows.filter(r => r.power).map(r => r.net), unconnected: p.unknownA, pin: null, pair: p, withPower }
 }
 
+/** The signals a pair shares, power and ground left out, each with a colour of its own (the palette in turn, so neighbouring
+ *  rows differ): the board draws them like followed signals, and the pair's rows show the same colour. */
+export function pairNets(p: Pair, colours: string[]): { n: number; c: string }[] {
+  return p.rows.filter(r => !r.power).map((r, i) => ({ n: r.net, c: colours[i % colours.length] }))
+}
+
 export const centre = (p: PartM): [number, number] => [(p.bb[0] + p.bb[2]) / 2, (p.bb[1] + p.bb[3]) / 2]
 
 /** The lines to draw, in board units: centre to centre, or, narrowed to a pin, from that pin to each matching pin. */

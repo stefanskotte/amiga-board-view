@@ -353,6 +353,16 @@ with sync_playwright() as p:
     g = open_page(b, f'#board=a4000&part=U152&with={other}')
     check('a link with=… opens the pair', (g.evaluate("() => window.__abv.pair()") or {}).get('b') == other)
     g.close()
+    # the traces between the two stand out: every shared signal but power drawn in a colour of its own, the row's swatch the same
+    g = open_page(b, '#board=a2000&part=U100&with=U500'); g.wait_for_timeout(200)
+    got = g.evaluate("() => window.__abv.pair()")
+    sw = g.eval_on_selector_all('#out .prow2 .sw', 'e => e.map(x => x.style.background)')
+    check(f"a pair draws its {len(got['drawn'])} shared signals in colours, power left out, a swatch on each row", [x[0] for x in got['drawn']] == [r[0] for r in got['rows'] if not r[3]] and len(sw) == len(got['drawn']) and len({x[1] for x in got['drawn']}) > 1)
+    row = sw[2]
+    g.click('#out .prow2 >> nth=2'); g.wait_for_timeout(150)
+    pill = g.eval_on_selector_all('#out .pill .sw', 'e => e.map(x => x.style.background)')
+    check('a pair row clicked is followed in the colour it was drawn in', pill == [row] and ('signal=' + got['drawn'][2][0]) in urllib.parse.unquote_plus(g.evaluate('location.hash')))
+    g.close()
     # a click right on a pad follows its signal, even where a star line crosses the pad (a tester, 24 December 2026: it
     # opened the line's part and zoomed out instead, when no track of the pad ran under the pointer)
     ON_LINE = """() => { const a = window.__abv, m = a.model(), v = a.view(), pr = a.pair(), s = a.star(), mine = new Set([s.from, ...(pr ? [pr.b] : [])])

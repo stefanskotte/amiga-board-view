@@ -234,10 +234,10 @@ export class View3D {
       this.coloured = pal; this.painted = this.sheetsPainted = ''; this.r.setClearColor(pal.bg)
       ;((this.slab!.material as THREE.Material[])[1] as THREE.MeshLambertMaterial).color.set(pal.mask)
     }
-    const s = this.h.state(), key = JSON.stringify([s.sel, s.thru?.nets, s.thru?.via.map(x => x.part.ref), s.shared?.map(o => o.ref), s.layers.pour, s.layers.silk, s.layers.screen, s.layers.exposed, s.layers.marks, s.layers.op, s.layers.copper])
+    const s = this.h.state(), key = JSON.stringify([s.sel, s.pair?.nets, s.thru?.nets, s.thru?.via.map(x => x.part.ref), s.shared?.map(o => o.ref), s.layers.pour, s.layers.silk, s.layers.screen, s.layers.exposed, s.layers.marks, s.layers.op, s.layers.copper])
     if (key !== this.painted) {
       this.painted = key
-      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false, screen: s.layers.screen, exposed: s.layers.exposed, marks: s.layers.marks, op: s.layers.op, copper: s.layers.copper }, sel: s.sel, thru: s.thru, shared: s.shared, hover: null, flash: null, star: null }
+      const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false, screen: s.layers.screen, exposed: s.layers.exposed, marks: s.layers.marks, op: s.layers.op, copper: s.layers.copper }, sel: s.sel, pair: s.pair, thru: s.thru, shared: s.shared, hover: null, flash: null, star: null }
       for (const t of this.tex) { paint(t.c.getContext('2d')!, this.model, t.v, st, 1); t.t.needsUpdate = true }
     }
     const part = this.h.part(), dests = new Map((s.star?.s.dests ?? []).map(d => [d.part, d]))
@@ -288,11 +288,11 @@ export class View3D {
         return { L, has, v, m: mesh, c, t }
       })
     }
-    const key = JSON.stringify(s.sel)
+    const sel = [...(s.pair?.nets ?? []).filter(x => !s.sel.some(y => y.n === x.n)), ...s.sel], key = JSON.stringify(sel)   // a pair's signals too, under the followed ones
     if (key !== this.sheetsPainted) {
       this.sheetsPainted = key
       for (const x of this.sheets) {
-        paintLayer(x.c.getContext('2d')!, m, x.v, x.L, x.has ? s.sel : [], LAYER[x.L] + (x.has ? '' : ': not in the source data'), x.has)
+        paintLayer(x.c.getContext('2d')!, m, x.v, x.L, x.has ? sel : [], LAYER[x.L] + (x.has ? '' : ': not in the source data'), x.has)
         x.t.needsUpdate = true
       }
     }

@@ -37,7 +37,9 @@ export interface PanelActions {
  *  (null when it is off, or the open signal is power or ground: power). */
 export interface ThroughPanel { on: boolean; depth: number; t: Through | null; power: boolean }
 /** What the part view shows of the star: the result, and the switches that made it. */
-export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null; prev: string | null; allRows: boolean }
+export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null; prev: string | null; allRows: boolean
+  /** A pair's signals and the colours the board draws them in. */
+  colours?: Map<number, string> }
 const STAR_ROWS = 12
 
 export const el = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', x?: string) => {
@@ -347,6 +349,7 @@ function renderPair(out: HTMLElement, m: Model, p: Pair, t: StarPanel, act: Pane
   const pins = (ds: PadM[]) => (ds.length === 1 ? m.pin + ' ' : m.pin + 's ') + ds.map(d => d.n).join(', ')
   const line = (r: Pair['rows'][number]) => {
     const b = el('button', 'r prow2'), a = el('span'), z = el('span', 'pend')
+    const c = t.colours?.get(r.net); if (c) a.append(swatch(c))
     a.append(el('b', '', pins(r.a) + ' '), netLabel(m, r.net)); z.append('→ ' + B + ' ' + pins(r.b))
     b.append(a, z); b.title = 'Follow ' + netText(m.data, r.net); b.onclick = () => act.toggle(r.net); return b
   }

@@ -9,7 +9,7 @@ import type { Host as ChatHost } from './chat/agent'
 import { takeReturn } from './chat/keys'
 import { shareable } from './chat/notes'
 import { cleanValue, disputeText, el, openSignal, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
-import { centre, hitLine, pair, pairStar, star, type StarDest } from './star'
+import { centre, hitLine, pair, pairNets, pairStar, star, type StarDest } from './star'
 import { COLOURS, paint, type DrawState } from './render'
 import { LayerCache } from './layercache'
 import { minimapDefault } from './minimap'
@@ -270,6 +270,7 @@ function markLegend() {
 
 // ---- panel: the part view when a part is open, else search results or the chosen signals
 function render() {
+  st.pair = null   // set again below while two parts are paired
   if (solo) { sch.renderSearch(out, search.value); syncHash(); return '' }
   if (!model || loading) return ''
   if (mode === 'build') { build.viewSide = view.side; build.render($('build'), search.value, notice); renderNotes(); syncHash(); return '' }
@@ -278,10 +279,11 @@ function render() {
   st.shared = null
   if (part) {
     if (mate === part) mate = null
-    const s = mate ? pairStar(pair(model, part, mate, power), withPower) : star(model, part, { power, withPower, pin: pinSel })
+    const pr = mate ? pair(model, part, mate, power) : null, s = pr ? pairStar(pr, withPower) : star(model, part, { power, withPower, pin: pinSel })
+    st.pair = pr ? { nets: pairNets(pr, pal.sel), parts: [part, pr.b] } : null
     st.star = starOn ? { from: part, s, hot: null } : null   // the next pointer move sets the hot line again
     const port = model.data.pinouts?.ports.find(q => q.ref === part!.ref)
-    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows },
+    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows, colours: st.pair ? new Map(st.pair.nets.map(x => [x.n, x.c])) : undefined },
       { note: nui.partSection(part, null), port: portSection(part), sheet: schPart(part), portPins: port ? new Set(port.pins.map(q => q[0])) : undefined })
   } else {
     st.star = null
@@ -384,7 +386,8 @@ $('nbtn').onclick = () => paneOpen() && !$('notes').hidden ? hidePane() : showPa
 function select(n: number) {
   if (st.sel.some(s => s.n === n)) return
   if (st.sel.length === COLOURS.length) st.sel.pop()
-  st.sel.unshift({ n, c: pal.sel.find(c => !st.sel.some(s => s.c === c))! }); openN = n
+  const own = st.pair?.nets.find(x => x.n === n)?.c   // a signal of the pair keeps the colour it is drawn in
+  st.sel.unshift({ n, c: own && !st.sel.some(s => s.c === own) ? own : pal.sel.find(c => !st.sel.some(s => s.c === c))! }); openN = n
 }
 /** Show or drop a signal; `ref` is the part whose pin was clicked, so the schematic opens by that part. */
 function toggle(n: number, ref?: string) {
@@ -1401,7 +1404,7 @@ const hook = {
   lineAt: (X: number, Y: number) => lineAt([X, Y])?.part.ref ?? null,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
   /** The pair shown: the two parts and each shared signal with its pins on both sides. */
-  pair: () => { const q = st.star?.s.pair; return q ? { a: q.a.ref, b: q.b.ref, rows: q.rows.map(r => [model!.data.nets[r.net], r.a.map(d => d.n), r.b.map(d => d.n), r.power]) } : null },
+  pair: () => { const q = st.star?.s.pair; return q ? { a: q.a.ref, b: q.b.ref, rows: q.rows.map(r => [model!.data.nets[r.net], r.a.map(d => d.n), r.b.map(d => d.n), r.power]), drawn: st.pair?.nets.map(x => [model!.data.nets[x.n], x.c]) ?? [] } : null },
   toScreen: (x: number, y: number) => view.toScreen(x, y),
   notes: () => nui.notes, notesShown: () => nui.visible().length,
   /** The note flags as drawn: notes, foot and pennant box on screen, count, far side. */
