@@ -64,6 +64,9 @@ let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = fals
 let trail: { part: PartM; pin: PadM | null; k: number; ox: number; oy: number; side: 0 | 1 }[] = []
 const latest = latestOnly<BoardData>(), models = new Map<string, Model>()
 let mode: 'repair' | 'build' = 'repair'
+/** What Repair showed when Build was chosen, put back on coming back to Repair. Only for this board load: a board opened drops it. */
+let keptRepair: { part: PartM | null; mate: PartM | null; pinSel: PadM | null; pairView: PairView; trail: typeof trail; sel: DrawState['sel']; openN: number | null
+  withPower: boolean; allRows: boolean; pane: boolean; tab: Tab; scroll: number } | null = null
 let openN: number | null = null   // the chosen signal whose pins the list shows
 /** Following the chosen signals through series parts: each one's result, drawn dashed in its colour; the panel shows the open one's. */
 function updateThrough(): Map<number, Through> {
@@ -572,7 +575,7 @@ function applyLink(l: LinkState, notes: string[] = [], replace = false, keep = f
     notice = notes.join(' '); showPane('d'); render(); draw(); if (notice) say(notice)
     return
   }
-  if (mode === 'build') setMode('repair', true)
+  if (mode === 'build') setMode('repair', true, false)
   if (replace) st.sel = []
   for (const name of l.signals ?? []) { const i = findNet(model, name); if (i < 0) notes.push(`Signal ${name} not found on ${meta.name}.`); else select(i) }
   let p: PartM | undefined
@@ -831,7 +834,7 @@ async function open(id: string, l: LinkState = {}, keep = false, pid?: string) {
     copperSwitches(data)
     readLayers()
   }
-  st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = mate = null; loading = false
+  st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = mate = null; loading = false; keptRepair = null
   power = new Set(data.power ?? [])
   const pj = (pid ? projects.get(pid) : undefined) ?? projects.forBoard(m.id, m.name)
   useProject(pj)
@@ -1383,17 +1386,32 @@ $('habout').onclick = () => $<HTMLDialogElement>('aboutd').showModal()
 const about = $<HTMLDialogElement>('aboutd')
 $('about').onclick = () => about.showModal()
 $('v2d').onclick = () => use3d(false); $('v3d').onclick = () => use3d(true)
-/** Repair (the default) or Build. Switching clears the open part, pin and followed signals; side and 2D/3D stay. */
-function setMode(m: 'repair' | 'build', quiet = false) {
+/** Repair (the default) or Build. Build starts with nothing of Repair's open; back in Repair, what it showed (the followed
+ *  signals, the open part, pin and pair, Back's trail, the panel) comes back, unless `restore` is false (a link says what to show).
+ *  Side and 2D/3D stay. */
+function setMode(m: 'repair' | 'build', quiet = false, restore = true) {
+  let scroll = -1
   if (m !== mode) {
+    if (mode === 'repair') keptRepair = { part, mate, pinSel, pairView, trail, sel: st.sel.map(s => ({ ...s })), openN, withPower, allRows, pane: paneOpen(), tab: tabNow(), scroll: out.scrollTop }
     mode = m; part = pinSel = mate = null; trail = []; st.sel = []; st.star = null; st.hover = null; notice = ''; hideTip()
-    if (m === 'repair') { build.group = null; build.chosen = null } else out.replaceChildren()   // nothing of Repair's list stays reachable behind Build
+    if (m === 'repair') {
+      build.group = null; build.chosen = null
+      const k = restore ? keptRepair : null; keptRepair = null
+      if (k) {
+        part = k.part; mate = k.mate; pinSel = k.pinSel; pairView = k.pairView; trail = k.trail; openN = k.openN; withPower = k.withPower; allRows = k.allRows; st.sel = k.sel; scroll = k.scroll
+        if (!quiet && (part || st.sel.length)) { if (k.pane) showPane(k.tab); else hidePane() }   // with nothing shown in Repair, the panel stays as Build left it
+      }
+    } else out.replaceChildren()   // nothing of Repair's list stays reachable behind Build
   }
   document.body.classList.toggle('building', m === 'build')
   $('mrep').setAttribute('aria-pressed', String(m === 'repair')); $('mbld').setAttribute('aria-pressed', String(m === 'build'))
   $('tabd').textContent = m === 'build' ? 'Build' : 'Details'
   setTab(tabNow())
-  if (!quiet) { if (m === 'build') showPane('d'); render(); draw(); say(m === 'build' ? 'Build mode: tick parts off as you place them.' : 'Repair mode.') }
+  if (!quiet) {
+    if (m === 'build') showPane('d'); render(); draw()
+    if (scroll >= 0) out.scrollTop = scroll   // the panel's list where it was
+    say(m === 'build' ? 'Build mode: tick parts off as you place them.' : 'Repair mode.')
+  }
 }
 $('mrep').onclick = () => setMode('repair'); $('mbld').onclick = () => setMode('build')
 $('t3flat').onclick = () => d3?.layFlat(); $('t3turn').onclick = () => d3?.rotate(); $('t3turnl').onclick = () => d3?.rotate(-1); $('t3flip').onclick = () => setSide(view.side ? 0 : 1); $('t3reset').onclick = () => d3?.reset()
@@ -1449,6 +1467,8 @@ const hook = {
   shared: () => st.shared?.map(o => o.ref) ?? null,
   /** Following one net (by index) through series parts, as [part, pin in, pin out, net reached, depth]; and the stops. */
   throughOf: (n: number, depth = 1) => { if (!model) return null; const t = through(model, n, { power, packs: packWiring(model.data), depth }); return { hops: t.hops.map(h => [h.via.ref, h.from.n, h.to.n, h.net, h.depth]), stops: t.stops.map(x => [x.part.ref, x.why]) } },
+  /** What Repair shows (and what it keeps while Build is on): part, pin, pair, pair view, Back's trail, the followed signals with their colours. */
+  repair: () => ({ part: part?.ref ?? null, pin: pinSel?.n ?? null, mate: mate?.ref ?? null, pairView, trail: trail.map(t => t.part.ref), sel: st.sel.map(s => [model!.data.nets[s.n], s.c]), openN: openN == null ? null : model!.data.nets[openN], pane: paneOpen(), kept: !!keptRepair }),
   star: () => st.star && { from: st.star.from.ref, dests: st.star.s.dests.map(d => [d.part.ref, d.nets.length]), hot: st.star.hot?.ref ?? null },
 }
 ;(window as unknown as { __abv: typeof hook }).__abv = hook

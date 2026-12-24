@@ -1390,6 +1390,48 @@ with sync_playwright() as p:
     check(f'phone: the build list fits, and the other-side bar sits above the sheet', ph.evaluate('document.documentElement.scrollWidth') <= 390 and ph.is_visible('#build') and bar is not None and vb['y'] + bar[3] <= pb['y'])
     ph.close()
 
+    # ---- Repair -> Build -> Repair brings back what Repair showed (a tester, 24 December 2026): the followed signals in
+    # their colours, the open part, its pin, the pair and its view, Back's trail and the panel; Build sees none of it
+    RS = "() => window.__abv.repair ? window.__abv.repair() : null"
+    PADS2 = """() => { const a = window.__abv, m = a.model(), v = a.view(), got = [], nets = new Set(), pw = new Set(m.data.power ?? [])
+      for (const o of m.parts) for (const d of o.pads) { if (d.net < 0 || pw.has(d.net) || nets.has(d.net) || d.L !== 2 && d.L !== v.side) continue
+        const [X, Y] = v.toScreen(d.x, d.y); if (X < 20 || Y < 20 || X > v.W - 420 || Y > v.H - 20 || a.hitPad(X, Y) !== d || got.some(q => Math.hypot(q[2] - X, q[3] - Y) < 80)) continue
+        nets.add(d.net); got.push([o.ref, d.n, X, Y, m.data.nets[d.net]]); if (got.length === 2) return got } return got }"""
+    def mode_round(g, what):
+        before, h0, out0 = g.evaluate(RS), g.evaluate('location.hash'), g.inner_text('#out')
+        g.click('#mbld'); g.wait_for_timeout(200)
+        inb, hb = g.evaluate(RS), g.evaluate('location.hash')
+        check(f'modes ({what}): Build shows nothing of Repair\'s ({hb})', inb is not None and inb['part'] is None and inb['sel'] == [] and inb['trail'] == [] and 'part=' not in hb and 'signal=' not in hb and not g.is_visible('#out') and g.is_visible('#build'))
+        g.click('#mrep'); g.wait_for_timeout(250)
+        after, h1 = g.evaluate(RS), g.evaluate('location.hash')
+        if after: after = {**after, 'kept': before['kept']}
+        check(f'modes ({what}): back in Repair, all of it is back and the link says so ({h0} -> {h1})', after == before and h1 == h0 and g.inner_text('#out') == out0)
+        return before
+    g = open_page(b, '#board=a2000'); g.wait_for_timeout(300)
+    pads = g.evaluate(PADS2); box = g.query_selector('#c').bounding_box()
+    for q in pads: g.mouse.click(box['x'] + q[2], box['y'] + q[3]); g.wait_for_timeout(150)
+    g.fill('#s', 'U100'); g.wait_for_timeout(150); g.click('#out .r >> nth=0'); g.wait_for_timeout(300)
+    g.locator('#out .r.st', has_text='U500').first.click(modifiers=['Shift']); g.wait_for_timeout(200)   # paired from the list
+    g.click('#out [data-pv="1"]'); g.wait_for_timeout(200)
+    r0 = g.evaluate(RS) or {}
+    check(f'modes: two signals followed from pins, U100 open and paired with U500, other parts hidden ({len(pads)} pins: {[q[4] for q in pads]})', len(pads) == 2 and r0.get('part') == 'U100' and r0.get('mate') == 'U500' and r0.get('pairView') == 1 and len(r0.get('sel', [])) >= 2)
+    mode_round(g, 'a pair')
+    check('modes: the pair view is still Hide other parts', g.get_attribute('#out [data-pv="1"]', 'aria-pressed') == 'true')
+    g.keyboard.press('Escape'); g.wait_for_timeout(150)
+    g.click('#out .prow > .r >> nth=3'); g.wait_for_timeout(150)
+    g.click('#out .r.st >> nth=0'); g.wait_for_timeout(300)
+    g.click('#out .prow > .r >> nth=1'); g.wait_for_timeout(150)
+    g.click('#pbtn'); g.wait_for_timeout(150)
+    r1 = g.evaluate(RS) or {}
+    check(f'modes: a part opened from U100\'s list, Back to U100, a pin chosen, the panel closed ({r1.get("part")}, {r1.get("trail")}, pin {r1.get("pin")})', r1.get('trail') == ['U100'] and r1.get('pin') and not r1.get('pane'))
+    mode_round(g, 'a trail and a pin, panel closed')
+    g.screenshot(path=f'{R}/build/shots/modes-repair-back.png')
+    g.click('#mbld'); g.wait_for_timeout(150); g.select_option('#b', 'a4000'); g.wait_for_function("window.__abv.model().data.id === 'a4000'"); g.wait_for_timeout(300)
+    g.click('#mrep'); g.wait_for_timeout(200)
+    r2 = g.evaluate(RS) or {}
+    check('modes: a board opened while in Build starts Repair fresh', r2.get('part') is None and r2.get('sel') == [] and r2.get('trail') == [])
+    g.close()
+
     # ---- signal pills: one open at a time (a repairer's request)
     g = open_page(b, '#board=a4000'); g.wait_for_timeout(200)
     sigs = g.evaluate("() => { const m = window.__abv.model(); return m.data.nets.map((n, i) => [n, m.nets[i].pins.length]).filter(([n, k]) => k >= 3 && /^[A-Za-z_][A-Za-z0-9_]*$/.test(n)).slice(0, 5).map(x => x[0]) }")
