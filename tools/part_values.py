@@ -139,9 +139,9 @@ def row_on_page(page, row):
 REF = re.compile(r'^[A-Z]{1,3}\d+[A-Z]?$')
 def label_near(page, ref, text, dist=150, nearest=True):
     """Is the word `text` printed within `dist` pt of the part's reference as its symbol shows it (8.5 pt or taller; the Key Components table prints 7.5),
-    with no other such reference nearer to it (nearest=False: a person read which part it is by, only the distance counts)? A page of gates (four 74F32s and three 7407s) puts each label by its own."""
+    with no other such reference nearer to it (nearest=False: a person read which part it is by, so only the distance counts, and a transistor's smaller reference will do)? A page of gates (four 74F32s and three 7407s) puts each label by its own."""
     c = lambda w: ((w[1] + w[3]) / 2, (w[2] + w[4]) / 2)
-    refs = [w for w in page["words"] if REF.match(w[0]) and w[4] - w[2] >= 8.5]
+    refs = [w for w in page["words"] if REF.match(w[0]) and (w[4] - w[2] >= 8.5 or not nearest)]
     for w in page['words']:
         if w[0] != text or not refs: continue
         near = min((x for x in refs if nearest or x[0] == ref), key=lambda r: math.dist(c(r), c(w)), default=None)

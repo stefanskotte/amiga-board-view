@@ -65,7 +65,8 @@ def test_added_part_values_go_to_the_board_file_with_their_source(out):
     parts = {p[0]: p for p in f['parts']}
     u2 = next(a for a in f['added_values'] if a[0] == 'U2')
     assert parts['U2'][1] == '8374 Alice (AA Agnus)' and 'Commodore schematic A1200 Rev 2' in u2[1] and 'none differ' in u2[2]
-    assert parts['U4'][1] == ''   # too few pins compared: left blank
+    assert parts['U49'][1] == ''   # no part with its three pads to compare with: left blank
+    u4 = next(a for a in f['added_values'] if a[0] == 'U4'); assert parts['U4'][1] == '4203 Lisa (AA Denise)' and 'read by eye' in u4[2]
     assert all(p[1] == '' for p in next(b for b in json.load(open(BJ, encoding='utf8')) if b['id'] == 'a1200-r2b')['parts'] if p[0] == 'U2')
     i = {b['id']: b for b in idx}
     assert i['a1200-r2b']['values'] == {'count': len(f['added_values']), 'from': ['Commodore schematic A1200 Rev 2 (AmigaWiki)']}

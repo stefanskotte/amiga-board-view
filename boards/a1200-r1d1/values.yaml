@@ -1,5 +1,6 @@
 # Part values Amiga Board View adds: Chris's data has none. Checked by tools/part_values.py at every build;
 # see HANDOFF.md, "Added part values". Parts left blank had too few pins to compare, a pin that differs, or no source.
+# pins: read by eye on the sheet (24 December 2026), where the reader cannot follow a numbered bus line or an unnamed net.
 sources:
   sheet: {set: A1200_R1, cite: Commodore schematic A1200 Rev 1 (AmigaWiki)}
 values:
@@ -14,3 +15,27 @@ values:
   U32: {value: 74HCT244, from: sheet, label: [5, 74HCT244], pages: [5], package: rea1200-r14 U32}
   U34: {value: 74LS166, from: sheet, label: [6, 74LS166], pages: [6], package: a1200-clone U34}
   U43: {value: 74LS245, from: sheet, label: [12, 74LS245], pages: [12], package: a1200-clone U43}
+  U12: {value: CXA1145 Sony Video Encoder, from: sheet, row: [2, U12 CXA1145 Sony Video Encoder], pages: [5], pins: {2: C211.2, 3: C212.2, 4: C213.2, 7: R204.2, 8: C214.2, 9: R237.1, 10: U23.4, 13: R459.1, 14: VVREF, 15: R221.1, 16: R222.1, 18: R225.2, 20: C237.1}, package: a1200-clone U12}
+  U15: {value: LF347, from: sheet, row: [2, U15 LF347], pages: [6], pins: {1: C324.1, 2: C324.1, 3: R323.2, 5: R333.2, 6: C334.1, 7: C334.1, 8: R332.1, 9: C331.1, 10: AVREF, 12: AVREF, 13: C321.1, 14: R322.1}, package: a1200-clone U15, note: The sheet allows a TL084 instead}
+  U23: {value: 74F139, from: sheet, label: [5, 74F139], pages: [5], pins: {4: U12.10, 6: U30.29, 11: U32.19, 12: U30.30, 13: U23.15}, package: a1200-clone U23}
+  U26: {value: 74LS86, from: sheet, label: [9, 74LS86], pages: [3, 9], pins: {2: GROUND, 3: _MTRX, 4: _DKWD, 5: GROUND, 6: _DKWDB, 9: _INT3, 10: _FPU_SENSE, 11: _DKWEB, 12: DKWE, 13: VCC}, package: a1200-clone U26}
+  U29: {value: 1489 EIA Line Receiver, from: sheet, row: [2, U29 1489 EIA Line Receiver], pages: [8], pins: {1: E552R.2, 3: _RXD, 4: E554R.2, 10: E555R.2, 13: E556R.2}, package: a1200-clone U29}
+  U30: {value: BT101 Triple 8-bit Video DAC, from: sheet, row: [2, U30 BT101 Triple 8-bit Video DAC], pages: [5], pins: {17: R216.1, 18: C215.2, 19: R217.2, 24: U30.25, 29: U23.6, 30: U23.12, 31: U32.13, 35: U32.11, 39: U32.15, 42: U32.17}, package: a1200-clone U30}
+  U4: {value: 4203 Lisa (AA Denise), from: sheet, row: [2, U4 4203 Lisa (AA Denise)], pages: [5], pins: {2: DRD_6, 3: DRD_5, 4: DRD_4, 5: DRD_3, 6: DRD_2, 7: DRD_1, 8: DRD_0, 10: CCK, 12: RGA_8, 13: RGA_7, 14: RGA_6, 15: RGA_5, 16: RGA_4, 17: RGA_3, 18: RGA_2, 19: RGA_1, 20: MDAT, 24: _RST, 25: 28MHZ, 26: U23.3, 59: DRD_31, 60: DRD_30, 61: DRD_29, 62: DRD_28, 63: DRD_27, 64: DRD_26, 65: DRD_25, 66: DRD_24, 67: DRD_23, 68: DRD_22, 69: DRD_21, 70: DRD_20, 71: DRD_19, 72: DRD_18, 73: DRD_17, 74: DRD_16, 75: DRD_15, 76: DRD_14, 77: DRD_13, 78: DRD_12, 79: DRD_11, 80: DRD_10, 81: DRD_9, 82: DRD_8, 84: DRD_7}}
+  U9: {value: RF5C01A, from: sheet, label: [11, RF5C01A], pages: [11], pins: {3: R917.2, 16: R912.1, 18: TC9.2, 19: C911.2, 20: C9.1}, package: a1200-clone U43}
+  U45: {value: 74LS245, from: sheet, label: [12, 74LS245], pages: [12], pins: {1: GROUND, 2: CN15.29, 3: CN15.54, 4: CN15.53, 5: CN15.50, 6: CN15.49, 7: CN15.48, 8: CN15.47, 9: CN15.46, 11: A_17, 12: A_18, 13: A_19, 14: A_20, 15: A_23, 16: GROUND, 17: GROUND, 19: U46.19}, package: a1200-clone U45}
+  U46: {value: 74LS245, from: sheet, label: [12, 74LS245], pages: [12], pins: {1: GROUND, 2: CN15.19, 3: CN15.20, 4: CN15.14, 5: CN15.13, 6: CN15.21, 7: CN15.10, 8: CN15.8, 9: CN15.11, 11: A_9, 12: A_10, 13: A_11, 14: A_12, 15: A_13, 16: A_14, 17: A_15, 18: A_16, 19: U47.19}, package: a1200-clone U46}
+  U47: {value: 74LS245, from: sheet, label: [12, 74LS245], pages: [12], pins: {1: GROUND, 2: CN15.12, 3: CN15.22, 4: CN15.23, 5: CN15.24, 6: CN15.25, 7: CN15.26, 8: CN15.27, 9: CN15.28, 11: A_1, 12: A_2, 13: A_3, 14: A_4, 15: A_5, 16: A_6, 17: A_7, 18: A_8, 19: U46.19}, package: a1200-clone U47}
+  Q201: {value: 2N3904, from: sheet, label: [5, 2N3904], pages: [5], pins: {1: R209.2, 2: GROUND, 3: R204.2}, package: a1200-clone Q201}
+  Q321: {value: MPF102, from: sheet, label: [6, MPF102], pages: [6], pins: {1: R322.1, 2: R323.2, 3: R326.2}, package: a1200-clone Q321}
+  Q331: {value: MPF102, from: sheet, label: [6, MPF102], pages: [6], pins: {1: R332.1, 2: R333.2, 3: R336.2}, package: a1200-clone Q331}
+  Q341: {value: 2N3906, from: sheet, label: [6, 2N3906], pages: [6], pins: {1: R347.2, 2: +AV, 3: R349.1}, package: a1200-clone Q341}
+  Q461: {value: 2N3904, from: sheet, label: [5, 2N3904], pages: [5], pins: {1: C244.2, 2: GROUND, 3: R244.2}, package: a1200-clone Q461}
+  Q571: {value: 2N3904, from: sheet, label: [8, 2N3904], pages: [8], pins: {1: R572.1, 2: GROUND}, package: a1200-clone Q571}
+  Q631: {value: 2N3906, from: sheet, label: [10, 2N3906], pages: [10], pins: {1: R632.2, 2: VCC, 3: CN14.3}, package: a1200-clone Q631}
+  Q632: {value: 2N3906, from: sheet, label: [10, 2N3906], pages: [10], pins: {1: R634.2, 2: VCC, 3: CN14.2}, package: a1200-clone Q632}
+  Q633: {value: 2N3906, from: sheet, label: [10, 2N3906], pages: [10], pins: {1: R636.2, 2: VCC, 3: CN14.1}, package: a1200-clone Q633}
+  Q651: {value: 2N3904, from: sheet, label: [11, 2N3904], pages: [11], pins: {1: R651.2, 2: GROUND, 3: R653.2}, package: a1200-clone Q651}
+  Q652: {value: 2N3906, from: sheet, label: [11, 2N3906], pages: [11], pins: {1: R659.2, 2: +12V, 3: VPP}, package: a1200-clone Q652}
+  Q653: {value: 2N3904, from: sheet, label: [11, 2N3904], pages: [11], pins: {1: R655.2, 2: GROUND, 3: R657.2}, package: a1200-clone Q653}
+  Q654: {value: 2N3906, from: sheet, label: [11, 2N3906], pages: [11], pins: {1: R660.2, 2: VCC, 3: VPP}, package: a1200-clone Q654}

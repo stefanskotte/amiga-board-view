@@ -230,3 +230,9 @@ def test_a_suggested_part_number_that_cannot_be_is_refused():
     with pytest.raises(PartValuesError, match='does not fit the connections here'): suggested(logic({7: 1, 14: 0}))
     with pytest.raises(PartValuesError, match='number of the issue'): suggested(issue=None)
     with pytest.raises(PartValuesError, match='only a chip or transistor'): suggested(ref='R1', val='10K')
+
+def test_a_transistors_smaller_reference_will_do_when_the_pins_were_read():
+    page = {'words': [['Q1', 100, 100, 112, 107], ['2N3904', 100, 112, 130, 118], ['U5', 100, 119, 120, 131]]}
+    assert not pv.label_near(page, 'Q1', '2N3904')                       # the U5 beside it is the only reference of a chip's size
+    assert pv.label_near(page, 'Q1', '2N3904', nearest=False)
+    assert not pv.label_near(page, 'Q2', '2N3904', nearest=False)        # not on the page at all
