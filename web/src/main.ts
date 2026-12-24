@@ -8,7 +8,7 @@ import { renderAgents } from './agents'
 import type { Host as ChatHost } from './chat/agent'
 import { takeReturn } from './chat/keys'
 import { shareable } from './chat/notes'
-import { cleanValue, disputeText, el, openSignal, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
+import { cleanValue, disputeText, el, openSignal, sheetSpot, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, pair, pairNets, pairStar, star, type StarDest } from './star'
 import { COLOURS, paint, type DrawState, type PairView } from './render'
 import { LayerCache } from './layercache'
@@ -64,9 +64,11 @@ let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = fals
 let trail: { part: PartM; pin: PadM | null; k: number; ox: number; oy: number; side: 0 | 1 }[] = []
 const latest = latestOnly<BoardData>(), models = new Map<string, Model>()
 let mode: 'repair' | 'build' = 'repair'
+/** The last pin clicked in Repair to follow its signal (no part open then), so that opening the schematic finds it there. */
+let lastPad: { ref: string; n: number } | null = null
 /** What Repair showed when Build was chosen, put back on coming back to Repair. Only for this board load: a board opened drops it. */
 let keptRepair: { part: PartM | null; mate: PartM | null; pinSel: PadM | null; pairView: PairView; trail: typeof trail; sel: DrawState['sel']; openN: number | null
-  withPower: boolean; allRows: boolean; pane: boolean; tab: Tab; scroll: number } | null = null
+  withPower: boolean; allRows: boolean; lastPad: { ref: string; n: number } | null; pane: boolean; tab: Tab; scroll: number } | null = null
 let openN: number | null = null   // the chosen signal whose pins the list shows
 /** Following the chosen signals through series parts: each one's result, drawn dashed in its colour; the panel shows the open one's. */
 function updateThrough(): Map<number, Through> {
@@ -190,7 +192,7 @@ function make3d(L: typeof import('./three3d')) {
     palette: () => pal, state: () => st, part: () => part, say,
     fly: t => { const f = $('fly'); f.hidden = t == null; f.textContent = t ?? ''; document.body.classList.toggle('flying', t != null) },
     lost: () => { toast('The 3D view ran out of graphics memory and was closed. The 2D view works as before.'); want3d = false; set3d(false, true) },
-    pad: (h, p, touch) => { if (mode === 'build') return build3d(h.part); if (paired(h.part)) return setMate(h.part); if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net); else showTip(p, h, h.net, false) },
+    pad: (h, p, touch) => { if (mode === 'build') return build3d(h.part); if (paired(h.part)) return setMate(h.part); if (touch) { st.hover = h; showTip(p, h, h.net, true) } else if (h.part === part) choosePin(h, false); else if (h.net >= 0) toggle(h.net, h.part.ref); else showTip(p, h, h.net, false) },
     openPart: o => mode === 'build' ? build3d(o) : paired(o) ? setMate(o) : openPart(o),
     net: (n, p, click) => { if (mode === 'build' || (!click && (nui.hot || press))) return; if (click) { hideTip(); toggle(n) } else if (!tip.classList.contains('card')) showTip(p, null, n, false) },
     click: (p, touch) => clickFirst(p, touch),
@@ -401,7 +403,8 @@ function select(n: number) {
 function toggle(n: number, ref?: string) {
   if (!model || loading) return
   const i = st.sel.findIndex(s => s.n === n), name = netLong(model.data, n)
-  if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`) } else { select(n); say(`Showing signal ${name}, ${pinCount(model, model.nets[n].pins.length)}.`); if (sch.open && !part) sch.revealNet(n, ref) }
+  if (i >= 0) { st.sel.splice(i, 1); say(`Removed signal ${name}.`); if (lastPad?.n === n) lastPad = null }
+  else { select(n); if (ref) lastPad = { ref, n }; say(`Showing signal ${name}, ${pinCount(model, model.nets[n].pins.length)}.`); if (sch.open && !part && !sch.revealNet(n, ref) && ref) sch.reveal(ref) }
   notice = ''; search.value = ''; render(); draw()
   if (i < 0) showPane('d')
 }
@@ -834,7 +837,7 @@ async function open(id: string, l: LinkState = {}, keep = false, pid?: string) {
     copperSwitches(data)
     readLayers()
   }
-  st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = mate = null; loading = false; keptRepair = null
+  st.sel = []; st.hover = st.flash = st.star = null; search.value = ''; part = pinSel = mate = null; loading = false; keptRepair = null; lastPad = null
   power = new Set(data.power ?? [])
   const pj = (pid ? projects.get(pid) : undefined) ?? projects.forBoard(m.id, m.name)
   useProject(pj)
@@ -873,7 +876,7 @@ function showTip(p: [number, number], h: PadM | null, net: number, card: boolean
   if (card && net >= 0) {
     const on = st.sel.some(s => s.n === net), b = el('button', 'btn btn-sm', on ? 'Remove signal' : 'Follow signal')
     b.onclick = () => {
-      toggle(net); hideTip()
+      toggle(net, h?.part.ref); hideTip()
       const [, ch] = covered()   // a phone: the panel sheet must not hide the pin just tapped
       if (!in3d && ch && p[1] > view.H - ch - 40) { wz.clear(); view.oy -= p[1] - (view.H - ch) / 2; draw() }
     }; tip.append(b)
@@ -1311,9 +1314,21 @@ $('copyimg').onclick = async () => {
 function openSch(on: boolean) {
   if (on === sch.open) return
   sch.setOpen(on); $('schb').setAttribute('aria-pressed', String(on))
-  if (on) { document.body.classList.remove('boardtab'); syncViews(); if (part && !sch.reveal(part.ref)) sch.fit() }
+  if (on) { document.body.classList.remove('boardtab'); syncViews(); if (!revealInSch()) sch.fit() }
   size(); if (part) go(part, pinSel ?? undefined)   // the board got narrower: bring the part back into view
   syncHash()
+}
+/** On opening the schematic, find what the board shows: the open part (at its chosen pin where the sheet can show that pin),
+ *  else the pin last clicked to follow its signal (the signal's label by that part, else the part); false when neither is found. */
+function revealInSch(): boolean {
+  if (!model || mode === 'build') return false
+  if (part) {
+    const at = pinSel ? sheetSpot(model.data, part.ref, pinSel.n) : null
+    if (at && sch.ix && sch.meta) { sch.showAt(...at); return true }
+    return sch.reveal(part.ref)
+  }
+  if (lastPad && st.sel.some(s => s.n === lastPad!.n)) return sch.revealNet(lastPad.n, lastPad.ref) || sch.reveal(lastPad.ref)
+  return false
 }
 function syncViews() { const b = document.body.classList.contains('boardtab'); $('vboard').setAttribute('aria-pressed', String(b)); $('vsch').setAttribute('aria-pressed', String(!b)) }
 /** After a click on the schematic, a narrow screen shows the board, where the click went. */
@@ -1392,13 +1407,13 @@ $('v2d').onclick = () => use3d(false); $('v3d').onclick = () => use3d(true)
 function setMode(m: 'repair' | 'build', quiet = false, restore = true) {
   let scroll = -1
   if (m !== mode) {
-    if (mode === 'repair') keptRepair = { part, mate, pinSel, pairView, trail, sel: st.sel.map(s => ({ ...s })), openN, withPower, allRows, pane: paneOpen(), tab: tabNow(), scroll: out.scrollTop }
-    mode = m; part = pinSel = mate = null; trail = []; st.sel = []; st.star = null; st.hover = null; notice = ''; hideTip()
+    if (mode === 'repair') keptRepair = { part, mate, pinSel, pairView, trail, sel: st.sel.map(s => ({ ...s })), openN, withPower, allRows, lastPad, pane: paneOpen(), tab: tabNow(), scroll: out.scrollTop }
+    mode = m; part = pinSel = mate = null; trail = []; st.sel = []; st.star = null; st.hover = null; notice = ''; lastPad = null; hideTip()
     if (m === 'repair') {
       build.group = null; build.chosen = null
       const k = restore ? keptRepair : null; keptRepair = null
       if (k) {
-        part = k.part; mate = k.mate; pinSel = k.pinSel; pairView = k.pairView; trail = k.trail; openN = k.openN; withPower = k.withPower; allRows = k.allRows; st.sel = k.sel; scroll = k.scroll
+        part = k.part; mate = k.mate; pinSel = k.pinSel; pairView = k.pairView; trail = k.trail; openN = k.openN; withPower = k.withPower; allRows = k.allRows; lastPad = k.lastPad; st.sel = k.sel; scroll = k.scroll
         if (!quiet && (part || st.sel.length)) { if (k.pane) showPane(k.tab); else hidePane() }   // with nothing shown in Repair, the panel stays as Build left it
       }
     } else out.replaceChildren()   // nothing of Repair's list stays reachable behind Build
@@ -1468,7 +1483,7 @@ const hook = {
   /** Following one net (by index) through series parts, as [part, pin in, pin out, net reached, depth]; and the stops. */
   throughOf: (n: number, depth = 1) => { if (!model) return null; const t = through(model, n, { power, packs: packWiring(model.data), depth }); return { hops: t.hops.map(h => [h.via.ref, h.from.n, h.to.n, h.net, h.depth]), stops: t.stops.map(x => [x.part.ref, x.why]) } },
   /** What Repair shows (and what it keeps while Build is on): part, pin, pair, pair view, Back's trail, the followed signals with their colours. */
-  repair: () => ({ part: part?.ref ?? null, pin: pinSel?.n ?? null, mate: mate?.ref ?? null, pairView, trail: trail.map(t => t.part.ref), sel: st.sel.map(s => [model!.data.nets[s.n], s.c]), openN: openN == null ? null : model!.data.nets[openN], pane: paneOpen(), kept: !!keptRepair }),
+  repair: () => ({ part: part?.ref ?? null, pin: pinSel?.n ?? null, mate: mate?.ref ?? null, pairView, trail: trail.map(t => t.part.ref), sel: st.sel.map(s => [model!.data.nets[s.n], s.c]), openN: openN == null ? null : model!.data.nets[openN], pane: paneOpen(), kept: !!keptRepair, lastPad }),
   star: () => st.star && { from: st.star.from.ref, dests: st.star.s.dests.map(d => [d.part.ref, d.nets.length]), hot: st.star.hot?.ref ?? null },
 }
 ;(window as unknown as { __abv: typeof hook }).__abv = hook

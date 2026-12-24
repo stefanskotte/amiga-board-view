@@ -856,6 +856,10 @@ with sync_playwright() as p:
         g = open_page(b, '#board=a4000')
         g.click('#schb'); g.wait_for_timeout(200)
         check('offline: the Schematic button says the schematics are on the website', 'on the website' in g.inner_text('#spban') and g.locator('#spban a[href^="https://amigainfo.com/"]').count() == 1)
+        g.click('#schb'); c = g.evaluate("""() => { const a = window.__abv, m = a.model(), v = a.view(), d = m.parts.find(p => p.ref === 'U152').pads.find(q => q.n === '2')
+          v.k = .6; v.ox = v.W / 2 - d.x * v.k * v.sx; v.oy = v.H / 2 - d.y * v.k; a.redraw(); return [v.W / 2, v.H / 2] }""")
+        bx = g.query_selector('#c').bounding_box(); g.mouse.click(bx['x'] + c[0], bx['y'] + c[1]); g.wait_for_timeout(200); g.click('#schb'); g.wait_for_timeout(200)
+        check('offline: a pin clicked, then Schematic still says where the schematics are', 'on the website' in g.inner_text('#spban') and 'signal=_ROMEN' in g.evaluate('location.hash'))
     else:
         g = open_page(b, '#board=a4000&part=U152')
         check('the part panel says which sheet U152 is on', 'On the schematic: sheet 3' in g.inner_text('#out'))
@@ -874,6 +878,24 @@ with sync_playwright() as p:
             if s3['drawnSet'] != y or s3['page'] != 1: bad.append((x, y, s3['drawnSet'], s3['page']))
         check(f'switching schematics quickly shows the new set\'s sheet, and a link\'s sheet applies to it {bad}', not bad)
         g3.close()
+        # a pin clicked with no part open, then Schematic: the sheet opens by that pin's part at its signal, as when the
+        # schematic was already open (a tester, 24 December 2026: it opened on the first sheet)
+        PIN = """r => { const a = window.__abv, m = a.model(), v = a.view(), pw = new Set(m.data.power ?? []), o = m.parts.find(p => p.ref === r)
+          for (const d of o.pads) { if (d.net < 0 || pw.has(d.net) || /^N[$]/.test(m.data.nets[d.net]) || d.L !== 2 && d.L !== v.side) continue   // a named signal, with labels on the sheets
+            v.k = .6; v.ox = v.W / 2 - d.x * v.k * v.sx; v.oy = v.H / 2 - d.y * v.k; a.redraw()   // the pin in the middle of the board, near enough to click
+            if (a.hitPad(v.W / 2, v.H / 2, 0) === d) return [d.n, v.W / 2, v.H / 2, m.data.nets[d.net]] } return null }"""
+        def sch_after_pin(first):
+            pg = open_page(b, '#board=a4000'); pg.wait_for_timeout(300)
+            pg.click('#pbtn'); pg.wait_for_timeout(200)   # the panel open from the start, so that it does not resize the sheet when the signal is followed
+            if first: pg.click('#schb'); wait_drawn(pg); pg.wait_for_timeout(300)
+            hit = pg.evaluate(PIN, 'U152'); bx = pg.query_selector('#c').bounding_box()
+            pg.mouse.click(bx['x'] + hit[1], bx['y'] + hit[2]); pg.wait_for_timeout(300)
+            if not first: pg.click('#schb'); wait_drawn(pg); pg.wait_for_timeout(300)
+            s_ = pg.evaluate(SCH); h_ = pg.evaluate('location.hash'); pg.close(); return hit, s_, h_
+        hit, want, _ = sch_after_pin(True)
+        hit2, got, h2 = sch_after_pin(False)
+        check(f'a pin of U152 clicked ({hit[3]}), then Schematic: the sheet by U152 at that signal, as when it was open first (sheet {got["page"] + 1}, want {want["page"] + 1})',
+              hit[0] == hit2[0] and got["page"] == want['page'] and want['page'] != 0 and [round(x) for x in got['at']] == [round(x) for x in want['at']] and 'part=' not in h2 and f'sheet={want["page"] + 1}' in h2)
         g2 = open_page(b, '#board=a4000&sheet=5'); st2 = wait_drawn(g2)
         check('a link with a sheet opens that sheet', st2['page'] == 4 and st2['open'] and 'sheet=5' in g2.evaluate('location.hash'))
         g2.close()
