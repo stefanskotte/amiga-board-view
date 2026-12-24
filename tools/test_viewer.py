@@ -353,6 +353,23 @@ with sync_playwright() as p:
     g = open_page(b, f'#board=a4000&part=U152&with={other}')
     check('a link with=… opens the pair', (g.evaluate("() => window.__abv.pair()") or {}).get('b') == other)
     g.close()
+    # a click right on a pad follows its signal, even where a star line crosses the pad (a tester, 24 December 2026: it
+    # opened the line's part and zoomed out instead, when no track of the pad ran under the pointer)
+    ON_LINE = """() => { const a = window.__abv, m = a.model(), v = a.view(), pr = a.pair(), s = a.star(), mine = new Set([s.from, ...(pr ? [pr.b] : [])])
+      for (const o of m.parts) { if (mine.has(o.ref)) continue; for (const d of o.pads) { if (d.net < 0 || d.L !== 2 && d.L !== v.side) continue
+        const [X, Y] = v.toScreen(d.x, d.y); if (X < 10 || Y < 10 || X > v.W - 10 || Y > v.H - 10 || a.hitPad(X, Y, 0) !== d || !a.lineAt(X, Y) || a.hitTrack(X, Y) === d.net) continue
+        return [o.ref, d.n, X, Y, m.data.nets[d.net]] } } return null }"""
+    for hash in ('#board=a2000&part=U100&with=U500', '#board=a2000&part=U100'):
+        g = open_page(b, hash); g.wait_for_timeout(200)
+        hit = g.evaluate(ON_LINE); box = g.query_selector('#c').bounding_box()
+        if not hit: check(f'{hash}: a pad under a star line to click', False); g.close(); continue
+        k0 = g.evaluate('[window.__abv.view().k, window.__abv.view().ox, window.__abv.view().oy]')
+        g.mouse.click(box['x'] + hit[2], box['y'] + hit[3]); g.wait_for_timeout(150)
+        k1 = g.evaluate('[window.__abv.view().k, window.__abv.view().ox, window.__abv.view().oy]'); h = g.evaluate('location.hash')[1:].split('&')
+        h = [urllib.parse.unquote_plus(x) for x in h]
+        check(f'{hash}: a click on {hit[0]} pin {hit[1]} under a star line follows {hit[4]} and keeps the view and the open part ({h})',
+              k0 == k1 and 'part=U100' in h and (('with=U500' in h) == ('with=' in hash)) and 'signal=' + hit[4] in h)
+        g.close()
     # ---- star view
     def star_py(d, all_):
         """Independent of the viewer: for each part, the other parts sharing a known net, and how many nets."""

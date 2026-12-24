@@ -894,7 +894,9 @@ const inStar = (o: PartM) => !st.star || o === part || st.star.s.dests.some(d =>
 function under(p: [number, number], touch: boolean) {
   const m = model!, l = lineAt(p, touch ? 12 : 4)
   let h = hitPad(m, view, ...p, touch ? 12 : 4, st.layers.copper)
-  if (h && l && !inStar(h.part)) h = null
+  // a line wins only near a pad, never on it: a click right on a pad follows that pad's signal (it used to open the
+  // line's part instead, and zoom out to it, when no track of the pad ran under the pointer)
+  if (h && l && !inStar(h.part) && hitPad(m, view, ...p, 0, st.layers.copper) !== h) h = null
   // between a part's pins its body wins over a track running under it: a click there opens the part, as in 3D
   const o = h || l ? null : hitPart(m, view, ...p)
   const n = h ? h.net : o || (l && touch) ? -1 : hitTrack(m, view, ...p, st.layers.copper)
@@ -1395,6 +1397,8 @@ const hook = {
   minimap: () => mini.state(),
   layers: () => st.layers, layerCache: (on: boolean) => { layers2d.on = on; draw() }, rerender: () => { render(); draw() }, hitPad: (X: number, Y: number, tol?: number) => model && hitPad(model, view, X, Y, tol, st.layers.copper),
   hitTrack: (X: number, Y: number) => model ? hitTrack(model, view, X, Y, st.layers.copper) : -1,
+  /** The part whose star line passes the screen point, or null. */
+  lineAt: (X: number, Y: number) => lineAt([X, Y])?.part.ref ?? null,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
   /** The pair shown: the two parts and each shared signal with its pins on both sides. */
   pair: () => { const q = st.star?.s.pair; return q ? { a: q.a.ref, b: q.b.ref, rows: q.rows.map(r => [model!.data.nets[r.net], r.a.map(d => d.n), r.b.map(d => d.n), r.power]) } : null },
