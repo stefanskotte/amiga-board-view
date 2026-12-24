@@ -10,7 +10,7 @@ import { takeReturn } from './chat/keys'
 import { shareable } from './chat/notes'
 import { cleanValue, disputeText, el, openSignal, sheetText, NO_VALUE_WHY, valueText, renderAbout, renderInfo, renderList, renderPart, sideOf, type PanelActions } from './panel'
 import { centre, hitLine, pair, pairNets, pairStar, star, type StarDest } from './star'
-import { COLOURS, paint, type DrawState } from './render'
+import { COLOURS, paint, type DrawState, type PairView } from './render'
 import { LayerCache } from './layercache'
 import { minimapDefault } from './minimap'
 import { Minimap } from './minimapui'
@@ -56,6 +56,9 @@ const hp = new HomePreview($('hprev'), loadPreview, id => openFromHome(id))   //
 const st: DrawState = { layers: { other: true, inner: false, pour: true, silk: true, labels: true, screen: true, exposed: true }, sel: [], hover: null, flash: null, star: null, flags: c => nui.drawFlags(c, view.W, view.H) }
 let boards: BoardMeta[] = [], meta: BoardMeta | null = null, model: Model | null = null
 let part: PartM | null = null, mate: PartM | null = null, notice = '', loading = true, raf = 0
+/** With two parts paired: the whole board (0), the other parts hidden (1), or only the two and the copper between them (2).
+ *  Back to 0 whenever the pair ends; not in links, not kept. */
+let pairView: PairView = 0
 let pinSel: PadM | null = null, starOn = true, withPower = false, allRows = false, power = new Set<number>()   // star view
 /** The parts opened before this one, with the view at the time, for Back. */
 let trail: { part: PartM; pin: PadM | null; k: number; ox: number; oy: number; side: 0 | 1 }[] = []
@@ -271,6 +274,7 @@ function markLegend() {
 // ---- panel: the part view when a part is open, else search results or the chosen signals
 function render() {
   st.pair = null   // set again below while two parts are paired
+  if (!part || !mate) pairView = 0
   if (solo) { sch.renderSearch(out, search.value); syncHash(); return '' }
   if (!model || loading) return ''
   if (mode === 'build') { build.viewSide = view.side; build.render($('build'), search.value, notice); renderNotes(); syncHash(); return '' }
@@ -280,10 +284,11 @@ function render() {
   if (part) {
     if (mate === part) mate = null
     const pr = mate ? pair(model, part, mate, power) : null, s = pr ? pairStar(pr, withPower) : star(model, part, { power, withPower, pin: pinSel })
-    st.pair = pr ? { nets: pairNets(pr, pal.sel), parts: [part, pr.b] } : null
+    if (!pr) pairView = 0
+    st.pair = pr ? { nets: pairNets(pr, pal.sel), parts: [part, pr.b], view: pairView } : null
     st.star = starOn ? { from: part, s, hot: null } : null   // the next pointer move sets the hot line again
     const port = model.data.pinouts?.ports.find(q => q.ref === part!.ref)
-    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows, colours: st.pair ? new Map(st.pair.nets.map(x => [x.n, x.c])) : undefined },
+    renderPart(out, model, part, st.sel, actions, notice, { s, on: starOn, withPower, pin: pinSel, prev: trail.at(-1)?.part.ref ?? null, allRows, colours: st.pair ? new Map(st.pair.nets.map(x => [x.n, x.c])) : undefined, view: pairView },
       { note: nui.partSection(part, null), port: portSection(part), sheet: schPart(part), portPins: port ? new Set(port.pins.map(q => q[0])) : undefined })
   } else {
     st.star = null
@@ -485,6 +490,7 @@ function setMate(o: PartM | null) {
   } else say(`All of ${part.ref}'s connections.`)
   draw(); out.querySelector<HTMLElement>('h2')?.focus()
 }
+const PAIR_SAY = ['Showing the whole board.', 'Other parts hidden; the copper stays.', 'Only the two parts and the traces between them.']
 /** Narrow the star to a pin of the open part and follow its signal; choosing the same pin again undoes both. */
 function choosePin(d: PadM, move: boolean) {
   if (!model) return
@@ -508,6 +514,7 @@ const actions: PanelActions = {
   allPins: () => { pinSel = null; render(); draw(); refocus('#stl') },
   allRows: () => { allRows = true; render(); refocus('#out .r.st:nth-of-type(13)') },
   hot: o => { if (st.star && st.star.hot !== o) { st.star.hot = o; draw() } },
+  pairView: v => { pairView = v; render(); draw(); refocus(`#out [data-pv="${v}"]`); say(PAIR_SAY[v]) },
   noted: (ref, pin) => { const h = nui.on(pin == null ? { kind: 'part', part: ref } : { kind: 'pin', part: ref, pin }); return h ? h[0].status ?? true : false },
   notePin: (o, d) => nui.quick(null, {}, { kind: 'pin', part: o.ref, pin: d.n }),
   openSignal: n => { openN = n; render(); out.querySelector<HTMLElement>(`.pill[data-n="${n}"] .pb`)?.focus(); say(`${model ? netLong(model.data, n) : ''}: ${pinCount(model!, model!.nets[n].pins.length)}.`) },
@@ -901,8 +908,10 @@ function under(p: [number, number], touch: boolean) {
   // line's part instead, and zoom out to it, when no track of the pad ran under the pointer)
   if (h && l && !inStar(h.part) && hitPad(m, view, ...p, 0, st.layers.copper) !== h) h = null
   // between a part's pins its body wins over a track running under it: a click there opens the part, as in 3D
-  const o = h || l ? null : hitPart(m, view, ...p)
-  const n = h ? h.net : o || (l && touch) ? -1 : hitTrack(m, view, ...p, st.layers.copper)
+  let o = h || l ? null : hitPart(m, view, ...p)
+  if (o && st.pair?.view && !st.pair.parts.includes(o)) o = null   // the other parts are hidden
+  let n = h ? h.net : o || (l && touch) ? -1 : hitTrack(m, view, ...p, st.layers.copper)
+  if (st.pair?.view === 2 && n >= 0 && !(h && st.pair.parts.includes(h.part)) && !st.pair.nets.some(x => x.n === n) && !st.sel.some(x => x.n === n)) { h = null; n = -1 }   // copper not drawn
   return { h, n, l: h || (n >= 0 && !touch) ? null : l, o }
 }
 
@@ -1404,7 +1413,7 @@ const hook = {
   lineAt: (X: number, Y: number) => lineAt([X, Y])?.part.ref ?? null,
   /** The star of every part: ref -> [[other ref, shared signals]...], for the cross-check against the data. */
   /** The pair shown: the two parts and each shared signal with its pins on both sides. */
-  pair: () => { const q = st.star?.s.pair; return q ? { a: q.a.ref, b: q.b.ref, rows: q.rows.map(r => [model!.data.nets[r.net], r.a.map(d => d.n), r.b.map(d => d.n), r.power]), drawn: st.pair?.nets.map(x => [model!.data.nets[x.n], x.c]) ?? [] } : null },
+  pair: () => { const q = model && part && mate ? pair(model, part, mate, power) : null; return q ? { a: q.a.ref, b: q.b.ref, rows: q.rows.map(r => [model!.data.nets[r.net], r.a.map(d => d.n), r.b.map(d => d.n), r.power]), drawn: st.pair?.nets.map(x => [model!.data.nets[x.n], x.c]) ?? [], view: pairView } : null },
   toScreen: (x: number, y: number) => view.toScreen(x, y),
   notes: () => nui.notes, notesShown: () => nui.visible().length,
   /** The note flags as drawn: notes, foot and pennant box on screen, count, far side. */

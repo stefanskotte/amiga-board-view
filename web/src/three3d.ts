@@ -46,7 +46,8 @@ const CLS: Record<string, number> = {
 const MM = 100   // board units (0.01 mm) per millimetre
 const METAL = 0xc3c7cd, MARK = 0xe6e6e6
 /** One instanced mesh per kind of piece; each instance knows its part, its own colour and what it is. */
-interface Pieces { m: THREE.InstancedMesh; parts: PartM[]; base: THREE.Color[]; role: Prim['role'][] }
+interface Pieces { m: THREE.InstancedMesh; parts: PartM[]; base: THREE.Color[]; role: Prim['role'][]; mats?: THREE.Matrix4[] }
+const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0)   // an instance hidden: nothing to draw or to click
 
 type Tween = { key: string; from: number; to: number; t0: number; set(v: number): void }
 const LAYER: Record<number, string> = { 0: 'Top copper', 2: 'Inner layer 1', 3: 'Inner layer 2', 1: 'Bottom copper' }
@@ -74,6 +75,8 @@ export class View3D {
   private T = 160   // thickness, board units
   private faces: THREE.Mesh[] = []; private tex: { c: HTMLCanvasElement; v: Viewport; t: THREE.CanvasTexture }[] = []
   private pieces: Pieces[] = []; private boxParts: PartM[] = []; private modelled = 0
+  /** The parts left shown while a pair hides the others ('' none hidden). */
+  private only = ''
   /** Parts drawn as their package (packages.ts) rather than a box, by kind, for the tests. */
   private shaped: Record<string, number> = {}
   private arcs = new THREE.Group()
@@ -136,7 +139,7 @@ export class View3D {
     for (const o of [...this.bg.children]) if (o !== this.arcs && o !== this.posts) { this.bg.remove(o); dispose(o) }
     for (const t of this.tex) t.t.dispose()
     this.dropSheets(); this.dropLabels()
-    this.faces = []; this.tex = []; this.pieces = []
+    this.faces = []; this.tex = []; this.pieces = []; this.only = ''
     const q = m.box, mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2
     this.size = Math.max(q[2] - q[0], q[3] - q[1]) / MM
     this.bg.position.set(-mx / MM, 0, -my / MM)
@@ -234,7 +237,7 @@ export class View3D {
       this.coloured = pal; this.painted = this.sheetsPainted = ''; this.r.setClearColor(pal.bg)
       ;((this.slab!.material as THREE.Material[])[1] as THREE.MeshLambertMaterial).color.set(pal.mask)
     }
-    const s = this.h.state(), key = JSON.stringify([s.sel, s.pair?.nets, s.thru?.nets, s.thru?.via.map(x => x.part.ref), s.shared?.map(o => o.ref), s.layers.pour, s.layers.silk, s.layers.screen, s.layers.exposed, s.layers.marks, s.layers.op, s.layers.copper])
+    const s = this.h.state(), key = JSON.stringify([s.sel, s.pair?.nets, s.pair?.view, s.thru?.nets, s.thru?.via.map(x => x.part.ref), s.shared?.map(o => o.ref), s.layers.pour, s.layers.silk, s.layers.screen, s.layers.exposed, s.layers.marks, s.layers.op, s.layers.copper])
     if (key !== this.painted) {
       this.painted = key
       const st: DrawState = { layers: { other: false, inner: false, pour: s.layers.pour, silk: s.layers.silk, labels: false, screen: s.layers.screen, exposed: s.layers.exposed, marks: s.layers.marks, op: s.layers.op, copper: s.layers.copper }, sel: s.sel, pair: s.pair, thru: s.thru, shared: s.shared, hover: null, flash: null, star: null }
@@ -262,10 +265,25 @@ export class View3D {
         pc.m.instanceColor!.needsUpdate = true; pc.m.visible = this.showParts && this.spread === 0
       }
     }
+    this.hideOthers(s)
     this.drawStar()
     this.stack(s)
     if (s.layers.labels && this.spread === 0 && !this.labels && this.boxParts.length) this.makeLabels()
-    if (this.labels) this.labels.visible = s.layers.labels && this.spread === 0 && this.showParts
+    if (this.labels) {
+      this.labels.visible = s.layers.labels && this.spread === 0 && this.showParts
+      const keep = s.pair?.view ? s.pair.parts : null; this.labels.children.forEach((sp, i) => { sp.visible = !keep || keep.includes(this.boxParts[i]) })
+    }
+  }
+  /** A pair's views but the first: only the two parts' boxes and models stand on the board. */
+  private hideOthers(s: DrawState) {
+    const keep = s.pair?.view ? s.pair.parts : null, k = keep ? keep.map(o => o.ref).join() : ''
+    if (k === this.only) return
+    this.only = k
+    for (const pc of this.pieces) {
+      pc.mats ??= pc.parts.map((_, i) => { const M = new THREE.Matrix4(); pc.m.getMatrixAt(i, M); return M })
+      pc.parts.forEach((o, i) => pc.m.setMatrixAt(i, keep && !keep.includes(o) ? NOWHERE : pc.mats![i]))
+      pc.m.instanceMatrix.needsUpdate = true; pc.m.computeBoundingSphere()
+    }
   }
   /** Pull the copper layers apart (0 together .. 1 fully apart). */
   setSpread(v: number) { this.spread = Math.max(0, Math.min(1, v)); this.update() }
@@ -699,7 +717,7 @@ export class View3D {
   state() {
     return { built: this.built, ok: this.ok, open: this.open, ring: this.ring, side: this.side, turn: this.turn, parts: this.boxParts.length, frames: this.frames,
       tex: this.tex.map(t => [t.c.width, t.c.height]), arcs: this.arcs.children.length, spread: this.spread,
-      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), dist: Math.round(this.cam.position.distanceTo(this.ctl.target)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, arcEnds: this.arcEnds, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, asModel: [...new Set(this.pieces.filter(pc => pc.m.userData.model).flatMap(pc => pc.parts.map(o => o.ref)))], asBox: [...new Set(this.pieces.filter(pc => !pc.m.userData.model).flatMap(pc => pc.parts.map(o => o.ref)))], faceKey: this.painted, fingers: this.model ? this.model.parts.filter(o => edgeFingers(o.pads)).map(o => o.ref) : [], ship: { parked: this.parked && this.ship?.visible ? [Math.round(this.parked.x), Math.round(this.parked.y)] : null, flying: !!this.fly, hit: this.fly?.hit ?? null, crashes: this.crashes, at: this.fly ? [Math.round(this.fly.s.x), Math.round(this.fly.s.y), Math.round(this.fly.s.h)] : null, bank: this.fly ? +this.fly.s.bank.toFixed(3) : 0 }, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0), partsOpacity: [...new Set(this.pieces.map(pc => (pc.m.material as THREE.Material).opacity))] }
+      sheets: this.spread > 0 ? (this.sheets ?? []).filter(x => x.m.visible).map(x => x.L) : [], missing: (this.sheets ?? []).filter(x => !x.has).map(x => x.L), labels: !!this.labels?.visible, turnTo: this.turnTo, rot: this.gTurn.rotation.y, target: [this.ctl.target.x, this.ctl.target.y, this.ctl.target.z].map(v => Math.round(v)), spot: (() => { this.scene.updateMatrixWorld(true); const p = this.bg.worldToLocal(this.ctl.target.clone()); return [Math.round(p.x), Math.round(p.y)] })(), eye: this.cam.position.clone().sub(this.ctl.target).normalize().toArray().map(v => +v.toFixed(3)), dist: Math.round(this.cam.position.distanceTo(this.ctl.target)), flip: this.gFlip.rotation.z, posts: this.posts.children.length, showParts: this.showParts, arcEnds: this.arcEnds, painted: this.painted.length > 0, shaped: this.shaped, modelled: this.modelled, asModel: [...new Set(this.pieces.filter(pc => pc.m.userData.model).flatMap(pc => pc.parts.map(o => o.ref)))], asBox: [...new Set(this.pieces.filter(pc => !pc.m.userData.model).flatMap(pc => pc.parts.map(o => o.ref)))], faceKey: this.painted, fingers: this.model ? this.model.parts.filter(o => edgeFingers(o.pads)).map(o => o.ref) : [], ship: { parked: this.parked && this.ship?.visible ? [Math.round(this.parked.x), Math.round(this.parked.y)] : null, flying: !!this.fly, hit: this.fly?.hit ?? null, crashes: this.crashes, at: this.fly ? [Math.round(this.fly.s.x), Math.round(this.fly.s.y), Math.round(this.fly.s.h)] : null, bank: this.fly ? +this.fly.s.bank.toFixed(3) : 0 }, pieces: this.pieces.reduce((n, pc) => n + pc.parts.length, 0), only: this.only, partsOpacity: [...new Set(this.pieces.map(pc => (pc.m.material as THREE.Material).opacity))] }
   }
 }
 

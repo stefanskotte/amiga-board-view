@@ -26,8 +26,11 @@ export interface StarDraw { from: PartM; s: Star; hot: PartM | null }
  *  via: the parts passed through, ringed. */
 export interface ThroughDraw { nets: Selected[]; via: { part: PartM; c: string }[] }
 /** Two parts paired (setMate): the signals they share, each in a colour of its own (star.ts pairNets), drawn like followed
- *  signals so the traces between the two stand out; fainter while a signal is followed, so that one stands out in turn. */
-export interface PairDraw { nets: Selected[]; parts: PartM[] }
+ *  signals so the traces between the two stand out; fainter while a signal is followed, so that one stands out in turn.
+ *  view: 0 the whole board; 1 the other parts hidden (their outlines, labels and the printed silkscreen), the copper kept;
+ *  2 only the two parts and the copper of the signals between them (and of any followed signal). */
+export interface PairDraw { nets: Selected[]; parts: PartM[]; view?: PairView }
+export type PairView = 0 | 1 | 2
 export interface DrawState { pair?: PairDraw | null; thru?: ThroughDraw | null; shared?: PartM[] | null; layers: Layers; sel: Selected[]; hover: PadM | null; flash: { q: Box; t: number } | null; star: StarDraw | null; build?: BuildDraw | null
   /** The note flags, drawn last in screen pixels (notesui.ts). */
   flags?: ((cx: CanvasRenderingContext2D) => void) | null }
@@ -149,10 +152,12 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   const hl = s.pair ? s.pair.nets.filter(x => !s.sel.some(y => y.n === x.n)) : [], dim = s.sel.length || hl.length ? 0.38 : 1   // the pair's signals not followed
   const { tracks: oT, parts: oP, pins: oN } = Ly.op ?? FULL   // the Layers sliders; highlights stay as they are
   const cu = Ly.copper, on = (L: number) => layerOn(cu, L), thru = throughOn(cu)   // the copper layer switches; all on draws as before
+  const pv = s.pair?.view ?? 0, keep = pv ? new Set(s.pair!.parts) : null, copper = pv !== 2   // a pair's view: the other parts, and in view 2 all other copper, left out
   if (pal.board) { cx.fillStyle = pal.board; cx.fill(P.face, 'evenodd') }
   cx.strokeStyle = pal.edge; cx.lineWidth = 1.5 * px; cx.stroke(P.edge)
   const tr = (o: ByWidth, c: string, al: number, mn = 0) => { cx.strokeStyle = c; cx.globalAlpha = al; for (const w in o) { cx.lineWidth = Math.max(+w, mn * px); cx.stroke(o[w]) } cx.globalAlpha = 1 }
   const pour = (L: number, al: number) => { cx.fillStyle = pal.copper[L]; cx.globalAlpha = al * dim; cx.fill(P.pour[L]); cx.globalAlpha = 1 }
+  if (copper) {
   if (Ly.other && on(far)) { if (Ly.pour) pour(far, 0.12 * oT); tr(P.tracks[far], pal.copper[far], 0.45 * dim * oT, 0.5); cx.fillStyle = pal.copper[far]; cx.globalAlpha = 0.5 * dim * oN; cx.fill(P.pads[far]); cx.globalAlpha = 1 }
   if (Ly.inner) { if (on(2)) tr(P.tracks[2], pal.copper[2], 0.7 * dim * oT, 0.5); if (on(3)) tr(P.tracks[3], pal.copper[3], 0.7 * dim * oT, 0.5) }
   if (Ly.pour && on(near)) pour(near, 0.25 * oT)
@@ -160,11 +165,17 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
   if (Ly.exposed !== false) screen(cx, P.exposed[near], dim, pal.tin, lc, 'exposed')   // bare metal where the solder mask is open: over the copper, under the pads
   cx.globalAlpha = dim * oT; cx.fillStyle = pal.via; if (thru) cx.fill(P.via); cx.globalAlpha = dim * oN; cx.fillStyle = pal.padTh; if (thru) cx.fill(P.pads[2]); cx.fillStyle = side ? pal.padBot : pal.padTop; if (on(near)) cx.fill(P.pads[near]); cx.globalAlpha = 1
   if (Ly.marks) drawMarks(cx, m, P, side, k, cu)
-  if (Ly.screen !== false && P.screen[0].length + P.screen[1].length) {   // the printed silkscreen, the far side faint
+  } else for (const o of keep!) for (const d of o.pads) {   // only the two parts' own pads
+    if (!(d.L === 2 || d.L === near || Ly.other && d.L === far) || !padOn(cu, d.L)) continue
+    cx.globalAlpha = (d.L === far ? 0.5 : 1) * dim * oN; cx.fillStyle = d.L === 2 ? pal.padTh : d.L ? pal.padBot : pal.padTop; cx.fill(P.pad.get(d)!); cx.globalAlpha = 1
+  }
+  if (keep) {   // the two parts' own outlines, no printed silkscreen (it is one picture of every part)
+    if (Ly.silk) { cx.strokeStyle = pal.silk; cx.lineWidth = px; for (const o of keep) { if (!o.th && o.side !== near && !Ly.other) continue; const p = new Path2D(); for (const a of o.outlines) ring(p, a); cx.globalAlpha = (o.th || o.side === near ? 0.6 : 0.15) * oP; cx.stroke(p) } cx.globalAlpha = 1 }
+  } else if (Ly.screen !== false && P.screen[0].length + P.screen[1].length) {   // the printed silkscreen, the far side faint
     if (Ly.other) screen(cx, P.screen[far], 0.22 * oP, pal.silk, lc, 'far')   // the held bitmap is laid down at this alpha: a slider needs no redraw of it
     screen(cx, P.screen[near], 0.9 * oP, pal.silk, lc, 'near')
   }
-  if (Ly.silk) { cx.strokeStyle = pal.silk; cx.lineWidth = px; if (Ly.other) { cx.globalAlpha = 0.15 * oP; cx.stroke(P.silk[far]) } cx.globalAlpha = 0.6 * oP; cx.stroke(P.silk[near]); cx.globalAlpha = 1 }
+  if (Ly.silk && !keep) { cx.strokeStyle = pal.silk; cx.lineWidth = px; if (Ly.other) { cx.globalAlpha = 0.15 * oP; cx.stroke(P.silk[far]) } cx.globalAlpha = 0.6 * oP; cx.stroke(P.silk[near]); cx.globalAlpha = 1 }
   const signal = (sel: Selected, al: number) => {   // a followed signal (al 1) or a pair's (fainter while one is followed)
     const np = P.net[sel.n], n = m.nets[sel.n]
     for (const L of [far, 2, 3, near]) {
@@ -197,6 +208,7 @@ export function paint(cx: CanvasRenderingContext2D, m: Model, v: Viewport, s: Dr
     cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 3; cx.strokeStyle = pal.halo
     const taken: Box[] = []   // label boxes already drawn, in screen pixels: a label that would overlap one is skipped
     for (const o of P.bySize) {
+      if (keep && !keep.has(o)) continue
       const q = o.bb, w = (q[2] - q[0]) * k, h = (q[3] - q[1]) * k
       if (Math.max(w, h) < 26) continue
       const [x, y] = v.toScreen((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)

@@ -1,5 +1,5 @@
 import { FILE_ORDER, pinCount, pinLabel, pinsTitle, powerWords, type Model, type PadM, type PartM } from './model'
-import type { Selected } from './render'
+import type { PairView, Selected } from './render'
 import { natural, search } from './search'
 import type { Pair, Star } from './star'
 import type { Through } from './through'
@@ -28,6 +28,8 @@ export interface PanelActions {
   sheetAt?(at: SheetSpot): (() => void) | null
   /** Show only the connections between the open part and this one; null goes back to all of the open part's. */
   pair?(o: PartM | null): void
+  /** Show the whole board, hide the other parts, or show only the two parts and the copper between them. */
+  pairView?(v: PairView): void
   /** The board's name, for the "Suggest a name" issue. */
   boardName?(): string
   /** Turn following through series parts on or off, and how many parts deep. */
@@ -39,7 +41,9 @@ export interface ThroughPanel { on: boolean; depth: number; t: Through | null; p
 /** What the part view shows of the star: the result, and the switches that made it. */
 export interface StarPanel { s: Star; on: boolean; withPower: boolean; pin: PadM | null; prev: string | null; allRows: boolean
   /** A pair's signals and the colours the board draws them in. */
-  colours?: Map<number, string> }
+  colours?: Map<number, string>
+  /** What the board shows of a pair (render.ts PairDraw). */
+  view?: PairView }
 const STAR_ROWS = 12
 
 export const el = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', x?: string) => {
@@ -337,6 +341,12 @@ export function pairUnknown(m: Model, p: Pair): string {
   const parts = [p.unknownA ? one(p.a, p.unknownA) : '', p.unknownB ? one(p.b, p.unknownB) : ''].filter(Boolean)
   return parts.length ? parts.join(' and ') + '; whether ' + (p.unknownA + p.unknownB === 1 ? 'it links' : 'those link') + ' the two is unknown.' : ''
 }
+/** The pair's three views of the board: the label and what it shows. */
+export const PAIR_VIEWS: [string, string][] = [
+  ['Whole board', 'The whole board, the traces between the two in colour'],
+  ['Hide other parts', 'Hide every other part: their outlines, labels and the printed silkscreen. The copper stays'],
+  ['Only these traces', 'Only the two parts and the traces, vias and pads of the signals between them, to check each for a break'],
+]
 /** Only the signals two parts share, pin to pin: a row per signal, power folded away at the end. Nothing is inferred. */
 function renderPair(out: HTMLElement, m: Model, p: Pair, t: StarPanel, act: PanelActions) {
   const sig = p.rows.filter(r => !r.power), pw = p.rows.filter(r => r.power)
@@ -346,6 +356,14 @@ function renderPair(out: HTMLElement, m: Model, p: Pair, t: StarPanel, act: Pane
   const open = el('button', 'btn btn-xs', 'Open ' + p.b.ref); open.onclick = () => act.openPart(p.b)
   const sub = el('p', 'psub'); sub.append(B + ': ', valueLabel(p.b.val)); h.append(all, open); out.append(h, sub)
   const sw = el('div', 'sw2'); sw.append(check('stl', 'Lines on the board', t.on, act.starLines), check('stp', powerWords(m)[0], t.withPower, act.starPower)); out.append(sw)
+  if (act.pairView) {   // what the board shows: in the panel, never over the board
+    const g = el('div', 'pview join'), cur = t.view ?? 0; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'On the board')
+    PAIR_VIEWS.forEach(([label, why], v) => {
+      const b = el('button', 'btn btn-xs join-item' + (v === cur ? ' btn-primary' : ''), label); b.dataset.pv = String(v); b.title = why
+      b.setAttribute('aria-pressed', String(v === cur)); b.onclick = () => act.pairView!(v as PairView); g.append(b)
+    })
+    out.append(g)
+  }
   const pins = (ds: PadM[]) => (ds.length === 1 ? m.pin + ' ' : m.pin + 's ') + ds.map(d => d.n).join(', ')
   const line = (r: Pair['rows'][number]) => {
     const b = el('button', 'r prow2'), a = el('span'), z = el('span', 'pend')
