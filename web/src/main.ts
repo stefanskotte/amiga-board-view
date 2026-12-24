@@ -470,7 +470,8 @@ function fit() { if (model) { wz.clear(); view.fit(model.box); if (in3d) d3!.res
 /** Bring a part (and a pin) into view. With star lines on, the view takes in its most connected parts too, so the lines can be seen. */
 function go(o: PartM, d?: PadM) {
   if (!o.th) setSide(o.side)
-  const q = o.bb, m = 800, b: Box = [q[0] - m, q[1] - m, q[2] + m, q[3] + m]
+  sized()   // the panel may have just opened beside the board: fit to the board's new width, not the old one
+  const q = partBox(o), m = 800, b: Box = [q[0] - m, q[1] - m, q[2] + m, q[3] + m]
   if (starOn && model) for (const t of star(model, o, { power, withPower: false, pin: d }).dests.slice(0, 8)) {
     const c = d ? t.pads[0] : null, [x, y] = c ? [c.x, c.y] : centre(t.part)
     b[0] = Math.min(b[0], x - m); b[1] = Math.min(b[1], y - m); b[2] = Math.max(b[2], x + m); b[3] = Math.max(b[3], y + m)
@@ -478,13 +479,20 @@ function go(o: PartM, d?: PadM) {
   wz.clear(); view.fit(b, 0.9, 0.6, covered()); if (in3d) d3!.focus(o)
   st.flash = { q: d ? [d.x - d.w / 2, d.y - d.h / 2, d.x + d.w / 2, d.y + d.h / 2] : q, t: performance.now() }; draw()
 }
+/** A part's whole extent: its pads, its body and its outline (a connector's housing reaches past its pins). */
+function partBox(o: PartM): Box {
+  const b: Box = [...o.bb], add = (x: number, y: number) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y) }
+  if (o.body) { const [x0, y0, x1, y1, x2, y2] = o.body; add(x0, y0); add(x1, y1); add(x2, y2); add(x0 + x2 - x1, y0 + y2 - y1) }
+  for (const a of o.outlines) for (let i = 0; i + 1 < a.length; i += 2) add(a[i], a[i + 1])
+  return b
+}
 /** Show only the connections between the open part and o, with both in view; null shows all of the open part's again. */
 function setMate(o: PartM | null) {
   if (!model || !part || o === part) return
   mate = o; pinSel = null; hideTip(); render()
   if (o) {
-    const a = part.bb, b = o.bb, g = 800
-    wz.clear(); view.fit([Math.min(a[0], b[0]) - g, Math.min(a[1], b[1]) - g, Math.max(a[2], b[2]) + g, Math.max(a[3], b[3]) + g], 0.9, 0.6, covered())
+    const a = partBox(part), b = partBox(o), g = 800
+    sized(); wz.clear(); view.fit([Math.min(a[0], b[0]) - g, Math.min(a[1], b[1]) - g, Math.max(a[2], b[2]) + g, Math.max(a[3], b[3]) + g], 0.9, 0.6, covered())
     const n = st.star?.s.pair?.rows.filter(r => !r.power).length ?? 0
     say(`${part.ref} and ${o.ref}: ${n} shared signal${n === 1 ? '' : 's'}.`)
   } else say(`All of ${part.ref}'s connections.`)
@@ -1394,6 +1402,8 @@ $<HTMLInputElement>('t3parts').onchange = e => d3?.setParts((e.target as HTMLInp
 if (offline) { $('offp').remove(); document.body.classList.add('offline') }   // the offline file is already the offline file
 info.open = false   // Source and licence starts collapsed (Stefan, 16 December 2026); the summary line stays in view
 
+/** The board's size now, if a layout change (the panel opening) has not reached the ResizeObserver yet. */
+function sized() { const r = $('v').getBoundingClientRect(); if (r.width !== view.W || r.height !== view.H) size() }
 function size() {
   const r = $('v').getBoundingClientRect(), d = devicePixelRatio || 1
   view.W = r.width; view.H = r.height; cv.width = r.width * d; cv.height = r.height * d; d3?.resize(); draw()

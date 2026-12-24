@@ -363,6 +363,19 @@ with sync_playwright() as p:
     pill = g.eval_on_selector_all('#out .pill .sw', 'e => e.map(x => x.style.background)')
     check('a pair row clicked is followed in the colour it was drawn in', pill == [row] and ('signal=' + got['drawn'][2][0]) in urllib.parse.unquote_plus(g.evaluate('location.hash')))
     g.close()
+    # a part opened from the board with the panel closed fits in the board left beside the panel (a tester, 24 December 2026:
+    # the A4000's power connector opened half under the panel, fitted to the board's width before the panel took its share)
+    for bid, ref in (('a4000', 'CN160'), ('a500p', 'CN8'), ('a1200-r1d1', 'CN8')):
+        g = open_page(b, '#board=' + bid); g.wait_for_timeout(300)
+        pt = g.evaluate("""r => { const a = window.__abv, v = a.view(), o = a.model().parts.find(p => p.ref === r), q = [Math.min(o.body[0], o.body[2], o.body[4]), Math.min(o.body[1], o.body[3], o.body[5]), Math.max(o.body[0], o.body[2], o.body[4]), Math.max(o.body[1], o.body[3], o.body[5])]
+          for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) { const [X, Y] = v.toScreen(q[0] + (q[2] - q[0]) * i / 12, q[1] + (q[3] - q[1]) * j / 12); if (!a.hitPad(X, Y, 4) && a.hitTrack(X, Y) < 0) return [X, Y] } return null }""", ref)
+        box = g.query_selector('#c').bounding_box(); k0 = g.evaluate('window.__abv.view().k')
+        g.mouse.click(box['x'] + pt[0], box['y'] + pt[1]); g.wait_for_timeout(400)
+        r = g.evaluate("""r => { const a = window.__abv, v = a.view(), o = a.model().parts.find(p => p.ref === r), c = document.getElementById('c').getBoundingClientRect(), pn = document.getElementById('pane').getBoundingClientRect()
+          const xs = [o.bb[0], o.bb[2], o.body[0], o.body[2], o.body[4]].map(x => v.toScreen(x, 0)[0] + c.left), ys = [o.bb[1], o.bb[3], o.body[1], o.body[3], o.body[5]].map(y => v.toScreen(0, y)[1] + c.top)
+          return [Math.min(...xs) >= c.left && Math.max(...xs) <= Math.min(c.right, pn.left) && Math.min(...ys) >= c.top && Math.max(...ys) <= c.bottom, v.k] }""", ref)
+        check(f'{bid}: {ref} opened from the board fits wholly beside the panel (zoom {k0:.3f} -> {r[1]:.3f})', f'part={ref}' in g.evaluate('location.hash') and r[0])
+        g.close()
     # three views of a pair, chosen in the panel: the whole board, the other parts hidden, only the two and the traces between them
     BG = """() => { const c = document.getElementById('c'), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const x = o.getContext('2d'); window.__abv.redraw(); x.drawImage(c, 0, 0)
       const h = getComputedStyle(document.documentElement).getPropertyValue('--b-bg').trim() || '#111418', w = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), p = x.getImageData(0, 0, o.width, o.height).data
