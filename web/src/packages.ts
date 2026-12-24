@@ -25,6 +25,10 @@ const TANTALUM = 0xd9a441           // a moulded tantalum capacitor
 const BAR = 0x5b3a1a                // and the bar at its plus end
 const FERRITE = 0x3d4046            // a ferrite bead
 const TRIM = 0x3f7f5a               // a trimmer capacitor's plastic body
+const EPOXY = 0x17181b              // a DIP's black moulding
+const NOTCH = 0x0a0a0b              // and the pin 1 notch in its end
+const SOCKET = 0x2e2a27             // a DIP socket's frame
+const SOCKET_H = 300                // a DIP socket's frame, 3 mm high
 
 /** A frame turned by `a` about (cx, cy): pads into it, primitives out of it. */
 class Frame {
@@ -75,19 +79,24 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
       const [f, L, [v0, v1]] = r, span = v1 - v0, [u0, u1] = ext(L.map(p => p.u)), per = L.length / 2
       const pitch = per > 1 ? (u1 - u0) / (per - 1) : 254, mu = (u0 + u1) / 2, mv = (v0 + v1) / 2
       if (kind === 'dip') {
-        const across = span - 127, top = Math.max(250, Math.min(H, 400))
-        if (b.cls === 'socket') {   // the chip sits in a socket: the socket frame, the chip on it, the pins hidden
-          f.put('box', 'body', mu, mv, 0, 300, u1 - u0 + 254, span + 180, 0, DARK)
-          f.put('box', 'body', mu, mv, 330, 330 + 330, u1 - u0 + 400, across)
-        } else {
-          f.put('box', 'body', mu, mv, 50, top, u1 - u0 + 400, across)
-          for (const p of L) {
-            const s = Math.sign(p.v - mv), edge = mv + s * across / 2
-            f.put('box', 'metal', p.u, p.v, 0, 175, 50, 25)
-            f.put('box', 'metal', p.u, (edge + p.v + s * 12) / 2, 120, 175, 110, Math.abs(p.v + s * 12 - edge))
-          }
+        const d = dipBody(per, span, pitch), sock = b.cls === 'socket'
+        const z0 = sock ? SOCKET_H : 0, bot = z0 + d.standoff, top = bot + d.thick, len = d.len, across = d.wid
+        if (sock) {   // the socket's frame under the chip, a little longer and wider than the rows; its own pins are hidden
+          f.put('box', 'body', mu, mv, 0, SOCKET_H, Math.max(u1 - u0 + 254, len + 60), span + 180, 0, SOCKET)
         }
-        mark(f, L, mu, mv, b.cls === 'socket' ? 660 : top, 1.2 * 127, (span - across) / 2 + 150)
+        f.put('box', 'body', mu, mv, bot, top, len, across, 0, EPOXY)
+        // the pin 1 notch: a dark half round in the end of the top, on the end pin 1 is at
+        const p1 = L.find(q => q.n === '1')
+        if (p1 && o.pin1 !== false) {
+          const e = Math.sign(p1.u - mu) || -1
+          f.put('half', 'body', mu + e * (len / 2 - 1), mv, top - 1, top + 2, 150, 150, e > 0 ? Math.PI / 2 : -Math.PI / 2, NOTCH)
+        }
+        for (const p of L) {   // each lead: a shoulder out of the body's side and its leg down into the hole (two pieces: there are thousands)
+          const s = Math.sign(p.v - mv), edge = mv + s * across / 2, zs = bot + 90
+          f.put('box', 'metal', p.u, (edge + p.v + s * 12) / 2, zs, zs + 25, 150, Math.abs(p.v + s * 12 - edge))
+          f.put('box', 'metal', p.u, p.v, z0, zs + 25, 60, 25)
+        }
+        mark(f, L, mu, mv, top, 1.2 * 127 + 60, (span - across) / 2 + 150)
         return f.out
       }
       const sv = Math.max(...L.map(p => p.sv)), across = Math.max(span - sv - 20, span * 0.45), top = Math.max(60, Math.min(H, 300))
@@ -301,6 +310,20 @@ export function shapeOf(kind: string, pads: PadIn[], b: Box3, o: { pin1?: boolea
     }
   }
   return null
+}
+
+/** Usual body lengths (mm) of DIPs by pins per row, for rows 7.62 mm apart and for wider ones (JEDEC MS-001 and MS-011,
+ *  nominal; a DIP-64 is the 68000's, 22.86 mm). Others: the pin span plus 3 mm. */
+const DIP_LEN: Record<number, [number, number]> = { 4: [9.3, 9.3], 7: [19.1, 19.1], 8: [19.3, 21.1], 9: [22.9, 23.4], 10: [26, 26.2], 11: [27.7, 27.7],
+  12: [31.8, 31.8], 14: [35.1, 36.8], 16: [40.6, 41.9], 18: [45.7, 45.7], 20: [51, 52.3], 21: [53.2, 53.2], 24: [60.5, 61.7], 32: [81.5, 81.5] }
+/** A DIP's moulded body in board units (0.01 mm): its length along the rows, its width across, its thickness and the
+ *  standoff under it. per: pins per row; span: the rows' centres apart; pitch: pin to pin along a row. The width is
+ *  6.35 mm on rows 7.62 mm apart (span less 1.27 mm), about 0.9 of the span on wider rows (13.7 mm on 15.24, 20.6 on
+ *  22.86); about 3.3 mm of moulding on a 0.5 mm standoff (MS-001 A2 3.30 nominal, A1 0.38 or more). */
+export function dipBody(per: number, span: number, pitch = 254): { len: number; wid: number; thick: number; standoff: number } {
+  const wide = span > 800, row = (per - 1) * pitch, t = DIP_LEN[per]
+  const len = Math.abs(pitch - 254) <= 8 && t ? Math.max(t[wide ? 1 : 0] * 100, row + 120) : row + 300
+  return { len, wid: wide ? Math.round(span * 0.9) : span - 127, thick: 330, standoff: 50 }
 }
 
 /** The two pads furthest apart, in their order in the list. */

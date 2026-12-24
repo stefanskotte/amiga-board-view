@@ -406,3 +406,11 @@ def test_an_added_value_corrects_what_the_reference_said():
     p = ['C1', '', 0, lands(340, 230, 180), [], [0, 0, 340, 0, 340, 60, 100, 'chip']]
     assert set_chip(p) and p[5][8] == 'ceramic'
     p[1] = '10uF TAN'; assert not set_chip(p) and p[5][8] == 'chip'
+
+from packages import DIP_TOP, DIP_IN_SOCKET
+
+def test_refine_gives_dips_their_height():
+    u = ['U1', '74LS245', 0, [], [], [0, 0, 100, 0, 100, 50, 450, 'ic', 'dip']]
+    s = ['U2', '74LS245', 0, [], [], [0, 0, 100, 0, 100, 50, 600, 'socket', 'dip']]
+    refine([u, s], ['GND'], RECT)
+    assert u[5][6] == round(DIP_TOP * 100) and s[5][6] == round(DIP_IN_SOCKET * 100)

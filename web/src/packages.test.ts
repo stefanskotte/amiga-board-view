@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edgeFingers, shapeOf, type Prim } from './packages'
+import { dipBody, edgeFingers, shapeOf, type Prim } from './packages'
 import { unit } from './pieces'
 import type { Box3 } from './board3d'
 
@@ -274,5 +274,56 @@ describe('electrolytic capacitors (23 December 2026)', () => {
     const r = [pad(1, 0, 0), pad(2, 500, 0)], rb = box(250, 0, 1000, 1000, 1250, 'radial')
     expect(shapeOf('radial', r, rb)!.some(p => p.s === 'slice')).toBe(false)
     expect(Math.cos(shapeOf('radial', r, { ...rb, out: [-250, 0] })!.find(p => p.s === 'slice')!.a)).toBeCloseTo(-1)
+  })
+})
+
+describe('DIP bodies at their JEDEC size', () => {
+  it('sizes the body from the pin count and the row spacing', () => {
+    const mm = (x: number) => x / 100
+    expect(mm(dipBody(10, 762).len)).toBeCloseTo(26, 1)       // DIP-20 (74LS245): 26 mm
+    expect(mm(dipBody(10, 762).wid)).toBeCloseTo(6.35, 2)     // 300 mil rows: 6.35 mm wide
+    expect(mm(dipBody(7, 762).len)).toBeCloseTo(19.1, 1)      // DIP-14
+    expect(mm(dipBody(4, 762).len)).toBeCloseTo(9.3, 1)       // DIP-8
+    expect(mm(dipBody(20, 1524).len)).toBeCloseTo(52.3, 1)    // DIP-40, 600 mil
+    expect(mm(dipBody(20, 1524).wid)).toBeCloseTo(13.7, 1)    // 13.7 mm wide
+    expect(mm(dipBody(14, 1524).len)).toBeCloseTo(36.8, 1)    // DIP-28, 600 mil
+    expect(mm(dipBody(32, 2286).len)).toBeCloseTo(81.5, 1)    // the 68000's DIP-64, 900 mil
+    expect(mm(dipBody(32, 2286).wid)).toBeGreaterThan(20)
+    const b = dipBody(10, 762); expect(mm(b.standoff)).toBeCloseTo(0.5); expect(mm(b.thick)).toBeCloseTo(3.3)
+  })
+  it('falls back to the pin span plus 3 mm for a size it has no table for, and is always longer than the pins', () => {
+    expect(dipBody(13, 762).len).toBe(12 * 254 + 300)
+    for (let per = 2; per <= 40; per++) for (const span of [762, 1016, 1524, 2286]) expect(dipBody(per, span).len).toBeGreaterThan((per - 1) * 254)
+  })
+  it('draws a DIP-20 as a black body 3.3 mm thick on a 0.5 mm standoff, with a notch at pin 1 and two pieces per lead', () => {
+    const ps = dipPads(20), s = shapeOf('dip', ps, box(1143, 381, 2700, 700, 450))!
+    const b = bodies(s)[0]
+    expect(b.c).toBe(0x17181b); expect(b.z0).toBe(50); expect(b.z1).toBe(380)
+    expect(Math.max(b.w, b.l)).toBe(2600); expect(Math.min(b.w, b.l)).toBe(635)
+    const notch = s.find(p => p.s === 'half')!
+    expect(notch).toBeTruthy(); expect(notch.x).toBeLessThan(b.x - 1200)   // at the pin 1 end (pin 1 at x = 0)
+    expect(notch.z0).toBeLessThan(b.z1); expect(notch.z1).toBeGreaterThan(b.z1)
+    expect(metal(s).length).toBe(40)
+    for (const q of ps) {   // every lead comes down to its hole, out from under the body's side
+      const at = metal(s).filter(l => Math.abs(l.x - q.x) < 1)
+      expect(at.some(l => l.z0 === 0 && Math.abs(l.y - q.y) < 1 && l.w <= 60)).toBe(true)  // the leg down into the hole
+      expect(at.some(l => l.z0 > 0 && l.w === 150)).toBe(true)                              // the wide shoulder out of the body
+    }
+  })
+  it('puts the notch on the other end when pin 1 is there', () => {
+    const ps = dipPads(14).map(p => ({ ...p, x: 6 * 254 - p.x })), s = shapeOf('dip', ps, box(762, 381, 1700, 700, 450))!
+    expect(s.find(p => p.s === 'half')!.x).toBeGreaterThan(762 + 700)
+    expect(shapeOf('dip', ps, box(762, 381, 1700, 700, 450), { pin1: false })!.some(p => p.s === 'half')).toBe(false)   // pads in file order: no notch
+  })
+  it('sets a chip in a socket on the socket frame, both dark, the chip at its own size', () => {
+    const s = shapeOf('dip', dipPads(20), box(1143, 381, 2700, 900, 680, 'socket'))!
+    const [frame, chip] = bodies(s)
+    expect(frame.z0).toBe(0); expect(frame.z1).toBe(300); expect(Math.max(frame.w, frame.l)).toBeGreaterThan(Math.max(chip.w, chip.l))
+    expect(chip.z0).toBe(350); expect(chip.z1).toBe(680); expect(chip.c).toBe(0x17181b)
+    expect(metal(s).every(l => l.z0 >= 300)).toBe(true)   // the chip's leads go into the socket, not the board
+  })
+  it('makes a 600 mil DIP-40 13.7 mm wide, between its rows', () => {
+    const s = shapeOf('dip', dipPads(40, 1524), box(2413, 762, 5300, 1500, 450))!, b = bodies(s)[0]
+    expect(Math.min(b.w, b.l)).toBe(1372); expect(Math.max(b.w, b.l)).toBe(5230); expect(b.y).toBeCloseTo(762)
   })
 })

@@ -425,9 +425,13 @@ def tantalum(p, nets):
 
 CHIP_KINDS = ('chip', 'res', 'ceramic', 'bead')
 
+# a DIP's body: about 3.3 mm of moulding on a 0.5 mm standoff (JEDEC MS-001 and MS-011: A2 3.3 nominal, A1 0.38 or
+# more), so 3.8 mm over the board. In a socket (about 3 mm) the chip sits on the socket: 6.8 mm in all.
+DIP_TOP, DIP_IN_SOCKET = 3.8, 6.8
+
 def refine(parts, nets, outline, slots=(), tantalums=()):
     """Kinds that need the part's value and nets or the board's edge, set on the parts' bodies: four-pad filter places
-    (four_pad), chip resistors, ceramic capacitors and beads (chip), electrolytic capacitors (electrolytic: surface mount and standing cans), RCA jacks (rca: a connector reference, CN, J or P) and PCMCIA card slots (pcmcia: a part whose value says
+    (four_pad), chip resistors, ceramic capacitors and beads (chip), DIPs' heights, electrolytic capacitors (electrolytic: surface mount and standing cans), RCA jacks (rca: a connector reference, CN, J or P) and PCMCIA card slots (pcmcia: a part whose value says
     PCMCIA, or named in slots, the board's `card_slots:`; the 68-pin SCSI connector has the same pins, so the pads alone
     do not tell). Returns {reference: kind}; a name in slots that is not a card slot's pattern is an error."""
     bare = bare_ohms(parts); out = {}
@@ -439,7 +443,9 @@ def refine(parts, nets, outline, slots=(), tantalums=()):
         if known or len(p[5]) == 8 or p[5][8] == 'chip':
             if e := electrolytic(p[0], p[1], p[3], p[4], nets, known): _set_can(p, e); out[p[0]] = e[0]; continue
         if set_chip(p): out[p[0]] = p[5][8]; continue
-        if len(p[5]) > 8: continue
+        if len(p[5]) > 8:
+            if p[5][8] == 'dip': p[5][6] = round((DIP_IN_SOCKET if p[5][7] == 'socket' else DIP_TOP) * 100)
+            continue
         pre = prefix(p[0]); P = p[3]; k = None
         if pre in ('E', 'EMI', 'FB') and len(P) == 4:
             k = four_pad(p[0], p[1], [(q[0], q[1] / 100, q[2] / 100, q[7] == 2, nets[q[8]] if q[8] >= 0 else '') for q in P], bare)
