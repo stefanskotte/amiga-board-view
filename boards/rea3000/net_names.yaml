@@ -12,6 +12,12 @@ Net-(R454-Pad1):
 Net-(R454-Pad2):
   name: _HSYNC
   src: 'layout A3000D.lay6: the pad name on 5 pads'
+Net-(R404-Pad2):
+  name: -12V
+  src: 'datasheet: supply pin of U304 (1488 pin 1), U402 (LF347 pin 11, through R404); the pad name -12V on 1 pad in A3000D.lay6'
+Net-(R403-Pad2):
+  name: +12V
+  src: 'datasheet: supply pin of U304 (1488 pin 14), U402 (LF347 pin 4, through R403); the pad name +12V on 1 pad in A3000D.lay6'
 Net-(R473-Pad2):
   name: ORSTRW
   src: 'layout A3000D.lay6: the pad name on 5 pads'

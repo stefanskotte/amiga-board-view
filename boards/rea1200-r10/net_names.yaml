@@ -12,3 +12,18 @@ Net-(U8-Pad22):
 Net-(P9A-Pad20):
   name: +12V
   src: 'layout R1200.lay6: printed +12V beside LF1A pad 1, CN20 pad 4'
+Net-(R562R-Pad2):
+  name: -12V
+  src: 'datasheet: supply pin of U28 (1488 pin 1, through D576), U15 (LF347 pin 11, through R302); printed -12V beside LF1C pad 1 in R1200.lay6'
+Net-(LF1D-Pad2):
+  name: +5V IN
+  src: 'layout R1200.lay6: printed +5V beside CN18 pad 2, printed +5V beside CN18 pad 8; the filter LF1D joins it to +5V'
+Net-(LF1B-Pad2):
+  name: GND IN
+  src: 'layout R1200.lay6: printed GND beside CN18 pad 3; the filter LF1B joins it to GND'
+Net-(LF1C-Pad2):
+  name: -12V IN
+  src: 'layout R1200.lay6: printed -12V beside CN18 pad 1; the filter LF1C joins it to -12V'
+Net-(LF1A-Pad2):
+  name: +12V IN
+  src: 'layout R1200.lay6: printed +12V beside CN18 pad 4; the filter LF1A joins it to +12V'

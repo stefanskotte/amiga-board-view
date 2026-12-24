@@ -133,3 +133,90 @@ def test_labels_alone_name_ground_only_with_no_chip_in_doubt():
     # with chips that cannot settle it, the labels do (and say so); with chips that disagree, nothing is named
     b = {'nets': NETS, 'parts': [logic('U1'), logic('U2', x0=2000), logic('U3', x0=4000)]}
     assert ln.rails(b, [('GND', 'CN1', '2', 1), ('+5V', 'CN2', '1', 1)])['GND'] is None
+
+# ---- +12V and -12V: the board's own word and a chip's supply pin
+def two(ref, value, a, b, x=0, y=9000): return [ref, value, 0, [pad(1, x, y, a), pad(2, x, y + 300, b)], []]
+G, P, M, VP, VM, S, T, IN = range(8)   # ground, +12V, -12V, the 1488's two supply pins, two signals, the connector side of -12V
+N12 = [f'Net-(X{i}-Pad1)' for i in range(8)]
+def board12(*more, u28=None):
+    """A 1488 fed from both rails through a diode each, as on the A1200, with a capacitor on each supply pin."""
+    return {'nets': N12, 'parts': [u28 or dip('U28', '1488', {1: VM, 2: S, 3: T, 7: G, 14: VP}), two('D1', '1N4001', VP, P), two('D2', '1N4001', M, VM, 500),
+                                   two('C1', '47nF', VP, G, 1000), two('C2', '47nF', VM, G, 1500), *more]}
+W12 = [('+12V', P, 'printed +12V beside CN1 pad 4'), ('-12V', M, 'printed -12V beside LF1C pad 1')]
+
+def test_a_word_and_a_supply_pin_name_a_rail():
+    r = ln.rails12(board12(), W12, G, {G: 'GND'})
+    assert r == {'+12V': (P, [W12[0][2]], ['U28 (1488 pin 14, through D1)']), '-12V': (M, [W12[1][2]], ['U28 (1488 pin 1, through D2)'])}
+
+def test_one_kind_of_evidence_names_nothing():
+    known = {G: 'GND'}
+    assert ln.rails12(board12(), [], G, known) == {}                                        # the chip alone: a supply, but not which voltage
+    assert ln.rails12({'nets': N12, 'parts': board12()['parts'][1:]}, W12, G, known) == {}   # the labels alone
+    assert ln.rails12(board12(), W12, None, known) == {}                                    # the 1488's way round is not known
+    assert set(ln.rails12(board12(), W12[1:], G, known)) == {'-12V'}
+
+def test_evidence_that_disagrees_names_nothing():
+    known = {G: 'GND'}; swapped = [('+12V', M, 'a'), ('-12V', P, 'b')]
+    assert ln.rails12(board12(), swapped, G, known) == {}                                   # words on the pins of the other polarity
+    assert '-12V' not in ln.rails12(board12(), W12 + [('+5V', M, 'c')], G, known)           # another rail's word on the net
+    assert '-12V' not in ln.rails12(board12(), W12 + [('-12V', S, 'c')], G, known)          # the same word on an unrelated net
+    other = dip('U29', '1488', {1: S, 2: T, 3: T, 7: G, 14: VP}, x0=3000)                   # a second chip with its supply from elsewhere
+    assert '-12V' not in ln.rails12(board12(other), W12, G, known)
+    assert '-12V' not in ln.rails12(board12(), W12, G, {**known, M: 'AUDIO'})               # the net has a name already
+
+def test_the_other_side_of_a_filter_may_carry_the_same_word():
+    b = board12(two('LF1C', '', M, IN, 2000)); ws = W12 + [('-12V', IN, 'printed -12V beside CN18 pad 1')]
+    assert ln.rails12(b, ws, G, {G: 'GND'})['-12V'][0] == M
+    assert ln.inputs(b, ws, {G: 'GND', M: '-12V'}) == {IN: ('-12V', ['printed -12V beside CN18 pad 1'], 'LF1C')}
+
+def test_the_connector_side_needs_its_own_label_and_a_named_rail():
+    b = board12(two('LF1C', '', M, IN, 2000)); lab = ('-12V', IN, 'x')
+    assert ln.inputs(b, [lab], {G: 'GND'}) == {}                                            # the rail itself is not proven
+    assert ln.inputs(b, W12, {M: '-12V'}) == {}                                             # no label on this side
+    assert ln.inputs(b, [lab, ('+12V', IN, 'y')], {M: '-12V'}) == {}                        # two rails' labels
+    assert ln.inputs(b, [('+12V', IN, 'y')], {M: '-12V'}) == {}                             # another rail's label
+    assert ln.inputs(board12(two('LF1C', '', M, M, 2000)), [lab], {M: '-12V'}) == {}        # bridged: one net, one name
+    one = board12(['LF1C', 'FILTER', 0, [pad(1, 2000, 9000, IN)], []])
+    assert ln.inputs(one, [lab], {M: '-12V'}) == {}                                         # the filter's second pad is not in the data (ReCD32)
+
+def test_an_op_amp_counts_only_beside_a_proven_rail():
+    amp = dip('U15', 'LF347', {4: P, 11: M, 1: S, 14: S}, x0=3000)
+    assert ln.rails12({'nets': N12, 'parts': [amp]}, W12, G, {}) == {}                      # its supply pins swap when it is turned
+    r = ln.rails12(board12(amp), W12, G, {G: 'GND'})
+    assert r['-12V'][2] == ['U28 (1488 pin 1, through D2)', 'U15 (LF347 pin 11)']
+
+def test_a_regulators_input_is_a_positive_supply():
+    pins = {1: S, 2: G, 3: G, 6: G, 7: G, 8: P}; used = [two('C1', '1uF', S, G), two('C2', '1uF', P, G, 500)]
+    for u in (dip('U32', '78L05', pins, shuffle=[5, 6, 7, 8, 4, 3, 2, 1]), dip('U32', '78L05', pins, shuffle=[1, 2, 3, 4, 5, 6, 7, 8], side=1)):
+        r = ln.rails12({'nets': N12, 'parts': [u, *used]}, [('+12V', P, 'printed 12V OUT beside SW1 pad 2')], None, {})
+        assert r['+12V'][2] == ['U32 (78L05 pin 8)']
+        assert ln.rails12({'nets': N12, 'parts': [u, *used]}, [('+12V', S, 'x')], None, {}) == {}   # its output is not
+
+def test_a_label_between_two_parts_names_neither():
+    parts = [['R952A', '', 0, [pad(2, 0, 0, 5)], []], ['CN5', '', 0, [pad(4, 330, 60, 6)], []]]
+    assert ln.tie(('+12V', 100, 160, 2, (100, 70, 200, 160)), parts) is None
+    assert ln.tie(('+12V', 100, 160, 2, (100, 70, 200, 160)), parts[:1]) == ('R952A pad 2', 5)
+    # the anchor and the text's box say different nets: neither counts
+    far = [['A', '', 0, [pad(1, 0, 0, 5)], []], ['B', '', 0, [pad(1, 700, 0, 6)], []]]
+    assert ln.tie(('GND', 160, 0, 2, (160, -80, 650, 0)), far) is None
+
+@pytest.mark.skipif(SKIP, reason='needs build/boards.json and the ReAmiga sources')
+def test_the_12_volt_rails_again_from_the_raw_pads():
+    """Each new rail name held against the board's own pads, without the tool: the 1488's negative supply comes from -12V
+    and its positive one from +12V, through at most a diode, and the two sides of a filter never share a net."""
+    import json
+    with open(os.path.join(ROOT, 'build', 'boards.json'), encoding='utf8') as f: B = {b['id']: b for b in json.load(f)}
+    seen = 0
+    for bid in sorted(b for b in B if b.startswith(('rea1200', 'a1200-clone', 'rea3000'))):
+        b = B[bid]; name = {n: v[0] for n, v in net_names.load(ROOT, bid, b['nets'], b['parts']).items()}
+        u = next(p for p in b['parts'] if p[1] == '1488'); at = {a[0]: a for a in u[3]}   # here the file order is the pin order: pin 7 is on ground
+        assert name[at['7'][8]] == 'GND', bid
+        for pin, rail in (('14', '+12V'), ('1', '-12V')):
+            n = at[pin][8]; far = {a[8] for p in b['parts'] if p[1] == '1N4001' and n in {x[8] for x in p[3]} for a in p[3]} | {n}
+            assert rail in {name.get(x) for x in far}, f'{bid} {rail}'
+            assert {'+12V': '-12V', '-12V': '+12V'}[rail] not in {name.get(x) for x in far}; seen += 1
+        for p in b['parts']:
+            if p[0].startswith('LF1') and p[3][0][8] != p[3][1][8]:
+                a, c = sorted((name[x[8]] for x in p[3]), key=len); assert c == a + ' IN', f'{bid} {p[0]}'
+    assert seen == 18
+    assert not [v for v in net_names.load(ROOT, 'recd32', B['recd32']['nets']).values() if v[0].endswith(' IN')]   # its filters have one pad each in the data
