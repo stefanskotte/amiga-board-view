@@ -16,7 +16,7 @@ import { provider } from '../src/chat/providers'
 import type { Model } from '../src/model'
 import type { BoardMeta } from '../src/types'
 import { questions, readiness } from './auto'
-import { grade, type Case, type Mark } from './grade'
+import { grade, type Case, type Mark, type Other } from './grade'
 
 export interface Options { via: 'claude' | 'openrouter'; model: string; only: string[]; boards: string[]; at_once: number; out: string; record: boolean }
 type Talk = { ask(q: string): Promise<string>; end(): void }
@@ -41,10 +41,11 @@ const TRIED = new URL('web/eval/tried.json', root)
 
 /** The chat's tools on one open board, with a record of what they returned. */
 function bench(boards: BoardMeta[], meta: BoardMeta, model: Model) {
-  const log: string[] = [], calls: string[] = []
+  const log: string[] = [], calls: string[] = [], far = new Map<string, string[]>()   // far: what was returned about each other board
   const host: Host = { boards: () => boards, open: () => ({ meta, model, part: null, pin: null, signals: [] }), notes: () => null, show: () => '', say: () => {} }
-  const tools: Tool[] = chatTools(host, src).map(t => ({ ...t, run: async a => { calls.push(t.name); try { const r = await t.run(a); log.push(JSON.stringify(r)); return r } catch (e) { log.push((e as Error).message); throw e } } }))
-  return { host, tools, log, calls }
+  const tools: Tool[] = chatTools(host, src).map(t => ({ ...t, run: async a => { calls.push(t.name); try { const r = await t.run(a), s = JSON.stringify(r), id = (r as { board?: { id?: string } }).board?.id; log.push(s); if (id && id !== meta.id) far.set(id, [...far.get(id) ?? [], s]); return r } catch (e) { log.push((e as Error).message); throw e } } }))
+  const others = (): Promise<Other[]> => Promise.all([...far].map(async ([id, l]) => ({ id, m: await src.board(id), seen: l.join('\n') })))
+  return { host, tools, log, calls, others }
 }
 
 /** Through Claude Code and its own sign-in: our instructions, our tools and nothing else of it. */
@@ -101,7 +102,7 @@ export async function main(o: Options): Promise<number> {
           const add = notesFor(notes, told); if (add) told = add
           const from = b.calls.length, t0 = Date.now(), text = await talk.ask(`${viewerNote(b.host.open())}\n${add ? add + '\n' : ''}${t.say}`)
           b.log.push(t.say)
-          r.turns.push({ say: t.say, text, marks: grade(text, t, model, b.log.join('\n')), calls: b.calls.slice(from), seconds: Math.round((Date.now() - t0) / 1000) })
+          r.turns.push({ say: t.say, text, marks: grade(text, t, model, b.log.join('\n'), await b.others()), calls: b.calls.slice(from), seconds: Math.round((Date.now() - t0) / 1000) })
         }
       } catch (e) { r.error = (e as Error).message } finally { talk?.end() }
       const bad = r.turns.flatMap((t, i) => t.marks.filter(m => !m.ok).map(m => `${i + 1}: ${m.what}`)); console.log(`${r.error || bad.length ? 'FAIL' : 'ok  '} ${c.id}${r.error ? ` (${r.error})` : ''}${bad.length ? `\n       ${bad.join('\n       ')}` : ''}`)

@@ -35,5 +35,15 @@ describe('marking', () => {
     expect(invented('R0 and R9 on [[U1]]', fromSlim({ ...b, chips } as unknown as SlimBoard))).toEqual(['R9']); expect(invented('R0 on [[U1]]', fromSlim(b as unknown as SlimBoard))).toEqual(['R0'])
   })
   it('a signal called R0 is not a resistor', () => { const s = fromSlim({ format: 1, id: 's', nets: ['/video/r0'], power: [], parts: [['U1', '', 0, [['1', 0, 0]]]] } as SlimBoard); expect(invented('R0 and R9 on [[U1]]', s)).toEqual(['R9']) })
+  it('a part of another board counts only when that board was looked up, is linked, and has the part', () => {
+    const far = fromSlim({ format: 1, id: 'main', nets: ['CLK', 'GND'], power: [1], parts: [['U204', '74F04', 0, [['6', 0, 0]]], ['U110', '', 0, [['1', 0, 0]]]] } as SlimBoard), on = [{ id: 'main', m: far, seen: 'U204 U110 CLK' }]
+    expect(invented('[[main:U204.6]] on [[main:CLK]] also goes to U110; see [[main:sheet 2]]', m, on)).toEqual([])
+    expect(invented('[[main:U204]], U110 and R9', m, on)).toEqual(['R9'])                                 // on neither board
+    expect(invented('U204 and U110', m, on)).toEqual(['U204', 'U110'])                                    // the answer never says which board
+    expect(invented('[[main:U204]] and U110', m, [{ ...on[0], seen: 'U204' }])).toEqual(['U110'])         // there, but not looked up
+    expect(invented('[[main:U204]] and [[U110]]', m, on)).toEqual(['U110'])                               // a button that would open this board
+    expect(invented('[[main:U999]] [[main:U204.9]]', m, on)).toEqual(['main:U999', 'main:U204.9'])        // not on that board either
+    expect(invented('[[main:U204]]', m)).toEqual(['main:U204'])                                           // that board was never looked up
+  })
   it('the ending is the last paragraph, or the last list with its heading', () => { expect(ending('a\n\nb')).toBe('b'); expect(ending('a\n\nMeasure:\n- x\n- y')).toBe('Measure:\nx\ny') })
 })

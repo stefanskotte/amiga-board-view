@@ -172,5 +172,11 @@
   "model": "opus",
   "questions": 2,
   "without_a_fault": 2
+ },
+ "a3000-daughterboard": {
+  "date": "2026-12-25",
+  "model": "opus",
+  "questions": 2,
+  "without_a_fault": 1
  }
 }
