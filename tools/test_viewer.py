@@ -1553,6 +1553,12 @@ with sync_playwright() as p:
         g.set_viewport_size({'width': w, 'height': h}); g.wait_for_timeout(200)
         sh, ch = g.evaluate("[document.getElementById('home').scrollHeight, document.getElementById('home').clientHeight]")
         check(f'the start page fits {w}x{h} with no scrolling ({sh} in {ch})', sh <= ch)
+    wide = g.add_style_tag(content='#home *{font-family:Verdana,"DejaVu Sans",sans-serif!important}')   # Linux's font is wider than a Mac's: names wrap, so rows are taller
+    for w, h in ((1280, 720), (1440, 900)):
+        g.set_viewport_size({'width': w, 'height': h}); g.wait_for_timeout(200)
+        sh, ch = g.evaluate("[document.getElementById('home').scrollHeight, document.getElementById('home').clientHeight]")
+        check(f'and in a wide font at {w}x{h} ({sh} in {ch})', sh <= ch)
+    wide.evaluate('e => e.remove()')
     check('the offline download is offered on the site only', g.is_visible('#hoff a') != offline)
     check('no "Continue" for a first visit', g.locator('.hcont').count() == 0)
     g.click('.hcard:has-text("CD32 Rev 4.1")'); g.wait_for_function("() => window.__abv.model() && window.__abv.model().data.id === 'cd32-r41' && !window.__abv.home()", timeout=30000)
