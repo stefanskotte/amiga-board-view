@@ -13,6 +13,13 @@ describe('questions made from a board', () => {
     expect(way(m, pin('CN1', '1'))!.refs).toEqual(['CN1', 'E1', 'R1', 'U1']); for (const n of ['2', '3', '4']) expect(way(m, pin('CN1', n))).toBeNull()
     expect(questions(m, 'fx')).toEqual([{ id: 'fx:CN1.1', board: 'fx', path: ['CN1', 'E1', 'R1', 'U1'], turns: [{ say: expect.stringContaining('CN1 pin 1 is dead'), must: ['E1', 'R1', 'U1'], next: ['CN1', 'E1', 'R1', 'U1', 'OUT'] }] }])
   })
+  it('leave out a signal that comes in over the card edge and that no chip here drives: its source is on another board', () => {
+    const chips = (role: string) => ({ sources: {}, on: { U1: 'x' }, kinds: { x: { about: '', src: [], pins: { 1: ['C', role], 2: ['D', 'in'] }, makes: {} } } })
+    const b = (role: string, edge: string, more: unknown[] = []) => questions(fromSlim({ format: 1, id: 'c', nets: ['CLK'], power: [], chips: chips(role), parts: [['CN1', '', 0, [['1', 0, 0]]], [edge, '', 0, [['1', 0, 0]]], ['U1', '', 0, [['1', 0, 0]]], ...more] } as unknown as SlimBoard), 'c').map(q => q.id)
+    expect(b('in', 'EDGE1')).toEqual([])
+    // Made here, not on an edge, not known which way it goes, or with another chip that may drive it: still asked.
+    expect(b('out', 'EDGE1')).toEqual(['c:CN1.1']); expect(b('in', 'R1')).toEqual(['c:CN1.1']); expect(b('?', 'EDGE1')).toEqual(['c:CN1.1']); expect(b('in', 'EDGE1', [['U2', '', 0, [['1', 0, 0]]]])).toEqual(['c:CN1.1'])
+  })
   it('say what the agent lacks', () => expect(readiness(m, false)).toMatchObject({ chips: 2, chips_without_a_name: ['U2'], ports_with_pin_functions: 0, schematic: false, real_pin_numbers: true }))
 })
 describe('marking', () => {

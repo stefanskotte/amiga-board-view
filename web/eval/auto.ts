@@ -4,6 +4,7 @@ import type { Model, PadM } from '../src/model'
 import { kindOf } from '../src/names'
 import { natural } from '../src/search'
 import { isRail, partLine, pinInfo, portOf, resolvePoint, signalOf } from '../mcp/board'
+import { kindOn } from '../mcp/roles'
 import { trace } from '../mcp/trace'
 import type { Case } from './grade'
 
@@ -18,6 +19,10 @@ export function way(m: Model, pad: PadM): Way | null {
   for (let at = t.signals.find(s => s.signal.name === end.signal && s.step === end.step); at?.by; at = t.signals.find(s => s.signal.name === at!.by!.from_signal && s.step === at!.step - 1)) refs.unshift(at.by.ref)
   return { pad, refs: [pad.part.ref, ...refs], chip: end.ref }
 }
+/** A signal that comes in over the board's card edge and that every chip here only receives. Its source is on another board,
+ *  so "what is between it and its chip" has no answer here. A pin whose direction is not known counts as a possible source. */
+const fromElsewhere = (m: Model, net: number) => { const on = m.nets[net].pins, chips = on.filter(d => kindOf(d.part.ref) === 0)
+  return on.some(d => /^EDGE\d/i.test(d.part.ref)) && chips.length > 0 && chips.every(d => kindOn(m, d.part.ref)?.pins[d.n]?.[1] === 'in') }
 /** Up to n questions, each on another connector: the ways with the most parts first, as they ask the most. Not one through a fuse: that is a supply. */
 export function questions(m: Model, board: string, n = 2): Case[] {
   const best = new Map<string, Way>()
@@ -25,7 +30,7 @@ export function questions(m: Model, board: string, n = 2): Case[] {
     if (!PLUG.test(p.ref) || kindOf(p.ref) > 1) continue
     const port = portOf(m, p.ref)
     for (const d of [...p.pads].sort((a, b) => natural(a.n, b.n))) {
-      if (!d.n || p.pads.filter(x => x.n === d.n).length > 1 || IDLE.test(port?.pins.find(x => x[0] === d.n)?.[1] ?? '')) continue
+      if (!d.n || p.pads.filter(x => x.n === d.n).length > 1 || IDLE.test(port?.pins.find(x => x[0] === d.n)?.[1] ?? '') || d.net >= 0 && fromElsewhere(m, d.net)) continue
       const w = way(m, d), old = best.get(p.ref); if (w && w.refs.length <= 6 && !w.refs.some(r => /^F\d/i.test(r)) && (!old || w.refs.length > old.refs.length)) best.set(p.ref, w)
     }
   }
