@@ -48,6 +48,13 @@ describe('what resistors set', () => {
     expect(board([['R1', '', '+5V', 'A'], ['CN1', '', 'A']])('A')).toMatchObject({ v: 5, kind: 'idle', others: ['CN1.1'] })
     expect(board([['R1', '', '+5V', 'A'], ['R2', '1K', 'A', 'GND']])('A')).toBeUndefined()
   })
+  it('a pull-up behind a series resistor is named as the pull-up, the series resistor as the way to it', () => {
+    // a keyboard line: the connector, 47 ohm in series, then the pull-up and the chip
+    const v = board([['CN1', '', 'KB'], ['ER1', '47', 'KB', 'KBDAT'], ['R1', '3.3K', 'KBDAT', '+5V'], ['U1', '', 'KBDAT']])
+    expect(voltWhy(v('KB')!)).toBe('tied by R1 (3.3K) to +5V, through ER1 (47 ohm). Can change it: CN1.1, U1.1')
+    expect(voltWhy(v('KBDAT')!)).toBe('tied by R1 (3.3K) to +5V. Can change it: U1.1, CN1.1')
+    expect(v('KB')!.v).toBe(5)
+  })
   it('a pack by its wiring; none when that is not known', () => {
     const p: P[] = [['RP1', '4.7k', '+5V', 'A', 'B']]
     expect(board(p, { packs: [['RP1', 'bussed', '']] })('B')!.v).toBe(5); expect(board(p)('B')).toBeUndefined()

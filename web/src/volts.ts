@@ -135,15 +135,28 @@ export function voltages(m: Model): Map<number, Volts> {
     if (diodes.some(q => ends.length > 1 || out.get(q.net)?.v !== ends[0])) continue
     const v = ends.length === 1 ? new Map(group.map(n => [n, ends[0]])) : solve(group, links, n => out.get(n)?.v)
     if (!v) continue
+    // tied: the parts that go to the supply, wherever in the group they are, and the parts in series on the way to them
+    const all = [...links.values()].flat(), pulls = new Set(all.filter(l => out.has(l.to))), sorted = (a: PartM[]) => [...new Set(a)].sort((x, y) => natural(x.ref, y.ref))
     for (const n of group) {
-      const own = links.get(n)!, from = [...new Set((ends.length === 1 ? own : [...links.values()].flat()).map(l => l.part))].sort((a, b) => natural(a.ref, b.ref))
+      const from = sorted((ends.length === 1 ? all.filter(l => pulls.has(l)) : all).map(l => l.part)), via = ends.length === 1 ? sorted(wayTo(n, links, l => pulls.has(l))) : []
       const rails = [...new Set([...links.values()].flat().filter(l => out.has(l.to) && out.get(l.to)!.kind === 'supply').map(l => name(l.to)))]
       const list = (a: string[]) => a.length > 4 ? `${a.slice(0, 4).join(', ')} and ${a.length - 4} more` : a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]
       const o = others.sort((a, b) => +(b.at === n) - +(a.at === n) || kindOf(a.pin) - kindOf(b.pin) || natural(a.pin, b.pin)).map(x => x.pin)
-      out.set(n, { v: v.get(n)!, kind: o.length ? 'idle' : 'set', why: `${ends.length === 1 ? 'tied' : 'set'} by ${list(from.map(p => ohms(p.val) === null ? p.ref : `${p.ref} (${short(ohms(p.val)!)})`))} ${ends.length === 1 ? 'to' : 'between'} ${list(rails)}`, others: [...new Set(o)] })
+      const parts = (a: PartM[]) => list(a.map(p => ohms(p.val) === null ? p.ref : `${p.ref} (${short(ohms(p.val)!)})`))
+      out.set(n, { v: v.get(n)!, kind: o.length ? 'idle' : 'set', why: `${ends.length === 1 ? 'tied' : 'set'} by ${parts(from)} ${ends.length === 1 ? 'to' : 'between'} ${list(rails)}${via.length ? `, through ${parts(via)}` : ''}`, others: [...new Set(o)] })
     }
   }
   return out
+}
+/** The parts in series between a signal and the nearest signal of its group with a link that ends the way (one to a supply): none when it has one itself. */
+function wayTo(from: number, links: Map<number, Link[]>, ends: (l: Link) => boolean): PartM[] {
+  const by = new Map<number, PartM[]>([[from, []]])
+  for (const todo = [from]; todo.length;) {
+    const n = todo.shift()!, l = links.get(n) ?? []
+    if (l.some(ends)) return by.get(n)!
+    for (const x of l) if (links.has(x.to) && !by.has(x.to)) { by.set(x.to, [...by.get(n)!, x.part]); todo.push(x.to) }
+  }
+  return []
 }
 const short = (r: number) => r >= 1e6 ? `${+(r / 1e6).toPrecision(3)}M` : r >= 1e3 ? `${+(r / 1e3).toPrecision(3)}K` : `${r} ohm`
 
