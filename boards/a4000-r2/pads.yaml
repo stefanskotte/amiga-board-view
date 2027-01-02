@@ -1,0 +1,6 @@
+# Pads the copper artwork draws at a wrong size (tools/pads.py; HANDOFF.md, "Pads drawn at a wrong size").
+- layer: TOP
+  parts: [D305, D306, D307, D502]
+  drawn: [3.81, 3.81]
+  as: [1.78, 1.24]
+  why: 'The four lying diodes have 3.81 mm square pads that cover the tracks between them. The A4000D Rev B, whose parts list this board shares, has the same pads at 1.78 x 1.24 mm, and this board has that size turned a quarter on the upright diodes D503, D504 and D505.'

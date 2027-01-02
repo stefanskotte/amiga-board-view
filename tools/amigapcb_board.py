@@ -53,9 +53,9 @@ def _legs(js):
         ends[a].append((p, a[1] == b[1])); ends[b].append((p, a[1] == b[1]))
     return {pt: [p for p, _ in v] for pt, v in ends.items() if any(h for _, h in v) and any(not h for _, h in v)}
 
-def _layer(js, drop=frozenset()):
+def _layer(js, drop=frozenset(), resize=None):
     """A layer's paths and flashes as a gerber.Layer (mm, y up), plus its flashes as (kind, x, y, w, h). drop: ids of
-    paths left out (film marks)."""
+    paths left out (film marks). resize: {id of a flash: (ap_w, ap_h)}, pads drawn at another size (tools/pads.py)."""
     L = gerber.Layer(); codes = {}; fl = []
     def ap(w, h):
         k = (w, h)
@@ -80,8 +80,9 @@ def _layer(js, drop=frozenset()):
         last = (size, spot)
         if stray: L.strays = getattr(L, 'strays', 0) + 1; continue
         x, y = _mm(f['x'], f['y'])
-        L.ops.append((True, 'flash', (ap(f['ap_w'], f['ap_h']), x, y)))
-        w = f['ap_w'] / DPI * INCH; fl.append((f['ftype'], x, y, w, f['ap_h'] / DPI * INCH if f['ap_h'] else w, not f['ap_h']))
+        aw, ah = (resize or {}).get(id(f), size)
+        L.ops.append((True, 'flash', (ap(aw, ah), x, y)))
+        w = aw / DPI * INCH; fl.append((f['ftype'], x, y, w, ah / DPI * INCH if ah else w, not ah))
     return L, fl
 
 def _align(pins, flashes):
@@ -172,9 +173,10 @@ def _node_names(rows):
         out[n] = nm; taken.add(n)
     return out
 
-def _read(parts_path, bid, fix=None):
+def _read(parts_path, bid, fix=None, pads=None):
     """The board's layers, pins (lined up with the copper) and netlist nodes. fix: the board's corrections
-    (tools/corrections.py), {(ref, pin): {'was', 'src'}}: the name is taken off the pin, and its node with it."""
+    (tools/corrections.py), {(ref, pin): {'was', 'src'}}: the name is taken off the pin, and its node with it.
+    pads: the board's pad sizes put right (tools/pads.py), [{'layer', 'parts', 'drawn', 'as', 'why'}]."""
     folder = os.path.dirname(parts_path)
     info = _load(folder, 'pcb-info.json'); comps = _load(folder, 'parts.json').get('comp') or {}
     have = {l['layer'] for l in info.get('layers', [])}
@@ -186,15 +188,38 @@ def _read(parts_path, bid, fix=None):
     # GROUND and D_24 to VCC (28 December 2026). An L on one side only is
     # kept as copper. On the planes a mark is drawn as a gap and kept: a gap can only split copper, never join it.
     marks = set(_legs(js['TOP'])) & set(_legs(js['BOT'])) if 'TOP' in js and 'BOT' in js else set()
-    layers, flashes = {}, {}
+    layers, flashes, drops = {}, {}, {}
     for name, j in js.items():
-        drop = {id(p) for pt, ps in _legs(j).items() if pt in marks for p in ps} if name in SIGNAL else set()
-        layers[name], flashes[name] = _layer(j, drop)
+        drops[name] = {id(p) for pt, ps in _legs(j).items() if pt in marks for p in ps} if name in SIGNAL else set()
+        layers[name], flashes[name] = _layer(j, drops[name])
     if 'TOP' not in layers or 'BOT' not in layers: raise BoardError('the TOP and BOT copper layers are needed')
     raw = [(float(p['x']), float(p['y'])) for c in comps.values() for p in (c.get('pins') or {}).values()]
     if not raw: raise BoardError('the parts list has no pins')
     ox, oy = _align(raw, [(x, y) for n in ('TOP', 'BOT') for _, x, y, *_ in flashes[n]])
     pin_mm = lambda x, y: (float(x) * INCH + ox, float(y) * INCH + oy)   # parts.json has y up, as gerber.py does
+    # Pads the artwork draws at a wrong size (boards/<id>/pads.yaml; the A4000D Rev 2's four lying diodes, whose
+    # pads are 3.81 mm squares that cover the tracks between them). A pad is only ever drawn smaller, so the change
+    # can part copper and never join it, and only at a size the layer flashes elsewhere, as it stands or turned a
+    # quarter. convert() then wants every pin of those parts undisputed.
+    resized = []   # (layer, parts, pads changed)
+    for e in pads or []:
+        name = e['layer']; mm = lambda a: (round(a[0] / DPI * INCH, 2), round((a[1] or a[0]) / DPI * INCH, 2))
+        if name not in js or name not in ('TOP', 'BOT'): raise BoardError(f'pads: the board has no {name} copper layer')
+        drawn, to = tuple(e['drawn']), tuple(e['as'])
+        if not (to[0] <= drawn[0] and to[1] <= drawn[1] and to != drawn): raise BoardError(f'pads: {to[0]} x {to[1]} mm is not smaller than {drawn[0]} x {drawn[1]} mm: a pad may only be drawn smaller')
+        used = {mm((f['ap_w'], f['ap_h'])): (f['ap_w'], f['ap_h']) for f in js[name].get('flashes', []) if f['ap_w'] and f['ap_h']}
+        ap = used.get(to) or tuple(reversed(used.get(to[::-1], ()))) or None
+        if ap is None: raise BoardError(f'pads: the {name} layer flashes no pad of {to[0]} x {to[1]} mm, as it stands or turned a quarter')
+        change = {}
+        for ref in e['parts']:
+            if ref not in comps: raise BoardError(f'pads: the board has no part {ref}')
+            at = [pin_mm(p['x'], p['y']) for p in (comps[ref].get('pins') or {}).values()]
+            hit = [f for f in js[name].get('flashes', []) if f['ap_h'] and mm((f['ap_w'], f['ap_h'])) == drawn
+                   and any(math.dist(_mm(f['x'], f['y']), a) <= max(drawn) / 2 for a in at)]
+            if not hit: raise BoardError(f'pads: {ref} has no pad of {drawn[0]} x {drawn[1]} mm on {name}: the entry is out of date')
+            change.update((id(f), ap) for f in hit)
+        layers[name], flashes[name] = _layer(js[name], drops[name], change)
+        resized.append((name, list(e['parts']), len(change)))
     holes = _Grid([(x, y, w) for _, x, y, w, _, _ in flashes.get('DRL', [])])
     pads_at = {n: _Grid([(x, y, (k, w, h, rnd)) for k, x, y, w, h, rnd in flashes[n]]) for n in ('TOP', 'BOT')}
     # A part placed one pin step off its own holes (A4000T CN450: 38 of its 40 pins on a hole, the two past the end of
@@ -290,7 +315,7 @@ def _read(parts_path, bid, fix=None):
     if on < 0.85 * len(pins):
         raise BoardError(f'only {on} of {len(pins)} pins lie on a pad in the copper: the parts and layers do not line up')
     print(bid, f'pins lined up with the copper at ({ox:.2f}, {oy:.2f}) mm: {on} of {len(pins)} on a flashed pad')
-    return comps, layers, flashes, pins, node, holes, pads_at, on, moved, edge, fixed, across, placed
+    return comps, layers, flashes, pins, node, holes, pads_at, on, moved, edge, fixed, across, placed, resized
 
 def _holes(pins, flashes):
     """The drilled holes the planes can reach: through-hole pins ('pin', i) and the vias no pin uses ('via', i), as
@@ -330,15 +355,16 @@ def plane_check(parts_path, px=0.03175):
         out[name] = dict(got, missed={top: dict(missed)}, same_art=same)
     return out
 
-def convert(parts_path, meta, px=0.03175, sheet=None, settle=False, fix=None, probe=None):
+def convert(parts_path, meta, px=0.03175, sheet=None, settle=False, fix=None, probe=None, pads=None):
     """sheet: the schematic's pins, {ref: {pin: [name, page, x, y]}} (schread.read_pdf), or None. With a sheet each
     disputed pin gains what the sheet calls it ([name, page, x, y], or None where the sheet names it nothing); with
     settle=True a disputed pin takes the net the schematic confirms as the only one on its copper (rule (c), see sheet_net below).
     fix: the board's corrections (tools/corrections.py): each takes a wrong netlist name off a pin, where the copper bears it out.
-    probe: a dict that takes the pins and the copper joining them as read here (tools/board_checks.py)."""
+    probe: a dict that takes the pins and the copper joining them as read here (tools/board_checks.py).
+    pads: the board's pad sizes put right (tools/pads.py): pads the artwork draws too big, drawn at their own size."""
     import numpy as np, scipy.ndimage as nd
     folder = os.path.dirname(parts_path)
-    comps, layers, flashes, pins, node, holes, pads_at, on, moved, edge, fixed, across, placed = _read(parts_path, meta['id'], fix)
+    comps, layers, flashes, pins, node, holes, pads_at, on, moved, edge, fixed, across, placed, resized = _read(parts_path, meta['id'], fix, pads)
     # The area to draw: every layer's artwork, plus a margin.
     bx = [L.box() for n, L in layers.items() if n in SIGNAL and L.box()]
     box = (min(b[0] for b in bx) - 1, min(b[1] for b in bx) - 1, max(b[2] for b in bx) + 1, max(b[3] for b in bx) + 1)
@@ -676,6 +702,8 @@ def convert(parts_path, meta, px=0.03175, sheet=None, settle=False, fix=None, pr
     if swapped: d['swapped'] = swapped   # pins whose netlist names were exchanged: [ref, pin, pin]
     if corrected: d['corrected'] = corrected   # pins a wrong netlist name was taken off: [ref, pin, the name, src]
     if disputed: d['disputed'] = disputed
+    still = sorted({f'{x[0]}.{x[1]}' for x in disputed} & {f'{p[0]}.{p[1]}' for p in pins if any(p[0] in parts_ for _, parts_, _ in resized)})
+    if still: raise BoardError(f'pads: {", ".join(still)} are still disputed with the pads drawn smaller: the entry does not put the copper right')
     if from_sheet: d['from_sheet'] = from_sheet
     if not netlist: d['copper_only'] = True
     print(meta['id'], f'{len(pins)} pins ({on} on a pad), {len(parts)} parts, {len(nets)} nets, {len(vlist)} vias;',
@@ -688,6 +716,7 @@ def convert(parts_path, meta, px=0.03175, sheet=None, settle=False, fix=None, pr
           f'{len(placed)} pins put on their pad {[f"{a}.{b}" for a, b, _ in placed]}; '
           f'{len(corrected)} wrong netlist names taken off their pins {[f"{a}.{b}" for a, b, *_ in corrected]}'
           f'; {len(swapped)} pairs of pins given each other\'s netlist names {[f"{r}.{a}/{b}" for r, a, b in swapped]}'
+          f'; {sum(k for _, _, k in resized)} pads drawn at their own size {[r for _, ps, _ in resized for r in ps]}'
           + ''.join(f'; card-edge {ref}: ' + ('the faces of its pins not told by the netlist, no copper taken' if w is None else f'pin {pins[edge[ref][0][w]][1]} and its like on top, pin {pins[edge[ref][0][1 - w]][1]} and its like on the bottom') for ref, w in sorted(faces.items()))
           + (f'; {shorted} copper regions joining both planes, left without a net' if shorted else '')
           + (f'; {len(from_sheet)} disputed pins settled where the schematic confirms only their name on the copper' if sheet else ''))

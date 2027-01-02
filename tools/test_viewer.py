@@ -621,8 +621,9 @@ with sync_playwright() as p:
     check(f'A2386: chip pins on the VCC and GND planes show those nets, named from the plane layers ({row(13)!r}, {row(7)!r})', 'VCC' in row(13) and 'GND' in row(7))
     g.click('#out .prow > .r[data-n="13"]'); g.wait_for_timeout(150); o = g.inner_text('#out')
     check('A2386: choosing the VCC pin lists the pins on VCC', 'VCC' in o and 'pin=13' in g.evaluate('location.hash') and 'U101' in o)
-    g.close(); g = open_page(b, '#board=a4000-r2&part=CN351')
-    check('floppy port: a pin whose netlist and copper disagree reads unsure, never no connection', 'unsure' in g.inner_text('#out .pins .r[data-n="8"]') and g.locator('#out .pins .r.unk[data-n="8"]').count() == 1)
+    g.close()
+    # (Until 31 December 2026 a check here opened the A4000 Rev 2's floppy port, whose pin 8 was disputed, and wanted
+    # "unsure" and never "no connection" on it. No port on any board has a disputed pin now; ports.test.ts keeps the wording.)
     g = open_page(b, '#board=a4000&part=CN900')
     check('IDE header: unconfirmed pins say so, not a guess', g.locator('#out .pins .r.unk').count() == 4 and 'not confirmed' in g.inner_text('#out .pins .r.unk >> nth=0'))
     g = open_page(b, '#board=a4000&part=CN175')
@@ -951,17 +952,17 @@ with sync_playwright() as p:
         check('DIR inside a chip symbol is only a possible match', dirm and not any(m['exact'] for m in dirm))
         check('...and the panel says possibly', 'possibly' in g2.inner_text('#out').lower())
         g2.close()
-        # a disputed pin's "page 7" opens the sheet at the pin, centred (A4000 Rev 2 D307 pin 1 on the Rev B sheet; until
-        # 30 December 2026 this was the A4000T's C165A pin 2, which is no longer disputed)
-        g2 = open_page(b, '#board=a4000-r2&part=D307&pin=1'); g2.wait_for_selector('#out button.lnk:has-text("page 7")', timeout=30000)
-        g2.click('#out button.lnk:has-text("page 7")'); st2 = wait_drawn(g2); g2.wait_for_timeout(300); st2 = g2.evaluate(SCH)
+        # a disputed pin's "page 4" opens the sheet at the pin, centred (A4000 Rev 2 C200 pin 2 on the Rev B sheet; the
+        # A4000T's C165A pin 2 and this board's D307 pin 1 did this before and are no longer disputed)
+        g2 = open_page(b, '#board=a4000-r2&part=C200&pin=2'); g2.wait_for_selector('#out button.lnk:has-text("page 4")', timeout=30000)
+        g2.click('#out button.lnk:has-text("page 4")'); st2 = wait_drawn(g2); g2.wait_for_timeout(300); st2 = g2.evaluate(SCH)
         sp = st2['spot']
-        check(f'"page 7" opens the schematic at D307 pin 1 ({sp})', st2['open'] and st2['set'] == 'A4000_Rb' and st2['page'] == 6 and sp and sp['page'] == 6 and abs(sp['dx']) < 2 and abs(sp['dy']) < 2 and 'sheet=7' in g2.evaluate('location.hash'))
-        # ...and the spot is D307's pin 1 on the sheet: the pin number "1" within 3 points, the reference within 20
+        check(f'"page 4" opens the schematic at C200 pin 2 ({sp})', st2['open'] and st2['set'] == 'A4000_Rb' and st2['page'] == 3 and sp and sp['page'] == 3 and abs(sp['dx']) < 2 and abs(sp['dy']) < 2 and 'sheet=4' in g2.evaluate('location.hash'))
+        # ...and the spot is C200's pin 2 on the sheet: the pin number "2" within 3 points, the reference within 20
         near = g2.evaluate("""async ([x, y]) => { const s = await (await fetch('data/sch/A4000_Rb.json')).json()
           const d = w => Math.hypot(Math.max(w[1] - x, 0, x - w[3]), Math.max(w[2] - y, 0, y - w[4]))
-          const best = t => Math.min(...s.pages[6].words.filter(w => w[0] === t).map(d)); return [best('1'), best('D307')] }""", [sp['x'], sp['y']]) if sp else None
-        check(f'...where the sheet has pin 1 of D307 ({near})', bool(near) and near[0] <= 3 and near[1] <= 20)
+          const best = t => Math.min(...s.pages[3].words.filter(w => w[0] === t).map(d)); return [best('2'), best('C200')] }""", [sp['x'], sp['y']]) if sp else None
+        check(f'...where the sheet has pin 2 of C200 ({near})', bool(near) and near[0] <= 3 and near[1] <= 20)
         g2.close()
         # the drawing fails: say so once, no endless retries
         g2 = b.new_page(viewport={'width': 1400, 'height': 860}); reqs = []

@@ -685,3 +685,32 @@ def test_a_pin_that_could_pair_with_two_is_left_alone(tmp_path):
 def test_the_same_name_on_both_pins_is_no_exchange(tmp_path):
     d = turned(tmp_path, {'1': (3, 1, 'B'), '2': (3, 2, 'B')})
     assert 'swapped' not in d and nets(d)['R1', '1'] is None and nets(d)['R1', '2'] == 'B'
+# Pads the artwork draws too big (boards/<id>/pads.yaml).
+def big(x, y, s=90): return {**flash(x, y), 'ap_w': s, 'ap_h': s}
+WIDE = {'layer': 'TOP', 'parts': ['D1'], 'drawn': [11.43, 11.43], 'as': [1.27, 1.27], 'why': 'x'}
+def diode(tmp_path, entry=WIDE, more=()):
+    # D1's two pads are 90 px squares; a track from U1 ends on U2 between them, and both pads cover it
+    parts = {'D1': ('TOP', {'1': (1, 1, 'A'), '2': (1.4, 1, 'B')}), 'U1': ('TOP', {'1': (1.2, 2, 'C')}), 'U2': ('TOP', {'1': (1.2, 1, 'C')}),
+             'U3': ('TOP', {'1': (3, 1, 'A'), '2': (3, 2, 'B')})}
+    fl = [big(1, 1), big(1.4, 1), flash(1.2, 2), flash(1.2, 1), flash(3, 1), flash(3, 2)]
+    return amigapcb_board.convert(board(tmp_path, parts, [trace((1.2, 2), (1.2, 1)), *more], fl), META, pads=[entry] if entry else None)
+
+def test_pads_drawn_too_big_join_the_track_between_them(tmp_path):
+    d = diode(tmp_path, None)
+    assert {(x[0], x[1]) for x in d['disputed']} == {('D1', '1'), ('D1', '2')}   # both lie on the copper of C
+
+def test_pads_drawn_at_their_own_size_leave_the_track_between_them_alone(tmp_path):
+    # A4000D Rev 2: D305, D306, D307 and D502 have 3.81 mm square pads where the Rev B has 1.78 x 1.24 mm
+    d = diode(tmp_path); n = nets(d)
+    assert (n['D1', '1'], n['D1', '2'], n['U1', '1'], n['U2', '1']) == ('A', 'B', 'C', 'C') and 'disputed' not in d
+    assert [(a[3], a[4]) for p in d['parts'] if p[0] == 'D1' for a in p[3]] == [(127, 127)] * 2   # the pad shown is the smaller one
+
+@pytest.mark.parametrize('change, say', [
+    ({'as': [12.7, 12.7]}, 'only be drawn smaller'), ({'as': [2.0, 2.0]}, 'flashes no pad of'), ({'parts': ['U1']}, 'out of date'),
+    ({'parts': ['D9']}, 'no part D9'), ({'layer': 'BOT'}, 'flashes no pad of')])
+def test_a_pad_entry_the_artwork_does_not_bear_out_stops_the_build(tmp_path, change, say):
+    with pytest.raises(amigapcb_board.BoardError, match=say): diode(tmp_path, {**WIDE, **change})
+
+def test_a_pad_entry_that_leaves_its_part_disputed_stops_the_build(tmp_path):
+    # the smaller pad of D1 pin 1 (A) still sits on a track to U1 (C): the entry does not put the copper right
+    with pytest.raises(amigapcb_board.BoardError, match='still disputed'): diode(tmp_path, more=[trace((1, 1), (1.2, 2))])

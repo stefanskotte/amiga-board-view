@@ -80,13 +80,13 @@ def find(probe, board, on_plane=None):
 
 def run(ids=None):
     """{board id: rows} for the boards read from Chris's data (those named, or all)."""
-    import corrections
+    import corrections, pads
     from manifest import load_boards, layout_file
     S = os.path.join(R, 'sources'); res = {}
     for m in load_boards(R):
         if m['layout']['reader'] != 'amigapcb' or (ids and m['id'] not in ids): continue
         probe = {}; meta = dict(id=m['id'], name=m['name'], kind=m['kind'], src=m['credit'], lic=m['licence'])
-        res[m['id']] = find(probe, A.convert(layout_file(m, S), meta, fix=corrections.load(R, m['id']), probe=probe))
+        res[m['id']] = find(probe, A.convert(layout_file(m, S), meta, fix=corrections.load(R, m['id']), probe=probe, pads=pads.load(R, m['id'])))
     return res
 
 if __name__ == '__main__':
