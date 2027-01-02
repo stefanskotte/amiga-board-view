@@ -4,20 +4,29 @@ names against the copper, with no second source. Nothing is changed and nothing 
 look at on the schematic. The copper is the reader's own (amigapcb_board.convert), corrections applied.
 
   pad      a pin that lies on no pad (a part with eight or more is one line; a one-pin mark with no name is none)
-  shorted  a two-pin part with both pins on one net
+  shorted  a two-pin part with both pins on one net, but for a jumper or a bead
   swapped  two pins of a part, each on copper that carries the other's name and not its own, where the reader did
            not exchange them itself (a pin that could pair with two others)
   alone    a named pin whose copper joins other pins, none of its name, though the name has pins elsewhere
            (three or more; not a pin of a swapped pair; not a supply pin whose copper reaches that supply's plane)
 
+Two more are counted and listed after those. They are what the data looks like where it is right, so a place to look
+at only when the part itself is in doubt:
+
+  link     a jumper or a ferrite bead with both pins on one net: a jumper closed by a track, or a bead the netlist
+           does not part the net at (by the reference: JP, J or FB, with Chris's X before it or not)
+  nolead   a pin with no pad, no name and no copper on a part of three or more pins, all of whose other pins lie
+           on pads: a lead the part does not have (six of U102's on the A4000D Rev B)
+
 Usage: board_checks.py            a count for every board
        board_checks.py <id>...    the places on those boards, tab-separated: check, where, name, what
 """
-import collections, os, sys
+import collections, os, re, sys
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, R + '/tools')
 import amigapcb_board as A
 
-CHECKS = ('pad', 'shorted', 'swapped', 'alone')
+CHECKS = ('pad', 'shorted', 'swapped', 'alone', 'link', 'nolead')
+LINK = re.compile(r'X?(JP?|FB)\d')
 
 def supplies(probe):
     """{copper: {names}}: the supply of each plane (the name most pins in its main region carry) that a hole on that
@@ -53,12 +62,15 @@ def find(probe, board, on_plane=None):
         for i in L:
             o = others(i)
             if size[ref] == 1 and not nm(i) and not o: continue   # a mark on the board, not a pin
+            bare = lambda j: not nm(j) and not others(j)
+            if size[ref] >= 3 and len(L) < size[ref] and all(bare(j) for j in L):   # the part sits on its pads without them
+                rows.append(('nolead', pid(i), '-', f'{size[ref] - len(L)} of its {size[ref]} pins lie on pads')); continue
             rows.append(('pad', pid(i), nm(i) or '-', f'the copper there joins {len(o)} pins {carries(o)}' if o else 'no copper there'))
     N = board['nets']
     for p in board['parts']:
         a = p[3]
         if len(a) == 2 and a[0][8] >= 0 and a[0][8] == a[1][8]:
-            rows.append(('shorted', p[0], N[a[0][8]], f'pins {a[0][0]} and {a[1][0]}'))
+            rows.append(('link' if LINK.match(p[0]) else 'shorted', p[0], N[a[0][8]], f'pins {a[0][0]} and {a[1][0]}'))
     by = collections.defaultdict(list)
     for i, p in enumerate(pins):
         if nm(i): by[p[0]].append(i)
@@ -76,7 +88,7 @@ def find(probe, board, on_plane=None):
         n = nm(i); o = others(i)
         if i in paired or not n or count[n] < 3 or not o or any(nm(m) == n for m in o) or n in on_plane.get(root(('pin', i)), ()): continue
         rows.append(('alone', pid(i), n, f'its copper joins {len(o)} pins {carries(o)}, such as {", ".join(pid(m) for m in o[:4])}'))
-    return rows
+    return sorted(rows, key=lambda r: CHECKS.index(r[0]) >= 4)   # the two kinds that are no fault go last
 
 def run(ids=None):
     """{board id: rows} for the boards read from Chris's data (those named, or all)."""

@@ -64,3 +64,21 @@ def test_a_supply_pin_whose_copper_reaches_its_plane_is_not_alone():
     probe = direct(pins, [[0, 1], [2], [3], [4]], [p[2:4] for p in pins])
     assert [r[:3] for r in board_checks.find(probe, NONE, {})] == [('alone', 'U1.1', 'GND')]
     assert board_checks.find(probe, NONE, {0: {'GND'}}) == []   # a hole on that copper lies in the GND plane
+
+def test_a_jumper_or_a_bead_on_one_net_is_a_link_and_goes_last(tmp_path):
+    two = lambda y: {'1': (1, y, ''), '2': (3, y, '')}
+    parts = dict(GOOD, JP1=('TOP', two(3)), FB402A=('TOP', two(4)), XJP1=('TOP', two(5)), J703=('TOP', two(6)), R1=('TOP', two(7)),
+                 JACK=('TOP', two(8)))   # JACK: a name that only starts like a jumper's
+    r = rows(tmp_path, parts, ROWS + [trace((1, y), (3, y)) for y in range(3, 9)])
+    assert [(c, w) for c, w, _, _ in r] == [('shorted', 'R1'), ('shorted', 'JACK'), ('link', 'JP1'), ('link', 'FB402A'),
+                                            ('link', 'XJP1'), ('link', 'J703')]
+
+def test_a_lead_the_part_does_not_have():
+    # U1: pins 1 and 2 on pads, pin 3 with no pad, name or copper. R1: both pins off their pads, so the part is what is wrong
+    pins = [('U1', '1', 0, 0, False, 0, 'A'), ('U1', '2', 1, 0, False, 0, 'A'), ('U1', '3', 2, 0, False, 0, ''),
+            ('R1', '1', 0, 5, False, 0, ''), ('R1', '2', 1, 5, False, 0, ''),
+            ('U2', '1', 0, 9, False, 0, 'A'), ('U2', '2', 1, 9, False, 0, 'A'), ('U2', '3', 2, 9, False, 0, 'B'), ('U2', '4', 3, 9, False, 0, '')]
+    r = board_checks.find(direct(pins, [[0, 1, 5, 6]], [(0, 0), (1, 0), (0, 9), (1, 9)]), NONE, {})
+    assert r == [('pad', 'R1.1', '-', 'no copper there'), ('pad', 'R1.2', '-', 'no copper there'),
+                 ('pad', 'U2.3', 'B', 'no copper there'), ('pad', 'U2.4', '-', 'no copper there'),   # U2.3 is named: both stay
+                 ('nolead', 'U1.3', '-', '2 of its 3 pins lie on pads')]
